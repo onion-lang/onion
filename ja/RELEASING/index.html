@@ -31,12 +31,17 @@
 <li><a lang="en" hreflang="en" href="../../RELEASING/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -267,7 +272,8 @@ dependencies {
 <h3 id="_7">最初に一度だけ行う設定<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h3>
 <ol>
 <li>Marketplace: 発行者 <code>onion-lang</code> を作ります。<strong>Trusted Publishing</strong> で、所有者を <code>onion-lang</code>、リポジトリを <code>onion</code>、ワークフローを <code>publish-extension.yml</code> とするポリシーを作ります。</li>
-<li>Open VSX: <a href="https://github.com/eclipse/openvsx/wiki/Publishing-Extensions">公式の手順</a>の1から3を行い、トークンをリポジトリのシークレット <code>OVSX_PAT</code> に保存します。</li>
+<li>Open VSX: <a href="https://github.com/eclipse/openvsx/wiki/Publishing-Extensions">公式の手順</a>の1から3を行い、トークンをリポジトリのシークレット <code>OVSX_PAT</code> に保存します。名前空間 <code>onion-lang</code> は
+<a href="https://open-vsx.org/user-settings/namespaces">専用の画面</a>で作ります。公開専用のトークンでは作れません。</li>
 </ol>
 <p>手で公開するときは、リリースのタグからワークフローを動かします。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">gh workflow run publish-extension.yml --ref v0.171.0

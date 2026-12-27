@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thư viện bổ sung LLM (onion-llm) - Onion Programming Language</title>
+<meta name="description" content="onion-llm là thư viện bổ sung (battery) đầu tiên của Onion: nó là tùy chọn, và được xuất bản thành gói Maven riêng bên cạnh onion.jar chứ không nằm bên trong.…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Thư viện bổ sung LLM (onion-llm) - Onion Programming Language">
+<meta property="og:description" content="onion-llm là thư viện bổ sung (battery) đầu tiên của Onion: nó là tùy chọn, và được xuất bản thành gói Maven riêng bên cạnh onion.jar chứ không nằm bên trong.…">
+<link rel="canonical" href="https://onion-lang.org/vi/batteries/llm/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/batteries/llm/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/batteries/llm/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/batteries/llm/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/batteries/llm/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/batteries/llm/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/batteries/llm/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/batteries/llm/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/batteries/llm/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/batteries/llm/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/batteries/llm/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/batteries/llm/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/batteries/llm/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/batteries/llm/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/batteries/llm/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Sao chép" data-copied="Đã sao chép" data-none="Không tìm thấy gì" data-results="kết quả" data-failed="Không tải được chỉ mục tìm kiếm" data-prefix="vi/">
+<a class="skip" href="#site-main">Đến nội dung</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Tìm kiếm</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Ngôn ngữ: Tiếng Việt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Tiếng Việt</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../batteries/llm/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/batteries/llm/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/batteries/llm/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/batteries/llm/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/batteries/llm/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/batteries/llm/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/batteries/llm/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/batteries/llm/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/batteries/llm/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/batteries/llm/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/batteries/llm/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/batteries/llm/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" aria-current="true" href="./">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/batteries/llm/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Chuyển giữa sáng và tối"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Mục"><ul>
+<li><a href="../../">Trang chủ</a></li>
+<li><a href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a href="../../guide/overview/">Hướng dẫn ngôn ngữ</a></li>
+<li><a href="../../guide/testing/">Làm việc với Onion</a></li>
+<li><a href="../../examples/overview/">Ví dụ</a></li>
+<li><a href="../../tools/compiler/">Công cụ</a></li>
+<li><a href="./" class="open">Thư viện mở rộng</a></li>
+<li><a href="../../reference/specification/">Tham khảo</a></li>
+<li><a href="../../contributing/development/">Đóng góp</a></li>
+<li><a href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Trang chủ</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a class="tab" href="../../guide/overview/">Hướng dẫn ngôn ngữ</a></li>
+<li><a class="tab" href="../../guide/testing/">Làm việc với Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Ví dụ</a></li>
+<li><a class="tab" href="../../tools/compiler/">Công cụ</a></li>
+<li class="open"><a class="tab" href="./">Thư viện mở rộng</a><ul>
+<li><a href="./" aria-current="page">Thư viện bổ sung LLM (onion-llm)</a></li>
+</ul></li>
+<li><a class="tab" href="../../reference/specification/">Tham khảo</a></li>
+<li><a class="tab" href="../../contributing/development/">Đóng góp</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="llm-battery-onion-llm">Thư viện bổ sung LLM (<code>onion-llm</code>)<a class="anchor" href="#llm-battery-onion-llm" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Trên trang này</summary><ul>
+<li><a href="#install">Cài đặt</a></li>
+<li class="sub"><a href="#an-unreleased-build">Bản dựng chưa phát hành</a></li>
+<li><a href="#the-api">API</a></li>
+<li class="sub"><a href="#defaults">Giá trị mặc định</a></li>
+<li class="sub"><a href="#how-a-response-is-read">Cách đọc phản hồi</a></li>
+<li><a href="#errors">Lỗi</a></li>
+<li><a href="#effects-and-plan">Hiệu ứng và --plan</a></li>
+<li><a href="#testing-without-an-api-key">Kiểm thử không cần khóa API</a></li>
+<li><a href="#building-the-battery">Dựng thư viện bổ sung</a></li>
+</ul></details>
+<p><code>onion-llm</code> là <em>thư viện bổ sung</em> (battery) đầu tiên của Onion: nó là tùy chọn, và được xuất bản thành gói Maven riêng bên cạnh <code>onion.jar</code> chứ không nằm bên trong. Nó gọi Claude qua Anthropic Messages API và đọc câu trả lời thành một record có kiểu, bằng chính <code>Shape</code> vốn đã đọc các tệp JSON của bạn:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.onion-lang:onion-llm:&lt;version&gt;"</span>
+<span class="k">import</span> { onion.llm.<span class="t">Llm</span>; onion.llm.<span class="t">LlmError</span> }
+
+<span class="k">record</span> <span class="t">Action</span>(owner: <span class="t">String</span>, task: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+<span class="k">record</span> <span class="t">Summary</span>(title: <span class="t">String</span>, actions: <span class="t">List</span>[<span class="t">Action</span>], risk: <span class="t">Int</span>?) { <span class="k">shape</span> doc = json }
+
+<span class="k">val</span> claude = <span class="t">Llm</span>::<span class="f">claude</span>().<span class="f">effort</span>(<span class="s">"low"</span>).<span class="f">system</span>(<span class="s">"You summarize meetings."</span>)
+<span class="k">val</span> r: <span class="t">Result</span>[<span class="t">Summary</span>, <span class="t">LlmError</span>] = claude.<span class="f">ask</span>(<span class="t">Summary</span>::<span class="f">doc</span>(), <span class="s">"Summarize: "</span> + notes)
+r <span class="k">match</span> {
+  <span class="k">case</span> ok: <span class="t">Result</span>.<span class="t">Ok</span> =&gt; <span class="f">println</span>(ok.<span class="f">value</span>().<span class="f">title</span>())
+  <span class="k">case</span> err: <span class="t">Result</span>.<span class="t">Err</span> =&gt;
+    err.<span class="f">error</span>() <span class="k">match</span> {
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Refusal</span> =&gt; <span class="f">println</span>(<span class="s">"declined: "</span> + e.<span class="f">category</span>())
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Invalid</span> =&gt; <span class="k">foreach</span> d: <span class="t">Defect</span> <span class="k">in</span> e.<span class="f">defects</span>() { <span class="f">println</span>(d.<span class="f">describe</span>()) }
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Truncated</span> =&gt; <span class="f">println</span>(<span class="s">"output cut at max_tokens"</span>)
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Api</span> =&gt; <span class="f">println</span>(<span class="s">"api "</span> + e.<span class="f">status</span>() + <span class="s">": "</span> + e.<span class="f">message</span>())
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Transport</span> =&gt; <span class="f">println</span>(<span class="s">"network: "</span> + e.<span class="f">message</span>())
+    }
+}
+
+<span class="k">val</span> t: <span class="t">Result</span>[<span class="t">String</span>, <span class="t">LlmError</span>] = claude.<span class="f">text</span>(<span class="s">"Say hi in Japanese"</span>)
+</code></pre></div>
+<p>Record là mô tả duy nhất của câu trả lời. <code>Summary::doc().jsonSchema()</code> được gửi làm định dạng đầu ra có cấu trúc, nên mô hình bị giới hạn trong hình dạng đó; còn <code>Summary::doc().parse(...)</code> đọc phần trả lời, nên những gì vẫn không khớp sẽ trở về dưới dạng khiếm khuyết kèm đường dẫn như <code>actions[1].owner</code>, chứ không phải ngoại lệ.</p>
+<h2 id="install">Cài đặt<a class="anchor" href="#install" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Các bản phát hành được xuất bản lên Maven Central với tên <code>org.onion-lang:onion-llm</code>, cùng phiên bản với chính Onion. Script chỉ cần dòng <code>//&gt; using dep</code> (xem <a href="../../tools/script-runner/">Trình chạy script</a>):</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.onion-lang:onion-llm:&lt;version&gt;"</span>
+</code></pre></div>
+<p>Dự án thì liệt kê nó trong <code>onion.toml</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
+<span class="s">"org.onion-lang:onion-llm"</span> = <span class="s">"&lt;version&gt;"</span>
+</code></pre></div>
+<div class="table" role="region" aria-label="/" tabindex="0"><table>
+<thead><tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td>Tọa độ</td><td><code>org.onion-lang:onion-llm:&lt;version&gt;</code></td></tr>
+<tr><td>Gói</td><td><code>onion.llm</code> (<code>Llm</code>, <code>Claude</code>, <code>LlmError</code>)</td></tr>
+<tr><td>Phụ thuộc vào</td><td><code>com.anthropic:anthropic-java</code> 2.68.0 (SDK Java chính thức)</td></tr>
+<tr><td>Phần thời gian chạy của Onion</td><td><code>org.onion-lang:onion</code>, <code>provided</code>: script vốn đã chạy với <code>onion.jar</code>, nên thư viện bổ sung không mang theo bản thứ hai</td></tr>
+</tbody></table></div>
+<p>Phần thời gian chạy của Onion được cố ý đặt là <code>provided</code>. <code>//&gt; using dep</code> và <code>[dependencies]</code> đưa toàn bộ tập phụ thuộc bắc cầu vào classpath, nên một phụ thuộc thông thường sẽ nạp thêm trình biên dịch thứ hai (cùng ASM, JLine và LSP4J của nó), có thể ở phiên bản khác, bên cạnh trình biên dịch đang chạy script. Chương trình Java hoặc Kotlin dùng trực tiếp thư viện này thì tự khai báo <code>org.onion-lang:onion</code> với cùng phiên bản.</p>
+<h3 id="an-unreleased-build">Bản dựng chưa phát hành<a class="anchor" href="#an-unreleased-build" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Để thử một thư viện bổ sung chưa phát hành, hãy tạo một kho Maven từ mã nguồn Onion:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on maven --version 0.135.0-local
+</code></pre></div>
+<p>Việc này cũng chạy các bài kiểm thử của thư viện. Kho nằm ở <code>target/standalone/maven</code> trong thư mục mã nguồn, và chỉ chứa phiên bản bạn nêu.</p>
+<p>Sau đó chỉ ra kho đó bên cạnh phụ thuộc, bằng một URL <code>file:</code> tuyệt đối. Dùng <code>//&gt; using repository</code> trong script hoặc <code>[[repositories]]</code> trong <code>onion.toml</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.onion-lang:onion-llm:0.135.0-local"</span>
+<span class="c">//&gt; using repository "file:///home/you/onion/target/standalone/maven"</span>
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
+<span class="s">"org.onion-lang:onion-llm"</span> = <span class="s">"0.135.0-local"</span>
+
+<span class="k">[[repositories]</span>]
+url = <span class="s">"file:///home/you/onion/target/standalone/maven"</span>
+</code></pre></div>
+<p>Trên Windows, URL có dạng <code>file:///C:/Users/you/onion/target/standalone/maven</code>.</p>
+<p>Bản thân <code>onion.jar</code> không thay đổi: thư viện bổ sung và SDK chỉ nằm trên classpath của những script và dự án yêu cầu chúng.</p>
+<h2 id="the-api">API<a class="anchor" href="#the-api" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Llm::claude()</code> trả về một <code>Claude</code>: bản mô tả bất biến của một client. Mỗi bước xây dựng trả về một <code>Claude</code> mới và giữ nguyên đối tượng nhận, nên có thể dùng chung một client cơ sở rồi tùy chỉnh thêm. Việc xây dựng không có hiệu ứng; chỉ <code>ask</code> và <code>text</code> gọi API.</p>
+<div class="table" role="region" aria-label="Phương thức / Ý nghĩa" tabindex="0"><table>
+<thead><tr><th>Phương thức</th><th>Ý nghĩa</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Llm::claude()</code></td><td>Các giá trị mặc định bên dưới</td></tr>
+<tr><td><code>Llm::claude(model)</code></td><td>Các giá trị mặc định với một mô hình khác</td></tr>
+<tr><td><code>.model(id)</code></td><td>Id của mô hình, ví dụ <code>"claude-sonnet-5-5"</code></td></tr>
+<tr><td><code>.effort(level)</code></td><td><code>output_config.effort</code>: <code>"low"</code>, <code>"medium"</code>, <code>"high"</code>, <code>"xhigh"</code>, <code>"max"</code></td></tr>
+<tr><td><code>.maxTokens(n)</code></td><td><code>max_tokens</code>, giới hạn của đầu ra</td></tr>
+<tr><td><code>.system(text)</code></td><td>Lời nhắc hệ thống (<code>null</code> sẽ bỏ nó)</td></tr>
+<tr><td><code>.fallbacks(on)</code></td><td>Cơ chế dự phòng phía máy chủ khi bị từ chối, mặc định bật</td></tr>
+<tr><td><code>.baseUrl(url)</code></td><td>Gửi yêu cầu đến nơi khác: một gateway, một proxy, một máy chủ giả cục bộ khi kiểm thử</td></tr>
+<tr><td><code>.apiKey(key)</code></td><td>Dùng khóa này thay vì tìm khóa trong môi trường</td></tr>
+<tr><td><code>.ask(shape, prompt)</code></td><td><code>Result[T, LlmError]</code>: câu trả lời được đọc qua một shape <code>json</code></td></tr>
+<tr><td><code>.text(prompt)</code></td><td><code>Result[String, LlmError]</code>: câu trả lời dạng văn bản tự do</td></tr>
+</tbody></table></div>
+<p>Bước xây dựng nhận giá trị sai (<code>effort("extreme")</code>, <code>maxTokens(0)</code>, <code>baseUrl</code> tương đối) sẽ ném <code>IllegalArgumentException</code> ngay tại nơi viết nó. <code>ask</code> với một shape không có JSON Schema cũng vậy: chỉ shape <code>shape name = json</code> mới có (<code>Shape.hasJsonSchema()</code>), còn truyền shape regex hoặc config là lỗi lập trình, không phải điều nên phát hiện từ một phản hồi. Đây cũng là các quy tắc của builder <code>Http::request</code>.</p>
+<h3 id="defaults">Giá trị mặc định<a class="anchor" href="#defaults" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="table" role="region" aria-label="Thiết lập / Mặc định / Thay đổi bằng" tabindex="0"><table>
+<thead><tr><th>Thiết lập</th><th>Mặc định</th><th>Thay đổi bằng</th></tr>
+</thead>
+<tbody>
+<tr><td>Mô hình</td><td><code>claude-opus-5-5</code></td><td><code>.model(...)</code></td></tr>
+<tr><td>Mức nỗ lực</td><td><code>"medium"</code></td><td><code>.effort(...)</code></td></tr>
+<tr><td><code>max_tokens</code></td><td>16000</td><td><code>.maxTokens(...)</code></td></tr>
+<tr><td>Dự phòng khi bị từ chối</td><td><strong>bật</strong>: <code>fallbacks: "default"</code> với header beta <code>server-side-fallback-2026-07-01</code></td><td><code>.fallbacks(false)</code></td></tr>
+<tr><td>Thông tin xác thực</td><td><code>ANTHROPIC_API_KEY</code>, hoặc một hồ sơ <code>ant auth login</code></td><td><code>.apiKey(...)</code></td></tr>
+<tr><td>Thử lại</td><td>theo SDK: thử lại 2 lần với thời gian chờ tăng dần cho 429, 5xx và lỗi kết nối</td><td>—</td></tr>
+</tbody></table></div>
+<p>Dự phòng khi bị từ chối được bật theo mặc định. Khi một bộ phân loại an toàn từ chối yêu cầu, API chạy lại yêu cầu đó ở phía máy chủ trên mô hình dự phòng mà Anthropic khuyến nghị cho loại từ chối ấy, thay vì trả lời từ chối cho bạn. Bạn chỉ thấy <code>LlmError.Refusal</code> khi mọi mô hình trong chuỗi đều từ chối. <code>.fallbacks(false)</code> không gửi trường <code>fallbacks</code> lẫn header beta, nên yêu cầu bị từ chối sẽ trở về ngay dưới dạng từ chối.</p>
+<p>Thư viện này không bao giờ gửi tham số <code>thinking</code>. Claude Opus 5.5 luôn suy nghĩ, và nó từ chối cả <code>thinking: {type: "disabled"}</code> lẫn ngân sách token bằng mã 400. Thứ để điều khiển là mức nỗ lực: nỗ lực thấp hơn nghĩa là suy nghĩ ít hơn. Các yêu cầu không dùng streaming.</p>
+<p>Thông tin xác thực được phân giải như <code>fromEnv()</code> của SDK: <code>ANTHROPIC_API_KEY</code> (hoặc <code>ANTHROPIC_AUTH_TOKEN</code>), nếu không có thì một hồ sơ <code>ant auth login</code>. <code>ANTHROPIC_BASE_URL</code> được tôn trọng, và <code>.baseUrl(...)</code> ghi đè lên nó. Khi không có thông tin xác thực nào, yêu cầu vẫn được gửi đi mà không xác thực, và trở về dưới dạng <code>LlmError.Api</code> 401 <code>authentication_error</code>.</p>
+<h3 id="how-a-response-is-read">Cách đọc phản hồi<a class="anchor" href="#how-a-response-is-read" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mỗi lời gọi kiểm tra phản hồi theo một thứ tự cố định:</p>
+<ol>
+<li><code>stop_reason: "refusal"</code> trở thành <code>LlmError.Refusal</code>, kèm loại và lời giải thích trong <code>stop_details</code> khi API có cung cấp. Từ chối là một HTTP 200, nên nó được kiểm tra trước khi đọc bất kỳ nội dung nào.</li>
+<li><code>stop_reason: "max_tokens"</code> (hoặc <code>"model_context_window_exceeded"</code>) trở thành <code>LlmError.Truncated</code>, giữ lại phần văn bản đã có.</li>
+<li>Nếu không, câu trả lời là văn bản của các khối văn bản trong phản hồi; các khối suy nghĩ bị bỏ qua. <code>text</code> trả về nó. <code>ask</code> đọc nó bằng <code>shape.parse</code>, và một <code>Outcome.Bad</code> trở thành <code>LlmError.Invalid</code> với mọi khiếm khuyết và văn bản thô.</li>
+</ol>
+<h2 id="errors">Lỗi<a class="anchor" href="#errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>LlmError</code> là một giao diện sealed với năm record lồng bên trong. Một mẫu nêu tên kiểu lồng bằng dấu chấm, và <code>match</code> trên một kiểu sealed được kiểm tra xem đã đủ mọi trường hợp chưa. Vì vậy <code>match</code> ở đầu trang này không cần <code>case _</code>, và bỏ sót một trường hợp là lỗi biên dịch (E0042).</p>
+<div class="table" role="region" aria-label="Trường hợp / Thành phần / Khi nào" tabindex="0"><table>
+<thead><tr><th>Trường hợp</th><th>Thành phần</th><th>Khi nào</th></tr>
+</thead>
+<tbody>
+<tr><td><code>LlmError.Transport</code></td><td><code>message()</code>, <code>cause()</code></td><td>Không có phản hồi HTTP: kết nối thất bại hoặc bị đứt, không đọc được phản hồi, hoặc không phân giải được một nguồn thông tin xác thực đã cấu hình</td></tr>
+<tr><td><code>LlmError.Api</code></td><td><code>status()</code>, <code>errorType()</code>, <code>message()</code>, <code>retryable()</code></td><td>API trả lời bằng một trạng thái lỗi. <code>errorType()</code> là loại lỗi của API (<code>"invalid_request_error"</code>, <code>"rate_limit_error"</code>, <code>"overloaded_error"</code>, ...). <code>retryable()</code> là true với 429 và 5xx; SDK đã thử lại những trường hợp đó rồi</td></tr>
+<tr><td><code>LlmError.Refusal</code></td><td><code>category()</code>, <code>explanation()</code></td><td><code>stop_reason: "refusal"</code>. Cả hai thành phần đều có thể là null</td></tr>
+<tr><td><code>LlmError.Truncated</code></td><td><code>stopReason()</code>, <code>partialText()</code></td><td>Đầu ra chạm <code>max_tokens</code>: hãy tăng <code>.maxTokens(...)</code></td></tr>
+<tr><td><code>LlmError.Invalid</code></td><td><code>defects()</code>, <code>rawText()</code></td><td>Câu trả lời không đọc được thành shape</td></tr>
+</tbody></table></div>
+<p>Mỗi trường hợp còn có <code>describe()</code>, mô tả nó trong một dòng.</p>
+<p>Loại của lỗi API là <code>errorType()</code>, không phải <code>type()</code>: <code>type</code> là từ dành riêng trong Onion, nên <code>e.type()</code> sẽ không phân tích được.</p>
+<p>Lỗi là giá trị: <code>ask</code> và <code>text</code> trả về chúng trong một <code>Err</code> và không bao giờ ném. Ngoại lệ chỉ gồm các lỗi lập trình nêu trên (<code>IllegalArgumentException</code>) và luồng bị ngắt.</p>
+<h2 id="effects-and-plan">Hiệu ứng và <code>--plan</code><a class="anchor" href="#effects-and-plan" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Jar của thư viện mang theo một bảng hiệu ứng tại <code>META-INF/onion/effect-table.txt</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">onion.llm.Llm#*=pure
+onion.llm.Claude#*=pure
+onion.llm.Claude#ask=net:api.anthropic.com,env:ANTHROPIC_API_KEY
+onion.llm.Claude#text=net:api.anthropic.com,env:ANTHROPIC_API_KEY
+onion.llm.LlmError#*=pure
+</code></pre></div>
+<p>Xây dựng client là <code>pure</code>. <code>ask</code> và <code>text</code> là <code>net</code> (đến <code>api.anthropic.com</code>) và <code>env</code> (chúng đọc <code>ANTHROPIC_API_KEY</code>). Các giá trị lỗi là <code>pure</code>.</p>
+<p>Trình biên dịch đọc bảng này từ jar trên classpath (xem <a href="../../reference/effects/">tham khảo về hiệu ứng</a>). Vì vậy một <code>tool</code> gọi Claude khai báo các hiệu ứng thật, và bỏ sót <code>net</code> hoặc <code>env</code> là lỗi (E0077):</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">summarize</span>(notes: <span class="t">String</span>, out: <span class="t">String</span>): <span class="t">Int</span>
+  <span class="k">requires</span> { <span class="f">read</span>(notes), <span class="f">write</span>(out), net, env, console } {
+  <span class="t">Llm</span>::<span class="f">claude</span>().<span class="f">ask</span>(<span class="t">Summary</span>::<span class="f">doc</span>(), <span class="t">Files</span>::<span class="f">readText</span>(notes)) <span class="k">match</span> {
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Ok</span>(s) =&gt; <span class="t">Files</span>::<span class="f">writeText</span>(out, s.<span class="f">title</span>()); <span class="k">return</span> <span class="n">0</span>
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Err</span>(e) =&gt; <span class="f">println</span>(e.<span class="f">describe</span>()); <span class="k">return</span> <span class="n">1</span>
+  }
+}
+</code></pre></div>
+<p><code>--plan</code> cho biết tool sẽ đụng đến những gì, mà không gọi API:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion summarize.on --plan notes.txt summary.txt
+plan: `summarize` would
+  read    derived from notes = notes.txt
+  write   derived from out = summary.txt
+  net     api.anthropic.com
+  env     ANTHROPIC_API_KEY
+  console
+</code></pre></div>
+<h2 id="testing-without-an-api-key">Kiểm thử không cần khóa API<a class="anchor" href="#testing-without-an-api-key" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Hãy trỏ client đến một máy chủ cục bộ trả lời giống Messages API. <code>baseUrl</code> và <code>apiKey</code> tồn tại vì mục đích này. Bài kiểm thử không bao giờ được chạm đến mạng có thể khởi động một <code>onion.Server</code>, phục vụ một phản hồi soạn sẵn, rồi dừng nó:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.llm.<span class="t">Llm</span>; onion.llm.<span class="t">Claude</span>; onion.llm.<span class="t">LlmError</span> }
+
+<span class="k">def</span> <span class="f">summarizeAgainst</span>(fixture: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">Summary</span>, <span class="t">LlmError</span>] {
+  <span class="k">val</span> body = <span class="t">Files</span>::<span class="f">readText</span>(<span class="s">"tests/fixtures/"</span> + fixture)
+  <span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(<span class="s">"127.0.0.1"</span>, <span class="n">0</span>).handleAll { req -&gt;
+    <span class="t">Server</span>::<span class="f">status</span>(<span class="n">200</span>, body).<span class="f">withHeader</span>(<span class="s">"Content-Type"</span>, <span class="s">"application/json"</span>)
+  }
+  <span class="k">try</span> {
+    <span class="k">val</span> claude: <span class="t">Claude</span> = <span class="t">Llm</span>::<span class="f">claude</span>().<span class="f">baseUrl</span>(<span class="s">"http://127.0.0.1:"</span> + server.<span class="f">port</span>()).<span class="f">apiKey</span>(<span class="s">"test-key"</span>)
+    <span class="k">return</span> claude.<span class="f">ask</span>(<span class="t">Summary</span>::<span class="f">doc</span>(), <span class="s">"notes"</span>)
+  } <span class="k">finally</span> {
+    server.<span class="f">stop</span>()
+  }
+}
+</code></pre></div>
+<p>Phản hồi soạn sẵn có hình dạng của Messages API: <code>content</code> với một khối suy nghĩ rồi một khối văn bản, và một <code>stop_reason</code>. Với trường hợp từ chối, <code>content</code> rỗng, <code>stop_reason</code> là <code>"refusal"</code>, và <code>stop_details</code> mang <code>category</code> và <code>explanation</code>.</p>
+<h2 id="building-the-battery">Dựng thư viện bổ sung<a class="anchor" href="#building-the-battery" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Thư viện nằm trong <code>batteries/llm</code>. Nó không bao giờ là một phần của <code>onion.jar</code>. Một tác vụ dựng và kiểm thử nó:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on test-llm   <span class="c"># writes target/standalone/onion-llm.jar</span>
+</code></pre></div>
+<p>Các bài kiểm thử không bao giờ chạm đến mạng. Chúng trỏ client đến một <code>com.sun.net.httpserver.HttpServer</code> cục bộ, máy chủ này trả về JSON Messages API soạn sẵn và ghi lại từng yêu cầu, nên có thể kiểm tra những gì đã gửi: mô hình, <code>output_config.effort</code>, JSON Schema của shape làm <code>output_config.format</code>, <code>fallbacks: "default"</code> và header beta.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/vi/batteries/llm.md">Sửa trang này</a></p>
+<nav class="turn" aria-label="Trước / Tiếp">
+<a class="previous" rel="prev" href="../../tools/language-server/"><span>Trước</span>Language Server</a>
+<a class="next" rel="next" href="../../reference/specification/"><span>Tiếp</span>Đặc tả ngôn ngữ</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Trên trang này"><p>Trên trang này</p><ul>
+<li><a href="#install">Cài đặt</a></li>
+<li class="sub"><a href="#an-unreleased-build">Bản dựng chưa phát hành</a></li>
+<li><a href="#the-api">API</a></li>
+<li class="sub"><a href="#defaults">Giá trị mặc định</a></li>
+<li class="sub"><a href="#how-a-response-is-read">Cách đọc phản hồi</a></li>
+<li><a href="#errors">Lỗi</a></li>
+<li><a href="#effects-and-plan">Hiệu ứng và --plan</a></li>
+<li><a href="#testing-without-an-api-key">Kiểm thử không cần khóa API</a></li>
+<li><a href="#building-the-battery">Dựng thư viện bổ sung</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Tìm kiếm">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Tìm trong tài liệu" aria-label="Tìm trong tài liệu" aria-controls="site-results"><button type="submit" class="icon" aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

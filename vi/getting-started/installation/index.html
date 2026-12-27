@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cài đặt - Onion Programming Language</title>
+<meta name="description" content="Hướng dẫn này giúp bạn cài đặt và thiết lập ngôn ngữ lập trình Onion trên máy của mình.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Cài đặt - Onion Programming Language">
+<meta property="og:description" content="Hướng dẫn này giúp bạn cài đặt và thiết lập ngôn ngữ lập trình Onion trên máy của mình.">
+<link rel="canonical" href="https://onion-lang.org/vi/getting-started/installation/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/getting-started/installation/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/getting-started/installation/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/getting-started/installation/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/getting-started/installation/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/getting-started/installation/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/getting-started/installation/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/getting-started/installation/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/getting-started/installation/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/getting-started/installation/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/getting-started/installation/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/getting-started/installation/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/getting-started/installation/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/getting-started/installation/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/getting-started/installation/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Sao chép" data-copied="Đã sao chép" data-none="Không tìm thấy gì" data-results="kết quả" data-failed="Không tải được chỉ mục tìm kiếm" data-prefix="vi/">
+<a class="skip" href="#site-main">Đến nội dung</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Tìm kiếm</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Ngôn ngữ: Tiếng Việt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Tiếng Việt</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../getting-started/installation/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/getting-started/installation/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/getting-started/installation/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/getting-started/installation/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/getting-started/installation/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/getting-started/installation/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/getting-started/installation/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/getting-started/installation/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/getting-started/installation/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/getting-started/installation/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/getting-started/installation/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/getting-started/installation/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" aria-current="true" href="./">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/getting-started/installation/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Chuyển giữa sáng và tối"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Mục"><ul>
+<li><a href="../../">Trang chủ</a></li>
+<li><a href="./" class="open">Bắt đầu</a></li>
+<li><a href="../../guide/overview/">Hướng dẫn ngôn ngữ</a></li>
+<li><a href="../../guide/testing/">Làm việc với Onion</a></li>
+<li><a href="../../examples/overview/">Ví dụ</a></li>
+<li><a href="../../tools/compiler/">Công cụ</a></li>
+<li><a href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a href="../../reference/specification/">Tham khảo</a></li>
+<li><a href="../../contributing/development/">Đóng góp</a></li>
+<li><a href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Trang chủ</a></li>
+<li class="open"><a class="tab" href="./">Bắt đầu</a><ul>
+<li><a href="./" aria-current="page">Cài đặt</a></li>
+<li><a href="../hello-world/">Hello World</a></li>
+<li><a href="../quick-start/">Bắt đầu nhanh</a></li>
+<li><a href="../../guide/from-java/">Cho lập trình viên Java</a></li>
+<li><a href="../../guide/from-kotlin/">Cho lập trình viên Kotlin</a></li>
+<li><a href="../../guide/from-python/">Cho lập trình viên Python</a></li>
+</ul></li>
+<li><a class="tab" href="../../guide/overview/">Hướng dẫn ngôn ngữ</a></li>
+<li><a class="tab" href="../../guide/testing/">Làm việc với Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Ví dụ</a></li>
+<li><a class="tab" href="../../tools/compiler/">Công cụ</a></li>
+<li><a class="tab" href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a class="tab" href="../../reference/specification/">Tham khảo</a></li>
+<li><a class="tab" href="../../contributing/development/">Đóng góp</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="installation">Cài đặt<a class="anchor" href="#installation" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Trên trang này</summary><ul>
+<li><a href="#install">Cài đặt</a></li>
+<li><a href="#other-ways-to-install">Các cách cài đặt khác</a></li>
+<li class="sub"><a href="#download-the-zip">Tải tệp ZIP</a></li>
+<li class="sub"><a href="#build-from-source">Build từ mã nguồn</a></li>
+<li><a href="#verify-installation">Kiểm tra việc cài đặt</a></li>
+<li><a href="#startup-time-and-jvm-flags">Thời gian khởi động và cờ JVM</a></li>
+<li class="sub"><a href="#console-encoding-windows">Mã hóa của console (Windows)</a></li>
+<li class="sub"><a href="#the-compile-daemon">Daemon biên dịch</a></li>
+<li><a href="#ide-setup">Thiết lập IDE</a></li>
+<li class="sub"><a href="#visual-studio-code">Visual Studio Code</a></li>
+<li class="sub"><a href="#other-editors">Trình soạn thảo khác</a></li>
+<li class="sub"><a href="#intellij-idea">IntelliJ IDEA</a></li>
+<li><a href="#next-steps">Bước tiếp theo</a></li>
+</ul></details>
+<p>Hướng dẫn này giúp bạn cài đặt và thiết lập ngôn ngữ lập trình Onion trên máy của mình.</p>
+<h2 id="install">Cài đặt<a class="anchor" href="#install" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Chỉ một lệnh. Không cần Java, không cần quyền quản trị, và chạy được trên máy hoàn toàn mới.</p>
+<p><strong>Linux và macOS</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh
+</code></pre></div>
+<p><strong>Windows</strong> (PowerShell)</p>
+<div class="code"><pre tabindex="0"><code class="language-powershell">irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1 | iex
+</code></pre></div>
+<p>Mở một terminal mới và thử:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion repl          <span class="c"># type Onion, see the result</span>
+onion new hello     <span class="c"># start a project</span>
+</code></pre></div>
+<p>Trình cài đặt làm những việc sau:</p>
+<ul>
+<li><strong>Onion:</strong> tải bản phát hành mới nhất và đối chiếu với mã kiểm tra của bản đó. Bạn có <code>onion</code>, <code>onionc</code>, <code>onion-repl</code>, và <code>onion-lsp</code> cho trình soạn thảo.</li>
+<li><strong>Java:</strong> dùng JDK 17 trở lên của bạn. Nếu chưa có, nó tải một JDK (<a href="https://adoptium.net/">Eclipse Temurin</a>) mà chỉ Onion dùng. Java của bạn vẫn giữ nguyên.</li>
+<li><strong>PATH:</strong> thêm các lệnh vào <code>PATH</code>, trong tệp khởi động của shell hoặc trong cài đặt người dùng của Windows.</li>
+</ul>
+<div class="table" role="region" aria-label="/ Linux và macOS / Windows" tabindex="0"><table>
+<thead><tr><th></th><th>Linux và macOS</th><th>Windows</th></tr>
+</thead>
+<tbody>
+<tr><td>Nơi cài đặt</td><td><code>~/.local</code></td><td><code>%LOCALAPPDATA%\Onion</code></td></tr>
+<tr><td>Cập nhật</td><td>Chạy lại lệnh đó</td><td>Chạy lại lệnh đó</td></tr>
+<tr><td>Nơi khác</td><td><code>ONION_INSTALL_DIR</code></td><td><code>ONION_INSTALL_DIR</code></td></tr>
+<tr><td>Một phiên bản nhất định</td><td><code>--version=0.170.0</code></td><td><code>-Version 0.170.0</code></td></tr>
+<tr><td>Không tải JDK</td><td><code>--no-jdk</code></td><td><code>-NoJdk</code></td></tr>
+<tr><td>Thêm tiện ích mở rộng VS Code</td><td><code>--vscode</code></td><td><code>-VSCode</code></td></tr>
+<tr><td>Không đụng đến <code>PATH</code></td><td><code>--no-modify-path</code></td><td><code>-NoModifyPath</code></td></tr>
+<tr><td>Gỡ Onion</td><td><code>--uninstall</code></td><td><code>-Uninstall</code></td></tr>
+</tbody></table></div>
+<p>Các tùy chọn đặt ở cuối:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --uninstall
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-powershell">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -Uninstall
+</code></pre></div>
+<h2 id="other-ways-to-install">Các cách cài đặt khác<a class="anchor" href="#other-ways-to-install" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="download-the-zip">Tải tệp ZIP<a class="anchor" href="#download-the-zip" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Cách này cần JDK 17 trở lên.</p>
+<ol>
+<li>Tải <code>onion-dist-&lt;version&gt;.zip</code> từ <a href="https://github.com/onion-lang/onion/releases">trang phát hành</a>.</li>
+<li>Giải nén:
+<div class="code"><pre tabindex="0"><code class="language-bash">unzip onion-dist-*.zip -d onion-dist
+chmod +x onion-dist/bin/*    <span class="c"># Linux and macOS</span>
+</code></pre></div></li>
+<li>Thêm thư mục <code>bin</code> trong đó vào <code>PATH</code>.</li>
+</ol>
+<h3 id="build-from-source">Build từ mã nguồn<a class="anchor" href="#build-from-source" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Cách này cần JDK 17 trở lên, ngoài ra không cần gì khác.</p>
+<ol>
+<li><p>Clone kho mã:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">git clone https://github.com/onion-lang/onion.git
+cd onion
+</code></pre></div></li>
+<li><p>Build bản phân phối. Lần chạy đầu sẽ tải các thư viện phụ thuộc đã cố định phiên bản.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on dist
+</code></pre></div>
+<p>Trên Windows, hãy chạy <code>java -jar bootstrap/seed/onion-seed.jar build.on dist</code> thay cho lệnh trên.</p>
+<p>Tệp nén là <code>target/standalone/onion-dist.zip</code>. Bạn cũng có thể thêm thẳng <code>target/standalone/dist/bin</code> vào PATH.</p></li>
+<li><p>Để đóng gói trình biên dịch và các phụ thuộc vào một tệp JAR duy nhất, hãy chạy</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on assembly
+java -jar target/standalone/onion-assembly.jar --help
+</code></pre></div></li>
+<li><p>Nếu muốn có các lệnh shell trong <code>~/.local/bin</code>, hãy chạy trình cài đặt cục bộ:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./install.sh --from-source
+</code></pre></div></li>
+</ol>
+<h2 id="verify-installation">Kiểm tra việc cài đặt<a class="anchor" href="#verify-installation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Kiểm tra xem Onion đã được cài đúng chưa:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c"># If using the distribution</span>
+onionc --help
+onion repl
+onion-repl
+
+<span class="c"># If using the JAR directly</span>
+java -jar onion.jar --help
+</code></pre></div>
+<h2 id="startup-time-and-jvm-flags">Thời gian khởi động và cờ JVM<a class="anchor" href="#startup-time-and-jvm-flags" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Mỗi lần chạy, Onion khởi động một JVM, và việc nạp trình biên dịch chiếm phần lớn thời gian đó. Onion giữ các lớp này trong một kho khởi động (<a href="https://docs.oracle.com/en/java/javase/21/vm/class-data-sharing.html">chia sẻ dữ liệu lớp</a>), nhờ vậy thời gian chạy <code>run/Hello.on</code> giảm từ khoảng 0,32 giây xuống 0,15 giây (JDK 21).</p>
+<p>Bạn không phải làm gì cả:</p>
+<ul>
+<li>Lần chạy đầu tiên tạo kho này ở chế độ nền, mất khoảng hai giây.</li>
+<li>Sau khi nâng cấp Onion hoặc JDK, lần chạy kế tiếp sẽ tạo kho mới.</li>
+<li>Đó là tệp <code>lib/onion.jsa</code> (khoảng 20 MB) cạnh <code>onion.jar</code>. Khi bạn không ghi được vào đó, nó được đặt trong thư mục cache của Onion (<code>$ONION_CACHE_DIR</code>, hoặc <code>~/.cache/onion</code> trên Linux).</li>
+</ul>
+<p><code>ONION_CDS_ARCHIVE=&lt;path&gt;</code> đặt kho ở nơi khác, còn <code>ONION_CDS_ARCHIVE=off</code> tắt nó.</p>
+<p>Các cờ JVM bổ sung đặt trong <code>ONION_JAVA_OPTS</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_JAVA_OPTS=<span class="s">"-Xmx4g"</span> onion big-job.on
+ONION_JAVA_OPTS=<span class="s">"-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5005"</span> onion script.on
+</code></pre></div>
+<p><code>ONION_DEBUG_STARTUP=1</code> khiến trình khởi chạy không còn ẩn các thông báo chia sẻ lớp của JVM. Nhờ đó bạn biết được vì sao một kho bị bỏ qua.</p>
+<h3 id="console-encoding-windows">Mã hóa của console (Windows)<a class="anchor" href="#console-encoding-windows" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Trên Windows, <code>onion</code>, <code>onionc</code>, <code>onion repl</code> và các lệnh dự án ghi kết quả và chẩn đoán bằng UTF-8 khi đầu ra không phải console Windows: một pipe, một tệp, hoặc terminal như Git Bash (mintty). Console thật (cmd.exe, PowerShell, Windows Terminal, terminal của VS Code) giữ code page riêng, vốn đã hiển thị đúng. stdout và stderr được xét riêng, nên <code>onion script.on &gt; out.txt</code> ghi UTF-8 vào tệp trong khi chẩn đoán trên console vẫn đọc được. Trên các nền tảng khác, chỉ có trường hợp thiếu locale là đáng kể: trong container hoặc dưới cron, Java sẽ biến mọi <code>é</code> thành <code>?</code>, ở đầu ra, đối số và tên tệp. Khi đó Onion dùng UTF-8. Tệp nguồn được đọc bằng UTF-8 trừ khi <code>-encoding</code> chỉ định khác.</p>
+<p>Đầu vào chuẩn theo cùng quy tắc: <code>IO::readLine</code> và các hàm đọc khác của <code>IO</code> giải mã pipe hoặc tệp bằng UTF-8 (<code>echo 日本語 | onion script.on</code>), và giải mã console Windows theo code page của nó, trên JDK 17 cũng như JDK 18+. Các nền tảng khác đọc stdin bằng UTF-8, như JDK 18+ vốn đã làm. <code>onion.Files</code> và <code>file"…"</code> luôn đọc và ghi văn bản bằng UTF-8, bất kể bộ ký tự của nền tảng; với mã hóa khác, <code>Files::readText</code>/<code>writeText</code> nhận một <code>java.nio.charset.Charset</code>.</p>
+<p><code>ONION_CONSOLE_ENCODING</code> thay đổi lựa chọn này:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_CONSOLE_ENCODING=utf-8 onion script.on   <span class="c"># always UTF-8, consoles included (any OS)</span>
+ONION_CONSOLE_ENCODING=native onion script.on  <span class="c"># leave it to the JVM, as before</span>
+</code></pre></div>
+<p>Không đặt, hoặc <code>auto</code>, là cách hoạt động mô tả ở trên. Để cố định một mã hóa khác, hãy kết hợp <code>native</code> với cờ của chính JVM trong <code>ONION_JAVA_OPTS</code>: <code>-Dstdout.encoding=...</code> và <code>-Dstderr.encoding=...</code> trên JDK 19+, <code>-Dsun.stdout.encoding=...</code> và <code>-Dsun.stderr.encoding=...</code> trên JDK 17 và 18. Đầu vào chuẩn được cố định bằng <code>-Donion.stdin.encoding=...</code>, và trình khởi chạy giữ nguyên giá trị đó; với <code>native</code>, stdin được giải mã theo bộ ký tự mặc định của JVM như trước.</p>
+<h3 id="the-compile-daemon">Daemon biên dịch<a class="anchor" href="#the-compile-daemon" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mỗi lần chạy <code>onionc</code> đều khởi động JVM, nạp trình biên dịch và biên dịch JIT nó trước khi đến lượt tệp của bạn. Với <code>ONION_DAEMON=1</code>, <code>onionc</code> chuyển dòng lệnh cho một tiến trình biên dịch thường trú rồi chuyển tiếp kết quả và mã thoát của nó. Tiến trình này khởi động ở lần dùng đầu tiên, mỗi người dùng, JDK và bản cài Onion có một tiến trình. Daemon giữ trình biên dịch đã nóng máy giữa các lần chạy, nên việc biên dịch một tệp thông thường chỉ mất một phần nhỏ thời gian:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="k">export</span> ONION_DAEMON=1
+onionc Hello.on            <span class="c"># starts the daemon the first time, then reuses it</span>
+</code></pre></div>
+<p>Daemon tự dừng sau 30 phút không có việc; <code>java -cp onion.jar onion.tools.daemon.DaemonClient stop</code> (hoặc <code>status</code>) điều khiển nó bằng tay. Nó lắng nghe trên một Unix domain socket trong thư mục chỉ bạn đọc được (<code>$XDG_RUNTIME_DIR</code> hoặc thư mục tạm; đổi bằng <code>ONION_DAEMON_SOCKET</code>), vì thế cần Java 16 trở lên. Khi không kết nối được hoặc không khởi động được daemon, <code>onionc</code> biên dịch ngay trong tiến trình của mình như trước. <code>ONION_DAEMON_JAVA_OPTS</code> thêm cờ JVM cho chính daemon. <code>onion script.on</code> cũng dùng nó: daemon biên dịch và trả lại các lớp, còn chương trình vẫn chạy trong tiến trình của bạn như mọi khi.</p>
+<h2 id="ide-setup">Thiết lập IDE<a class="anchor" href="#ide-setup" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="visual-studio-code">Visual Studio Code<a class="anchor" href="#visual-studio-code" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tìm "Onion Language" trong mục Extensions, hoặc mở <a href="https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang">trang Marketplace của nó</a>. VSCodium, Cursor và Windsurf tìm thấy nó trên <a href="https://open-vsx.org/extension/onion-lang/onion-lang">Open VSX</a>. Khi bạn mở một tệp <code>.on</code>, tiện ích cũng đề nghị cài Onion.</p>
+<p>Từ terminal, <code>--vscode</code> khiến trình cài đặt thêm cả tiện ích, trong bất kỳ trình soạn thảo nào kể trên.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-powershell">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -VSCode
+</code></pre></div>
+<p>Mở một tệp <code>.on</code>, nhấp vào bên trái số dòng để đặt điểm dừng, rồi nhấn F5. Bạn có thông báo lỗi, gợi ý hoàn thành, tìm tham chiếu và trình gỡ lỗi (<a href="../../tools/language-server/">language server</a>).</p>
+<ul>
+<li><strong>Nếu Onion nằm ở nơi khác,</strong> hãy đặt <code>ONION_HOME</code> là thư mục chứa <code>bin</code>, hoặc đặt <code>onion.serverPath</code> trong VS Code là đường dẫn đến <code>onion-lsp</code>.</li>
+<li><strong>Để tự thêm tiện ích,</strong> hãy lấy <code>editors/onion-lang.vsix</code> trong bản phân phối và chạy <code>code --install-extension onion-lang.vsix</code>. Các bản phát hành có tệp này từ 0.171.0 trở đi.</li>
+</ul>
+<h3 id="other-editors">Trình soạn thảo khác<a class="anchor" href="#other-editors" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mọi trình soạn thảo hỗ trợ Language Server Protocol đều có thể khởi động <code>onion-lsp</code>. Nó giao tiếp qua đầu vào và đầu ra chuẩn. Xem <a href="../../tools/language-server/">Language Server</a>.</p>
+<h3 id="intellij-idea">IntelliJ IDEA<a class="anchor" href="#intellij-idea" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Để phát triển chính trình biên dịch Onion:</p>
+<p>Mở thư mục gốc của kho mã và cấu hình một JDK. Chạy <code>./build.on test</code> trong terminal để tải các phụ thuộc, build và chạy bộ kiểm thử Onion.</p>
+<h2 id="next-steps">Bước tiếp theo<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../hello-world/">Bài học Hello World</a> - Viết chương trình Onion đầu tiên của bạn</li>
+<li><a href="../quick-start/">Hướng dẫn bắt đầu nhanh</a> - Tìm hiểu các tính năng thiết yếu</li>
+<li>Dành cho người đã biết <a href="../../guide/from-java/">Java</a>, <a href="../../guide/from-kotlin/">Kotlin</a> hoặc <a href="../../guide/from-python/">Python</a></li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/vi/getting-started/installation.md">Sửa trang này</a></p>
+<nav class="turn" aria-label="Trước / Tiếp">
+<a class="previous" rel="prev" href="../../"><span>Trước</span>Trang chủ</a>
+<a class="next" rel="next" href="../hello-world/"><span>Tiếp</span>Hello World</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Trên trang này"><p>Trên trang này</p><ul>
+<li><a href="#install">Cài đặt</a></li>
+<li><a href="#other-ways-to-install">Các cách cài đặt khác</a></li>
+<li class="sub"><a href="#download-the-zip">Tải tệp ZIP</a></li>
+<li class="sub"><a href="#build-from-source">Build từ mã nguồn</a></li>
+<li><a href="#verify-installation">Kiểm tra việc cài đặt</a></li>
+<li><a href="#startup-time-and-jvm-flags">Thời gian khởi động và cờ JVM</a></li>
+<li class="sub"><a href="#console-encoding-windows">Mã hóa của console (Windows)</a></li>
+<li class="sub"><a href="#the-compile-daemon">Daemon biên dịch</a></li>
+<li><a href="#ide-setup">Thiết lập IDE</a></li>
+<li class="sub"><a href="#visual-studio-code">Visual Studio Code</a></li>
+<li class="sub"><a href="#other-editors">Trình soạn thảo khác</a></li>
+<li class="sub"><a href="#intellij-idea">IntelliJ IDEA</a></li>
+<li><a href="#next-steps">Bước tiếp theo</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Tìm kiếm">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Tìm trong tài liệu" aria-label="Tìm trong tài liệu" aria-controls="site-results"><button type="submit" class="icon" aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

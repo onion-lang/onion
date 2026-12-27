@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/scripting/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/scripting/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/scripting/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/scripting/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/scripting/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/scripting/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/scripting/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/scripting/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/scripting/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/scripting/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/scripting/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/scripting/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/scripting/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/scripting/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/scripting/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/scripting/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/scripting/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/scripting/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" aria-current="true" href="./">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/scripting/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/scripting/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/scripting/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/scripting/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/scripting/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/scripting/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/scripting/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/scripting/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/scripting/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Cambiar entre claro y oscuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="../overview/" class="open">Guía del lenguaje</a></li>
 <li><a href="../testing/">Trabajar con Onion</a></li>
 <li><a href="../../examples/overview/">Ejemplos</a></li>
-<li><a href="../../../tools/compiler/">Herramientas</a></li>
-<li><a href="../../../batteries/llm/">Baterías</a></li>
-<li><a href="../../../reference/specification/">Referencia</a></li>
-<li><a href="../../../contributing/development/">Contribuir</a></li>
+<li><a href="../../tools/compiler/">Herramientas</a></li>
+<li><a href="../../batteries/llm/">Baterías</a></li>
+<li><a href="../../reference/specification/">Referencia</a></li>
+<li><a href="../../contributing/development/">Contribuir</a></li>
 <li><a href="../../../design/typed-boundaries/">Notas de diseño</a></li>
 </ul></nav>
 </header>
@@ -86,10 +96,10 @@
 </ul></li>
 <li><a class="tab" href="../testing/">Trabajar con Onion</a></li>
 <li><a class="tab" href="../../examples/overview/">Ejemplos</a></li>
-<li><a class="tab" href="../../../tools/compiler/">Herramientas</a></li>
-<li><a class="tab" href="../../../batteries/llm/">Baterías</a></li>
-<li><a class="tab" href="../../../reference/specification/">Referencia</a></li>
-<li><a class="tab" href="../../../contributing/development/">Contribuir</a></li>
+<li><a class="tab" href="../../tools/compiler/">Herramientas</a></li>
+<li><a class="tab" href="../../batteries/llm/">Baterías</a></li>
+<li><a class="tab" href="../../reference/specification/">Referencia</a></li>
+<li><a class="tab" href="../../contributing/development/">Contribuir</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">Notas de diseño</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
@@ -98,16 +108,18 @@
 <li><a href="#running-scripts">Ejecutar scripts</a></li>
 <li><a href="#command-line-arguments">Argumentos de la línea de comandos</a></li>
 <li><a href="#running-external-commands">Ejecutar comandos externos</a></li>
+<li><a href="#questions-colours-and-progress">Preguntas, colores y progreso</a></li>
 <li><a href="#files-and-globs">Archivos y patrones glob</a></li>
 <li><a href="#json-and-http">JSON y HTTP</a></li>
-<li><a href="#scheme-prefixed-literals">Literales con prefijo</a></li>
+<li><a href="#scheme-prefixed-literals">Scheme-Prefixed Literals</a></li>
 <li><a href="#pattern-attached-records">Registros con patrón</a></li>
 <li><a href="#deriving-serialization-with-derive">Derivar la serialización con derive!</a></li>
 <li><a href="#checks-the-build-runs">Comprobaciones que ejecuta la compilación</a></li>
-<li><a href="#pipeline-operator">Operador de canalización</a></li>
+<li><a href="#pipeline-operator">Pipeline Operator</a></li>
 <li><a href="#auto-cli">CLI automática</a></li>
 <li><a href="#putting-it-together">Todo junto</a></li>
 </ul></details>
+<p class="partly">Las partes en inglés son nuevas o han cambiado desde que se tradujo esta página.</p>
 <p>Onion está hecho para sustituir a los scripts de shell cuando bash se les queda pequeño. Esta página recorre de principio a fin las herramientas para escribir scripts.</p>
 <h2 id="running-scripts">Ejecutar scripts<a class="anchor" href="#running-scripts" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion script.on arg1 arg2     <span class="c"># compile in memory and run</span>
@@ -136,7 +148,13 @@ onion repl                    <span class="c"># interactive REPL</span>
 
 <span class="k">val</span> code = <span class="t">Proc</span>::<span class="f">exec</span>(<span class="s">"make"</span>, <span class="s">"build"</span>)                     <span class="c">// inherit console, exit status</span>
 </code></pre></div>
-<p>Las variantes <code>Proc::runIn(dir, ...)</code> reciben un directorio de trabajo.</p>
+<p>Las variantes <code>Proc::runIn(dir, ...)</code> reciben un directorio de trabajo. <code>Proc::command("make").eachLine { l -&gt; ... }</code> da la salida a medida que llega, y <code>Proc::command("node", "api.js").start()</code> ejecuta un comando <a href="../../reference/stdlib/#proc-module">al mismo tiempo que el script</a>.</p>
+<h2 id="questions-colours-and-progress">Preguntas, colores y progreso<a class="anchor" href="#questions-colours-and-progress" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> port = <span class="t">Terminal</span>::<span class="f">ask</span>(<span class="s">"Port?"</span>) { s -&gt; s.<span class="f">toIntOrNull</span>() }
+<span class="k">if</span> <span class="t">Terminal</span>::<span class="f">confirm</span>(<span class="s">"Start on </span><span class="i">#{</span>port<span class="i">}</span><span class="s">?"</span>, <span class="k">true</span>) { <span class="f">println</span>(<span class="t">Terminal</span>::<span class="f">green</span>(<span class="s">"started"</span>)) }
+<span class="t">Terminal</span>::<span class="f">progress</span>(<span class="s">"Copying"</span>, <span class="t">Files</span>::<span class="f">glob</span>(<span class="s">"."</span>, <span class="s">"*.txt"</span>)) { f -&gt; <span class="t">Files</span>::<span class="f">copy</span>(f, f + <span class="s">".bak"</span>) }
+</code></pre></div>
+<p>Se comportan bien en una tubería y en la CI: sin colores, sin barra, y una pregunta con respuesta predefinida la usa. Consulta <a href="../../reference/stdlib/#terminal-module">el módulo Terminal</a>.</p>
 <h2 id="files-and-globs">Archivos y patrones glob<a class="anchor" href="#files-and-globs" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> text = <span class="t">Files</span>::<span class="f">readText</span>(<span class="s">"config.txt"</span>)
 <span class="t">Files</span>::<span class="f">writeText</span>(<span class="s">"out.txt"</span>, text.<span class="f">toUpperCase</span>())
@@ -152,22 +170,42 @@ onion repl                    <span class="c"># interactive REPL</span>
 <span class="f">println</span>(v[<span class="s">"name"</span>].<span class="f">asString</span>() + <span class="s">" stars="</span> + v[<span class="s">"stargazers_count"</span>].<span class="f">asInt</span>())
 </code></pre></div>
 <p><code>Json::value</code> devuelve un valor navegable: entra en objetos y arrays con índices y convierte después con <code>asString</code> / <code>asInt</code> / <code>asDouble</code> / <code>asBoolean</code>; <code>isNull()</code> indica las rutas que faltan en lugar de lanzar una excepción.</p>
-<h2 id="scheme-prefixed-literals">Literales con prefijo<a class="anchor" href="#scheme-prefixed-literals" aria-hidden="true" tabindex="-1">#</a></h2>
-<p><code>re"..."</code> / <code>file"..."</code> / <code>http"..."</code> son literales de cadena SIN PROCESAR (las barras invertidas pasan tal cual, sin escribir <code>\\d</code>) que se convierten en las llamadas <code>re(...)</code>, <code>file(...)</code>, <code>http(...)</code>:</p>
+<div class="english" lang="en">
+<h2 id="scheme-prefixed-literals">Scheme-Prefixed Literals<a class="anchor" href="#scheme-prefixed-literals" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>re"..."</code> / <code>file"..."</code> / <code>http"..."</code> are RAW string literals (backslashes
+pass through — no <code>\\d</code> escaping) that desugar to the calls <code>re(...)</code>,
+<code>file(...)</code>, <code>http(...)</code>:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> p    = <span class="f">re</span><span class="s">"\d+-\d+"</span>                        <span class="c">// compiled Pattern</span>
 <span class="k">val</span> rows = <span class="f">file</span><span class="s">"data.csv"</span>.<span class="f">csvRows</span>()           <span class="c">// read + RFC 4180 parse, header-mapped</span>
 <span class="k">val</span> text = <span class="f">file</span><span class="s">"notes.txt"</span>.<span class="f">text</span>()             <span class="c">// also: lines() / json() / write() / append()</span>
 <span class="k">val</span> body = <span class="f">http</span><span class="s">"https://api.example.com"</span>.<span class="f">get</span>() <span class="c">// also: getJson() / post() / postJson()</span>
 </code></pre></div>
-<p>El literal y la función son equivalentes, así que para valores dinámicos basta con <code>file(path)</code>.</p>
-<p>El prefijo no se limita a <code>re</code>/<code>file</code>/<code>http</code>: <strong>cualquier identificador</strong> seguido inmediatamente de una cadena sin procesar es un literal que se convierte en <code>prefix("...")</code>. Puedes crear los tuyos definiendo una función con ese nombre, sin ningún mecanismo adicional:</p>
+<p>The literal and the function form are equivalent, so dynamic values just
+use <code>file(path)</code> or <code>http("#{base}/users")</code>. <code>http"#{base}/users"</code> is W0013, because the text is raw.</p>
+<p>The prefix is not limited to <code>re</code>/<code>file</code>/<code>http</code> — <strong>any identifier</strong> immediately
+followed by a raw string is a scheme literal that desugars to <code>prefix("...")</code>, so
+you can define your own by defining a function of that name (no new machinery):</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">sql</span>(query: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"[SQL] "</span> + query.<span class="f">trim</span>()
 <span class="k">def</span> <span class="f">money</span>(raw: <span class="t">String</span>): <span class="t">Double</span> = <span class="t">Double</span>::<span class="f">parseDouble</span>(raw.<span class="f">substring</span>(<span class="n">1</span>))
 
 <span class="f">sql</span><span class="s">"SELECT * FROM users WHERE id = 5"</span>   <span class="c">// -&gt; sql("SELECT ...")</span>
 <span class="f">money</span><span class="s">"$19.99"</span>                            <span class="c">// -&gt; money("$19.99") -&gt; 19.99</span>
 </code></pre></div>
-<p>El identificador debe ir pegado a la comilla (<code>prefix"..."</code>); con un espacio (<code>prefix "..."</code>) es un identificador corriente seguido de una cadena. Una palabra reservada seguida de una cadena no cambia: <code>return"x"</code> sigue siendo <code>return "x"</code>, no una llamada. Un prefijo sin definir da el error normal de «método no encontrado», no un error léxico.</p>
+<p>With three quotes the text may span lines and hold quotes, still raw:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">sql</span>(query: <span class="t">String</span>): <span class="t">String</span> = query.<span class="f">trimIndent</span>()
+
+<span class="k">val</span> query = <span class="f">sql</span><span class="s">"""
+  SELECT "id", name
+  FROM users
+  """</span>
+<span class="k">val</span> quoted = <span class="f">re</span><span class="s">""""(\w+)""""</span>            <span class="c">// a word between quotes</span>
+</code></pre></div>
+<p>The identifier must be immediately adjacent to the quote (<code>prefix"..."</code>); with a
+space (<code>prefix "..."</code>) it is an ordinary identifier followed by a string. A
+reserved keyword immediately followed by a string is unaffected — <code>return"x"</code>
+stays <code>return "x"</code>, not a scheme call. An undefined prefix is a normal "method
+not found" error, not a lexer error.</p>
+</div>
 <h2 id="pattern-attached-records">Registros con patrón<a class="anchor" href="#pattern-attached-records" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Asocia una expresión regular a un registro y se deriva de ella un analizador con tipos: los grupos de captura se convierten a los tipos de los componentes:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(time: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>)
@@ -186,7 +224,7 @@ u.<span class="f">toJson</span>()                   <span class="c">// {"name":"
 u.<span class="f">toYaml</span>()                   <span class="c">// name: ko\nage: 3</span>
 <span class="k">val</span> b = <span class="t">User</span>::<span class="f">fromYaml</span>(s)    <span class="c">// User?</span>
 </code></pre></div>
-<p>Todos los formatos comparten un mismo núcleo <code>toMap</code> / <code>fromMap</code>, así que para añadir un formato basta un tipo de la biblioteca estándar con <code>parse</code> / <code>stringify</code> sobre el <code>Map</code> compartido; la macro no cambia. <code>derive!(...)</code> y una cláusula <code>from re"..."</code> pueden convivir en un registro. Los tipos de componente admitidos son los escalares String / Int / Long / Double / Float / Boolean / Short / Byte y el <code>T?</code> de cualquiera de ellos; lo demás es un error de compilación (E0062). Un marcador desconocido es E0063.</p>
+<p>Todos los formatos comparten un mismo núcleo <code>toMap</code> / <code>fromMap</code>, así que para añadir un formato basta un tipo de la biblioteca estándar con <code>parse</code> / <code>stringify</code> sobre el <code>Map</code> compartido; la macro no cambia. <code>derive!(...)</code> y una cláusula <code>from re"..."</code> pueden convivir en un registro. Los tipos de componente admitidos son los escalares String / Int / Long / Double / Float / Boolean / Short / Byte, un enum, un valor de <code>java.time</code>, <code>BigDecimal</code>, <code>BigInteger</code>, <code>UUID</code>, <code>URI</code>, y el <code>T?</code> de cualquiera de ellos; una lista o un registro anidado es un error de compilación (E0062). Un marcador desconocido es E0063.</p>
 <h2 id="checks-the-build-runs">Comprobaciones que ejecuta la compilación<a class="anchor" href="#checks-the-build-runs" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>El compilador ejecuta un <code>static def</code> que devuelve <code>Boolean</code> y declara <code>ensures result</code> cada vez que compila el script. La especificación queda junto al código, no en un conjunto de pruebas aparte:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) <span class="k">from</span> <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span> {
@@ -205,14 +243,23 @@ u.<span class="f">toYaml</span>()                   <span class="c">// name: ko\
 <li><strong>Una comprobación fallida</strong> es un error de compilación (E0113). El mensaje muestra los valores que fallaron.</li>
 <li><strong>Un tipo de parámetro del que no se pueden generar muestras</strong> también es E0113, no una omisión silenciosa.</li>
 </ul>
-<h2 id="pipeline-operator">Operador de canalización<a class="anchor" href="#pipeline-operator" aria-hidden="true" tabindex="-1">#</a></h2>
-<p><code>e |&gt; f</code> llama a <code>f(e)</code>; <code>e |&gt; f(a)</code> introduce <code>e</code> como primer argumento. Un salto de línea antes de <code>|&gt;</code> continúa la cadena:</p>
+<div class="english" lang="en">
+<h2 id="pipeline-operator">Pipeline Operator<a class="anchor" href="#pipeline-operator" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>e |&gt; f</code> calls <code>f(e)</code>; <code>e |&gt; f(a)</code> injects <code>e</code> as the first argument. A
+newline before <code>|&gt;</code> continues the pipeline:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">file</span><span class="s">"access.log"</span>.<span class="f">lines</span>()
   .map { l -&gt; <span class="f">classify</span>(l) }
   .groupBy { c -&gt; c }
   .mapValues { xs -&gt; xs.size }
   |&gt; println
 </code></pre></div>
+<p>A lambda takes the value on the spot, when a step needs it more than once or a name for it:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> initials = <span class="s">"Ada Lovelace"</span>
+  |&gt; { name -&gt; name.<span class="f">split</span>(<span class="s">" "</span>) }
+  |&gt; { parts -&gt; parts[<span class="n">0</span>][<span class="n">0</span>..&lt;<span class="n">1</span>] + parts[<span class="n">1</span>][<span class="n">0</span>..&lt;<span class="n">1</span>] }
+<span class="f">println</span>(initials)   <span class="c">// AL</span>
+</code></pre></div>
+</div>
 <h2 id="auto-cli">CLI automática<a class="anchor" href="#auto-cli" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>De un <code>main</code> de nivel superior con parámetros tipados se deriva toda la interfaz de línea de comandos: los parámetros obligatorios son posicionales, los que tienen valor por defecto se convierten en opciones <code>--name</code> (los <code>Boolean</code>, en interruptores) y, si hay un error, se genera una línea de uso:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(name: <span class="t">String</span>, count: <span class="t">Int</span> = <span class="n">3</span>, loud: <span class="t">Boolean</span> = <span class="k">false</span>): <span class="t">void</span> {
@@ -232,6 +279,14 @@ error: missing argument: name
 usage: greet.on &lt;name&gt; [--count VALUE] [--loud] [--help]
 </code></pre></div>
 <p>Las opciones admiten <code>--name value</code> y <code>--name=value</code>; <code>--help</code> (o <code>-h</code>) imprime el uso generado y termina. Un parámetro en camelCase también es una opción en kebab-case: <code>def main(makeSample: Boolean = false)</code> acepta <code>--make-sample</code> (la que muestra el uso) y <code>--makeSample</code>.</p>
+<p>Una <code>List</code> admite varios valores. Sin valor por defecto recoge los argumentos que quedan; con él, es una opción que se puede repetir:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(files: <span class="t">List</span>[<span class="t">String</span>], tags: <span class="t">List</span>[<span class="t">String</span>] = [], depth: <span class="t">Int</span> = <span class="n">3</span>): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>files.size<span class="i">}</span><span class="s"> files, tags </span><span class="i">#{</span>tags<span class="i">}</span><span class="s">, depth </span><span class="i">#{</span>depth<span class="i">}</span><span class="s">"</span>)
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion index.on a.md b.md --tags x --tags y
+2 files, tags [x, y], depth 3
+</code></pre></div>
 <p>El <code>Int</code> que devuelve <code>main</code> es el código de salida, así que un shell o una tarea de CI puede detectar un fallo:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(path: <span class="t">String</span>): <span class="t">Int</span> {
   <span class="k">if</span> !<span class="t">Files</span>::<span class="f">exists</span>(path) {
@@ -267,13 +322,14 @@ usage: greet.on &lt;name&gt; [--count VALUE] [--loud] [--help]
 <li><a href="#running-scripts">Ejecutar scripts</a></li>
 <li><a href="#command-line-arguments">Argumentos de la línea de comandos</a></li>
 <li><a href="#running-external-commands">Ejecutar comandos externos</a></li>
+<li><a href="#questions-colours-and-progress">Preguntas, colores y progreso</a></li>
 <li><a href="#files-and-globs">Archivos y patrones glob</a></li>
 <li><a href="#json-and-http">JSON y HTTP</a></li>
-<li><a href="#scheme-prefixed-literals">Literales con prefijo</a></li>
+<li><a href="#scheme-prefixed-literals">Scheme-Prefixed Literals</a></li>
 <li><a href="#pattern-attached-records">Registros con patrón</a></li>
 <li><a href="#deriving-serialization-with-derive">Derivar la serialización con derive!</a></li>
 <li><a href="#checks-the-build-runs">Comprobaciones que ejecuta la compilación</a></li>
-<li><a href="#pipeline-operator">Operador de canalización</a></li>
+<li><a href="#pipeline-operator">Pipeline Operator</a></li>
 <li><a href="#auto-cli">CLI automática</a></li>
 <li><a href="#putting-it-together">Todo junto</a></li>
 </ul></nav>

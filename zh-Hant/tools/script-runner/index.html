@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>腳本執行器 (onion) - Onion Programming Language</title>
+<meta name="description" content="onion 命令直接在記憶體中編譯並執行 Onion 原始檔，不會建立 .class 檔案。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="腳本執行器 (onion) - Onion Programming Language">
+<meta property="og:description" content="onion 命令直接在記憶體中編譯並執行 Onion 原始檔，不會建立 .class 檔案。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hant/tools/script-runner/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/script-runner/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/script-runner/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/script-runner/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/script-runner/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/script-runner/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/script-runner/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/script-runner/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/script-runner/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/script-runner/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/script-runner/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/script-runner/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/script-runner/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/script-runner/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/script-runner/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="複製" data-copied="已複製" data-none="找不到結果" data-results="筆結果" data-failed="無法載入搜尋索引" data-prefix="zh-Hant/">
+<a class="skip" href="#site-main">跳到內容</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="選單" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜尋"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜尋</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="語言: 繁體中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>繁體中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/script-runner/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/tools/script-runner/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/script-runner/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" aria-current="true" href="./">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/script-runner/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/script-runner/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/tools/script-runner/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/script-runner/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/script-runner/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/script-runner/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/tools/script-runner/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/tools/script-runner/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/tools/script-runner/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/tools/script-runner/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切換淺色/深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="章節"><ul>
+<li><a href="../../">首頁</a></li>
+<li><a href="../../getting-started/installation/">開始使用</a></li>
+<li><a href="../../guide/overview/">語言指南</a></li>
+<li><a href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">範例</a></li>
+<li><a href="../compiler/" class="open">工具</a></li>
+<li><a href="../../batteries/llm/">擴充套件</a></li>
+<li><a href="../../reference/specification/">參考資料</a></li>
+<li><a href="../../contributing/development/">參與貢獻</a></li>
+<li><a href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="選單"><ul>
+<li><a class="tab" href="../../">首頁</a></li>
+<li><a class="tab" href="../../getting-started/installation/">開始使用</a></li>
+<li><a class="tab" href="../../guide/overview/">語言指南</a></li>
+<li><a class="tab" href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">範例</a></li>
+<li class="open"><a class="tab" href="../compiler/">工具</a><ul>
+<li><a href="../compiler/">編譯器 (onionc)</a></li>
+<li><a href="./" aria-current="page">腳本執行器 (onion)</a></li>
+<li><a href="../project-cli/">專案命令列</a></li>
+<li><a href="../repl/">REPL</a></li>
+<li><a href="../github-actions/">持續整合</a></li>
+<li><a href="../language-server/">語言伺服器</a></li>
+</ul></li>
+<li><a class="tab" href="../../batteries/llm/">擴充套件</a></li>
+<li><a class="tab" href="../../reference/specification/">參考資料</a></li>
+<li><a class="tab" href="../../contributing/development/">參與貢獻</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="script-runner-onion">腳本執行器（onion）<a class="anchor" href="#script-runner-onion" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本頁內容</summary><ul>
+<li><a href="#usage">用法</a></li>
+<li><a href="#options">選項</a></li>
+<li class="sub"><a href="#-classpath-classpath">-classpath &lt;classpath&gt;</a></li>
+<li class="sub"><a href="#-encoding-encoding">-encoding &lt;encoding&gt;</a></li>
+<li class="sub"><a href="#-maxerrorreport-count">-maxErrorReport &lt;count&gt;</a></li>
+<li class="sub"><a href="#-super-super-class">-super &lt;super class&gt;</a></li>
+<li class="sub"><a href="#-verbose">--verbose</a></li>
+<li class="sub"><a href="#-dump-ast">--dump-ast</a></li>
+<li class="sub"><a href="#-dump-typed-ast">--dump-typed-ast</a></li>
+<li class="sub"><a href="#-profile-compile">--profile-compile</a></li>
+<li class="sub"><a href="#-profile-format-textjson">--profile-format &lt;text|json&gt;</a></li>
+<li class="sub"><a href="#-profile-output-target">--profile-output &lt;target&gt;</a></li>
+<li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
+<li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
+<li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-effects">--effects</a></li>
+<li class="sub"><a href="#-stacktrace">--stacktrace</a></li>
+<li class="sub"><a href="#-watch">--watch</a></li>
+<li><a href="#dependencies-using-dep">相依項目（//&gt; using dep）</a></li>
+<li><a href="#program-arguments">程式引數</a></li>
+<li><a href="#entry-point">進入點</a></li>
+<li class="sub"><a href="#1-explicit-main-method">1. 明確的 main 方法</a></li>
+<li class="sub"><a href="#2-first-class-with-main">2. 第一個具有 main 的類別</a></li>
+<li class="sub"><a href="#3-top-level-declarations-and-expressions">3. 頂層的宣告與運算式</a></li>
+<li><a href="#examples">範例</a></li>
+<li class="sub"><a href="#simple-script">簡單的腳本</a></li>
+<li class="sub"><a href="#with-arguments">使用引數</a></li>
+<li class="sub"><a href="#quick-calculations">快速計算</a></li>
+<li class="sub"><a href="#file-processing">檔案處理</a></li>
+<li><a href="#in-memory-compilation">在記憶體中編譯</a></li>
+<li class="sub"><a href="#the-second-run-does-not-compile">第二次執行不會編譯</a></li>
+<li><a href="#multiple-source-files">多個原始檔</a></li>
+<li><a href="#error-handling">錯誤處理</a></li>
+<li class="sub"><a href="#compilation-errors">編譯錯誤</a></li>
+<li class="sub"><a href="#runtime-errors">Runtime Errors</a></li>
+<li><a href="#debugging-with-breakpoints">以中斷點除錯</a></li>
+<li><a href="#comparison-with-onionc">與 onionc 比較</a></li>
+<li><a href="#scripting-best-practices">撰寫腳本的最佳做法</a></li>
+<li class="sub"><a href="#shebang-line-unix-like-systems">Shebang 行（類 Unix 系統）</a></li>
+<li class="sub"><a href="#error-messages">錯誤訊息</a></li>
+<li class="sub"><a href="#exit-codes">結束代碼</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></details>
+<p class="partly">英文部分是新增的內容，或在本頁翻譯之後有所變更。</p>
+<p><code>onion</code> 命令直接在記憶體中編譯並執行 Onion 原始檔，不會建立 <code>.class</code> 檔案。</p>
+<h2 id="usage">用法<a class="anchor" href="#usage" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion [options] source_file [program arguments]
+</code></pre></div>
+<h2 id="options">選項<a class="anchor" href="#options" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="-classpath-classpath"><code>-classpath &lt;classpath&gt;</code><a class="anchor" href="#-classpath-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>設定編譯與執行的 classpath。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion -classpath lib/mylib.jar MyScript.on
+</code></pre></div>
+<h3 id="-encoding-encoding"><code>-encoding &lt;encoding&gt;</code><a class="anchor" href="#-encoding-encoding" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>指定原始檔的字元編碼。預設為 UTF-8。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion -encoding UTF-8 MyScript.on
+</code></pre></div>
+<h3 id="-maxerrorreport-count"><code>-maxErrorReport &lt;count&gt;</code><a class="anchor" href="#-maxerrorreport-count" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>限制回報的編譯錯誤數量。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion -maxErrorReport 10 MyScript.on
+</code></pre></div>
+<h3 id="-super-super-class"><code>-super &lt;super class&gt;</code><a class="anchor" href="#-super-super-class" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>指定頂層腳本所合成的類別要擴充的類別。只有在原始碼沒有明確的類別宣告時才有意義。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion -super java.lang.Object MyScript.on
+</code></pre></div>
+<h3 id="-verbose"><code>--verbose</code><a class="anchor" href="#-verbose" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>在腳本執行前，顯示每個編譯階段（剖析、改寫、型別檢查、產生程式碼）的時間。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --verbose MyScript.on
+</code></pre></div>
+<h3 id="-dump-ast"><code>--dump-ast</code><a class="anchor" href="#-dump-ast" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>執行腳本前，將剖析後的 AST 印到 stderr。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --dump-ast MyScript.on
+</code></pre></div>
+<h3 id="-dump-typed-ast"><code>--dump-typed-ast</code><a class="anchor" href="#-dump-typed-ast" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>執行腳本前，將具型別 AST 的摘要（類別、欄位、方法）印到 stderr。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --dump-typed-ast MyScript.on
+</code></pre></div>
+<h3 id="-profile-compile"><code>--profile-compile</code><a class="anchor" href="#-profile-compile" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>在執行腳本前輸出編譯效能剖析。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --profile-compile MyScript.on
+</code></pre></div>
+<h3 id="-profile-format-textjson"><code>--profile-format &lt;text|json&gt;</code><a class="anchor" href="#-profile-format-textjson" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>選擇文字或 JSON 的效能剖析輸出。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --profile-compile --profile-format json MyScript.on
+</code></pre></div>
+<h3 id="-profile-output-target"><code>--profile-output &lt;target&gt;</code><a class="anchor" href="#-profile-output-target" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>將編譯效能剖析寫到 <code>stderr</code>、<code>stdout</code> 或檔案路徑。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --profile-compile --profile-format json \
+      --profile-output target/script-profile.json \
+      MyScript.on
+</code></pre></div>
+<h3 id="-warn-offonerror"><code>--warn &lt;off|on|error&gt;</code><a class="anchor" href="#-warn-offonerror" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>控制警告的回報。<code>error</code> 會將警告視為編譯錯誤。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --warn error MyScript.on
+</code></pre></div>
+<h3 id="-wno-codes"><code>--Wno &lt;codes&gt;</code><a class="anchor" href="#-wno-codes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>依代碼或名稱抑制特定的警告類別。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --Wno W0001,unused-parameter MyScript.on
+</code></pre></div>
+<h3 id="-contract-seed-n-contract-samples-n"><code>--contract-seed &lt;n&gt;</code> / <code>--contract-samples &lt;n&gt;</code><a class="anchor" href="#-contract-seed-n-contract-samples-n" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>控制帶有參數的述詞（陳述 <code>ensures result</code> 的 <code>static def</code>）如何取樣。失敗的樣本會回報產生它的設定，因此可以完全重現該次執行；提高樣本數會擴大搜尋範圍。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --contract-samples 500 MyScript.on
+</code></pre></div>
+<h3 id="-contracts-offcheckruntime"><code>--contracts &lt;off|check|runtime&gt;</code><a class="anchor" href="#-contracts-offcheckruntime" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>接受契約子句（方法上的 <code>requires</code> 與 <code>ensures</code>、類別中的 <code>invariant</code> 與 <code>history</code>）並靜態檢查。這是預覽功能（RFC #2557）。預設為 <code>check</code>。使用 <code>--contracts off</code> 時，子句是會指出此旗標的錯誤，因此契約絕不會被默默忽略。</p>
+<p><code>check</code> 會檢查子句的型別並執行靜態檢查。<strong>程式執行時不會強制執行任何東西。</strong><code>runtime</code> 除了相同的檢查，還會為每個 <code>requires</code> 子句保留防護：當子句為假時，方法會在主體執行前擲出 <code>onion.ContractViolation</code>（一種 <code>AssertionError</code>），訊息中包含子句與方法。<code>ensures</code>、<code>invariant</code> 與 <code>history</code> 的防護尚未建置。<code>verify</code>（證明）是保留名稱：在它能檢查些什麼之前，命令列會拒絕它。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --contracts check MyScript.on
+</code></pre></div>
+<h3 id="-effects"><code>--effects</code><a class="anchor" href="#-effects" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>將每個已編譯方法推斷出的效果集合（<code>read write net exec env clock rand console unknown</code>；空的表示純粹）印到 stderr。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --effects MyScript.on
+</code></pre></div>
+<h3 id="-stacktrace"><code>--stacktrace</code><a class="anchor" href="#-stacktrace" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>對未捕捉的執行時期錯誤印出原始的 JVM 追蹤，而不是呈現後的診斷報告。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --stacktrace MyScript.on
+</code></pre></div>
+<h3 id="-watch"><code>--watch</code><a class="anchor" href="#-watch" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>執行腳本，之後每當檔案變更就自動重新執行。編譯錯誤與執行時期例外會印出而不停止監看迴圈；按 Ctrl-C 停止。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --watch MyScript.on
+</code></pre></div>
+<h2 id="dependencies-using-dep">相依項目（<code>//&gt; using dep</code>）<a class="anchor" href="#dependencies-using-dep" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>腳本在自己的標頭中以 scala-cli 的語法宣告所需的 Maven 函式庫，而不是從 <code>-classpath</code> 取得：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.apache.poi:poi-ooxml:5.5.1"</span>
+
+<span class="k">import</span> { org.apache.poi.xssf.usermodel.<span class="t">XSSFWorkbook</span> }
+
+<span class="k">tool</span> <span class="f">book</span>(dst: <span class="t">String</span>): <span class="t">Int</span> <span class="k">requires</span> { <span class="f">write</span>(dst), unknown } {
+  <span class="k">val</span> wb = <span class="k">new</span> <span class="t">XSSFWorkbook</span>()
+  wb.<span class="f">createSheet</span>(<span class="s">"report"</span>).<span class="f">createRow</span>(<span class="n">0</span>).<span class="f">createCell</span>(<span class="n">0</span>).<span class="f">setCellValue</span>(<span class="s">"hello"</span>)
+  <span class="k">val</span> bytes = <span class="k">new</span> java.io.<span class="t">ByteArrayOutputStream</span>()
+  wb.<span class="f">write</span>(bytes)
+  wb.<span class="f">close</span>()
+  <span class="t">Files</span>::<span class="f">writeBytes</span>(dst, bytes.<span class="f">toByteArray</span>())   <span class="c">// the `write(dst)` the tool declares</span>
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion book.on report.xlsx --plan
+</code></pre></div>
+<p>不在 Maven Central 上的函式庫還需要其儲存庫：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using repository "https://nexus.example.com/repository/maven-public"   // optional</span>
+<span class="c">//&gt; using dep "com.example.internal:ledger:2.3.0"</span>
+</code></pre></div>
+<ul>
+<li><code>using dep</code> 接受一個或多個 <code>"group:artifact:version"</code> 座標，<code>using repository</code> 則接受一個或多個絕對的 <code>http</code>、<code>https</code> 或 <code>file</code> URL。值可以加引號或不加，並允許結尾的 <code>// comment</code>。也接受複數寫法 <code>deps</code> 與 <code>repositories</code>。</li>
+<li>儲存庫會在 Maven Central <strong>之前</strong>依書寫順序搜尋，與專案的 <code>[[repositories]]</code> 完全相同。解析使用與專案相同的 Apache Ivy 解析器。</li>
+<li>解析出的 jar（包含遞移相依項目）在編譯與執行時都在 classpath 中，使用 <code>--effects</code>、tool 的 <code>--plan</code>/<code>--help</code>、<code>--watch</code> 與 <code>ONION_DAEMON=1</code>（daemon 以相同的 jar 編譯）時也一樣。</li>
+<li>指示詞只從<strong>開頭的註解區塊</strong>讀取：可有可無的 <code>#!</code> 行，接著是任何程式碼之前的空行與註解。該處的 <code>//&gt;</code> 行必須是格式正確的指示詞，而程式碼之後的 <code>//&gt; using</code> 行是錯誤，不是被忽略的註解。格式錯誤的指示詞會指出腳本、行與欄，並在編譯前停止執行。</li>
+<li>版本必須明確：範圍（<code>[1.0,2.0)</code>）、<code>latest.*</code>、<code>LATEST</code>、<code>RELEASE</code> 或 <code>1.+</code> 都會被拒絕，同一模組有兩個版本時也是如此。這與 <code>onion.toml</code> 的 <code>[dependencies]</code> 所套用的規則相同，出自相同的程式碼，因此專案接受的座標，腳本也接受。不支援 Scala 的 <code>group::artifact</code> 形式；請寫出完整的 artifact 名稱。</li>
+<li>下載進度會印到 stderr。</li>
+<li><code>onionc</code> 會以相同的剖析器與快取，從所編譯的檔案讀取相同的指示詞（請參閱<a href="../compiler/">編譯器</a>），而 <code>onionc --print-classpath</code> 會印出它們解析出的 classpath。</li>
+<li>語言伺服器也會讀取它們：獨立的腳本會以其指示詞解析出的 jar 進行驗證（請參閱<a href="../language-server/">語言伺服器</a>）。</li>
+</ul>
+<p><strong>腳本沒有鎖定檔。</strong>指示詞會固定每個直接相依項目，但遞移相依項目的版本取決於當時的解析結果，因此兩台機器可能以不同的遞移 jar 執行相同的腳本。若這很重要，請改為<a href="../project-cli/">專案</a>：在 <code>onion.toml</code> 中寫 <code>[dependencies]</code>，並提交 <code>onion.lock</code>。</p>
+<p>為了避免重複解析相依項目，Onion 會依每組指示詞（排序後的相依項目與依序的儲存庫的雜湊）將 classpath 快取於 Onion 快取目錄下的 <code>script-deps/</code>，只要其中列出的每個 jar 都還存在就會重複使用。快取目錄在有設定時是 <code>$ONION_CACHE_DIR</code>（或 <code>-Donion.cache.dir</code>），否則在 Windows 上是 <code>%LOCALAPPDATA%\onion\cache</code>，在 macOS 上是 <code>~/Library/Caches/onion</code>，在其他系統上是 <code>$XDG_CACHE_HOME/onion</code>（<code>~/.cache/onion</code>）。隨時刪除它都是安全的；下次執行會重新解析。</p>
+<h2 id="program-arguments">程式引數<a class="anchor" href="#program-arguments" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>原始檔之後的引數會傳給您的程式：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion MyScript.on arg1 arg2 arg3
+</code></pre></div>
+<p>在程式碼中取得它們：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MyScript</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">foreach</span> arg: <span class="t">String</span> <span class="k">in</span> args {
+        <span class="f">println</span>(<span class="s">"Argument: "</span> + arg)
+      }
+    }
+}
+</code></pre></div>
+<h2 id="entry-point">進入點<a class="anchor" href="#entry-point" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>腳本執行器會自動決定進入點：</p>
+<h3 id="1-explicit-main-method">1. 明確的 main 方法<a class="anchor" href="#1-explicit-main-method" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>如果類別有 <code>main</code> 方法，就以它作為進入點：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MyProgram</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Hello from main method"</span>)
+    }
+}
+</code></pre></div>
+<h3 id="2-first-class-with-main">2. 第一個具有 main 的類別<a class="anchor" href="#2-first-class-with-main" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>如果多個類別都有 <code>main</code> 方法，則使用第一個：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">First</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"This will run"</span>)
+    }
+}
+
+<span class="k">class</span> <span class="t">Second</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"This won't run"</span>)
+    }
+}
+</code></pre></div>
+<h3 id="3-top-level-declarations-and-expressions">3. 頂層的宣告與運算式<a class="anchor" href="#3-top-level-declarations-and-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>如果沒有明確的 <code>main</code> 方法，第一個頂層宣告或運算式就是進入點：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello, World!"</span>)
+
+<span class="k">val</span> x: <span class="t">Int</span> = <span class="n">10</span>
+<span class="f">println</span>(<span class="s">"x = "</span> + x)
+
+<span class="c">// These block elements execute immediately</span>
+</code></pre></div>
+<h2 id="examples">範例<a class="anchor" href="#examples" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="simple-script">簡單的腳本<a class="anchor" href="#simple-script" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>hello.on：</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello, World!"</span>)
+</code></pre></div>
+<p>執行：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion hello.on
+Hello, World!
+</code></pre></div>
+<h3 id="with-arguments">使用引數<a class="anchor" href="#with-arguments" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>greet.on：</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Greeter</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">if</span> args.length &gt; <span class="n">0</span> {
+        <span class="f">println</span>(<span class="s">"Hello, "</span> + args[<span class="n">0</span>] + <span class="s">"!"</span>)
+      } <span class="k">else</span> {
+        <span class="f">println</span>(<span class="s">"Hello, stranger!"</span>)
+      }
+    }
+}
+</code></pre></div>
+<p>執行：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion greet.on Alice
+Hello, Alice!
+
+$ onion greet.on
+Hello, stranger!
+</code></pre></div>
+<h3 id="quick-calculations">快速計算<a class="anchor" href="#quick-calculations" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>calc.on：</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> a: <span class="t">Int</span> = <span class="n">10</span>
+<span class="k">val</span> b: <span class="t">Int</span> = <span class="n">20</span>
+<span class="f">println</span>(<span class="s">"Sum: "</span> + (a + b))
+<span class="f">println</span>(<span class="s">"Product: "</span> + (a * b))
+</code></pre></div>
+<p>執行：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion calc.on
+Sum: 30
+Product: 200
+</code></pre></div>
+<h3 id="file-processing">檔案處理<a class="anchor" href="#file-processing" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>count_lines.on：</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">BufferedReader</span>;
+  java.io.<span class="t">FileReader</span>;
+}
+
+<span class="k">class</span> <span class="t">LineCounter</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">if</span> args.length == <span class="n">0</span> {
+        <span class="f">println</span>(<span class="s">"Usage: onion count_lines.on &lt;filename&gt;"</span>)
+        <span class="k">return</span>
+      }
+
+      <span class="k">val</span> filename: <span class="t">String</span> = args[<span class="n">0</span>]
+      <span class="k">val</span> reader: <span class="t">BufferedReader</span> = <span class="k">new</span> <span class="t">BufferedReader</span>(
+        <span class="k">new</span> <span class="t">FileReader</span>(filename)
+      )
+
+      <span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+      <span class="k">var</span> line: <span class="t">String</span>? = <span class="k">null</span>
+      <span class="k">while</span> (line = reader.<span class="f">readLine</span>()) != <span class="k">null</span> {
+        count = count + <span class="n">1</span>
+      }
+
+      reader.<span class="f">close</span>()
+      <span class="f">println</span>(<span class="s">"Lines: "</span> + count)
+    }
+}
+</code></pre></div>
+<p>執行：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion count_lines.on data.txt
+Lines: 42
+</code></pre></div>
+<h2 id="in-memory-compilation">在記憶體中編譯<a class="anchor" href="#in-memory-compilation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion</code> 命令：</p>
+<ol>
+<li>將原始檔編譯為位元組碼</li>
+<li>將類別載入記憶體</li>
+<li>執行進入點</li>
+<li>不會建立 <code>.class</code> 檔案</li>
+</ol>
+<p>這很適合：</p>
+<ul>
+<li>快速的腳本</li>
+<li>測試程式碼片段</li>
+<li>自動化工作</li>
+<li>一次性的程式</li>
+</ul>
+<h3 id="the-second-run-does-not-compile">第二次執行不會編譯<a class="anchor" href="#the-second-run-does-not-compile" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>onion</code> 將腳本編譯後的類別保存在 <a href="#dependencies-using-dep">Onion 快取目錄</a>下的 <code>scripts/</code> 中。未變更的腳本會從它們啟動，約只需一半的時間。</p>
+<ul>
+<li>當腳本的文字、選項、Onion、JDK，或它使用的 jar 或類別檔有變更時，就會重新編譯。</li>
+<li>不論是否編譯，每次執行都會印出警告。</li>
+<li>契約（例如陳述 <code>ensures result</code> 的 <code>static def</code>）是在編譯腳本時檢查的，因此重複使用類別的執行不會檢查。</li>
+<li><code>--verbose</code> 以及會印出編譯相關資訊的選項一定會編譯。</li>
+<li><code>ONION_SCRIPT_CACHE=off</code> 可關閉此功能。隨時刪除該目錄都是安全的。</li>
+</ul>
+<h2 id="multiple-source-files">多個原始檔<a class="anchor" href="#multiple-source-files" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion</code> 執行一個檔案；其後的內容會傳給程式。請先編譯其他檔案，並將它們的類別放入 classpath：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d classes Utils.on Helper.on
+onion -classpath classes Main.on
+</code></pre></div>
+<p>若超過幾個檔案，請建立<a href="../project-cli/">專案</a>：<code>onion run</code> 會將它們一起編譯。</p>
+<h2 id="error-handling">錯誤處理<a class="anchor" href="#error-handling" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="compilation-errors">編譯錯誤<a class="anchor" href="#compilation-errors" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion bad_syntax.on
+bad_syntax.on:1:14: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  1 | val x: Int = "a"
+    |              ~~~
+1 error to fix.
+</code></pre></div>
+<div class="english" lang="en">
+<h3 id="runtime-errors">Runtime Errors<a class="anchor" href="#runtime-errors" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion runtime_error.on
+runtime_error.on:1: error: division by zero
+  1 | def f(n: Int): Int = 10 / n
+  called from runtime_error.on:3
+  (run with --stacktrace for the full JVM trace)
+</code></pre></div>
+<p><a href="../../guide/debugging/"><code>onion debug</code></a> runs the script and shows the variables where it failed.</p>
+</div>
+<h2 id="debugging-with-breakpoints">以中斷點除錯<a class="anchor" href="#debugging-with-breakpoints" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>編輯器可以替您完成：請參閱<a href="../language-server/#debugging">除錯</a>。本節使用 <code>jdb</code>。</p>
+<p>任何 JVM 除錯器都能停住腳本、逐步執行並顯示其變數。請讓腳本啟動後在連接埠 5005 等待除錯器：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_JAVA_OPTS=<span class="s">"-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:5005"</span> \
+  onion script.on
+</code></pre></div>
+<p>然後從另一個終端機附加。<code>jdb</code> 隨 JDK 提供：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ jdb -attach 127.0.0.1:5005
+main[1] stop at scriptMain:5
+main[1] run
+Breakpoint hit: "thread=main", scriptMain.total(), line=5 bci=56
+main[1] locals
+xs = instance of java.util.ArrayList(id=1438)
+sum = 0.0
+part = 1.5
+main[1] next
+</code></pre></div>
+<ul>
+<li>類別是檔案名稱加上 <code>Main</code>：<code>script.on</code> 會成為 <code>scriptMain</code>。</li>
+<li>lambda 的程式碼在自己的類別中，例如 <code>scriptMain$Closure1</code>。</li>
+<li>除錯時請不要設定 <code>ONION_DAEMON</code>。</li>
+</ul>
+<h2 id="comparison-with-onionc">與 onionc 比較<a class="anchor" href="#comparison-with-onionc" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="功能 / onion / onionc" tabindex="0"><table>
+<thead><tr><th>功能</th><th>onion</th><th>onionc</th></tr>
+</thead>
+<tbody>
+<tr><td>建立 .class 檔案</td><td>否</td><td>是</td></tr>
+<tr><td>執行</td><td>立即</td><td>需要 <code>java</code> 命令</td></tr>
+<tr><td>使用情境</td><td>腳本、測試</td><td>正式環境、函式庫</td></tr>
+<tr><td>速度</td><td>小型程式很快</td><td>第一次執行後相同</td></tr>
+<tr><td>發布</td><td>需要原始碼</td><td>可以發布 .class/.jar</td></tr>
+</tbody></table></div>
+<h2 id="scripting-best-practices">撰寫腳本的最佳做法<a class="anchor" href="#scripting-best-practices" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="shebang-line-unix-like-systems">Shebang 行（類 Unix 系統）<a class="anchor" href="#shebang-line-unix-like-systems" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>讓腳本可以執行：</p>
+<p><strong>hello.on：</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">#!/usr/bin/env onion</span>
+<span class="f">println</span>(<span class="s">"Hello from script!"</span>)
+</code></pre></div>
+<p>設為可執行：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">chmod +x hello.on
+./hello.on
+</code></pre></div>
+<h3 id="error-messages">錯誤訊息<a class="anchor" href="#error-messages" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>提供有幫助的錯誤訊息：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Script</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">if</span> args.length &lt; <span class="n">2</span> {
+        <span class="f">println</span>(<span class="s">"Error: Missing arguments"</span>)
+        <span class="f">println</span>(<span class="s">"Usage: onion script.on &lt;input&gt; &lt;output&gt;"</span>)
+        <span class="k">return</span>
+      }
+
+      <span class="c">// Process arguments...</span>
+    }
+}
+</code></pre></div>
+<h3 id="exit-codes">結束代碼<a class="anchor" href="#exit-codes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>回傳適當的結束代碼：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Script</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">if</span> args.length == <span class="n">0</span> {
+        <span class="t">System</span>::<span class="f">exit</span>(<span class="n">1</span>)  <span class="c">// Error</span>
+      }
+
+      <span class="c">// Success</span>
+      <span class="t">System</span>::<span class="f">exit</span>(<span class="n">0</span>)
+    }
+}
+</code></pre></div>
+<h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../compiler/">編譯器（onionc）</a> - 編譯為類別檔</li>
+<li><a href="../repl/">REPL</a> - 互動式程式設計</li>
+<li><a href="../../examples/basic/">範例</a> - 範例腳本</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hant/tools/script-runner.md">編輯此頁</a></p>
+<nav class="turn" aria-label="上一頁 / 下一頁">
+<a class="previous" rel="prev" href="../compiler/"><span>上一頁</span>編譯器 (onionc)</a>
+<a class="next" rel="next" href="../project-cli/"><span>下一頁</span>專案命令列</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本頁內容"><p>本頁內容</p><ul>
+<li><a href="#usage">用法</a></li>
+<li><a href="#options">選項</a></li>
+<li class="sub"><a href="#-classpath-classpath">-classpath &lt;classpath&gt;</a></li>
+<li class="sub"><a href="#-encoding-encoding">-encoding &lt;encoding&gt;</a></li>
+<li class="sub"><a href="#-maxerrorreport-count">-maxErrorReport &lt;count&gt;</a></li>
+<li class="sub"><a href="#-super-super-class">-super &lt;super class&gt;</a></li>
+<li class="sub"><a href="#-verbose">--verbose</a></li>
+<li class="sub"><a href="#-dump-ast">--dump-ast</a></li>
+<li class="sub"><a href="#-dump-typed-ast">--dump-typed-ast</a></li>
+<li class="sub"><a href="#-profile-compile">--profile-compile</a></li>
+<li class="sub"><a href="#-profile-format-textjson">--profile-format &lt;text|json&gt;</a></li>
+<li class="sub"><a href="#-profile-output-target">--profile-output &lt;target&gt;</a></li>
+<li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
+<li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
+<li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-effects">--effects</a></li>
+<li class="sub"><a href="#-stacktrace">--stacktrace</a></li>
+<li class="sub"><a href="#-watch">--watch</a></li>
+<li><a href="#dependencies-using-dep">相依項目（//&gt; using dep）</a></li>
+<li><a href="#program-arguments">程式引數</a></li>
+<li><a href="#entry-point">進入點</a></li>
+<li class="sub"><a href="#1-explicit-main-method">1. 明確的 main 方法</a></li>
+<li class="sub"><a href="#2-first-class-with-main">2. 第一個具有 main 的類別</a></li>
+<li class="sub"><a href="#3-top-level-declarations-and-expressions">3. 頂層的宣告與運算式</a></li>
+<li><a href="#examples">範例</a></li>
+<li class="sub"><a href="#simple-script">簡單的腳本</a></li>
+<li class="sub"><a href="#with-arguments">使用引數</a></li>
+<li class="sub"><a href="#quick-calculations">快速計算</a></li>
+<li class="sub"><a href="#file-processing">檔案處理</a></li>
+<li><a href="#in-memory-compilation">在記憶體中編譯</a></li>
+<li class="sub"><a href="#the-second-run-does-not-compile">第二次執行不會編譯</a></li>
+<li><a href="#multiple-source-files">多個原始檔</a></li>
+<li><a href="#error-handling">錯誤處理</a></li>
+<li class="sub"><a href="#compilation-errors">編譯錯誤</a></li>
+<li class="sub"><a href="#runtime-errors">Runtime Errors</a></li>
+<li><a href="#debugging-with-breakpoints">以中斷點除錯</a></li>
+<li><a href="#comparison-with-onionc">與 onionc 比較</a></li>
+<li><a href="#scripting-best-practices">撰寫腳本的最佳做法</a></li>
+<li class="sub"><a href="#shebang-line-unix-like-systems">Shebang 行（類 Unix 系統）</a></li>
+<li class="sub"><a href="#error-messages">錯誤訊息</a></li>
+<li class="sub"><a href="#exit-codes">結束代碼</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜尋">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜尋文件" aria-label="搜尋文件" aria-controls="site-results"><button type="submit" class="icon" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build từ mã nguồn - Onion Programming Language</title>
+<meta name="description" content="Bạn cần Git và JDK phiên bản 17 trở lên. Không phải cài gì khác.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Build từ mã nguồn - Onion Programming Language">
+<meta property="og:description" content="Bạn cần Git và JDK phiên bản 17 trở lên. Không phải cài gì khác.">
+<link rel="canonical" href="https://onion-lang.org/vi/contributing/building/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/contributing/building/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/contributing/building/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/contributing/building/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/contributing/building/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/contributing/building/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/contributing/building/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/contributing/building/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/contributing/building/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/contributing/building/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/contributing/building/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/contributing/building/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/contributing/building/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/contributing/building/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/contributing/building/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Sao chép" data-copied="Đã sao chép" data-none="Không tìm thấy gì" data-results="kết quả" data-failed="Không tải được chỉ mục tìm kiếm" data-prefix="vi/">
+<a class="skip" href="#site-main">Đến nội dung</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Tìm kiếm</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Ngôn ngữ: Tiếng Việt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Tiếng Việt</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../contributing/building/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/contributing/building/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/contributing/building/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/contributing/building/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/contributing/building/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/contributing/building/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/contributing/building/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/contributing/building/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/contributing/building/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/contributing/building/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/contributing/building/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/contributing/building/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" aria-current="true" href="./">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/contributing/building/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Chuyển giữa sáng và tối"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Mục"><ul>
+<li><a href="../../">Trang chủ</a></li>
+<li><a href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a href="../../guide/overview/">Hướng dẫn ngôn ngữ</a></li>
+<li><a href="../../guide/testing/">Làm việc với Onion</a></li>
+<li><a href="../../examples/overview/">Ví dụ</a></li>
+<li><a href="../../tools/compiler/">Công cụ</a></li>
+<li><a href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a href="../../reference/specification/">Tham khảo</a></li>
+<li><a href="../development/" class="open">Đóng góp</a></li>
+<li><a href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Trang chủ</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a class="tab" href="../../guide/overview/">Hướng dẫn ngôn ngữ</a></li>
+<li><a class="tab" href="../../guide/testing/">Làm việc với Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Ví dụ</a></li>
+<li><a class="tab" href="../../tools/compiler/">Công cụ</a></li>
+<li><a class="tab" href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a class="tab" href="../../reference/specification/">Tham khảo</a></li>
+<li class="open"><a class="tab" href="../development/">Đóng góp</a><ul>
+<li><a href="../development/">Hướng dẫn phát triển</a></li>
+<li><a href="./" aria-current="page">Build từ mã nguồn</a></li>
+<li><a href="../syntax-highlighting/">Tô màu cú pháp</a></li>
+<li><a href="../../../RELEASING/">Releasing&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="building-from-source">Build từ mã nguồn<a class="anchor" href="#building-from-source" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Trên trang này</summary><ul>
+<li><a href="#tasks">Các tác vụ</a></li>
+<li><a href="#how-the-build-works">Bản build hoạt động thế nào</a></li>
+<li><a href="#using-the-result">Dùng kết quả</a></li>
+<li><a href="#one-suite">Chạy một bộ kiểm thử</a></li>
+<li><a href="#benchmarks">Đo hiệu năng</a></li>
+<li><a href="#troubleshooting">Xử lý sự cố</a></li>
+<li><a href="#next-steps">Bước tiếp theo</a></li>
+</ul></details>
+<p>Bạn cần Git và JDK phiên bản 17 trở lên. Không phải cài gì khác.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">git clone https://github.com/onion-lang/onion.git
+cd onion
+./build.on build
+target/standalone/dist/bin/onion run/Hello.on
+</code></pre></div>
+<p>Bản build là <code>build.on</code>, một script Onion. Trình biên dịch hạt giống có sẵn trong kho mã, <code>bootstrap/seed/onion-seed.jar</code>, chạy script này.</p>
+<p>Trên Windows, hãy khởi động qua Java:</p>
+<div class="code"><pre tabindex="0"><code class="language-powershell">java -jar bootstrap/seed/onion-seed.jar build.on build
+target\standalone\dist\bin\onion.bat run\Hello.on
+</code></pre></div>
+<h2 id="tasks">Các tác vụ<a class="anchor" href="#tasks" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Chạy <code>./build.on &lt;task&gt;</code> từ thư mục gốc của kho mã.</p>
+<div class="table" role="region" aria-label="Tác vụ / Việc nó làm / Kết quả trong target/standalone/" tabindex="0"><table>
+<thead><tr><th>Tác vụ</th><th>Việc nó làm</th><th>Kết quả trong <code>target/standalone/</code></th></tr>
+</thead>
+<tbody>
+<tr><td><code>build</code></td><td>Build trình biên dịch, thư viện và các công cụ</td><td><code>dist/onion.jar</code>, <code>dist/lib/</code>, <code>dist/bin/</code></td></tr>
+<tr><td><code>test</code></td><td>Chạy <code>test-onion</code>, <code>test-llm</code> và <code>test-scripts</code></td><td><code>onion-tests.xml</code>, <code>llm-tests.xml</code></td></tr>
+<tr><td><code>test-onion</code></td><td>Kiểm thử trình biên dịch, thư viện và các công cụ</td><td><code>onion-tests.xml</code></td></tr>
+<tr><td><code>test-bootstrap</code></td><td>Chỉ kiểm tra rằng trình biên dịch tái tạo chính nó giống hệt từng byte. <code>test-onion</code> đã bao gồm việc này</td><td></td></tr>
+<tr><td><code>test-llm</code></td><td>Build và kiểm thử <a href="../../batteries/llm/">thư viện bổ sung LLM</a></td><td><code>onion-llm.jar</code>, <code>llm-tests.xml</code></td></tr>
+<tr><td><code>test-scripts</code></td><td>Kiểm thử các script của kho mã và build trang này</td><td></td></tr>
+<tr><td><code>assembly</code></td><td>Đóng gói trình biên dịch cùng các phần phụ thuộc vào một JAR</td><td><code>onion-assembly.jar</code></td></tr>
+<tr><td><code>dist</code></td><td>Đóng gói bản phân phối</td><td><code>onion-dist.zip</code></td></tr>
+<tr><td><code>maven</code></td><td>Sắp sẵn những gì một bản phát hành đưa lên Maven Central</td><td><code>maven/</code></td></tr>
+<tr><td><code>release</code></td><td>Chạy cùng lúc <code>test</code>, <code>assembly</code> và <code>dist</code></td><td>tất cả những mục trên trừ <code>maven/</code></td></tr>
+<tr><td><code>update-seed</code></td><td>Thay hạt giống bằng trình biên dịch vừa build</td><td><code>bootstrap/seed/onion-seed.jar</code></td></tr>
+</tbody></table></div>
+<p>Một lần build mất khoảng 15 giây. Toàn bộ bộ kiểm thử mất khoảng 8 phút trên 4 nhân.</p>
+<div class="table" role="region" aria-label="Tùy chọn / Ý nghĩa" tabindex="0"><table>
+<thead><tr><th>Tùy chọn</th><th>Ý nghĩa</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--language en</code> hoặc <code>--language ja</code></td><td>Ngôn ngữ hệ thống mà các kiểm thử chạy với. Mặc định là của máy</td></tr>
+<tr><td><code>--offline</code></td><td>Báo lỗi thay vì tải một phần phụ thuộc còn thiếu</td></tr>
+<tr><td><code>--with-maven</code></td><td>Đi với <code>test</code>, làm cả việc của <code>maven</code></td></tr>
+<tr><td><code>--version X.Y.Z</code></td><td>Phiên bản mà <code>maven</code> ghi, mặc định là <code>0.0.0-local</code></td></tr>
+</tbody></table></div>
+<p>Lần build đầu tiên tải các phần phụ thuộc từ Maven Central. <code>project/dependencies.lock</code> cố định từng phần bằng mã kiểm tra.</p>
+<p>Mỗi lần build đều bắt đầu từ mã nguồn nên không có gì phải dọn. Xóa <code>target</code> để bỏ mọi kết quả, kể cả các phần phụ thuộc đã tải.</p>
+<h2 id="how-the-build-works">Bản build hoạt động thế nào<a class="anchor" href="#how-the-build-works" aria-hidden="true" tabindex="-1">#</a></h2>
+<ol>
+<li>Hạt giống biên dịch <code>src/main/onion</code>.</li>
+<li>Hạt giống biên dịch <code>src/main/onion-late</code> dựa trên các lớp đó.</li>
+<li>Trình biên dịch mới biên dịch lại cả hai cây. Kết quả chỉ chứa các lớp này.</li>
+</ol>
+<p>Cả hai cây Onion chỉ được dùng cú pháp mà hạt giống hiểu. <a href="https://github.com/onion-lang/onion/blob/main/src/main/onion/README.md"><code>src/main/onion/README.md</code></a> giải thích thứ tự này.</p>
+<h2 id="using-the-result">Dùng kết quả<a class="anchor" href="#using-the-result" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>target/standalone/dist</code> là một bản cài đặt hoàn chỉnh:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="k">export</span> PATH=<span class="s">"$PWD/target/standalone/dist/bin:$PATH"</span>
+onion run/Hello.on           <span class="c"># run a script</span>
+onionc -d /tmp run/Hello.on  <span class="c"># compile to class files</span>
+onion repl                   <span class="c"># start the REPL</span>
+</code></pre></div>
+<p><code>onion-assembly.jar</code> chạy độc lập. <code>java -jar</code> khởi động trình biên dịch <code>onionc</code>. Để chạy một script, hãy nêu điểm vào:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on assembly
+java -jar target/standalone/onion-assembly.jar -d /tmp run/Hello.on
+java -cp target/standalone/onion-assembly.jar onion.tools.OnionCli run/Hello.on
+</code></pre></div>
+<h2 id="one-suite">Chạy một bộ kiểm thử<a class="anchor" href="#one-suite" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Hãy build trước. Sau đó biên dịch một lần các lớp hỗ trợ dùng chung, rồi chạy bất kỳ tệp kiểm thử nào như một script:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on build
+cd src/test/onion
+bin=../../../target/standalone/dist/bin
+$bin/onionc -d ../../../target/test-helpers src/*.on
+$bin/onion -classpath ../../../target/test-helpers tests/HelloWorld_test.on
+</code></pre></div>
+<ul>
+<li>Chạy từ <code>src/test/onion</code>; các kiểm thử tìm kho mã từ đó.</li>
+<li>Sau khi thay đổi trình biên dịch, hãy chạy lại <code>./build.on build</code> từ thư mục gốc.</li>
+<li>Để dùng tiếng Nhật, hãy đặt <code>ONION_JAVA_OPTS=-Duser.language=ja</code>.</li>
+<li><code>Db_test.on</code> còn cần trình điều khiển cơ sở dữ liệu H2. Hãy đặt <code>CLASSPATH</code> trỏ tới tệp <code>h2-*.jar</code> trong <code>target/standalone/dependencies</code>, do <code>./build.on test-onion</code> tải về.</li>
+</ul>
+<h2 id="benchmarks">Đo hiệu năng<a class="anchor" href="#benchmarks" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp target/standalone/dist/onion.jar onion.tools.BenchmarkRunner
+</code></pre></div>
+<p>Báo cáo được ghi vào <code>target/readiness/benchmark-v3.json</code>. Để kiểm tra nhanh rằng phép đo chạy được, hãy dùng thiết lập nhỏ nhất:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp target/standalone/dist/onion.jar onion.tools.BenchmarkRunner --warmups 0 --iterations 1
+</code></pre></div>
+<p>Những thứ được đo:</p>
+<ul>
+<li>biên dịch <code>run/Hello.on</code>, <code>run/TodoManager.on</code> và <code>run/StatsApp.on</code> trong một JVM đã nóng máy;</li>
+<li>một tiến trình <code>onion run/Hello.on</code> mới, kể cả lúc JVM khởi động và tắt;</li>
+<li>các lần nhập vào một phiên REPL ngày càng lớn;</li>
+<li>biên dịch cùng lúc 20 tệp trong <code>benchmarks/fixtures/automation-project/</code>.</li>
+</ul>
+<p>Mỗi mục được đo 25 lần với giới hạn 30 giây. Tiến trình mới có 3 lượt làm nóng, các mục khác có 8; <code>--warmups N</code> thay đổi tất cả. Báo cáo giữ thời gian thô, trung vị và p95, cùng thiết lập và máy dùng để đo.</p>
+<p>Các giới hạn sau là cột mốc thực dụng đầu tiên:</p>
+<div class="table" role="region" aria-label="Phép đo / Trung vị / p95" tabindex="0"><table>
+<thead><tr><th>Phép đo</th><th class="right">Trung vị</th><th class="right">p95</th></tr>
+</thead>
+<tbody>
+<tr><td>Tiến trình <code>onion Hello.on</code> mới</td><td class="right">1.5 s</td><td class="right">2.5 s</td></tr>
+<tr><td>Biên dịch <code>Hello.on</code>, đã nóng máy</td><td class="right">150 ms</td><td class="right">300 ms</td></tr>
+<tr><td>Biên dịch <code>StatsApp.on</code>, đã nóng máy</td><td class="right">750 ms</td><td class="right">1.2 s</td></tr>
+<tr><td>Lần nhập REPL tiếp theo</td><td class="right">100 ms</td><td class="right">250 ms</td></tr>
+<tr><td>Dự án 20 tệp, khoảng 2.000 dòng</td><td class="right">2.0 s</td><td class="right">3.0 s</td></tr>
+</tbody></table></div>
+<p>Chúng chỉ bắt buộc trên máy tham chiếu: Ubuntu 24.04 x86-64, Eclipse Adoptium Temurin JDK 21, hai bộ xử lý, 4 GiB bộ nhớ, heap tối đa 2 GiB và G1. Ở đó, kết quả vượt giới hạn làm phép đo thất bại. Ở nơi khác, báo cáo ghi <code>informational</code>.</p>
+<p>Để xem một lần biên dịch tốn thời gian vào đâu, hãy dùng <code>--profile-compile</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">target/standalone/dist/bin/onionc -d /tmp --profile-compile run/Hello.on
+</code></pre></div>
+<p>Còn <code>benchmarks/runtime/Idioms.on</code> đo mã được sinh ra. Nó so cách viết tự nhiên với một vòng lặp viết tay; tỉ lệ gần 1 nghĩa là cách viết tự nhiên không tốn thêm gì:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">target/standalone/dist/bin/onion benchmarks/runtime/Idioms.on
+</code></pre></div>
+<p>Máy chủ web có script riêng, để so tốc độ với nginx và để chịu tải nhiều giờ: xem <a href="https://github.com/onion-lang/onion/blob/main/benchmarks/server/README.md">benchmarks/server</a>.</p>
+<p><a href="https://github.com/onion-lang/onion/blob/main/benchmarks/languages/README.md">benchmarks/languages</a> so các chương trình nhỏ với chính chúng viết bằng Go và Rust.</p>
+<h2 id="troubleshooting">Xử lý sự cố<a class="anchor" href="#troubleshooting" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Thông báo / Cần làm gì" tabindex="0"><table>
+<thead><tr><th>Thông báo</th><th>Cần làm gì</th></tr>
+</thead>
+<tbody>
+<tr><td><code>run this from the root of the checkout</code></td><td>Dùng <code>cd</code> để vào thư mục chứa <code>build.on</code></td></tr>
+<tr><td><code>Missing offline dependency</code></td><td>Chạy một lần không có <code>--offline</code></td></tr>
+<tr><td><code>HTTP 429 fetching ...</code></td><td>Maven Central đang giới hạn địa chỉ của bạn; hãy thử lại sau</td></tr>
+<tr><td><code>Unexpected contents: ...</code></td><td>Xóa tệp được nêu tên rồi build lại</td></tr>
+<tr><td><code>UnsupportedClassVersionError</code></td><td><code>java -version</code> cho thấy JDK cũ hơn 17; trên macOS, chạy <code>export JAVA_HOME=$(/usr/libexec/java_home -v 17)</code></td></tr>
+</tbody></table></div>
+<h2 id="next-steps">Bước tiếp theo<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../development/">Hướng dẫn phát triển</a> - Đóng góp cho Onion</li>
+<li><a href="../../reference/compiler-architecture/">Kiến trúc trình biên dịch</a> - Bên trong</li>
+<li><a href="../development/#testing-strategy">Kiểm thử</a> - Viết kiểm thử</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/vi/contributing/building.md">Sửa trang này</a></p>
+<nav class="turn" aria-label="Trước / Tiếp">
+<a class="previous" rel="prev" href="../development/"><span>Trước</span>Hướng dẫn phát triển</a>
+<a class="next" rel="next" href="../syntax-highlighting/"><span>Tiếp</span>Tô màu cú pháp</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Trên trang này"><p>Trên trang này</p><ul>
+<li><a href="#tasks">Các tác vụ</a></li>
+<li><a href="#how-the-build-works">Bản build hoạt động thế nào</a></li>
+<li><a href="#using-the-result">Dùng kết quả</a></li>
+<li><a href="#one-suite">Chạy một bộ kiểm thử</a></li>
+<li><a href="#benchmarks">Đo hiệu năng</a></li>
+<li><a href="#troubleshooting">Xử lý sự cố</a></li>
+<li><a href="#next-steps">Bước tiếp theo</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Tìm kiếm">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Tìm trong tài liệu" aria-label="Tìm trong tài liệu" aria-controls="site-results"><button type="submit" class="icon" aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

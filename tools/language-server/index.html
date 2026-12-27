@@ -13,6 +13,18 @@
 <link rel="canonical" href="https://onion-lang.org/tools/language-server/">
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/language-server/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/language-server/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/language-server/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/language-server/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/language-server/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/language-server/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/language-server/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/language-server/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/language-server/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/language-server/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/language-server/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/language-server/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/language-server/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/language-server/">
 <link rel="icon" href="../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
@@ -29,13 +41,18 @@
 <details class="languages" id="site-languages"><summary aria-label="Language: English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>English</span></summary><ul>
 <li><a lang="en" hreflang="en" aria-current="true" href="./">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../ja/tools/language-server/">日本語</a></li>
-<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
-<li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
-<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
-<li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
-<li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
-<li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
-<li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/tools/language-server/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/tools/language-server/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../es/tools/language-server/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/tools/language-server/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../ko/tools/language-server/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../fr/tools/language-server/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../de/tools/language-server/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../ru/tools/language-server/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/tools/language-server/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/tools/language-server/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/tools/language-server/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/tools/language-server/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -116,7 +133,7 @@ editor that supports the Language Server Protocol.</p>
 <tr><td>Rename symbol</td><td>Rename what the cursor is on, in every file of the project</td></tr>
 <tr><td>Quick fixes</td><td>Corrections for an error, such as adding an import</td></tr>
 <tr><td>Inlay hints</td><td>Inferred types and parameter names, shown in the text</td></tr>
-<tr><td>Formatting</td><td>Normalises spacing, sharing its implementation with <code>onion fmt</code></td></tr>
+<tr><td>Formatting</td><td>Indents the code and tidies its spacing, sharing its implementation with <code>onion fmt</code></td></tr>
 <tr><td>Semantic tokens</td><td>Colours each identifier by what the document declares it to be</td></tr>
 </tbody></table></div>
 <h3 id="project-diagnostics">Project diagnostics<a class="anchor" href="#project-diagnostics" aria-hidden="true" tabindex="-1">#</a></h3>
@@ -201,7 +218,6 @@ Otherwise the rename is refused, and the message says why:</p>
 <tr><td><code>readText(p)</code>, not imported by default</td><td>write <code>Files::readText(p)</code></td></tr>
 <tr><td>E0070, a value that may be null</td><td><code>?.</code>, <code>?[</code> or <code>!!</code></td></tr>
 <tr><td>E0042, a <code>match</code> that misses cases</td><td>add the cases</td></tr>
-<tr><td>E0067, a last expression that is not returned</td><td>add <code>return</code></td></tr>
 <tr><td>E0037, abstract methods not implemented</td><td>write them, with their types and imports</td></tr>
 </tbody></table></div>
 <ul>
@@ -227,35 +243,23 @@ Otherwise the rename is refused, and the message says why:</p>
 </ul>
 <p>To turn them off in VS Code, set <code>"editor.inlayHints.enabled": "off"</code>.</p>
 <h3 id="semantic-tokens">Semantic tokens<a class="anchor" href="#semantic-tokens" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>This is the colouring a TextMate grammar cannot produce. A grammar decides what a word is
-from the shape of the line around it, so <code>Greeter</code>, <code>greet</code> and <code>count</code> all look alike — they
-are words. The server classifies each identifier by what the document actually declares it
-to be: class, interface, enum, record, method, field, or local.</p>
-<p><strong>It emits nothing it is unsure of.</strong> An identifier the document does not declare produces no
-token at all, and the editor falls back to the TextMate grammar for it. Semantic tokens
-override the grammar, so a guess would replace a right answer with a wrong one. Soft keywords
-are left alone for the same reason: <code>conforms</code> reaches the server as an identifier, because
-only the parser's lookahead decides whether it is a keyword there — colouring it from the
-lexer alone would light up a method named <code>conforms</code>.</p>
-<p>Keyword and operator kinds are read from the generated parser's own token table rather than
-listed in the server, so a keyword added to the grammar is classified without anyone
-remembering to update it. That is the duplication that let the TextMate grammar rot to 70%
-coverage; here there is nothing to keep in step. Onion's primitive types are the capitalised
-entries in that same table, which is how <code>Int</code> is coloured as a type rather than a keyword.</p>
-<p>Your theme has to opt in. In VS Code, semantic highlighting is on by default for themes that
-declare support; <code>"editor.semanticHighlighting.enabled": true</code> forces it on for any theme.</p>
+<p>An editor's own colouring goes by the look of a word, so <code>Greeter</code>, <code>greet</code> and <code>count</code> look alike.
+The server colours each name by what the document declares it to be: a class, interface, enum,
+record, method, field or local variable.</p>
+<ul>
+<li><strong>A name it is unsure of keeps the editor's colour.</strong> That includes a word that is a keyword only
+in some places, such as <code>conforms</code>.</li>
+<li><strong>Your theme must support it.</strong> In VS Code, <code>"editor.semanticHighlighting.enabled": true</code> turns it
+on for any theme.</li>
+</ul>
 <h3 id="formatting">Formatting<a class="anchor" href="#formatting" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>The formatting provider calls the same code as <code>onion fmt</code>, so an editor and a CI check can
-never disagree about what formatted means — a difference there shows up as a file that
-changes every time it crosses between the two.</p>
-<p>It tightens punctuation. It does not reindent, does not move a line break, does not collapse
-runs of spaces used for alignment, and does not touch tabs; the reasoning is in
-<a href="../project-cli/#onion-fmt">the <code>onion fmt</code> section of the project CLI page</a>.</p>
-<p>The result is one edit replacing the whole document. A minimal diff would preserve editor
-decorations better, but computing one from two strings risks producing an edit that does not
-reconstruct the formatted text, and a formatter that corrupts a buffer on save is worse than
-one that scrolls it. Before any edit is offered the formatted text is re-lexed and compared
-token for token against the original; if they differ, no edit is offered at all.</p>
+<p>The editor formats a file exactly as <code>onion fmt</code> does, so an editor and a CI check always agree.</p>
+<ul>
+<li>It indents the code and tidies the spacing. It never moves a line break.
+<a href="../project-cli/#onion-fmt">The rules</a></li>
+<li>Before it changes the file, it checks that the new text has the same tokens as the old. If not,
+the file stays as it is.</li>
+</ul>
 <h3 id="classpath-and-script-dependencies-using">Classpath and script dependencies (<code>//&gt; using</code>)<a class="anchor" href="#classpath-and-script-dependencies-using" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>A file with an <code>onion.toml</code> above it is validated as <code>onion build</code> compiles it: with the
 other sources of the project and the dependencies <code>onion.toml</code> declares. A file without one is
@@ -264,12 +268,8 @@ a standalone script, validated against <code>.</code> plus the jars its
 parser, resolver and cache as <code>onion script.on</code> and <code>onionc</code>, so the editor sees the
 classpath a run sees.</p>
 <ul>
-<li><strong>Resolution never blocks the editor.</strong> A directive set already in the cache is used at
-once. A cold one is resolved on a background thread; until it finishes, the server
-<strong>holds</strong> the script's diagnostics and shows a single information note on the directive
-lines instead, then validates the file again on its own. Holding was chosen over
-validating without the jars, which would underline every type the dependency provides
-as not found for the length of a download.</li>
+<li><strong>A download never blocks the editor.</strong> Until the libraries have arrived, a note on the directive
+lines says so, and the errors of the script are held back. Then the file is checked again.</li>
 <li><strong>A malformed directive</strong> is an error at its line and column, with the message
 <code>onion</code> and <code>onionc</code> print. The rest of the file is still validated, against the jars
 the script last resolved.</li>
@@ -330,8 +330,8 @@ dap.configurations.onion = {
 <p>They are used for completion, document symbols and workspace symbols. Workspace symbols also
 cover the classes, methods and fields in the other files of an open document's project.</p>
 <h2 id="vscode-integration">VSCode integration<a class="anchor" href="#vscode-integration" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>Install the <code>vscode-onion</code> extension. It starts <code>onion-lsp</code> when you open an <code>.on</code> file, and debugs
-the file when you press F5: a project's <code>src/</code> as <code>onion run</code>, its <code>tests/</code> as <code>onion test</code>, and any
+<p>Install the <a href="https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang">Onion Language extension</a>.
+It starts <code>onion-lsp</code> when you open an <code>.on</code> file, and debugs the file when you press F5: a project's <code>src/</code> as <code>onion run</code>, its <code>tests/</code> as <code>onion test</code>, and any
 other file as a script.
 <a href="../../getting-started/installation/#visual-studio-code">Installation</a> says how to get it.</p>
 <footer class="page-end">

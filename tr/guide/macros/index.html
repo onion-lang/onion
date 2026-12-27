@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Makrolar - Onion Programming Language</title>
+<meta name="description" content="Onion'da makro bir sözdizimi tanımıdır. Kullanımın nasıl göründüğünü, her parçanın hangi tipte olduğunu ve ne anlama geldiğini söyler. Neye açıldığını bilmeden…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Makrolar - Onion Programming Language">
+<meta property="og:description" content="Onion'da makro bir sözdizimi tanımıdır. Kullanımın nasıl göründüğünü, her parçanın hangi tipte olduğunu ve ne anlama geldiğini söyler. Neye açıldığını bilmeden…">
+<link rel="canonical" href="https://onion-lang.org/tr/guide/macros/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/macros/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/macros/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/macros/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/macros/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/macros/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/macros/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/macros/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/macros/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/macros/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/macros/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/macros/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/macros/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/macros/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/macros/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopyala" data-copied="Kopyalandı" data-none="Hiçbir şey bulunamadı" data-results="sonuç" data-failed="Arama dizini yüklenemedi" data-prefix="tr/">
+<a class="skip" href="#site-main">İçeriğe geç</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Ara"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Ara</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Dil: Türkçe"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Türkçe</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/macros/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/macros/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/macros/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/macros/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/macros/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/macros/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/macros/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/macros/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/macros/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/macros/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/macros/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" aria-current="true" href="./">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/macros/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/macros/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Açık/koyu görünüm"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bölümler"><ul>
+<li><a href="../../">Ana Sayfa</a></li>
+<li><a href="../../getting-started/installation/">Başlarken</a></li>
+<li><a href="../overview/" class="open">Dil Kılavuzu</a></li>
+<li><a href="../testing/">Onion ile Çalışmak</a></li>
+<li><a href="../../examples/overview/">Örnekler</a></li>
+<li><a href="../../tools/compiler/">Araçlar</a></li>
+<li><a href="../../batteries/llm/">Ek Kütüphaneler</a></li>
+<li><a href="../../reference/specification/">Başvuru</a></li>
+<li><a href="../../contributing/development/">Katkıda Bulunma</a></li>
+<li><a href="../../../design/typed-boundaries/">Tasarım Notları</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Ana Sayfa</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Başlarken</a></li>
+<li class="open"><a class="tab" href="../overview/">Dil Kılavuzu</a><ul>
+<li><a href="../overview/">Genel Bakış</a></li>
+<li><a href="../basic-syntax/">Temel Sözdizimi</a></li>
+<li><a href="../variables-and-types/">Değişkenler ve Tipler</a></li>
+<li><a href="../control-flow/">Denetim Akışı</a></li>
+<li><a href="../functions/">Fonksiyonlar</a></li>
+<li><a href="../classes-and-objects/">Sınıflar ve Nesneler</a></li>
+<li><a href="../inheritance/">Kalıtım</a></li>
+<li><a href="../null-safety/">Null Güvenliği</a></li>
+<li><a href="../lambda-expressions/">Lambda İfadeleri</a></li>
+<li><a href="../collections/">Koleksiyonlar</a></li>
+<li><a href="../type-classes/">Tip Sınıfları</a></li>
+<li><a href="../shapes/">Shape'ler</a></li>
+<li><a href="../tools/">Tool'lar ve Yetkiler</a></li>
+<li><a href="./" aria-current="page">Makrolar</a></li>
+<li><a href="../web-apps/">Web Uygulamaları</a></li>
+<li><a href="../../tools/ai-agents/">Yapay Zekâ Ajanları</a></li>
+<li><a href="../scripting/">Betik Yazma</a></li>
+<li><a href="../java-interop/">Java ile Birlikte Çalışma</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Onion ile Çalışmak</a></li>
+<li><a class="tab" href="../../examples/overview/">Örnekler</a></li>
+<li><a class="tab" href="../../tools/compiler/">Araçlar</a></li>
+<li><a class="tab" href="../../batteries/llm/">Ek Kütüphaneler</a></li>
+<li><a class="tab" href="../../reference/specification/">Başvuru</a></li>
+<li><a class="tab" href="../../contributing/development/">Katkıda Bulunma</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Tasarım Notları</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="macros">Makrolar<a class="anchor" href="#macros" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Bu sayfada</summary><ul>
+<li><a href="#reading-a-definition">Bir tanımı okuma</a></li>
+<li><a href="#blocks">Bloklar</a></li>
+<li><a href="#errors">Hatalar</a></li>
+<li><a href="#looking-at-what-was-written">Yazılana bakma</a></li>
+<li><a href="#importing">İçe Aktarma</a></li>
+<li><a href="#rules-for-a-definition">Rules for a definition</a></li>
+<li><a href="#in-the-editor">Düzenleyicide</a></li>
+</ul></details>
+<p class="partly">İngilizce bölümler yenidir veya bu sayfa çevrildikten sonra değişmiştir.</p>
+<p>Onion'da makro bir <strong>sözdizimi tanımıdır</strong>. Kullanımın nasıl göründüğünü, her parçanın hangi tipte olduğunu ve ne anlama geldiğini söyler. Neye açıldığını bilmeden kullanabilirsiniz.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// timing.on</span>
+<span class="k">module</span> timing
+<span class="k">import</span> { java.time.<span class="t">Duration</span> }
+
+<span class="k">syntax</span>(seconds) n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"s"</span> : <span class="t">Duration</span> = <span class="t">Duration</span>::<span class="f">ofSeconds</span>(n <span class="k">as</span> <span class="t">Long</span>)
+
+<span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Expr</span>[<span class="t">Duration</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = {
+  <span class="k">val</span> start = <span class="t">System</span>::<span class="f">nanoTime</span>()
+  <span class="k">val</span> result: <span class="t">T</span> = body
+  <span class="k">if</span> <span class="t">System</span>::<span class="f">nanoTime</span>() - start &gt; limit.<span class="f">toNanos</span>() { <span class="f">println</span>(<span class="s">"too slow"</span>) }
+  result
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// main.on</span>
+<span class="k">import</span> <span class="k">syntax</span> { timing.* }
+
+<span class="k">val</span> t = <span class="n">1</span>s
+within!(t.<span class="f">plus</span>(<span class="n">2</span>s)) { <span class="f">println</span>(<span class="s">"working"</span>) }
+</code></pre></div>
+<p><code>onion main.on</code> ile çalıştırın: <code>timing</code> modülü, yanındaki <code>timing.on</code>'da bulunur.</p>
+<h2 id="reading-a-definition">Bir tanımı okuma<a class="anchor" href="#reading-a-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>syntax(NAME)[T] PATTERN : RESULT = TEMPLATE</code></p>
+<div class="table" role="region" aria-label="Parça / Anlamı" tabindex="0"><table>
+<thead><tr><th>Parça</th><th>Anlamı</th></tr>
+</thead>
+<tbody>
+<tr><td><code>NAME</code></td><td>sözdizimine ad verir; <code>import syntax</code> ve başka desenler için</td></tr>
+<tr><td><code>[T]</code></td><td>her kullanımda belirlenen tip parametreleri</td></tr>
+<tr><td><code>PATTERN</code></td><td>kullanımın tam görünüşü</td></tr>
+<tr><td><code>RESULT</code></td><td>kullanımın tipi</td></tr>
+<tr><td><code>TEMPLATE</code></td><td>yerine geçtiği ifade</td></tr>
+</tbody></table></div>
+<p>Desende <code>name:Kind</code> bir değişkendir, <code>"word"</code> ise olduğu gibi yazılır.</p>
+<div class="table" role="region" aria-label="Tür / Aldığı" tabindex="0"><table>
+<thead><tr><th>Tür</th><th>Aldığı</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Expr[T]</code></td><td><code>T</code> tipinde, bir kez hesaplanan bir ifade</td></tr>
+<tr><td><code>Literal[T]</code></td><td><code>T</code> tipinde bir sabit</td></tr>
+<tr><td><code>Type[T]</code></td><td><code>Class[T]</code> olarak bir tip: <code>make!(User)</code></td></tr>
+<tr><td><code>Name</code></td><td><code>with</code>'in bloğa verdiği yeni bir ad</td></tr>
+<tr><td><code>Block[T]</code></td><td>değeri <code>T</code> tipinde olan bir <code>{ ... }</code></td></tr>
+<tr><td><code>Loop[T]</code></td><td>şablonun döngüde çalıştırdığı bir <code>{ ... }</code>: <code>break</code> ve <code>continue</code> o döngüyü etkiler</td></tr>
+<tr><td>bir sözdiziminin adı</td><td>yalnızca o biçim: <code>limit:seconds</code>, <code>1s</code>'yi alır, değişken almaz</td></tr>
+</tbody></table></div>
+<p>İki kullanım biçimi vardır:</p>
+<ul>
+<li><strong>Bir ifade ve bir sözcük</strong>, örneğin <code>1s</code> veya <code>500ms</code>. Sıradan bir ifadedir ve <code>+</code>'dan daha sıkı bağlanır. İkisi aynı satırda durur.</li>
+<li><strong><code>name!( ... )</code></strong>; desende blok varsa ardından bir blok gelir.</li>
+</ul>
+<h2 id="blocks">Bloklar<a class="anchor" href="#blocks" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>timing.on</code>'a ikinci bir sözdizimi ekleyin. Bloğu istisna fırlattığında onu yeniden çalıştırır:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(retry)[<span class="t">T</span>] retry!(n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"times"</span>) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = {
+  <span class="k">var</span> result: <span class="t">T</span> = <span class="k">null</span>
+  <span class="k">var</span> done = <span class="k">false</span>
+  <span class="k">var</span> left = n
+  <span class="k">while</span> !done {
+    left -= <span class="n">1</span>
+    <span class="k">try</span> {
+      result = body
+      done = <span class="k">true</span>
+    } <span class="k">catch</span> e: <span class="t">Exception</span> {
+      <span class="k">if</span> left &lt;= <span class="n">0</span> { <span class="k">throw</span> e }
+    }
+  }
+  result
+}
+</code></pre></div>
+<p>Bloktaki <code>return</code>, <code>break</code> ve <code>continue</code> şablonu değil, <strong>sizin</strong> kodunuzu etkiler:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> <span class="k">syntax</span> { timing.retry }
+
+<span class="k">def</span> <span class="f">load</span>(path: <span class="t">String</span>): <span class="t">String</span> {
+  retry!(<span class="n">3</span> times) { <span class="k">return</span> <span class="t">Files</span>::<span class="f">readText</span>(path) }
+  <span class="k">return</span> <span class="s">""</span>
+}
+</code></pre></div>
+<p><code>with</code>, kullanıcının seçtiği adla bloğa bir değişken verir:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(eachLine) eachLine!(line:<span class="t">Name</span> <span class="s">"in"</span> text:<span class="t">Expr</span>[<span class="t">String</span>]) body:<span class="t">Loop</span>[<span class="t">void</span>] <span class="k">with</span> line:<span class="t">String</span> : <span class="t">void</span> = {
+  <span class="k">foreach</span> line <span class="k">in</span> text.<span class="f">split</span>(<span class="s">"</span><span class="e">\n</span><span class="s">"</span>) { body }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion">eachLine!(row <span class="k">in</span> <span class="s">"a</span><span class="e">\n</span><span class="s">b"</span>) { <span class="f">println</span>(row) }
+</code></pre></div>
+<p>Şablondaki adlar ile kullanım yerindeki adlar aynı olsalar bile asla çakışmaz.</p>
+<h2 id="errors">Hatalar<a class="anchor" href="#errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Yanlış kullanım, hiçbir şey açılmadan önce, yazdığınız yerde hatadır:</p>
+<div class="table" role="region" aria-label="Yazılan / Hata" tabindex="0"><table>
+<thead><tr><th>Yazılan</th><th>Hata</th></tr>
+</thead>
+<tbody>
+<tr><td><code>"3"s</code></td><td>E0123: Expr[Int] bekleniyordu, ama bu Literal[String]</td></tr>
+<tr><td><code>retry!(3 time) { }</code></td><td>E0123: "times" bekleniyordu, ama bu <code>time</code></td></tr>
+<tr><td>içe aktarma olmadan <code>println(1s)</code></td><td>E0124, eklenecek satırla birlikte</td></tr>
+</tbody></table></div>
+<p>Bir tanım kendi iletisini ekleyebilir. Aynı adlı tanımlar yukarıdan başlayarak denenir:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Literal</span>[<span class="t">Int</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = <span class="k">error</span>(<span class="s">"Write a unit: 3s or 500ms."</span>)
+<span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Expr</span>[<span class="t">Duration</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = body
+</code></pre></div>
+<p><code>within!(3) { ... }</code> artık «Write a unit: 3s or 500ms.» der (E0127).</p>
+<h2 id="looking-at-what-was-written">Yazılana bakma<a class="anchor" href="#looking-at-what-was-written" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Şablon, bir argümanın sözdizimsel tipine göre seçim yapabilir. Seçim derleme sırasında yapılır:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(seconds) n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"s"</span> : <span class="t">Duration</span> = n <span class="k">match</span> {
+  <span class="k">case</span> k: <span class="t">Literal</span>[<span class="t">Int</span>] <span class="k">if</span> k.value &lt; <span class="n">0</span> =&gt; <span class="f">error</span>(<span class="s">"Write 0 or more seconds."</span>)
+  <span class="k">case</span> _ =&gt; <span class="t">Duration</span>::<span class="f">ofSeconds</span>(n <span class="k">as</span> <span class="t">Long</span>)
+}
+</code></pre></div>
+<ul>
+<li>Bir case; <code>Literal[T]</code>, <code>Name</code> veya bir sözdizimi adlandırır: <code>case t: seconds =&gt;</code>.</li>
+<li><code>if</code> koruması sabitin değerini karşılaştırır. Fonksiyonlarınızı çağıramaz.</li>
+<li><code>case _</code> zorunludur. <code>error("...")</code> olan bir dal kullanımı reddeder (E0127).</li>
+</ul>
+<p><code>x.text</code>, bir argümanın kaynak metnidir:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(expect) expect!(cond:<span class="t">Expr</span>[<span class="t">Boolean</span>]) : <span class="t">void</span> =
+  <span class="k">if</span> !cond { <span class="k">throw</span> <span class="k">new</span> <span class="t">AssertionError</span>(<span class="s">"failed: "</span> + cond.text) }
+</code></pre></div>
+<p><code>expect!(xs.size == 3)</code>, «failed: xs.size == 3» ile başarısız olur.</p>
+<h2 id="importing">İçe Aktarma<a class="anchor" href="#importing" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><code>import syntax { timing.seconds }</code> bir sözdizimini, <code>timing.*</code> hepsini getirir.</li>
+<li>Bu satır <code>import { ... }</code>'tan sonra gelir.</li>
+<li><code>a.b</code> modülü önce derlediğiniz dosyalarda, sonra içe aktaran dosyanın yanındaki <code>a/b.on</code> veya <code>b.on</code>'da, sonra classpath'te aranır.</li>
+<li>Derlenmiş bir modül sözdizimini taşır; bu yüzden bir jar veya proje bağımlılığı da aynı şekilde çalışır.</li>
+<li>Bir sözdizimi, tanımlandığı dosyada kullanılamaz.</li>
+<li>İki modül aynı biçimi veriyorsa kullanım hatadır (E0125). Adla içe aktarma <code>.*</code>'dan önceliklidir.</li>
+</ul>
+<div class="english" lang="en">
+<h2 id="rules-for-a-definition">Rules for a definition<a class="anchor" href="#rules-for-a-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The compiler checks a definition even when nobody uses it (E0126, or the usual type errors).</p>
+<ul>
+<li>A word that ends an expression is one identifier. It cannot be a number suffix: <code>3d</code> is a Double.</li>
+<li>A word or a comma stands between two variables. Write the comma bare or quoted: <code>two!(a:Expr[T], b:Expr[T])</code>.</li>
+<li>A template cannot use <code>return</code>, <code>this</code>, <code>super</code> or a loop label.</li>
+<li>A template names its block once. Put it in a loop to run it again.</li>
+<li>A template uses public members only, and no <code>internal</code> class: it runs inside other modules.</li>
+<li>A template cannot read a top-level <code>val</code> or <code>var</code> of its file. Functions are fine.</li>
+<li><code>Name</code> and <code>Type</code> stand only inside <code>name!( ... )</code>.</li>
+</ul>
+</div>
+<h2 id="in-the-editor">Düzenleyicide<a class="anchor" href="#in-the-editor" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Dil sunucusu, üzerine gelindiğinde deseni gösterir, kullanımdan tanımına götürür, içe aktarılan biçimleri ve sözcüklerini tamamlar. Sözdiziminin kendisi orada yeniden adlandırılamaz.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/tr/guide/macros.md">Bu sayfayı düzenle</a></p>
+<nav class="turn" aria-label="Önceki / Sonraki">
+<a class="previous" rel="prev" href="../tools/"><span>Önceki</span>Tool'lar ve Yetkiler</a>
+<a class="next" rel="next" href="../web-apps/"><span>Sonraki</span>Web Uygulamaları</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Bu sayfada"><p>Bu sayfada</p><ul>
+<li><a href="#reading-a-definition">Bir tanımı okuma</a></li>
+<li><a href="#blocks">Bloklar</a></li>
+<li><a href="#errors">Hatalar</a></li>
+<li><a href="#looking-at-what-was-written">Yazılana bakma</a></li>
+<li><a href="#importing">İçe Aktarma</a></li>
+<li><a href="#rules-for-a-definition">Rules for a definition</a></li>
+<li><a href="#in-the-editor">Düzenleyicide</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Ara">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Belgelerde ara" aria-label="Belgelerde ara" aria-controls="site-results"><button type="submit" class="icon" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

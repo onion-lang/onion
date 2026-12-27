@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ứng dụng web - Onion Programming Language</title>
+<meta name="description" content="Onion phục vụ một ứng dụng một trang (SPA) và API JSON phía sau nó chỉ bằng thư viện chuẩn. Trình duyệt vẽ trang. Máy chủ làm việc với record.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Ứng dụng web - Onion Programming Language">
+<meta property="og:description" content="Onion phục vụ một ứng dụng một trang (SPA) và API JSON phía sau nó chỉ bằng thư viện chuẩn. Trình duyệt vẽ trang. Máy chủ làm việc với record.">
+<link rel="canonical" href="https://onion-lang.org/vi/guide/web-apps/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/web-apps/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/web-apps/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/web-apps/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/web-apps/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/web-apps/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/web-apps/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/web-apps/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/web-apps/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/web-apps/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/web-apps/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/web-apps/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/web-apps/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/web-apps/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/web-apps/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Sao chép" data-copied="Đã sao chép" data-none="Không tìm thấy gì" data-results="kết quả" data-failed="Không tải được chỉ mục tìm kiếm" data-prefix="vi/">
+<a class="skip" href="#site-main">Đến nội dung</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Tìm kiếm</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Ngôn ngữ: Tiếng Việt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Tiếng Việt</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/web-apps/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/web-apps/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/web-apps/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/web-apps/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/web-apps/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/web-apps/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/web-apps/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/web-apps/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/web-apps/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/web-apps/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/web-apps/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/web-apps/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" aria-current="true" href="./">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/web-apps/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Chuyển giữa sáng và tối"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Mục"><ul>
+<li><a href="../../">Trang chủ</a></li>
+<li><a href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a href="../overview/" class="open">Hướng dẫn ngôn ngữ</a></li>
+<li><a href="../testing/">Làm việc với Onion</a></li>
+<li><a href="../../examples/overview/">Ví dụ</a></li>
+<li><a href="../../tools/compiler/">Công cụ</a></li>
+<li><a href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a href="../../reference/specification/">Tham khảo</a></li>
+<li><a href="../../contributing/development/">Đóng góp</a></li>
+<li><a href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Trang chủ</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Bắt đầu</a></li>
+<li class="open"><a class="tab" href="../overview/">Hướng dẫn ngôn ngữ</a><ul>
+<li><a href="../overview/">Tổng quan</a></li>
+<li><a href="../basic-syntax/">Cú pháp cơ bản</a></li>
+<li><a href="../variables-and-types/">Biến và kiểu</a></li>
+<li><a href="../control-flow/">Luồng điều khiển</a></li>
+<li><a href="../functions/">Hàm</a></li>
+<li><a href="../classes-and-objects/">Lớp và đối tượng</a></li>
+<li><a href="../inheritance/">Kế thừa</a></li>
+<li><a href="../null-safety/">An toàn với null</a></li>
+<li><a href="../lambda-expressions/">Biểu thức lambda</a></li>
+<li><a href="../collections/">Collection</a></li>
+<li><a href="../type-classes/">Lớp kiểu</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">Tool và quyền hạn</a></li>
+<li><a href="../macros/">Macro</a></li>
+<li><a href="./" aria-current="page">Ứng dụng web</a></li>
+<li><a href="../../tools/ai-agents/">Tác tử AI</a></li>
+<li><a href="../scripting/">Viết script</a></li>
+<li><a href="../java-interop/">Tương tác với Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Làm việc với Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Ví dụ</a></li>
+<li><a class="tab" href="../../tools/compiler/">Công cụ</a></li>
+<li><a class="tab" href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a class="tab" href="../../reference/specification/">Tham khảo</a></li>
+<li><a class="tab" href="../../contributing/development/">Đóng góp</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="web-apps">Ứng dụng web<a class="anchor" href="#web-apps" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Trên trang này</summary><ul>
+<li><a href="#start-one">Tạo một ứng dụng</a></li>
+<li><a href="#a-complete-app">Một ứng dụng hoàn chỉnh</a></li>
+<li><a href="#routes">Route</a></li>
+<li><a href="#query-parameters">Tham số truy vấn</a></li>
+<li><a href="#errors">Lỗi</a></li>
+<li><a href="#login">Đăng nhập</a></li>
+<li class="sub"><a href="#limit-the-attempts">Giới hạn số lần thử</a></li>
+<li class="sub"><a href="#keep-sessions-over-a-restart">Giữ phiên qua lần khởi động lại</a></li>
+<li><a href="#typescript-react-vue-vite">TypeScript, React, Vue, Vite</a></li>
+<li><a href="#openapi">OpenAPI</a></li>
+<li><a href="#serving-the-page">Phục vụ trang</a></li>
+<li><a href="#pushing-changes-to-the-page">Đẩy thay đổi tới trang</a></li>
+<li class="sub"><a href="#rooms-and-who-is-there">Phòng, và ai đang ở trong đó</a></li>
+<li class="sub"><a href="#messages-from-the-page">Thông điệp từ trang</a></li>
+<li><a href="#filters">Bộ lọc</a></li>
+<li><a href="#cross-origin-requests">Yêu cầu giữa các nguồn khác nhau</a></li>
+</ul></details>
+<p class="partly">Các phần tiếng Anh là phần mới, hoặc đã thay đổi sau khi trang này được dịch.</p>
+<p>Onion phục vụ một ứng dụng một trang (SPA) và API JSON phía sau nó chỉ bằng thư viện chuẩn. Trình duyệt vẽ trang. Máy chủ làm việc với record.</p>
+<p>Không có ngôn ngữ khuôn mẫu HTML. <strong>Record chính là hợp đồng:</strong> nó kiểm tra dữ liệu vào, định hình dữ liệu ra và trở thành kiểu TypeScript dùng để kiểm tra trang.</p>
+<h2 id="start-one">Tạo một ứng dụng<a class="anchor" href="#start-one" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion new --web shop
+cd shop
+onion run                  <span class="c"># http://localhost:8080/</span>
+onion test
+</code></pre></div>
+<p>Lệnh này tạo API trong <code>src/app.on</code>, trang trong <code>web/</code> và một bài kiểm thử. <code>onion init --web</code> làm điều tương tự trong thư mục hiện tại.</p>
+<h2 id="a-complete-app">Một ứng dụng hoàn chỉnh<a class="anchor" href="#a-complete-app" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>todos.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Server</span>
+  java.util.concurrent.<span class="t">ConcurrentSkipListMap</span>
+  java.util.concurrent.atomic.<span class="t">AtomicLong</span>
+}
+
+<span class="k">record</span> <span class="t">Todo</span>(id: <span class="t">Long</span>, title: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+<span class="k">record</span> <span class="t">Draft</span>(title: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">val</span> todos = <span class="k">new</span> <span class="t">ConcurrentSkipListMap</span>[<span class="t">Long</span>, <span class="t">Todo</span>]()
+<span class="k">val</span> ids = <span class="k">new</span> <span class="t">AtomicLong</span>()
+
+<span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(<span class="s">"localhost"</span>, <span class="n">8080</span>)
+<span class="k">val</span> api = server.<span class="f">api</span>(<span class="s">"/api"</span>)
+
+api.<span class="f">get</span>(<span class="s">"/todos"</span>).<span class="f">returns</span>(<span class="t">Todo</span>::<span class="f">doc</span>().<span class="f">list</span>()) { req -&gt; todos.<span class="f">values</span>().toList }
+
+api.<span class="f">post</span>(<span class="s">"/todos"</span>).<span class="f">takes</span>(<span class="t">Draft</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">Todo</span>::<span class="f">doc</span>()) { req, draft -&gt;
+  <span class="k">val</span> todo = <span class="k">new</span> <span class="t">Todo</span>(ids.<span class="f">incrementAndGet</span>(), draft.<span class="f">title</span>())
+  todos.<span class="f">put</span>(todo.<span class="f">id</span>(), todo)
+  todo
+}
+
+api.<span class="f">delete</span>(<span class="s">"/todos/:id"</span>).runs { req -&gt;
+  <span class="k">if</span> todos.<span class="f">remove</span>(req.<span class="f">longParam</span>(<span class="s">"id"</span>)) == <span class="k">null</span> { <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">404</span>, <span class="s">"no such todo"</span>) }
+}
+
+server.<span class="f">spa</span>(<span class="s">"web"</span>)
+server.<span class="f">await</span>()
+</code></pre></div>
+<p><strong><code>web/index.html</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-html">&lt;!doctype html&gt;
+&lt;ul id="list"&gt;&lt;/ul&gt;
+&lt;script type="module"&gt;
+  import { api } from "/api/client.js";
+  await api.post("/todos", { body: { title: "milk" } });
+  const todos = await api.get("/todos");
+  document.querySelector("#list").append(...todos.map((todo) =&gt; {
+    const item = document.createElement("li");
+    item.textContent = todo.title;
+    return item;
+  }));
+&lt;/script&gt;
+</code></pre></div>
+<p>Máy chủ tự sinh ra <code>/api/client.js</code>, nên không cần Node.js hay bước dựng nào. Ví dụ lớn hơn, có cập nhật trực tiếp và định tuyến trong trang, là <a href="https://github.com/onion-lang/onion/tree/main/dogfood/todo-spa"><code>dogfood/todo-spa</code></a>.</p>
+<h2 id="routes">Route<a class="anchor" href="#routes" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Một route bắt đầu bằng phương thức và đường dẫn, rồi cho biết nó đọc gì và trả lời gì:</p>
+<div class="table" role="region" aria-label="Bước / Ý nghĩa" tabindex="0"><table>
+<thead><tr><th>Bước</th><th>Ý nghĩa</th></tr>
+</thead>
+<tbody>
+<tr><td><code>.takes(shape)</code></td><td>phần thân là record này; handler nhận nó làm tham số thứ hai</td></tr>
+<tr><td><code>.returns(shape) { ... }</code></td><td>200 cùng record này; <code>null</code> là 404</td></tr>
+<tr><td><code>.runs { ... }</code></td><td>204 không có phần thân</td></tr>
+</tbody></table></div>
+<ul>
+<li>Các shape là shape JSON: <code>shape doc = json</code> trong một record. <code>Todo::doc().list()</code> là một mảng của chúng.</li>
+<li>Enum có các <code>case</code> cũng có thể có shape. Client nhận một kiểu hợp, phân biệt bằng <code>type</code> (<a href="../shapes/#one-of-several">shape</a>).</li>
+<li><code>req.longParam("id")</code> đọc id từ đường dẫn. Văn bản không phải là số sẽ là 404.</li>
+<li><code>req.setCookie(Server::cookie("sid", token))</code> đặt cookie trong câu trả lời.</li>
+<li>Các route thêm thẳng vào máy chủ, chẳng hạn <code>server.get(...)</code>, hoạt động song song với API.</li>
+</ul>
+<h2 id="query-parameters">Tham số truy vấn<a class="anchor" href="#query-parameters" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Một record đọc chúng, giống như đọc phần thân:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Search</span>(text: <span class="t">String</span>, page: <span class="t">Int</span>?, tags: <span class="t">List</span>[<span class="t">String</span>]) { <span class="k">shape</span> doc = json }
+
+api.<span class="f">get</span>(<span class="s">"/todos"</span>).<span class="f">query</span>(<span class="t">Search</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">Todo</span>::<span class="f">doc</span>().<span class="f">list</span>()) { req, search -&gt;
+  store.<span class="f">find</span>(search.<span class="f">text</span>(), search.<span class="f">page</span>() ?: <span class="n">1</span>, search.<span class="f">tags</span>())
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-javascript">await api.get(<span class="s">"/todos"</span>, { query: { text: <span class="s">"milk"</span>, tags: [<span class="s">"home"</span>, <span class="s">"today"</span>] } });
+</code></pre></div>
+<ul>
+<li>Các trường là giá trị vô hướng hoặc danh sách giá trị vô hướng. Danh sách là một tên xuất hiện nhiều lần: <code>?tags=a&amp;tags=b</code>.</li>
+<li><code>T?</code> và trường có giá trị mặc định có thể bỏ qua. Danh sách bị bỏ qua là danh sách rỗng.</li>
+<li>Thứ không khớp là 422, có nêu tên từng tham số sai.</li>
+<li>Trong mọi route khác, <code>req.params(Search::doc())</code> đọc cùng record đó.</li>
+</ul>
+<h2 id="errors">Lỗi<a class="anchor" href="#errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Trạng thái / Khi nào" tabindex="0"><table>
+<thead><tr><th>Trạng thái</th><th>Khi nào</th></tr>
+</thead>
+<tbody>
+<tr><td>400</td><td>phần thân không phải JSON, hoặc không phải đối tượng</td></tr>
+<tr><td>403</td><td>trang từ nguồn khác yêu cầu một thay đổi</td></tr>
+<tr><td>404</td><td>không có route như vậy, hoặc handler trả về <code>null</code></td></tr>
+<tr><td>415</td><td>phần thân không được gửi dưới dạng <code>application/json</code></td></tr>
+<tr><td>422</td><td>một trường sai; mọi trường sai đều được nêu tên</td></tr>
+<tr><td>bất kỳ</td><td>handler ném <code>Server::failure(status, message)</code></td></tr>
+</tbody></table></div>
+<p>Câu trả lời là problem JSON (RFC 9457). Client chuyển nó thành <code>ApiError</code> với <code>status</code>, <code>message</code> và <code>errors</code>.</p>
+<p>Quy tắc của riêng bạn nằm trong record. <code>IllegalArgumentException</code> từ đó là 422 kèm thông báo của nó:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Draft</span>(title: <span class="t">String</span>) {
+  <span class="k">shape</span> doc = json
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="k">if</span> title.<span class="f">isBlank</span>() { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"a todo needs a title"</span>) }
+  }
+}
+</code></pre></div>
+<h2 id="login">Đăng nhập<a class="anchor" href="#login" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Login</span>(name: <span class="t">String</span>, password: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+<span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">val</span> logins = <span class="k">new</span> <span class="t">Sessions</span>[<span class="t">String</span>]()          <span class="c">// a session holds the user's name</span>
+
+api.<span class="f">post</span>(<span class="s">"/login"</span>).<span class="f">takes</span>(<span class="t">Login</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req, login -&gt;
+  <span class="k">if</span> !<span class="t">Hash</span>::<span class="f">checkPassword</span>(login.<span class="f">password</span>(), store.<span class="f">passwordOf</span>(login.<span class="f">name</span>())) {
+    <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">401</span>, <span class="s">"wrong name or password"</span>)
+  }
+  logins.<span class="f">start</span>(req, login.<span class="f">name</span>())
+  <span class="k">new</span> <span class="t">User</span>(login.<span class="f">name</span>())
+}
+api.<span class="f">get</span>(<span class="s">"/me"</span>).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req -&gt; <span class="k">new</span> <span class="t">User</span>(logins.<span class="f">require</span>(req)) }
+api.<span class="f">post</span>(<span class="s">"/logout"</span>).runs { req -&gt; logins.<span class="f">end</span>(req) }
+</code></pre></div>
+<ul>
+<li><code>require(req)</code> cho thứ mà phiên đang giữ, hoặc trả lời 401. <code>find(req)</code> thì cho <code>null</code>.</li>
+<li><code>Hash::password(text)</code> tạo văn bản cần lưu cho mật khẩu mới. Nó chậm một cách có chủ ý.</li>
+<li>Với tên không tồn tại, hãy truyền <code>null</code> cho <code>checkPassword</code>. Nó mất thời gian như khi mật khẩu sai, nên không ai biết được những tên nào tồn tại.</li>
+<li>Cookie giữ một token ngẫu nhiên, script của trang không thấy được. Phía sau HTTPS, nó được đánh dấu <code>Secure</code>.</li>
+<li>Phiên kéo dài hai tuần kể từ lần dùng cuối. <code>lifetimeSeconds(n)</code> thay đổi thời gian đó.</li>
+</ul>
+<h3 id="limit-the-attempts">Giới hạn số lần thử<a class="anchor" href="#limit-the-attempts" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>take</code> đếm một lần thử. Vượt quá là 429, cho biết cần chờ bao lâu:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> tries = <span class="k">new</span> <span class="t">RateLimit</span>(<span class="n">10</span>, <span class="n">900L</span>)          <span class="c">// 10 times in 15 minutes</span>
+
+api.<span class="f">post</span>(<span class="s">"/login"</span>).<span class="f">takes</span>(<span class="t">Login</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req, login -&gt;
+  <span class="k">val</span> who = req.<span class="f">clientAddress</span>() + <span class="s">" "</span> + login.<span class="f">name</span>()
+  tries.<span class="f">take</span>(who)
+  <span class="k">if</span> !<span class="t">Hash</span>::<span class="f">checkPassword</span>(login.<span class="f">password</span>(), store.<span class="f">passwordOf</span>(login.<span class="f">name</span>())) {
+    <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">401</span>, <span class="s">"wrong name or password"</span>)
+  }
+  tries.<span class="f">clear</span>(who)
+  logins.<span class="f">start</span>(req, login.<span class="f">name</span>())
+  <span class="k">new</span> <span class="t">User</span>(login.<span class="f">name</span>())
+}
+</code></pre></div>
+<ul>
+<li>Địa chỉ là một phần của khóa, nên người lạ không thể khóa người dùng ở ngoài bằng cách đoán.</li>
+<li>Phía sau proxy, hãy gọi <code>server.behindProxy(true)</code>. Nếu không, mọi client đều mang địa chỉ của proxy.</li>
+<li>Số đếm được giữ trong bộ nhớ, riêng ở từng máy chủ.</li>
+</ul>
+<h3 id="keep-sessions-over-a-restart">Giữ phiên qua lần khởi động lại<a class="anchor" href="#keep-sessions-over-a-restart" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Phiên được giữ trong bộ nhớ, nên khởi động lại sẽ đăng xuất mọi người. Cơ sở dữ liệu thì giữ được chúng:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> logins = <span class="k">new</span> <span class="t">Sessions</span>[<span class="t">String</span>](<span class="t">Sessions</span>::<span class="f">database</span>(<span class="t">Db</span>::<span class="f">pool</span>(<span class="s">"jdbc:h2:./app"</span>)))
+</code></pre></div>
+<ul>
+<li>Bảng <code>onion_session</code> được tạo nếu chưa có. Các phiên hết hạn sẽ bị xóa.</li>
+<li>Driver của cơ sở dữ liệu là một phụ thuộc, như với mọi cách dùng <code>Db</code>.</li>
+<li><code>Sessions::database(db, User::doc())</code> giữ record thay vì văn bản.</li>
+</ul>
+<h2 id="typescript-react-vue-vite">TypeScript, React, Vue, Vite<a class="anchor" href="#typescript-react-vue-vite" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>api.typescript()</code> trả về client dưới dạng module có kiểu. Hãy ghi nó vào mã nguồn của ứng dụng:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="t">Files</span>::<span class="f">writeText</span>(<span class="s">"web/src/api.ts"</span>, api.<span class="f">typescript</span>())
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-javascript"><span class="k">import</span> { api } from <span class="s">"./api"</span>;
+
+const todos = await api.get(<span class="s">"/todos"</span>);                       <span class="c">// Todo[]</span>
+await api.post(<span class="s">"/todos"</span>, { body: { title: <span class="s">"milk"</span> } });       <span class="c">// checked against Draft</span>
+await api.delete(<span class="s">"/todos/:id"</span>, { params: { id: 3 } });
+await api.get(<span class="s">"/todo"</span>);                                      <span class="c">// does not compile</span>
+</code></pre></div>
+<p>Đổi tên một trường trong record Onion, ghi lại tệp, và trình biên dịch TypeScript sẽ liệt kê mọi chỗ cần sửa trong trang.</p>
+<ul>
+<li><strong>Khi phát triển</strong>, hãy để Vite phục vụ trang và chuyển tiếp các lời gọi API: <code>server: { proxy: { "/api": { target: "http://localhost:8080", ws: true } } }</code> trong <code>vite.config.ts</code>.</li>
+<li>Sau <code>npm create vite@latest web -- --template react-ts</code>, dòng proxy đó là thay đổi duy nhất Vite cần. Cookie và các thay đổi được đẩy đều đi qua nó.</li>
+<li><strong>Trên môi trường thật</strong>, hãy phục vụ thứ nó đã dựng: <code>server.spa("web/dist")</code>.</li>
+<li><code>Long</code> là <code>number</code> trong trang, chính xác đến 2^53.</li>
+</ul>
+<div class="english" lang="en">
+<h2 id="openapi">OpenAPI<a class="anchor" href="#openapi" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>api.openapi(title, version)</code> describes the same routes as an OpenAPI 3.1 document. A page that shows the API,
+a client in another language, or a gateway reads it:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">server.<span class="f">get</span>(<span class="s">"/openapi.json"</span>) { req -&gt; <span class="t">Server</span>::<span class="f">json</span>(api.<span class="f">openapi</span>(<span class="s">"Todos"</span>, <span class="s">"1.0"</span>)) }
+</code></pre></div>
+<ul>
+<li>Each record and each enum is a schema under its own name.</li>
+<li><code>Search::doc().describe("text", "Words to look for")</code> puts a description in the document.</li>
+<li>An error is described as the problem JSON that the server sends.</li>
+<li>Everything that can reach the address reads the whole API. Add a check when it is not public.</li>
+</ul>
+</div>
+<h2 id="serving-the-page">Phục vụ trang<a class="anchor" href="#serving-the-page" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>server.spa(directory)</code> phục vụ các tệp của ứng dụng, và <code>index.html</code> cho mọi địa chỉ mà trang tự định tuyến. Tải lại <code>/todos/7</code> vẫn hoạt động.</p>
+<ul>
+<li>Chỉ lần tải trang mới nhận <code>index.html</code>. Script bị thiếu và đường dẫn API không tồn tại vẫn là 404.</li>
+<li><code>index.html</code> được gửi với <code>Cache-Control: no-cache</code>, nên phiên bản mới hiện ra ngay.</li>
+<li>Script và style được gửi ở dạng nén, và trình duyệt đã có chúng sẽ nhận 304.</li>
+</ul>
+<h2 id="pushing-changes-to-the-page">Đẩy thay đổi tới trang<a class="anchor" href="#pushing-changes-to-the-page" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> changes = api.<span class="f">events</span>(<span class="s">"/changes"</span>, <span class="t">Todo</span>::<span class="f">doc</span>())
+changes.<span class="f">send</span>(todo)               <span class="c">// to every page listening</span>
+</code></pre></div>
+<p>Một phép kiểm tra quyết định ai được lắng nghe: <code>api.events("/changes", Todo::doc()) { req -&gt; logins.require(req) }</code>. Khi có truy vấn, phép kiểm tra nhận nó: <code>api.events("/changes", Todo::doc(), Search::doc()) { req, search -&gt; ... }</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-javascript">const stop = api.subscribe(<span class="s">"/changes"</span>, (todo) =&gt; show(todo), {
+  onOpen: async () =&gt; showAll(await api.get(<span class="s">"/todos"</span>)),
+});
+</code></pre></div>
+<ul>
+<li>Nó dùng WebSocket, nên ứng dụng có thể mở trong bao nhiêu thẻ cũng được. Client tự kết nối lại sau khi bị ngắt.</li>
+<li>Khi proxy không cho WebSocket đi qua, client dùng server-sent events thay thế. Lúc đó, qua HTTP thường, trình duyệt mở tối đa sáu kết nối tới một máy chủ, tính chung mọi thẻ. Hãy cho WebSocket đi qua proxy, hoặc để proxy dùng HTTP/2.</li>
+<li>Những gì được gửi trong lúc bị ngắt sẽ không được gửi lại. Hãy tải trạng thái hiện tại trong <code>onOpen</code>.</li>
+<li>Trang quá chậm để theo kịp sẽ bị ngắt kết nối, và không bao giờ làm chậm các trang khác.</li>
+<li><code>onLost</code> được gọi khi kết nối bị ngắt, để báo cho người dùng.</li>
+</ul>
+<h3 id="rooms-and-who-is-there">Phòng, và ai đang ở trong đó<a class="anchor" href="#rooms-and-who-is-there" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Một luồng sự kiện phục vụ nhiều phòng. Hãy nêu phòng trong đường dẫn và cho biết ai nhận một giá trị:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> changes = api.<span class="f">events</span>(<span class="s">"/rooms/:id/changes"</span>, <span class="t">Change</span>::<span class="f">doc</span>())
+changes.onOpen { page -&gt; page.<span class="f">send</span>(<span class="f">stateOf</span>(page.<span class="f">param</span>(<span class="s">"id"</span>))) }      <span class="c">// to this page only</span>
+changes.onClose { page -&gt; <span class="f">println</span>(<span class="s">"left "</span> + page.<span class="f">param</span>(<span class="s">"id"</span>)) }
+changes.<span class="f">send</span>(change) { page -&gt; page.<span class="f">param</span>(<span class="s">"id"</span>) == room }
+</code></pre></div>
+<ul>
+<li><code>onOpen</code> cũng chạy sau mỗi lần bị ngắt, nên trang nhận trạng thái ở đó không cần yêu cầu nào khác.</li>
+<li>Để không bỏ sót thay đổi nào, hãy giữ cùng một khóa trong <code>onOpen</code> và ở nơi các thay đổi được thực hiện và gửi đi.</li>
+<li><code>page.request()</code> là yêu cầu mà trang dùng để lắng nghe, để lấy cookie hoặc truy vấn của nó.</li>
+<li>Trang bị đóng được nhận ra ngay. Trang bị đứt mạng được nhận ra trong vòng nửa phút.</li>
+</ul>
+<p><a href="https://github.com/onion-lang/onion/tree/main/dogfood/sheet"><code>dogfood/sheet</code></a>, một bảng tính nhiều người cùng sửa một lúc, được xây trên cơ chế này.</p>
+<h3 id="messages-from-the-page">Thông điệp từ trang<a class="anchor" href="#messages-from-the-page" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Trang gửi bằng <code>api.post</code>, thứ được kiểm tra và trả lời. Với giao thức của riêng bạn, chẳng hạn của một trò chơi hay một client sẵn có, có WebSocket thuần:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">server.<span class="f">webSocket</span>(<span class="s">"/rooms/:id"</span>) { socket -&gt;
+  <span class="k">val</span> room = rooms.<span class="f">find</span>(socket.<span class="f">param</span>(<span class="s">"id"</span>))
+  room.<span class="f">add</span>(socket)
+  socket.onText { text -&gt; room.<span class="f">tell</span>(text) }
+  socket.onClose { room.<span class="f">remove</span>(socket) }
+}
+</code></pre></div>
+<p>Chi tiết nằm ở <code>Server</code> trong <a href="../../reference/stdlib/#server">thư viện chuẩn</a>.</p>
+<h2 id="filters">Bộ lọc<a class="anchor" href="#filters" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Bộ lọc chạy bao quanh mỗi yêu cầu, để ghi log hoặc áp dụng quy tắc truy cập:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">server.use { req, next -&gt;
+  <span class="k">if</span> req.<span class="f">path</span>().<span class="f">startsWith</span>(<span class="s">"/api/admin"</span>) &amp;&amp; !<span class="f">isAdmin</span>(req) {
+    <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">403</span>, <span class="s">"admins only"</span>)
+  }
+  next.<span class="f">handle</span>(req)
+}
+</code></pre></div>
+<p>Bộ lọc được thêm đầu tiên là bộ lọc ngoài cùng.</p>
+<h2 id="cross-origin-requests">Yêu cầu giữa các nguồn khác nhau<a class="anchor" href="#cross-origin-requests" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong>CSRF:</strong> API từ chối <code>POST</code>, <code>PUT</code>, <code>PATCH</code> hoặc <code>DELETE</code> do trang của một trang web khác gửi. Trình duyệt cho biết yêu cầu đến từ đâu, nên không cần token.</li>
+<li><strong>CORS:</strong> <code>api.allowOrigin("https://app.example.com")</code> cho phép ứng dụng được phục vụ từ nơi khác. Trong trang, hãy dùng <code>createClient({ baseUrl: "https://api.example.com" })</code>.</li>
+<li>Các quy tắc này áp dụng cho những đường dẫn dưới tiền tố của API. Chúng không áp dụng cho các route ở nơi khác.</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/vi/guide/web-apps.md">Sửa trang này</a></p>
+<nav class="turn" aria-label="Trước / Tiếp">
+<a class="previous" rel="prev" href="../macros/"><span>Trước</span>Macro</a>
+<a class="next" rel="next" href="../../tools/ai-agents/"><span>Tiếp</span>Tác tử AI</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Trên trang này"><p>Trên trang này</p><ul>
+<li><a href="#start-one">Tạo một ứng dụng</a></li>
+<li><a href="#a-complete-app">Một ứng dụng hoàn chỉnh</a></li>
+<li><a href="#routes">Route</a></li>
+<li><a href="#query-parameters">Tham số truy vấn</a></li>
+<li><a href="#errors">Lỗi</a></li>
+<li><a href="#login">Đăng nhập</a></li>
+<li class="sub"><a href="#limit-the-attempts">Giới hạn số lần thử</a></li>
+<li class="sub"><a href="#keep-sessions-over-a-restart">Giữ phiên qua lần khởi động lại</a></li>
+<li><a href="#typescript-react-vue-vite">TypeScript, React, Vue, Vite</a></li>
+<li><a href="#openapi">OpenAPI</a></li>
+<li><a href="#serving-the-page">Phục vụ trang</a></li>
+<li><a href="#pushing-changes-to-the-page">Đẩy thay đổi tới trang</a></li>
+<li class="sub"><a href="#rooms-and-who-is-there">Phòng, và ai đang ở trong đó</a></li>
+<li class="sub"><a href="#messages-from-the-page">Thông điệp từ trang</a></li>
+<li><a href="#filters">Bộ lọc</a></li>
+<li><a href="#cross-origin-requests">Yêu cầu giữa các nguồn khác nhau</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Tìm kiếm">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Tìm trong tài liệu" aria-label="Tìm trong tài liệu" aria-controls="site-results"><button type="submit" class="icon" aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

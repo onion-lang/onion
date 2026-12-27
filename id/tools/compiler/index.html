@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kompilator (onionc) - Onion Programming Language</title>
+<meta name="description" content="Perintah onionc mengompilasi berkas sumber Onion menjadi berkas kelas JVM.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Kompilator (onionc) - Onion Programming Language">
+<meta property="og:description" content="Perintah onionc mengompilasi berkas sumber Onion menjadi berkas kelas JVM.">
+<link rel="canonical" href="https://onion-lang.org/id/tools/compiler/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/compiler/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/compiler/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/compiler/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/compiler/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/compiler/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/compiler/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/compiler/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/compiler/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/compiler/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/compiler/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/compiler/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/compiler/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/compiler/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/compiler/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Salin" data-copied="Tersalin" data-none="Tidak ada hasil" data-results="hasil" data-failed="Indeks pencarian tidak dapat dimuat" data-prefix="id/">
+<a class="skip" href="#site-main">Langsung ke isi</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Cari"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Cari</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Bahasa: Bahasa Indonesia"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Bahasa Indonesia</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/compiler/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/tools/compiler/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/compiler/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/tools/compiler/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/compiler/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/compiler/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/tools/compiler/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/compiler/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/compiler/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/compiler/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/tools/compiler/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/tools/compiler/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/tools/compiler/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" aria-current="true" href="./">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Ganti terang/gelap"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bagian"><ul>
+<li><a href="../../">Beranda</a></li>
+<li><a href="../../getting-started/installation/">Memulai</a></li>
+<li><a href="../../guide/overview/">Panduan Bahasa</a></li>
+<li><a href="../../guide/testing/">Bekerja dengan Onion</a></li>
+<li><a href="../../examples/overview/">Contoh</a></li>
+<li><a href="./" class="open">Alat</a></li>
+<li><a href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a href="../../reference/specification/">Referensi</a></li>
+<li><a href="../../contributing/development/">Berkontribusi</a></li>
+<li><a href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Beranda</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Memulai</a></li>
+<li><a class="tab" href="../../guide/overview/">Panduan Bahasa</a></li>
+<li><a class="tab" href="../../guide/testing/">Bekerja dengan Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Contoh</a></li>
+<li class="open"><a class="tab" href="./">Alat</a><ul>
+<li><a href="./" aria-current="page">Kompilator (onionc)</a></li>
+<li><a href="../script-runner/">Penjalan Skrip (onion)</a></li>
+<li><a href="../project-cli/">CLI Proyek</a></li>
+<li><a href="../repl/">REPL</a></li>
+<li><a href="../github-actions/">Integrasi Berkelanjutan</a></li>
+<li><a href="../language-server/">Language Server</a></li>
+</ul></li>
+<li><a class="tab" href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a class="tab" href="../../reference/specification/">Referensi</a></li>
+<li><a class="tab" href="../../contributing/development/">Berkontribusi</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="compiler-onionc">Kompilator (onionc)<a class="anchor" href="#compiler-onionc" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Di halaman ini</summary><ul>
+<li><a href="#usage">Cara pakai</a></li>
+<li><a href="#options">Opsi</a></li>
+<li class="sub"><a href="#-classpath-classpath">-classpath &lt;classpath&gt;</a></li>
+<li class="sub"><a href="#-encoding-encoding">-encoding &lt;encoding&gt;</a></li>
+<li class="sub"><a href="#-d-output-directory">-d &lt;output directory&gt;</a></li>
+<li class="sub"><a href="#-maxerrorreport-count">-maxErrorReport &lt;count&gt;</a></li>
+<li class="sub"><a href="#-super-super-class">-super &lt;super class&gt;</a></li>
+<li class="sub"><a href="#-verbose">--verbose</a></li>
+<li class="sub"><a href="#-dump-ast">--dump-ast</a></li>
+<li class="sub"><a href="#-dump-typed-ast">--dump-typed-ast</a></li>
+<li class="sub"><a href="#-profile-compile">--profile-compile</a></li>
+<li class="sub"><a href="#-profile-format-textjson">--profile-format &lt;text|json&gt;</a></li>
+<li class="sub"><a href="#-profile-output-target">--profile-output &lt;target&gt;</a></li>
+<li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
+<li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
+<li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-effects">--effects</a></li>
+<li class="sub"><a href="#-gnone">-g:none</a></li>
+<li class="sub"><a href="#-print-classpath">--print-classpath</a></li>
+<li><a href="#dependencies-using-dep">Dependensi (//&gt; using dep)</a></li>
+<li><a href="#examples">Contoh</a></li>
+<li class="sub"><a href="#basic-compilation">Kompilasi Dasar</a></li>
+<li class="sub"><a href="#multiple-files">Beberapa Berkas</a></li>
+<li class="sub"><a href="#with-output-directory">Dengan Direktori Keluaran</a></li>
+<li class="sub"><a href="#with-classpath">Dengan Classpath</a></li>
+<li class="sub"><a href="#complete-example">Contoh Lengkap</a></li>
+<li><a href="#running-compiled-programs">Menjalankan Program Hasil Kompilasi</a></li>
+<li><a href="#module-organization">Penataan Modul</a></li>
+<li><a href="#compilation-errors">Kesalahan Kompilasi</a></li>
+<li><a href="#incremental-compilation">Kompilasi Inkremental</a></li>
+<li><a href="#build-integration">Integrasi dengan Alat Build</a></li>
+<li class="sub"><a href="#makefile-example">Contoh Makefile</a></li>
+<li class="sub"><a href="#shell-script-example">Contoh Skrip Shell</a></li>
+<li><a href="#compiler-output">Keluaran Kompilator</a></li>
+<li class="sub"><a href="#successful-compilation">Kompilasi Berhasil</a></li>
+<li class="sub"><a href="#compilation-errors_1">Kesalahan Kompilasi</a></li>
+<li><a href="#separate-compilation-and-linking">Kompilasi Terpisah dan Penautan</a></li>
+<li><a href="#next-steps">Langkah Berikutnya</a></li>
+</ul></details>
+<p class="partly">Bagian berbahasa Inggris adalah bagian baru, atau berubah setelah halaman ini diterjemahkan.</p>
+<p>Perintah <code>onionc</code> mengompilasi berkas sumber Onion menjadi berkas kelas JVM.</p>
+<h2 id="usage">Cara pakai<a class="anchor" href="#usage" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc [options] source files...
+</code></pre></div>
+<h2 id="options">Opsi<a class="anchor" href="#options" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="-classpath-classpath"><code>-classpath &lt;classpath&gt;</code><a class="anchor" href="#-classpath-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menetapkan classpath untuk kompilasi. Digunakan jika kode Anda merujuk ke pustaka Java eksternal atau kelas Onion lain yang sudah dikompilasi.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -classpath lib/mylib.jar:lib/other.jar MyProgram.on
+</code></pre></div>
+<h3 id="-encoding-encoding"><code>-encoding &lt;encoding&gt;</code><a class="anchor" href="#-encoding-encoding" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menentukan pengodean karakter berkas sumber. Bawaannya UTF-8 di setiap platform dan JDK (juga pada JDK 17, yang bawaan platformnya MS932 pada locale Windows Jepang).</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -encoding UTF-8 MyProgram.on
+</code></pre></div>
+<h3 id="-d-output-directory"><code>-d &lt;output directory&gt;</code><a class="anchor" href="#-d-output-directory" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menetapkan direktori keluaran untuk berkas kelas yang dihasilkan. Jika tidak ditentukan, kelas ditulis ke direktori saat ini.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d build/classes MyProgram.on
+</code></pre></div>
+<p>Berkas kelas disusun menurut nama modul:</p>
+<ul>
+<li>Mirip Unix: <code>org/onion_lang/MyClass.class</code></li>
+<li>Windows: <code>org\onion_lang\MyClass.class</code></li>
+</ul>
+<h3 id="-maxerrorreport-count"><code>-maxErrorReport &lt;count&gt;</code><a class="anchor" href="#-maxerrorreport-count" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Membatasi jumlah kesalahan kompilasi yang dilaporkan. Berguna untuk proyek besar dengan banyak kesalahan.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -maxErrorReport 10 MyProgram.on
+</code></pre></div>
+<h3 id="-super-super-class"><code>-super &lt;super class&gt;</code><a class="anchor" href="#-super-super-class" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menentukan kelas yang diperluas oleh kelas hasil sintesis dari skrip tingkat atas. Hanya bermakna jika kode sumber tidak memiliki deklarasi kelas eksplisit.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -super java.lang.Object MyScript.on
+</code></pre></div>
+<h3 id="-verbose"><code>--verbose</code><a class="anchor" href="#-verbose" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menampilkan waktu setiap fase kompilasi (parsing, penulisan ulang, pemeriksaan tipe, pembuatan kode) saat berjalan.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --verbose MyProgram.on
+</code></pre></div>
+<h3 id="-dump-ast"><code>--dump-ast</code><a class="anchor" href="#-dump-ast" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mencetak AST hasil parsing ke stderr. Berguna saat men-debug sintaks dan parsing.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --dump-ast MyProgram.on
+</code></pre></div>
+<h3 id="-dump-typed-ast"><code>--dump-typed-ast</code><a class="anchor" href="#-dump-typed-ast" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mencetak ringkasan AST bertipe (kelas, field, metode) ke stderr.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --dump-typed-ast MyProgram.on
+</code></pre></div>
+<h3 id="-profile-compile"><code>--profile-compile</code><a class="anchor" href="#-profile-compile" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mengeluarkan profil kompilasi berisi waktu per fase, jumlah kode sumber, ukuran classpath, dan jumlah kelas yang dihasilkan.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --profile-compile MyProgram.on
+</code></pre></div>
+<h3 id="-profile-format-textjson"><code>--profile-format &lt;text|json&gt;</code><a class="anchor" href="#-profile-format-textjson" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Memilih cara profil kompilasi disajikan.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --profile-compile --profile-format json MyProgram.on
+</code></pre></div>
+<h3 id="-profile-output-target"><code>--profile-output &lt;target&gt;</code><a class="anchor" href="#-profile-output-target" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menulis profil kompilasi ke <code>stderr</code>, <code>stdout</code>, atau jalur berkas.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --profile-compile --profile-format json \
+       --profile-output target/profile.json \
+       MyProgram.on
+</code></pre></div>
+<h3 id="-warn-offonerror"><code>--warn &lt;off|on|error&gt;</code><a class="anchor" href="#-warn-offonerror" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mengatur pelaporan peringatan. <code>error</code> memperlakukan peringatan sebagai kesalahan kompilasi.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --warn error MyProgram.on
+</code></pre></div>
+<div class="english" lang="en">
+<h3 id="-wno-codes"><code>--Wno &lt;codes&gt;</code><a class="anchor" href="#-wno-codes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Suppress specific warning categories by code or name.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --Wno W0001,unused-parameter MyProgram.on
+</code></pre></div>
+<p>Every code accepts either its <code>W####</code> form or the <code>--Wno</code> name shown below. A
+description marked <strong>(reserved)</strong> names a code the compiler accepts here but never
+actually reports -- there is no pass yet that detects it, so suppressing it is a no-op.</p>
+<div class="table" role="region" aria-label="Code / Name / Description" tabindex="0"><table>
+<thead><tr><th>Code</th><th>Name</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>W0001</code></td><td><code>unused-variable</code></td><td>Unused variable</td></tr>
+<tr><td><code>W0002</code></td><td><code>unused-import</code></td><td>Unused import (reserved)</td></tr>
+<tr><td><code>W0003</code></td><td><code>unreachable-code</code></td><td>Unreachable code</td></tr>
+<tr><td><code>W0004</code></td><td><code>deprecated</code>, <code>deprecated-feature</code></td><td>Deprecated feature (reserved)</td></tr>
+<tr><td><code>W0005</code></td><td><code>shadowed-variable</code></td><td>Shadowed variable</td></tr>
+<tr><td><code>W0006</code></td><td><code>unused-parameter</code></td><td>Unused parameter (not in an empty method that a subclass can override)</td></tr>
+<tr><td><code>W0007</code></td><td><code>empty-block</code></td><td>Empty block (reserved)</td></tr>
+<tr><td><code>W0008</code></td><td><code>redundant-cast</code></td><td>Redundant cast (reserved)</td></tr>
+<tr><td><code>W0009</code></td><td><code>possible-null-deref</code>, <code>null-deref</code></td><td>Possible null dereference (reserved)</td></tr>
+<tr><td><code>W0010</code></td><td><code>unnecessary-conversion</code></td><td>Unnecessary type conversion (reserved)</td></tr>
+<tr><td><code>W0011</code></td><td><code>unchecked-cast</code></td><td>Unchecked cast: a cast whose type arguments the run-time check cannot test</td></tr>
+<tr><td><code>W0012</code></td><td><code>null-to-non-nullable</code></td><td>Null assigned to non-nullable type</td></tr>
+<tr><td><code>W0013</code></td><td><code>suspicious-interpolation</code></td><td>Suspicious string interpolation syntax</td></tr>
+<tr><td><code>W0014</code></td><td><code>discarded-toplevel</code></td><td>Top-level statements ignored because a main is defined</td></tr>
+<tr><td><code>W0015</code></td><td><code>platform-unboxing</code></td><td>Boxed platform value implicitly unboxed to a non-null primitive</td></tr>
+<tr><td><code>W0016</code></td><td><code>ineffective-tail-recursive</code></td><td><code>@TailRecursive</code> annotation present but the method or its mutual-recursion group could not be optimized</td></tr>
+<tr><td><code>W0017</code></td><td><code>malformed-effect-table</code></td><td>A library jar's effect table is malformed and was ignored</td></tr>
+<tr><td><code>W0018</code></td><td><code>foreign-effect-entry</code></td><td>A library jar's effect table names classes outside the jar; those entries were ignored</td></tr>
+<tr><td><code>W0019</code></td><td><code>discarded-builder-result</code></td><td>The result of an immutable builder method, or a changed copy such as <code>xs.sort()</code> or <code>s.trim()</code>, is discarded, so the call has no effect</td></tr>
+<tr><td><code>W0020</code></td><td><code>extension-method-shadowed</code></td><td>An extension method's name and arity exactly match an existing member, so the extension is never called</td></tr>
+<tr><td><code>W0021</code></td><td><code>history-not-proved</code></td><td>A method can break a history; the solver found a counterexample</td></tr>
+<tr><td><code>W0022</code></td><td><code>shape-not-sampled</code></td><td>The contract of a Shape was not checked: its value type cannot be sampled</td></tr>
+<tr><td><code>W0023</code></td><td><code>predicate-not-run</code></td><td>The build did not run a contract predicate or a Shape's round-trip check: it reaches the outside world, or it did not finish in time</td></tr>
+<tr><td><code>W0024</code></td><td><code>history-not-checked</code></td><td>A method writes a field that a history names, and no check settled whether the history still holds</td></tr>
+<tr><td><code>W0025</code></td><td><code>override-breaks-contract</code></td><td>An override can break the contract it inherits; the solver found a counterexample</td></tr>
+<tr><td><code>W0026</code></td><td><code>contract-not-enforced</code></td><td>A contract clause is not enforced at run time by <code>--contracts runtime</code></td></tr>
+<tr><td><code>W0028</code></td><td><code>ensures-not-proved</code></td><td>A method can break its <code>ensures</code>; the solver found a counterexample</td></tr>
+<tr><td><code>W0030</code></td><td><code>unmarked-nullable-overload</code></td><td>A method without <code>override</code> differs from an inherited one only by <code>?</code> or boxing, so it is an overload, not an override</td></tr>
+<tr><td><code>W0031</code></td><td><code>unknown-import-package</code></td><td>A wildcard import names a package that holds no class</td></tr>
+<tr><td><code>W0032</code></td><td><code>top-level-val-other-entry</code></td><td>No longer reported: a class that reads a top-level <code>val</code> finds it set</td></tr>
+<tr><td><code>W0033</code></td><td><code>function-type-spelling</code></td><td>A function type is written <code>Function1[A, B]</code>; write <code>A -&gt; B</code> (<code>onion migrate</code> rewrites it)</td></tr>
+<tr><td><code>W0034</code></td><td><code>split-by-pattern</code></td><td><code>split(".")</code> reads <code>.</code> as a regular expression; write <code>split(re"\.")</code></td></tr>
+<tr><td><code>W0035</code></td><td><code>mismatched-lookup</code></td><td><code>longs.contains(1)</code> never finds an <code>Int</code> in a <code>List[Long]</code>; write <code>contains(1L)</code></td></tr>
+<tr><td><code>W0036</code></td><td><code>empty-map-read</code></td><td><code>counts[w] += 1</code> on a map that is still empty throws; write <code>counts[w] = (counts[w] ?: 0) + 1</code></td></tr>
+<tr><td><code>W0037</code></td><td><code>written-twice</code></td><td>The same map key, <code>case</code>, <code>else if</code> condition or parameter name is written twice; only one of the two counts</td></tr>
+<tr><td><code>W0038</code></td><td><code>idle-statement</code></td><td>The statement does nothing: <code>x == 5</code> where <code>x = 5</code> was meant, or a line that starts with <code>-</code></td></tr>
+<tr><td><code>W0039</code></td><td><code>leading-zero</code></td><td><code>0755</code> is the decimal number 755; write <code>"755".toInt(8)</code> for an octal one</td></tr>
+<tr><td><code>W0040</code></td><td><code>throws-when-empty</code></td><td><code>xs.max ?: 0</code>: <code>max</code> throws for an empty list; write <code>xs.maxOrNull() ?: 0</code></td></tr>
+<tr><td><code>W0041</code></td><td><code>negative-index</code></td><td><code>xs[-1]</code> throws; write <code>xs[xs.size - 1]</code> or <code>xs.last</code></td></tr>
+<tr><td><code>W0042</code></td><td><code>shared-element</code></td><td><code>[[0] * 3] * 2</code> holds one row twice; write <code>(0..&lt;2).map { _ -&gt; [0] * 3 }</code></td></tr>
+<tr><td><code>W0043</code></td><td><code>idle-annotation</code></td><td>A bare <code>@Name</code> on a method has no effect; import the annotation or remove it</td></tr>
+<tr><td><code>W0044</code></td><td><code>hidden-override</code></td><td>A method marked <code>override</code> is private, so it overrides nothing; move it under <code>public:</code></td></tr>
+<tr><td><code>W0045</code></td><td><code>unreached-tool</code></td><td>A script declares a <code>tool</code>, but a statement at its top level runs instead; move the statement into a tool, or write a <code>main</code></td></tr>
+<tr><td><code>W0046</code></td><td><code>unwaited-server</code></td><td>A program starts a server and ends at once, because nothing waits; call <code>await()</code> on the server last</td></tr>
+<tr><td><code>W0047</code></td><td><code>list-becomes-text</code></td><td><code>names + name</code> with a text gives a text, not a longer list; write <code>names + [name]</code></td></tr>
+<tr><td><code>W0027</code></td><td><code>contract-trusted</code></td><td>A contract is relied on without being verified (<code>@Trusted</code>)</td></tr>
+</tbody></table></div>
+</div>
+<h3 id="-contract-seed-n-contract-samples-n"><code>--contract-seed &lt;n&gt;</code> / <code>--contract-samples &lt;n&gt;</code><a class="anchor" href="#-contract-seed-n-contract-samples-n" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mengatur cara predikat berparameter (<code>static def</code> yang menyatakan <code>ensures result</code>) diambil sampelnya. Sampel yang gagal melaporkan pengaturan yang menghasilkannya, sehingga proses itu dapat diulang secara persis; menambah jumlah sampel memperluas pencarian.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --contract-samples 500 MyProgram.on
+onionc --contract-seed 7 MyProgram.on
+</code></pre></div>
+<h3 id="-contracts-offcheckruntime"><code>--contracts &lt;off|check|runtime&gt;</code><a class="anchor" href="#-contracts-offcheckruntime" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menerima klausa kontrak (<code>requires</code> dan <code>ensures</code> pada metode, <code>invariant</code> dan <code>history</code> dalam kelas) dan memeriksanya secara statis. Ini fitur pratinjau (RFC #2557). Bawaannya <code>check</code>. Dengan <code>--contracts off</code>, sebuah klausa adalah kesalahan yang menyebutkan flag ini, sehingga kontrak tidak pernah diabaikan diam-diam.</p>
+<p><code>check</code> memeriksa tipe klausa dan menjalankan pemeriksaan statis. <strong>Tidak ada yang diberlakukan saat program berjalan.</strong> <code>runtime</code> melakukan hal yang sama dan juga menyimpan penjaga untuk setiap klausa <code>requires</code>: jika salah satunya tidak terpenuhi, metode melempar <code>onion.ContractViolation</code> (sebuah <code>AssertionError</code>) sebelum isinya dijalankan, dengan klausa dan metode dalam pesannya. Penjaga untuk <code>ensures</code>, <code>invariant</code>, dan <code>history</code> belum dibuat. <code>verify</code> (pembuktian) adalah nama yang dicadangkan: baris perintah menolaknya sampai ia benar-benar memeriksa sesuatu.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --contracts check MyProgram.on
+</code></pre></div>
+<h3 id="-effects"><code>--effects</code><a class="anchor" href="#-effects" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mencetak himpunan efek hasil inferensi setiap metode yang dikompilasi (<code>read write net exec env clock rand console unknown</code>; kosong berarti murni) ke stderr.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --effects MyProgram.on
+</code></pre></div>
+<h3 id="-gnone"><code>-g:none</code><a class="anchor" href="#-gnone" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tidak menyertakan nama variabel lokal dalam berkas kelas, agar lebih kecil. Debugger tetap dapat menelusuri kode sumber selangkah demi selangkah, tetapi tidak menampilkan variabel.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -g:none MyProgram.on
+</code></pre></div>
+<h3 id="-print-classpath"><code>--print-classpath</code><a class="anchor" href="#-print-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mencetak classpath untuk menjalankan kelas hasil kompilasi, lalu keluar tanpa mengompilasi apa pun. Barisnya ditulis ke stdout, dipisahkan dengan pemisah jalur platform (<code>:</code>, atau <code>;</code> di Windows), dan memuat, dalam urutan ini dan masing-masing satu kali:</p>
+<ol>
+<li>direktori keluaran: nilai <code>-d</code>, atau <code>.</code> jika tidak ada, karena di situlah <code>onionc</code> menulis kelas;</li>
+<li>entri <code>-classpath</code>, jika <code>-classpath</code> diberikan;</li>
+<li>jar hasil penyelesaian direktif <code>//&gt; using dep</code> dari berkas yang diberikan, termasuk yang transitif (lihat Dependensi di bawah).</li>
+</ol>
+<p>Direktif diselesaikan persis seperti saat kompilasi, melalui cache yang sama, jadi menanyakannya tidak menambah biaya sesudahnya. Kemajuan unduhan dan kesalahan ditulis ke stderr; direktif yang rusak atau berkas yang tidak dapat dibaca membuat perintah keluar dengan kode bukan nol tanpa mencetak classpath.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out Main.on
+java -cp <span class="s">"$(onionc --print-classpath -d out Main.on)"</span> Main
+</code></pre></div>
+<h2 id="dependencies-using-dep">Dependensi (<code>//&gt; using dep</code>)<a class="anchor" href="#dependencies-using-dep" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onionc</code> membaca direktif <code>//&gt; using dep</code> dan <code>//&gt; using repository</code> dari berkas yang dikompilasinya, persis seperti <a href="../script-runner/">penjalan skrip</a>: parser yang sama, aturan versi tepat yang sama, penyelesai yang sama, dan cache classpath yang sama. Jar hasil penyelesaian, termasuk yang transitif, ditambahkan ke classpath kompilasi setelah entri <code>-classpath</code> jika ada.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "com.google.code.gson:gson:2.11.0"</span>
+
+<span class="k">import</span> { com.google.gson.<span class="t">Gson</span> }
+
+<span class="k">class</span> <span class="t">ToJson</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">of</span>(value: <span class="t">Object</span>): <span class="t">String</span> { <span class="k">return</span> <span class="k">new</span> <span class="t">Gson</span>().<span class="f">toJson</span>(value) }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out ToJson.on
+</code></pre></div>
+<p>Jika beberapa berkas dikompilasi bersama, direktifnya <strong>digabungkan</strong>: pustaka yang dideklarasikan salah satunya ada di classpath untuk semuanya, dan repositori dicari menurut urutan berkas dan baris yang menyebutkannya. Modul yang sama dengan dua versi adalah kesalahan, baik kedua deklarasinya berada dalam satu berkas maupun dua, dan kesalahan itu menyebutkan kedua berkas. Kesalahan direktif menghentikan <code>onionc</code> sebelum apa pun dikompilasi.</p>
+<p><code>onionc</code> hanya mengompilasi: untuk menjalankan kelas-kelasnya, jar yang sama harus ada di classpath <code>java</code>. <a href="#-print-classpath"><code>--print-classpath</code></a> mencetak classpath itu; sebuah <a href="../project-cli/">proyek</a> (<code>onion run</code>) atau penjalan skrip menambahkannya untuk Anda.</p>
+<h2 id="examples">Contoh<a class="anchor" href="#examples" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="basic-compilation">Kompilasi Dasar<a class="anchor" href="#basic-compilation" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mengompilasi satu berkas:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc Hello.on
+</code></pre></div>
+<p>Ini menulis berkas kelas ke direktori saat ini. Berkas yang mendeklarasikan <code>class Hello</code> menghasilkan <code>Hello.class</code>. Berkas dengan pernyataannya sendiri menghasilkan <code>HelloMain.class</code>.</p>
+<h3 id="multiple-files">Beberapa Berkas<a class="anchor" href="#multiple-files" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mengompilasi beberapa berkas sumber:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc Person.on Employee.on Manager.on
+</code></pre></div>
+<h3 id="with-output-directory">Dengan Direktori Keluaran<a class="anchor" href="#with-output-directory" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menata keluaran:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out/classes src/Main.on src/Utils.on
+</code></pre></div>
+<p>Berkas kelas muncul di <code>out/classes/</code>.</p>
+<h3 id="with-classpath">Dengan Classpath<a class="anchor" href="#with-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Merujuk ke pustaka eksternal:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -classpath lib/gson-2.8.jar:lib/commons-lang.jar \
+       src/JsonParser.on
+</code></pre></div>
+<h3 id="complete-example">Contoh Lengkap<a class="anchor" href="#complete-example" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc \
+  -d build/classes \
+  -classpath lib/external.jar \
+  -encoding UTF-8 \
+  -maxErrorReport 20 \
+  src/*.on
+</code></pre></div>
+<h2 id="running-compiled-programs">Menjalankan Program Hasil Kompilasi<a class="anchor" href="#running-compiled-programs" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Setelah kompilasi, jalankan dengan Java. Program memerlukan <code>onion.jar</code>, yang ada di direktori tempat Onion dipasang. Di Windows, tulis <code>;</code> sebagai ganti <code>:</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c"># Compile</span>
+onionc -d build Main.on
+
+<span class="c"># Run with Java</span>
+java -cp <span class="s">"/path/to/onion.jar:build"</span> Main
+</code></pre></div>
+<p>Untuk membagikan satu JAR yang berjalan dengan <code>java -jar</code>, buat sebuah <a href="../project-cli/">proyek</a> dan gunakan <code>onion package</code>. Perintah itu memasukkan pustaka dan runtime Onion ke dalam JAR.</p>
+<h2 id="module-organization">Penataan Modul<a class="anchor" href="#module-organization" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion menggunakan nama modul (paket) yang mirip dengan Java:</p>
+<p><strong>MyClass.on:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> com.example.myapp
+
+<span class="k">class</span> <span class="t">MyClass</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Hello"</span>)
+    }
+}
+</code></pre></div>
+<p>Kompilasi:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d build MyClass.on
+</code></pre></div>
+<p>Keluaran:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">build/com/example/myapp/MyClass.class
+</code></pre></div>
+<p>Jalankan:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp <span class="s">"/path/to/onion.jar:build"</span> com.example.myapp.MyClass
+</code></pre></div>
+<h2 id="compilation-errors">Kesalahan Kompilasi<a class="anchor" href="#compilation-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Setiap kesalahan menyebutkan berkas, baris dan kolom, kodenya, serta baris kode sumbernya. Sering kali ada petunjuk:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onionc BadProgram.on
+BadProgram.on:5:18: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  5 |     val n: Int = "a"
+    |                  ~~~
+BadProgram.on:6:13: [E0002] local variable count is not found.
+  hint: `count` is a function. Call it with its arguments, or use it where a function type is written: `val f: A -&gt; B = count`, `xs.map(count)`.
+  6 |     println(count)
+    |             ~~~~~
+BadProgram.on:7:13: [E0005] a method applicable for P.getValue() is not found. Check spelling and argument types.
+  7 |     new P().getValue()
+    |             ~~~~~~~~~~
+3 errors. Start with the first one.
+</code></pre></div>
+<p><code>onion explain E0000</code> menjelaskan sebuah kode dengan contoh. Lihat juga <a href="../../reference/error-codes/">kode kesalahan</a>.</p>
+<h2 id="incremental-compilation">Kompilasi Inkremental<a class="anchor" href="#incremental-compilation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onionc</code> mengompilasi semua berkas yang disebutkan setiap kali. Untuk proyek besar, pertimbangkan:</p>
+<ol>
+<li>Menjadikannya <a href="../project-cli/">proyek</a>: <code>onion build</code> menemukan sendiri kode sumber dan pustakanya</li>
+<li>Mengompilasi bagian-bagiannya secara terpisah, seperti <a href="#separate-compilation-and-linking">dijelaskan di bawah</a></li>
+</ol>
+<h2 id="build-integration">Integrasi dengan Alat Build<a class="anchor" href="#build-integration" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="makefile-example">Contoh Makefile<a class="anchor" href="#makefile-example" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-makefile">SRC_DIR = src
+OUT_DIR = build/classes
+SOURCES = $(wildcard $(SRC_DIR)/*.on)
+
+all: compile
+
+compile:
+    mkdir -p $(OUT_DIR)
+    onionc -d $(OUT_DIR) $(SOURCES)
+
+clean:
+    rm -rf $(OUT_DIR)
+
+run: compile
+    java -cp <span class="s">"/path/to/onion.jar:$(OUT_DIR)"</span> Main
+</code></pre></div>
+<h3 id="shell-script-example">Contoh Skrip Shell<a class="anchor" href="#shell-script-example" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c">#!/bin/bash</span>
+
+SRC_DIR=<span class="s">"src"</span>
+OUT_DIR=<span class="s">"build/classes"</span>
+LIBRARY=<span class="s">"lib/gson-2.11.0.jar"</span>
+ONION_JAR=<span class="s">"/path/to/onion.jar"</span>
+
+mkdir -p <span class="s">"$OUT_DIR"</span>
+
+echo <span class="s">"Compiling Onion sources..."</span>
+onionc -d <span class="s">"$OUT_DIR"</span> -classpath <span class="s">"$LIBRARY"</span> <span class="s">"$SRC_DIR"</span>/*.on
+
+<span class="k">if</span> [ $? -eq 0 ]; <span class="k">then</span>
+    echo <span class="s">"Compilation successful"</span>
+    echo <span class="s">"Running program..."</span>
+    java -cp <span class="s">"$ONION_JAR:$OUT_DIR:$LIBRARY"</span> Main
+<span class="k">else</span>
+    echo <span class="s">"Compilation failed"</span>
+    exit 1
+<span class="k">fi</span>
+</code></pre></div>
+<h2 id="compiler-output">Keluaran Kompilator<a class="anchor" href="#compiler-output" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="successful-compilation">Kompilasi Berhasil<a class="anchor" href="#successful-compilation" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tidak ada keluaran biasanya berarti berhasil:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onionc Hello.on
+$ ls
+HelloMain.class  Hello.on
+</code></pre></div>
+<h3 id="compilation-errors_1">Kesalahan Kompilasi<a class="anchor" href="#compilation-errors_1" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Kesalahan dan peringatan ditulis ke standard error, dan kode keluarnya bukan 0. Jika ada kesalahan, tidak ada berkas kelas yang ditulis.</p>
+<h2 id="separate-compilation-and-linking">Kompilasi Terpisah dan Penautan<a class="anchor" href="#separate-compilation-and-linking" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Unit-unit Onion dapat dikompilasi secara mandiri dan ditautkan saat dimuat melalui classpath, jadi Anda tidak memerlukan semua kode sumber dalam satu pemanggilan <code>onionc</code>. Kompilasi sebuah pustaka, lalu kompilasi kliennya terhadap berkas <code>.class</code> yang dihasilkan.</p>
+<p>Kompilasi pustakanya lebih dahulu:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// greeter/Greeter.on</span>
+<span class="k">class</span> <span class="t">Greeter</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"Hello, "</span> + name
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out/lib greeter/Greeter.on
+</code></pre></div>
+<p>Lalu kompilasi klien yang memakainya dengan menaruh keluaran pustaka di classpath:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// app/Main.on</span>
+<span class="k">class</span> <span class="t">Main</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+    <span class="t">IO</span>::<span class="f">println</span>((<span class="k">new</span> <span class="t">Greeter</span>()).<span class="f">greet</span>(<span class="s">"Onion"</span>))
+  }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out/app -classpath out/lib app/Main.on
+</code></pre></div>
+<p>Penautan adalah tugas JVM: jalankan dengan setiap direktori keluaran (dan <code>onion.jar</code> untuk runtime) di classpath:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp onion.jar:out/lib:out/app Main   <span class="c"># prints: Hello, Onion</span>
+</code></pre></div>
+<p>Kelas, antarmuka, record, enum, pewarisan, anggota statis, <strong>dan tipe generik</strong> semuanya dapat melintasi batas unit. Tipe generik mempertahankan parameter tipenya, karena <code>onionc</code> menulis tanda tangan generik JVM ke dalam berkas <code>.class</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out/lib Container.on            <span class="c"># class Container[T]</span>
+onionc -d out/app -classpath out/lib App.on   <span class="c"># new Container[String](x) resolves</span>
+</code></pre></div>
+<p>Kompilasi unit-unit menurut urutan dependensinya (sebuah unit harus dikompilasi setelah unit yang dirujuknya). Tidak ada cache build inkremental: kompilasi ulang unit yang bergantung padanya jika API publik sebuah unit berubah.</p>
+<h2 id="next-steps">Langkah Berikutnya<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../script-runner/">Penjalan Skrip</a> - Menjalankan skrip Onion secara langsung</li>
+<li><a href="../repl/">Shell REPL</a> - Pemrograman interaktif</li>
+<li><a href="../../contributing/building/">Membangun dari Kode Sumber</a> - Membangun kompilatornya</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/id/tools/compiler.md">Sunting halaman ini</a></p>
+<nav class="turn" aria-label="Sebelumnya / Berikutnya">
+<a class="previous" rel="prev" href="../../examples/error-handling/"><span>Sebelumnya</span>Penanganan Kesalahan</a>
+<a class="next" rel="next" href="../script-runner/"><span>Berikutnya</span>Penjalan Skrip (onion)</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Di halaman ini"><p>Di halaman ini</p><ul>
+<li><a href="#usage">Cara pakai</a></li>
+<li><a href="#options">Opsi</a></li>
+<li class="sub"><a href="#-classpath-classpath">-classpath &lt;classpath&gt;</a></li>
+<li class="sub"><a href="#-encoding-encoding">-encoding &lt;encoding&gt;</a></li>
+<li class="sub"><a href="#-d-output-directory">-d &lt;output directory&gt;</a></li>
+<li class="sub"><a href="#-maxerrorreport-count">-maxErrorReport &lt;count&gt;</a></li>
+<li class="sub"><a href="#-super-super-class">-super &lt;super class&gt;</a></li>
+<li class="sub"><a href="#-verbose">--verbose</a></li>
+<li class="sub"><a href="#-dump-ast">--dump-ast</a></li>
+<li class="sub"><a href="#-dump-typed-ast">--dump-typed-ast</a></li>
+<li class="sub"><a href="#-profile-compile">--profile-compile</a></li>
+<li class="sub"><a href="#-profile-format-textjson">--profile-format &lt;text|json&gt;</a></li>
+<li class="sub"><a href="#-profile-output-target">--profile-output &lt;target&gt;</a></li>
+<li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
+<li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
+<li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-effects">--effects</a></li>
+<li class="sub"><a href="#-gnone">-g:none</a></li>
+<li class="sub"><a href="#-print-classpath">--print-classpath</a></li>
+<li><a href="#dependencies-using-dep">Dependensi (//&gt; using dep)</a></li>
+<li><a href="#examples">Contoh</a></li>
+<li class="sub"><a href="#basic-compilation">Kompilasi Dasar</a></li>
+<li class="sub"><a href="#multiple-files">Beberapa Berkas</a></li>
+<li class="sub"><a href="#with-output-directory">Dengan Direktori Keluaran</a></li>
+<li class="sub"><a href="#with-classpath">Dengan Classpath</a></li>
+<li class="sub"><a href="#complete-example">Contoh Lengkap</a></li>
+<li><a href="#running-compiled-programs">Menjalankan Program Hasil Kompilasi</a></li>
+<li><a href="#module-organization">Penataan Modul</a></li>
+<li><a href="#compilation-errors">Kesalahan Kompilasi</a></li>
+<li><a href="#incremental-compilation">Kompilasi Inkremental</a></li>
+<li><a href="#build-integration">Integrasi dengan Alat Build</a></li>
+<li class="sub"><a href="#makefile-example">Contoh Makefile</a></li>
+<li class="sub"><a href="#shell-script-example">Contoh Skrip Shell</a></li>
+<li><a href="#compiler-output">Keluaran Kompilator</a></li>
+<li class="sub"><a href="#successful-compilation">Kompilasi Berhasil</a></li>
+<li class="sub"><a href="#compilation-errors_1">Kesalahan Kompilasi</a></li>
+<li><a href="#separate-compilation-and-linking">Kompilasi Terpisah dan Penautan</a></li>
+<li><a href="#next-steps">Langkah Berikutnya</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Cari">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Cari di dokumentasi" aria-label="Cari di dokumentasi" aria-controls="site-results"><button type="submit" class="icon" aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

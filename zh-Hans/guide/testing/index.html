@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/testing/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/testing/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/testing/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/testing/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/testing/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/testing/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/testing/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/testing/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/testing/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/testing/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/testing/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/testing/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/testing/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/testing/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/testing/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/testing/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/testing/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/testing/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/testing/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/testing/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/testing/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/testing/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/testing/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/testing/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/testing/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/testing/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/testing/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="../overview/">语言指南</a></li>
 <li><a href="./" class="open">用 Onion 工作</a></li>
 <li><a href="../../examples/overview/">示例</a></li>
-<li><a href="../../../tools/compiler/">工具</a></li>
-<li><a href="../../../batteries/llm/">扩展库</a></li>
-<li><a href="../../../reference/specification/">参考</a></li>
-<li><a href="../../../contributing/development/">参与贡献</a></li>
+<li><a href="../../tools/compiler/">工具</a></li>
+<li><a href="../../batteries/llm/">扩展库</a></li>
+<li><a href="../../reference/specification/">参考</a></li>
+<li><a href="../../contributing/development/">参与贡献</a></li>
 <li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
 </ul></nav>
 </header>
@@ -73,27 +83,31 @@
 <li><a href="../style/">代码风格</a></li>
 </ul></li>
 <li><a class="tab" href="../../examples/overview/">示例</a></li>
-<li><a class="tab" href="../../../tools/compiler/">工具</a></li>
-<li><a class="tab" href="../../../batteries/llm/">扩展库</a></li>
-<li><a class="tab" href="../../../reference/specification/">参考</a></li>
-<li><a class="tab" href="../../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../contributing/development/">参与贡献</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
 <h1 id="testing">测试<a class="anchor" href="#testing" aria-hidden="true" tabindex="-1">#</a></h1>
 <details class="contents-small"><summary>本页内容</summary><ul>
 <li><a href="#a-first-test">第一个测试</a></li>
-<li><a href="#checks">检查</a></li>
+<li><a href="#checks">Checks</a></li>
 <li><a href="#one-test-for-each-case">每种情况一个测试</a></li>
 <li><a href="#set-up-and-clean-up">准备与清理</a></li>
+<li><a href="#leave-out-a-test-that-cannot-run-here">Leave out a test that cannot run here</a></li>
+<li><a href="#compare-with-a-kept-file">Compare with a kept file</a></li>
 <li><a href="#replace-what-a-test-cannot-use">替换测试中不能使用的东西</a></li>
 <li><a href="#a-web-server">Web 服务器</a></li>
 <li><a href="#rules-that-hold-for-every-value">对所有值都成立的规则</a></li>
 <li><a href="#work-in-the-background">后台的工作</a></li>
+<li><a href="#measure-the-speed">Measure the speed</a></li>
 <li><a href="#see-what-the-tests-miss">查看测试遗漏了什么</a></li>
 <li><a href="#on-every-push">每次推送时</a></li>
 <li><a href="#next-steps">下一步</a></li>
 </ul></details>
+<p class="partly">英文部分是新增的，或在翻译之后有过改动。</p>
 <p><code>onion test</code> 运行项目中所有的 <code>tests/**/*_test.on</code> 文件。测试库是 Onion 的一部分，所以不需要另外添加任何东西。</p>
 <h2 id="a-first-test">第一个测试<a class="anchor" href="#a-first-test" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><strong><code>src/cart.on</code></strong></p>
@@ -139,18 +153,26 @@ test tests/cart_test.on / CartSuite / refuses a negative count ... ok
 <li><code>onion test cart</code> 只运行名称中包含 <code>cart</code> 的测试。</li>
 <li>最后一行 <code>new CartSuite().run()</code> 是必需的。没有它，这个文件会被报告为错误。</li>
 </ul>
-<h2 id="checks">检查<a class="anchor" href="#checks" aria-hidden="true" tabindex="-1">#</a></h2>
-<div class="table" role="region" aria-label="调用 / 通过的条件" tabindex="0"><table>
-<thead><tr><th>调用</th><th>通过的条件</th></tr>
+<div class="english" lang="en">
+<h2 id="checks">Checks<a class="anchor" href="#checks" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Call / Passes when" tabindex="0"><table>
+<thead><tr><th>Call</th><th>Passes when</th></tr>
 </thead>
 <tbody>
-<tr><td><code>assertEquals(actual, expected)</code></td><td>两个值相等；列表、记录和数组按内容比较</td></tr>
-<tr><td><code>assertNotEquals(actual, other)</code></td><td>两个值不相等</td></tr>
-<tr><td><code>assert(condition)</code>, <code>assert(condition, "message")</code></td><td>条件为真</td></tr>
-<tr><td><code>intercept(SomeException::class) { ... }</code></td><td>块抛出该异常；返回这个异常</td></tr>
-<tr><td><code>fail("message")</code></td><td>从不通过</td></tr>
+<tr><td><code>assertEquals(actual, expected)</code></td><td>the values are equal; lists, records and arrays by content</td></tr>
+<tr><td><code>assertNotEquals(actual, other)</code></td><td>they are not</td></tr>
+<tr><td><code>assertClose(actual, expected, 0.001)</code></td><td>two numbers are at most that far apart</td></tr>
+<tr><td><code>assertSnapshot("name", text)</code></td><td>the text is the one kept in a file (<a href="#compare-with-a-kept-file">below</a>)</td></tr>
+<tr><td><code>timeout(2000L) { ... }</code></td><td>the block finishes within that many milliseconds</td></tr>
+<tr><td><code>assert(condition)</code>, <code>assert(condition, "message")</code></td><td>the condition is true</td></tr>
+<tr><td><code>intercept(SomeException::class) { ... }</code></td><td>the block throws it; returns the exception</td></tr>
+<tr><td><code>fail("message")</code></td><td>never</td></tr>
+<tr><td><code>skip("reason")</code></td><td>always: the test ends there and counts as skipped</td></tr>
 </tbody></table></div>
-<p><code>assertEquals</code> 先写实际值。用于脚本的 <code>Assert::equals(expected, actual)</code> 则顺序相反。</p>
+<p><code>assertEquals</code> takes the actual value first. <code>Assert::equals(expected, actual)</code>, for scripts, has them
+the other way round. A third argument, <code>assertEquals(actual, expected, "after the refund")</code>, comes first
+in the message of a failure.</p>
+</div>
 <h2 id="one-test-for-each-case">每种情况一个测试<a class="anchor" href="#one-test-for-each-case" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>test</code> 是普通的调用，所以用循环就能创建许多测试：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
@@ -202,6 +224,59 @@ test tests/cart_test.on / CartSuite / refuses a negative count ... ok
 
 <span class="k">new</span> <span class="t">ReportSuite</span>().<span class="f">run</span>()
 </code></pre></div>
+<div class="english" lang="en">
+<h2 id="leave-out-a-test-that-cannot-run-here">Leave out a test that cannot run here<a class="anchor" href="#leave-out-a-test-that-cannot-run-here" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.lang.<span class="t">System</span>::getenv
+  onion.test.<span class="t">FunSuite</span>
+}
+
+<span class="k">class</span> <span class="t">StorageSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"uploads a file"</span>) {
+      <span class="k">if</span> <span class="f">getenv</span>(<span class="s">"STORAGE_KEY"</span>) == <span class="k">null</span> { <span class="f">skip</span>(<span class="s">"needs STORAGE_KEY"</span>) }
+      <span class="c">// ...</span>
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">StorageSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">test tests/storage_test.on / StorageSuite / uploads a file ... skipped: needs STORAGE_KEY
+
+1 tests, 0 passed, 1 skipped, 0 failed
+</code></pre></div>
+<p>A skipped test does not fail the run. <code>skip</code> in <code>beforeAll</code> leaves out the whole suite.</p>
+</div>
+<div class="english" lang="en">
+<h2 id="compare-with-a-kept-file">Compare with a kept file<a class="anchor" href="#compare-with-a-kept-file" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A long text, such as a report or a page, is easier to check as a file than inside the test:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">def</span> <span class="f">receipt</span>(items: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>]): <span class="t">String</span> =
+  <span class="t">Text</span>::<span class="f">table</span>([<span class="s">"Item"</span>, <span class="s">"Yen"</span>], items.toList.map { e -&gt; [e.key, e.value] })
+
+<span class="k">class</span> <span class="t">ReceiptSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"prints a receipt"</span>) { <span class="f">assertSnapshot</span>(<span class="s">"receipt"</span>, <span class="f">receipt</span>([<span class="s">"pen"</span>: <span class="n">120</span>, <span class="s">"ink"</span>: <span class="n">900</span>])) }
+  }
+}
+
+<span class="k">new</span> <span class="t">ReceiptSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<ol>
+<li><code>onion test --update-snapshots</code> writes <code>tests/snapshots/receipt.txt</code>. Read it, and commit it.</li>
+<li>From then on <code>onion test</code> fails when the text is another one, and shows the lines that differ.</li>
+<li>If the new text is right, run <code>onion test --update-snapshots</code> again. The commit then shows the change.</li>
+</ol>
+<ul>
+<li><code>assertSnapshot("page.html", html)</code> names the file itself.</li>
+<li>A missing file is a failure, so a snapshot that was not committed does not pass in CI.</li>
+<li>Leave out what is different each time, such as the date.</li>
+</ul>
+</div>
 <h2 id="replace-what-a-test-cannot-use">替换测试中不能使用的东西<a class="anchor" href="#replace-what-a-test-cannot-use" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>把时钟、网络或收费服务作为接口接收。测试传入自己的实现：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
@@ -275,16 +350,39 @@ test tests/cart_test.on / CartSuite / refuses a negative count ... ok
 </code></pre></div>
 <div class="code"><pre tabindex="0"><code class="language-text">42
 </code></pre></div>
+<div class="english" lang="en">
+<h2 id="measure-the-speed">Measure the speed<a class="anchor" href="#measure-the-speed" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Bench</code> says how long a piece of code takes and how much memory it asks for:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> line = <span class="s">"2026-12-27,ann,pen,3"</span>
+<span class="k">val</span> comma = <span class="f">re</span><span class="s">","</span>
+
+<span class="k">val</span> bench = <span class="k">new</span> <span class="t">Bench</span>()
+bench.<span class="f">measure</span>(<span class="s">"split"</span>) { line.<span class="f">split</span>(<span class="s">","</span>) }
+bench.<span class="f">measure</span>(<span class="s">"regex"</span>) { comma.<span class="f">split</span>(line) }
+bench.<span class="f">compare</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">split                        57.1 ns   ±0.8%         176 B    17,513,135/s
+regex                         201 ns   ±1.1%         528 B     4,975,124/s
+
+split  fastest
+regex  3.52 times as long
+</code></pre></div>
+<ul>
+<li>The columns are the time of one run, how much it varied, the memory it asked for, and runs per second.</li>
+<li>End the block with the value it works out. Work whose result nothing uses may be left out by the JVM.</li>
+<li>Compare numbers from one machine only, with nothing else running on it.</li>
+</ul>
+</div>
 <h2 id="see-what-the-tests-miss">查看测试遗漏了什么<a class="anchor" href="#see-what-the-tests-miss" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion test --coverage
 </code></pre></div>
-<p>它会打印 <code>src/</code> 中被执行的行所占的比例，并写出 <code>target/coverage/index.html</code>。该页面会标出没有任何测试到达的每一行。请用它寻找空白，不要追求数字。统计的内容见<a href="../../../tools/project-cli/#onion-test-coverage">项目命令行</a>。</p>
+<p>它会打印 <code>src/</code> 中被执行的行所占的比例，并写出 <code>target/coverage/index.html</code>。该页面会标出没有任何测试到达的每一行。请用它寻找空白，不要追求数字。统计的内容见<a href="../../tools/project-cli/#onion-test-coverage">项目命令行</a>。</p>
 <h2 id="on-every-push">每次推送时<a class="anchor" href="#on-every-push" aria-hidden="true" tabindex="-1">#</a></h2>
-<p><code>onion test --report-xml target/junit.xml</code> 写出 CI 服务能够读取的报告。<a href="../../../tools/github-actions/">持续集成</a>中有可以直接复制的工作流。</p>
+<p><code>onion test --report-xml target/junit.xml</code> 写出 CI 服务能够读取的报告。<a href="../../tools/github-actions/">持续集成</a>中有可以直接复制的工作流。</p>
 <h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../debugging/">调试</a> - 当测试失败而你不明白原因时</li>
-<li><a href="../../../tools/project-cli/#testing">项目命令行</a> - <code>onion test</code> 的全部规则</li>
+<li><a href="../../tools/project-cli/#testing">项目命令行</a> - <code>onion test</code> 的全部规则</li>
 </ul>
 <footer class="page-end">
 <p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hans/guide/testing.md">编辑此页</a></p>
@@ -296,13 +394,16 @@ test tests/cart_test.on / CartSuite / refuses a negative count ... ok
 </main>
 <nav class="contents" aria-label="本页内容"><p>本页内容</p><ul>
 <li><a href="#a-first-test">第一个测试</a></li>
-<li><a href="#checks">检查</a></li>
+<li><a href="#checks">Checks</a></li>
 <li><a href="#one-test-for-each-case">每种情况一个测试</a></li>
 <li><a href="#set-up-and-clean-up">准备与清理</a></li>
+<li><a href="#leave-out-a-test-that-cannot-run-here">Leave out a test that cannot run here</a></li>
+<li><a href="#compare-with-a-kept-file">Compare with a kept file</a></li>
 <li><a href="#replace-what-a-test-cannot-use">替换测试中不能使用的东西</a></li>
 <li><a href="#a-web-server">Web 服务器</a></li>
 <li><a href="#rules-that-hold-for-every-value">对所有值都成立的规则</a></li>
 <li><a href="#work-in-the-background">后台的工作</a></li>
+<li><a href="#measure-the-speed">Measure the speed</a></li>
 <li><a href="#see-what-the-tests-miss">查看测试遗漏了什么</a></li>
 <li><a href="#on-every-push">每次推送时</a></li>
 <li><a href="#next-steps">下一步</a></li>

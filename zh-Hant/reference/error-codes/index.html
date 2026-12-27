@@ -1,0 +1,1979 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>錯誤代碼 - Onion Programming Language</title>
+<meta name="description" content="Onion 用固定的代碼報告編譯錯誤。本頁說明最常見的代碼，並給出修正方法。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="錯誤代碼 - Onion Programming Language">
+<meta property="og:description" content="Onion 用固定的代碼報告編譯錯誤。本頁說明最常見的代碼，並給出修正方法。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hant/reference/error-codes/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/reference/error-codes/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/reference/error-codes/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/reference/error-codes/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/reference/error-codes/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/reference/error-codes/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/reference/error-codes/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/reference/error-codes/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/reference/error-codes/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/reference/error-codes/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/reference/error-codes/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/reference/error-codes/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/reference/error-codes/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/reference/error-codes/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/reference/error-codes/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="複製" data-copied="已複製" data-none="找不到結果" data-results="筆結果" data-failed="無法載入搜尋索引" data-prefix="zh-Hant/">
+<a class="skip" href="#site-main">跳到內容</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="選單" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜尋"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜尋</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="語言: 繁體中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>繁體中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../reference/error-codes/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/reference/error-codes/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/reference/error-codes/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" aria-current="true" href="./">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/reference/error-codes/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/reference/error-codes/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/reference/error-codes/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/reference/error-codes/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/reference/error-codes/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/reference/error-codes/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/reference/error-codes/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/reference/error-codes/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/reference/error-codes/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/reference/error-codes/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切換淺色/深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="章節"><ul>
+<li><a href="../../">首頁</a></li>
+<li><a href="../../getting-started/installation/">開始使用</a></li>
+<li><a href="../../guide/overview/">語言指南</a></li>
+<li><a href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">範例</a></li>
+<li><a href="../../tools/compiler/">工具</a></li>
+<li><a href="../../batteries/llm/">擴充套件</a></li>
+<li><a href="../specification/" class="open">參考資料</a></li>
+<li><a href="../../contributing/development/">參與貢獻</a></li>
+<li><a href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="選單"><ul>
+<li><a class="tab" href="../../">首頁</a></li>
+<li><a class="tab" href="../../getting-started/installation/">開始使用</a></li>
+<li><a class="tab" href="../../guide/overview/">語言指南</a></li>
+<li><a class="tab" href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">範例</a></li>
+<li><a class="tab" href="../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../batteries/llm/">擴充套件</a></li>
+<li class="open"><a class="tab" href="../specification/">參考資料</a><ul>
+<li><a href="../specification/">語言規格</a></li>
+<li><a href="../stdlib/">標準函式庫</a></li>
+<li><a href="../effects/">效果</a></li>
+<li><a href="../../../api/index.html">API 文件 (oniondoc)</a></li>
+<li><a href="../compiler-architecture/">編譯器架構</a></li>
+<li><a href="./" aria-current="page">錯誤代碼</a></li>
+<li><a href="../../migration/pre-1.0/">遷移到 1.0</a></li>
+<li><span class="group">Compiler Internals</span><ul>
+<li><a href="../../../compiler/tail-call-optimization/">Tail Call Optimization&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+</ul></li>
+<li><a class="tab" href="../../contributing/development/">參與貢獻</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="onion-compiler-error-codes">Onion 編譯器錯誤代碼<a class="anchor" href="#onion-compiler-error-codes" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本頁內容</summary><ul>
+<li><a href="#internal-errors">內部錯誤</a></li>
+<li class="sub"><a href="#i0000-internal-compiler-error">I0000：編譯器內部錯誤</a></li>
+<li><a href="#size-limits">Size limits</a></li>
+<li class="sub"><a href="#e0132-too-large-to-compile">E0132 — Too large to compile</a></li>
+<li><a href="#type-errors">型別錯誤</a></li>
+<li class="sub"><a href="#e0000-incompatible-type">E0000：型別不相容</a></li>
+<li class="sub"><a href="#e0001-incompatible-operand-type">E0001：運算元型別不相容</a></li>
+<li class="sub"><a href="#e0066-raw-generic-type-not-allowed">E0066 — Raw generic type not allowed</a></li>
+<li class="sub"><a href="#e0067-missing-return">E0067 — Missing return</a></li>
+<li class="sub"><a href="#e0027-type-is-not-boxable">E0027：型別無法裝箱</a></li>
+<li class="sub"><a href="#e0028-lvalue-required">E0028：需要左值</a></li>
+<li class="sub"><a href="#e0036-cannot-assign-to-val">E0036：不能給 val 賦值</a></li>
+<li class="sub"><a href="#e0030-type-is-not-generic">E0030：型別不是泛型</a></li>
+<li class="sub"><a href="#e0031-type-argument-arity-mismatch">E0031：型別引數的個數不相符</a></li>
+<li class="sub"><a href="#e0032-type-argument-must-be-a-reference-type">E0032：型別引數必須是參考型別</a></li>
+<li class="sub"><a href="#e0033-method-is-not-generic">E0033：方法不是泛型</a></li>
+<li class="sub"><a href="#e0034-method-type-argument-arity-mismatch">E0034：方法型別引數的個數不相符</a></li>
+<li class="sub"><a href="#e0035-erased-jvm-signature-collision">E0035：擦除後的 JVM 簽章衝突</a></li>
+<li><a href="#resolution-errors">解析錯誤</a></li>
+<li class="sub"><a href="#e0002-variable-not-found">E0002：找不到變數</a></li>
+<li class="sub"><a href="#e0003-class-not-found">E0003：找不到類別</a></li>
+<li class="sub"><a href="#e0004-field-not-found">E0004：找不到欄位</a></li>
+<li class="sub"><a href="#e0005-method-not-found">E0005：找不到方法</a></li>
+<li class="sub"><a href="#e0006-ambiguous-method">E0006：方法有歧義</a></li>
+<li class="sub"><a href="#e0011-duplicated-global-variable-definition">E0011：全域變數重複定義</a></li>
+<li class="sub"><a href="#e0012-duplicated-function-definition">E0012：函式重複定義</a></li>
+<li class="sub"><a href="#e0013-method-not-accessible">E0013：方法不可存取</a></li>
+<li class="sub"><a href="#e0014-field-not-accessible">E0014：欄位不可存取</a></li>
+<li class="sub"><a href="#e0015-class-not-accessible">E0015：類別不可存取</a></li>
+<li class="sub"><a href="#e0016-cyclic-inheritance">E0016：循環繼承</a></li>
+<li class="sub"><a href="#e0018-illegal-inheritance">E0018：非法繼承</a></li>
+<li class="sub"><a href="#e0019-illegal-method-call">E0019：非法的方法呼叫</a></li>
+<li class="sub"><a href="#e0071-static-call-on-instance">E0071 — Static call on instance</a></li>
+<li class="sub"><a href="#e0091-class-used-as-a-value">E0091：把類別當作值使用</a></li>
+<li class="sub"><a href="#e0092-cannot-instantiate-primitive-type">E0092：不能實例化基本型別</a></li>
+<li class="sub"><a href="#e0020-cannot-return-value">E0020 — Cannot return value</a></li>
+<li class="sub"><a href="#e0021-constructor-not-found">E0021：找不到建構子</a></li>
+<li class="sub"><a href="#e0022-ambiguous-constructor">E0022：建構子有歧義</a></li>
+<li class="sub"><a href="#e0023-interface-required">E0023：需要介面</a></li>
+<li class="sub"><a href="#e0037-unimplemented-abstract-method">E0037：沒有實作抽象方法</a></li>
+<li class="sub"><a href="#e0038-cannot-instantiate-abstract-class">E0038：不能實例化抽象類別</a></li>
+<li class="sub"><a href="#e0039-cannot-override-a-final-method">E0039：不能覆寫 final 方法</a></li>
+<li class="sub"><a href="#e0068-override-target-not-found">E0068：找不到覆寫的目標</a></li>
+<li class="sub"><a href="#e0072-abstract-method-with-a-body">E0072：抽象方法有主體</a></li>
+<li class="sub"><a href="#e0040-cannot-call-method-on-primitive-type">E0040：不能在基本型別上呼叫方法</a></li>
+<li class="sub"><a href="#e0041-invalid-method-call-target">E0041：無效的方法呼叫目標</a></li>
+<li class="sub"><a href="#e0061-record-component-type-unsupported-by-from-re-or-a-shape-clause">E0061 — Record component type unsupported by from re"..." or a shape clause</a></li>
+<li class="sub"><a href="#e0062-record-component-type-unsupported-by-derive">E0062：derive! 不支援的記錄的組成部分型別</a></li>
+<li class="sub"><a href="#e0063-unknown-derive-marker">E0063：未知的 derive! 標記</a></li>
+<li class="sub"><a href="#e0086-duplicate-record-component">E0086：記錄的組成部分重複</a></li>
+<li class="sub"><a href="#e0073-map-cannot-be-iterated-directly">E0073：不能直接走訪 Map</a></li>
+<li class="sub"><a href="#e0076-unknown-shape-format">E0076 — Unknown shape format</a></li>
+<li><a href="#capability-errors">能力錯誤</a></li>
+<li class="sub"><a href="#e0077-tool-performs-an-undeclared-effect">E0077：tool 執行了沒有宣告的效果</a></li>
+<li class="sub"><a href="#e0078-declared-capability-the-body-cannot-perform">E0078：宣告了主體不可能用到的能力</a></li>
+<li class="sub"><a href="#e0079-invalid-capability-entry">E0079：無效的能力項目</a></li>
+<li><a href="#null-safety-errors">null 安全錯誤</a></li>
+<li class="sub"><a href="#e0057-type-parameter-may-be-null">E0057：型別參數可能為 null</a></li>
+<li class="sub"><a href="#e0070-nullable-value-used-without-a-null-check">E0070：沒有 null 檢查就使用可為 null 的值</a></li>
+<li class="sub"><a href="#e0081-tool-parameter-cannot-be-read-from-the-command-line">E0081：tool 的參數無法從命令列讀取</a></li>
+<li class="sub"><a href="#e0082-duplicate-tool-name">E0082：tool 名重複</a></li>
+<li class="sub"><a href="#e0093-two-parameters-answer-to-the-same-command-line-flag">E0093：兩個參數對應同一個命令列旗標</a></li>
+<li class="sub"><a href="#e0094-main-parameter-has-a-type-auto-cli-cannot-read">E0094：main 的參數型別無法由自動 CLI 讀取</a></li>
+<li class="sub"><a href="#e0095-mains-string-or-list-parameter-is-misplaced">E0095 — main 的 String[] 或 List 參數位置不對</a></li>
+<li><a href="#trycatch-errors">try/catch 錯誤</a></li>
+<li class="sub"><a href="#e0083-unreachable-catch-clause">E0083：無法到達的 catch 子句</a></li>
+<li><a href="#extension-method-errors">擴充方法錯誤</a></li>
+<li class="sub"><a href="#e0084-duplicate-extension-method">E0084：擴充方法重複</a></li>
+<li class="sub"><a href="#e0102-duplicate-extension-block-for-the-same-receiver-type">E0102：同一接收者型別的 extension 區塊重複</a></li>
+<li class="sub"><a href="#e0103-foreach-a-b-over-elements-that-cannot-be-taken-apart">E0103：對無法拆開的元素使用 foreach (a, b)</a></li>
+<li class="sub"><a href="#e0104-override-changes-a-primitive-return-type">E0104：覆寫改變了基本型別的回傳型別</a></li>
+<li class="sub"><a href="#e0105-a-contract-clause-while-contracts-are-off">E0105：關閉契約時出現了契約子句</a></li>
+<li class="sub"><a href="#e0106-a-contract-that-is-not-pure">E0106：契約不是純的</a></li>
+<li class="sub"><a href="#e0107-old-out-of-place">E0107：old(...) 的位置不對</a></li>
+<li class="sub"><a href="#e0108-a-history-that-is-not-a-preorder">E0108：history 不是預序</a></li>
+<li class="sub"><a href="#e0109-a-write-that-can-break-a-history">E0109：可能破壞 history 的寫入</a></li>
+<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110：對可變物件使用 invariant 或 history，或者透過另一個物件寫入它的欄位</a></li>
+<li class="sub"><a href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass">E0111：在有 Java 父類別的類別上使用 invariant 或 history</a></li>
+<li class="sub"><a href="#e0112-a-history-that-breaks-when-the-code-runs">E0112：程式碼執行時破壞了 history</a></li>
+<li class="sub"><a href="#e0113-a-closed-predicate-that-is-false">E0113：封閉述詞為假</a></li>
+<li class="sub"><a href="#e0114-a-shape-that-does-not-round-trip">E0114：Shape 不能往返</a></li>
+<li class="sub"><a href="#e0115-super-call-to-an-abstract-method">E0115：用 super 呼叫抽象方法</a></li>
+<li class="sub"><a href="#e0116-unrelated-interface-defaults-for-one-method">E0116：同一方法有互不相關的介面預設實作</a></li>
+<li><a href="#declaration-errors">宣告錯誤</a></li>
+<li class="sub"><a href="#e0007-duplicate-local-variable">E0007：區域變數重複</a></li>
+<li class="sub"><a href="#e0008-duplicate-class">E0008 — Duplicate class</a></li>
+<li class="sub"><a href="#e0009-duplicate-field">E0009：欄位重複</a></li>
+<li class="sub"><a href="#e0010-duplicate-method">E0010：方法重複</a></li>
+<li class="sub"><a href="#e0025-duplicate-constructor">E0025：建構子重複</a></li>
+<li class="sub"><a href="#e0026-duplicate-generated-method">E0026：產生的方法重複</a></li>
+<li class="sub"><a href="#e0029-duplicate-type-parameter">E0029：型別參數重複</a></li>
+<li class="sub"><a href="#e0051-return-type-is-required">E0051 — Return type is required</a></li>
+<li class="sub"><a href="#e0052-lambda-parameter-must-specify-a-type">E0052 — Lambda parameter must specify a type</a></li>
+<li class="sub"><a href="#e0053-cyclic-type-alias">E0053：型別別名循環</a></li>
+<li class="sub"><a href="#e0054-duplicate-type-alias">E0054：型別別名重複</a></li>
+<li class="sub"><a href="#e0055-function-requires-a-body">E0055：函式需要主體</a></li>
+<li class="sub"><a href="#e0085-static-method-with-no-body">E0085：靜態方法沒有主體</a></li>
+<li class="sub"><a href="#e0120-illegal-annotation-declaration">E0120 — Illegal annotation declaration</a></li>
+<li class="sub"><a href="#e0096-private-abstract-method">E0096：私有的抽象方法</a></li>
+<li class="sub"><a href="#e0097-duplicate-instance-for-the-same-trait-type">E0097：同一（trait，型別）的 instance 重複</a></li>
+<li class="sub"><a href="#e0098-adt-enum-mixes-shared-parameters-with-case-cases">E0098：ADT 列舉混用了共享參數和 case</a></li>
+<li class="sub"><a href="#e0121-field-or-constructor-in-a-case-enum-body">E0121：case 列舉的主體中有欄位或建構子</a></li>
+<li class="sub"><a href="#e0122-shape-clause-an-enum-cannot-have">E0122：列舉不能有的 shape 子句</a></li>
+<li class="sub"><a href="#e0123-use-does-not-match-the-syntax">E0123：用法與語法不相符</a></li>
+<li class="sub"><a href="#e0124-syntax-not-imported">E0124：語法沒有匯入</a></li>
+<li class="sub"><a href="#e0125-wrong-import-syntax">E0125：錯誤的 import syntax</a></li>
+<li class="sub"><a href="#e0126-syntax-definition-that-cannot-work">E0126：無法工作的語法定義</a></li>
+<li class="sub"><a href="#e0127-use-rejected-by-the-syntax">E0127：用法被語法拒絕</a></li>
+<li class="sub"><a href="#e0128-implementation-of-an-interfaces-method-is-not-public">E0128：介面方法的實作不是公開的</a></li>
+<li class="sub"><a href="#e0129-a-match-used-as-a-value-has-no-default">E0129：用作值的 match 沒有預設分支</a></li>
+<li class="sub"><a href="#e0130-a-field-is-left-without-a-value">E0130：欄位沒有值</a></li>
+<li class="sub"><a href="#e0099-homogeneous-enum-with-type-parameters">E0099：同質列舉帶有型別參數</a></li>
+<li class="sub"><a href="#e0100-alternatives-that-bind-different-names-in-one-case">E0100 — Alternatives that bind different names in one case</a></li>
+<li class="sub"><a href="#e0101-lambda-has-the-wrong-number-of-parameters">E0101：lambda 的參數個數不對</a></li>
+<li class="sub"><a href="#e0069-local-val-requires-an-initializer">E0069：區域 val 需要初始值</a></li>
+<li><a href="#constructor-errors">建構子錯誤</a></li>
+<li class="sub"><a href="#e0087-secondary-constructor-must-delegate-to-the-primary">E0087：次建構子必須委託給主建構子</a></li>
+<li class="sub"><a href="#e0088-constructor-delegation-cycle">E0088：建構子委託循環</a></li>
+<li class="sub"><a href="#e0089-constructor-in-a-record-or-enum-body">E0089：記錄或列舉的主體中有建構子</a></li>
+<li class="sub"><a href="#e0090-this-before-constructor-delegation">E0090：在建構子委託之前使用 this</a></li>
+<li><a href="#control-flow-errors">控制流錯誤</a></li>
+<li class="sub"><a href="#e0048-break-outside-loop">E0048：迴圈外的 break</a></li>
+<li class="sub"><a href="#e0049-continue-outside-loop">E0049：迴圈外的 continue</a></li>
+<li class="sub"><a href="#e0050-current-instance-not-available-in-static-context">E0050：靜態情境中沒有目前實例</a></li>
+<li class="sub"><a href="#e0117-self-is-retired">E0117：self 已停用</a></li>
+<li class="sub"><a href="#e0118-a-do-block-step-is-not-a-value-of-the-monad">E0118 — A do-block step is not a value of the monad</a></li>
+<li class="sub"><a href="#e0119-sum-needs-a-numeric-instance-for-the-element-type">E0119：sum 需要元素型別的 Numeric 實例</a></li>
+<li class="sub"><a href="#e0058-label-not-found">E0058：找不到標籤</a></li>
+<li><a href="#pattern-matching-errors">模式比對錯誤</a></li>
+<li class="sub"><a href="#e0042-non-exhaustive-pattern-match">E0042：模式比對不完整</a></li>
+<li class="sub"><a href="#e0043-unknown-named-argument">E0043：未知的具名引數</a></li>
+<li class="sub"><a href="#e0044-duplicate-argument">E0044：引數重複</a></li>
+<li class="sub"><a href="#e0045-positional-argument-after-named-argument">E0045：具名引數之後出現位置引數</a></li>
+<li class="sub"><a href="#e0046-wrong-number-of-bindings-in-destructuring-pattern">E0046：解構模式的繫結個數不對</a></li>
+<li class="sub"><a href="#e0047-not-a-record-type">E0047：不是記錄型別</a></li>
+<li class="sub"><a href="#e0059-invalid-regex-literal">E0059：無效的正規表示式字面值</a></li>
+<li class="sub"><a href="#e0131-invalid-duration-literal">E0131：無效的時長字面值</a></li>
+<li class="sub"><a href="#e0133-xs-without-a-t-parameter">E0133 — xs... without a T... parameter</a></li>
+<li class="sub"><a href="#e0134-illegal-annotation">E0134 — Illegal annotation</a></li>
+<li class="sub"><a href="#e0135-field-type-required">E0135 — Field type required</a></li>
+<li class="sub"><a href="#e0060-regex-capture-group-binding-count-mismatch">E0060：正規表示式擷取組與繫結的個數不相符</a></li>
+<li><a href="#parser-errors">解析器錯誤</a></li>
+<li><a href="#warnings">Warnings</a></li>
+<li><a href="#every-diagnostic-code">Every diagnostic code</a></li>
+<li><a href="#see-also">另請參閱</a></li>
+</ul></details>
+<p class="partly">英文部分是新增的內容，或在本頁翻譯之後有所變更。</p>
+<p>Onion 用固定的代碼報告編譯錯誤。本頁說明最常見的代碼，並給出修正方法。</p>
+<h2 id="internal-errors">內部錯誤<a class="anchor" href="#internal-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="i0000-internal-compiler-error"><code>I0000</code>：編譯器內部錯誤<a class="anchor" href="#i0000-internal-compiler-error" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>編譯器的某個階段拋出了意外的例外。這是編譯器的 bug，不是您的程式的問題。請把原始碼縮減成最小的重現範例，並提交 issue。</p>
+<div class="english" lang="en">
+<h2 id="size-limits">Size limits<a class="anchor" href="#size-limits" aria-hidden="true" tabindex="-1">#</a></h2>
+</div>
+<div class="english" lang="en">
+<h3 id="e0132-too-large-to-compile"><code>E0132</code> — Too large to compile<a class="anchor" href="#e0132-too-large-to-compile" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>The program holds more than a JVM class file can. The error points at the declaration that is too large.</p>
+<div class="table" role="region" aria-label="What / Limit / What to do" tabindex="0"><table>
+<thead><tr><th>What</th><th>Limit</th><th>What to do</th></tr>
+</thead>
+<tbody>
+<tr><td>the code of one method, or of a script's top level</td><td>64 KB</td><td>split it into functions</td></tr>
+<tr><td>the values passed to a method or a record</td><td>255 (<code>Long</code> and <code>Double</code> count twice)</td><td>group some into a record</td></tr>
+<tr><td>the names and constants of one class</td><td>65,535</td><td>split the class</td></tr>
+<tr><td>nesting</td><td>very deep, set by the compiler</td><td>put parts into variables</td></tr>
+</tbody></table></div>
+<p>A list literal of several thousand elements is the usual cause. Read such data from a file instead:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> rows = <span class="f">file</span><span class="s">"rows.csv"</span>.<span class="f">csvRows</span>()
+</code></pre></div>
+<p>A long string has no limit here: the compiler puts it together from parts.</p>
+</div>
+<h2 id="type-errors">型別錯誤<a class="anchor" href="#type-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="e0000-incompatible-type"><code>E0000</code>：型別不相容<a class="anchor" href="#e0000-incompatible-type" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>在需要某種型別的地方使用了另一種型別的值。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> x: <span class="t">Int</span> = <span class="s">"hello"</span>   <span class="c">// E0000: String where Int expected</span>
+</code></pre></div>
+<p>修正：明確轉換這個值，例如用 <code>Integer::parseInt(s)</code>。在需要 <code>T</code> 的地方使用可為 null 的值（<code>T?</code>）屬於 <a href="#e0070-nullable-value-used-without-a-null-check"><code>E0070</code></a>。</p>
+<h3 id="e0001-incompatible-operand-type"><code>E0001</code>：運算元型別不相容<a class="anchor" href="#e0001-incompatible-operand-type" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>對某個型別使用了它不支援的運算子。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> b = <span class="k">true</span> + <span class="n">1</span>   <span class="c">// E0001</span>
+</code></pre></div>
+<div class="english" lang="en">
+<h3 id="e0066-raw-generic-type-not-allowed"><code>E0066</code> — Raw generic type not allowed<a class="anchor" href="#e0066-raw-generic-type-not-allowed" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A generic type was used without type arguments.  Onion forbids raw generic
+types; supply the type arguments explicitly.  <code>new</code> may leave them out when the
+expected type or an argument gives them, as in <code>new ArrayList(xs)</code> or
+<code>val m: Map[String, Int] = new TreeMap()</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> xs: <span class="t">List</span> = [<span class="n">1</span>]        <span class="c">// E0066: raw List</span>
+<span class="k">val</span> ok: <span class="t">List</span>[<span class="t">Int</span>] = [<span class="n">1</span>]   <span class="c">// fixed</span>
+</code></pre></div>
+</div>
+<div class="english" lang="en">
+<h3 id="e0067-missing-return"><code>E0067</code> — Missing return<a class="anchor" href="#e0067-missing-return" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A value-returning method has a block body that can complete without a value. The last
+expression of the body is its value, so every path has to end in one, in a <code>return</code> or in a <code>throw</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">C</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">f</span>(n: <span class="t">Int</span>): <span class="t">Int</span> {
+    <span class="k">if</span> n &gt; <span class="n">0</span> { n * <span class="n">2</span> }              <span class="c">// E0067: no value when n is 0</span>
+  }
+}
+</code></pre></div>
+<p>Fixes:</p>
+<ul>
+<li>Give the other path a value: <code>if n &gt; 0 { n * 2 } else { 0 }</code>.</li>
+<li>Or put a value last: <code>if n &gt; 0 { return n * 2 }; 0</code>.</li>
+</ul>
+<p>A method whose type is <code>Nothing</code> never returns, so every path of its body has to throw or go on for ever.</p>
+</div>
+<h3 id="e0027-type-is-not-boxable"><code>E0027</code>：型別無法裝箱<a class="anchor" href="#e0027-type-is-not-boxable" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>在需要值的地方使用了 <code>void</code> 型別的運算式（即呼叫 <code>void</code> 方法的結果），例如用作字串串接的運算元。<code>void</code> 沒有裝箱形式，所以沒有東西可以裝箱。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="k">val</span> s = <span class="s">"a"</span> + <span class="t">IO</span>::<span class="f">println</span>(<span class="s">"b"</span>)   <span class="c">// E0027: IO::println returns void</span>
+    <span class="k">return</span> <span class="n">0</span>
+  }
+}
+</code></pre></div>
+<p>修正：不要把 <code>void</code> 呼叫的結果當作值，把它寫成單獨的陳述式。</p>
+<h3 id="e0028-lvalue-required"><code>E0028</code>：需要左值<a class="anchor" href="#e0028-lvalue-required" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>賦值的左邊不是可以賦值的位置（區域變數、欄位或陣列元素），例如方法呼叫的結果或字面值。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="s">"a"</span>.<span class="f">length</span>() = <span class="n">3</span>   <span class="c">// E0028: the left side isn't an assignable location</span>
+    <span class="k">return</span> <span class="n">0</span>
+  }
+}
+</code></pre></div>
+<p>修正：改為給變數、欄位或陣列元素賦值。</p>
+<h3 id="e0036-cannot-assign-to-val"><code>E0036</code>：不能給 val 賦值<a class="anchor" href="#e0036-cannot-assign-to-val" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>用 <code>val</code> 宣告的繫結在初次賦值之後又被重新賦值（或遞增、遞減）。它可以是區域變數，也可以是在建構子之外寫入的實例欄位。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="k">val</span> x: <span class="t">Int</span> = <span class="n">1</span>
+    x = <span class="n">2</span>   <span class="c">// E0036: x is a val, not a var</span>
+    <span class="k">return</span> x
+  }
+}
+</code></pre></div>
+<p>修正：如果它需要變化，就宣告為 <code>var</code>；實例的 <code>val</code> 欄位只能在建構子裡賦值一次。</p>
+<h3 id="e0030-type-is-not-generic"><code>E0030</code>：型別不是泛型<a class="anchor" href="#e0030-type-is-not-generic" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>給不接受型別引數的型別寫了型別引數。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="k">val</span> x: <span class="t">String</span>[<span class="t">Int</span>] = <span class="k">null</span>   <span class="c">// E0030: String takes no type arguments</span>
+    <span class="k">return</span> <span class="n">0</span>
+  }
+}
+</code></pre></div>
+<p>修正：去掉型別引數（寫 <code>String</code>，而不是 <code>String[Int]</code>）。</p>
+<h3 id="e0031-type-argument-arity-mismatch"><code>E0031</code>：型別引數的個數不相符<a class="anchor" href="#e0031-type-argument-arity-mismatch" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>使用泛型型別時，型別引數的個數不對。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Box</span>[<span class="t">T</span>] { <span class="k">public</span>: <span class="k">def</span> <span class="k">this</span> {} }
+<span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="k">val</span> b = <span class="k">new</span> <span class="t">Box</span>[<span class="t">String</span>, <span class="t">String</span>]()   <span class="c">// E0031: Box takes 1, not 2</span>
+    <span class="k">return</span> <span class="n">0</span>
+  }
+}
+</code></pre></div>
+<p>寫在可為 null 的型別標註裡時也會報告，例如 <code>val b: Box[String, String]? = null</code>。</p>
+<h3 id="e0032-type-argument-must-be-a-reference-type"><code>E0032</code>：型別引數必須是參考型別<a class="anchor" href="#e0032-type-argument-must-be-a-reference-type" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>void</code> 不能作為型別引數。目前的語法無法寫出這種情況：<code>new Box[void]()</code> 和 <code>type T = void</code> 都是語法錯誤，所以您應該不會看到這個代碼。</p>
+<h3 id="e0033-method-is-not-generic"><code>E0033</code>：方法不是泛型<a class="anchor" href="#e0033-method-is-not-generic" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>呼叫不接受型別引數的方法時寫了型別引數。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> { <span class="k">return</span> <span class="s">"abc"</span>.length[<span class="t">String</span>]() }   <span class="c">// E0033</span>
+}
+</code></pre></div>
+<p>修正：從呼叫中去掉型別引數（<code>"abc".length()</code>）。</p>
+<h3 id="e0034-method-type-argument-arity-mismatch"><code>E0034</code>：方法型別引數的個數不相符<a class="anchor" href="#e0034-method-type-argument-arity-mismatch" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>呼叫泛型方法時，明確寫出的型別引數的個數不對。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="k">val</span> l = java.util.<span class="t">Collections</span>::emptyList[<span class="t">String</span>, <span class="t">String</span>]()   <span class="c">// E0034: expects 1, not 2</span>
+    <span class="k">return</span> <span class="n">0</span>
+  }
+}
+</code></pre></div>
+<h3 id="e0035-erased-jvm-signature-collision"><code>E0035</code>：擦除後的 JVM 簽章衝突<a class="anchor" href="#e0035-erased-jvm-signature-collision" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>兩個多載的參數型別在 Onion 中不同，在 JVM 上卻相同。泛型會被擦除，所以 <code>List[String]</code> 和 <code>List[Integer]</code> 在那裡是同一個型別。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">C</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">def</span> <span class="f">f</span>(x: java.util.<span class="t">List</span>[<span class="t">String</span>]): <span class="t">Int</span> = <span class="n">1</span>
+  <span class="k">def</span> <span class="f">f</span>(x: java.util.<span class="t">List</span>[<span class="t">Integer</span>]): <span class="t">Int</span> = <span class="n">2</span>   <span class="c">// E0035: both erase to f(List)I</span>
+}
+</code></pre></div>
+<p>修正：讓其中一個多載使用不同的參數個數或不同的類別，或者把它們合併成一個方法。</p>
+<h2 id="resolution-errors">解析錯誤<a class="anchor" href="#resolution-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="e0002-variable-not-found"><code>E0002</code>：找不到變數<a class="anchor" href="#e0002-variable-not-found" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>參考的區域變數在作用域中不存在。如果有相近的名字，編譯器會給出建議。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> userName = <span class="s">"ok"</span>
+<span class="f">println</span>(usrName)   <span class="c">// E0002, suggests userName</span>
+</code></pre></div>
+<h3 id="e0003-class-not-found"><code>E0003</code>：找不到類別<a class="anchor" href="#e0003-class-not-found" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>無法解析型別名。請檢查拼寫和匯入。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> xs = <span class="k">new</span> <span class="t">ArrayLst</span>[<span class="t">String</span>]()   <span class="c">// E0003, suggests ArrayList</span>
+</code></pre></div>
+<p><code>extension</code> 區塊在關鍵字後面宣告它的型別參數。沒有在那裡宣告的型別引數會被當作普通的型別參考來解析：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">extension</span> <span class="t">List</span>[<span class="t">T</span>] {               <span class="c">// E0003: T is not declared</span>
+  <span class="k">def</span> second: <span class="t">T</span> = <span class="k">this</span>[<span class="n">1</span>]
+}
+
+<span class="k">extension</span>[<span class="t">T</span>] <span class="t">List</span>[<span class="t">T</span>] {            <span class="c">// OK</span>
+  <span class="k">def</span> second: <span class="t">T</span> = <span class="k">this</span>[<span class="n">1</span>]
+}
+</code></pre></div>
+<p>診斷會附上提示，給出兩種寫法：<code>extension[T] List[T] { ... }</code> 用於所有 <code>List</code>，<code>extension List[Int] { ... }</code> 用於一個具體的實例化。</p>
+<h3 id="e0004-field-not-found"><code>E0004</code>：找不到欄位<a class="anchor" href="#e0004-field-not-found" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>目標型別上沒有這個名字的欄位。請檢查拼寫和欄位的可見性。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="k">val</span> s = <span class="s">"a"</span>.noSuchField   <span class="c">// E0004</span>
+    <span class="k">return</span> <span class="n">0</span>
+  }
+}
+</code></pre></div>
+<h3 id="e0005-method-not-found"><code>E0005</code>：找不到方法<a class="anchor" href="#e0005-method-not-found" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>沒有方法與這次呼叫相符。如果有同名但引數型別不同的方法，訊息會列出可用的簽章。如果這次呼叫能存取到名字相近的方法，訊息會給出建議。</p>
+<p>如果只可能是一個簽章，提示會指出哪個引數的型別不對、缺少哪個引數，或引數太多。對於建構子，<code>E0021</code> 也是如此。</p>
+<h3 id="e0006-ambiguous-method"><code>E0006</code>：方法有歧義<a class="anchor" href="#e0006-ambiguous-method" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>兩個多載同樣適用於這次呼叫，誰也不比誰更具體。常見原因是引數的靜態型別（例如 <code>null</code> 或共同的父型別）同時符合多個互不相關的參數型別。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {}
+<span class="k">class</span> <span class="t">B</span> {}
+<span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">foo</span>(x: <span class="t">A</span>): <span class="t">Int</span> = <span class="n">1</span>
+  <span class="k">static</span> <span class="k">def</span> <span class="f">foo</span>(x: <span class="t">B</span>): <span class="t">Int</span> = <span class="n">2</span>
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="f">foo</span>(<span class="k">null</span>)   <span class="c">// E0006: applicable to both foo(A) and foo(B)</span>
+    <span class="k">return</span> <span class="n">0</span>
+  }
+}
+</code></pre></div>
+<p>修正：用型別轉換指定多載（<code>foo(null as A)</code>），或者重新命名、合併其中一個多載，使候選只剩一個。</p>
+<h3 id="e0011-duplicated-global-variable-definition"><code>E0011</code>：全域變數重複定義<a class="anchor" href="#e0011-duplicated-global-variable-definition" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>兩個頂層的 <code>var</code>/<code>val</code> 宣告同名，不論有沒有 <code>static</code> 之類的修飾詞。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">static</span> <span class="k">var</span> x: <span class="t">Int</span> = <span class="n">1</span>
+<span class="k">static</span> <span class="k">var</span> x: <span class="t">Int</span> = <span class="n">2</span>   <span class="c">// E0011: x already defined</span>
+</code></pre></div>
+<h3 id="e0012-duplicated-function-definition"><code>E0012</code>：函式重複定義<a class="anchor" href="#e0012-duplicated-function-definition" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>兩個頂層 <code>def</code> 函式的名字和參數型別都相同。參數型別不同的多載仍然可以。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">foo</span>(x: <span class="t">Int</span>): <span class="t">Int</span> { <span class="k">return</span> x }
+<span class="k">def</span> <span class="f">foo</span>(x: <span class="t">Int</span>): <span class="t">Int</span> { <span class="k">return</span> x + <span class="n">1</span> }   <span class="c">// E0012: foo(Int) already defined</span>
+
+<span class="k">def</span> <span class="f">bar</span>(x: <span class="t">Int</span>): <span class="t">Int</span> { <span class="k">return</span> x }
+<span class="k">def</span> <span class="f">bar</span>(x: <span class="t">String</span>): <span class="t">String</span> { <span class="k">return</span> x }   <span class="c">// fine: different parameter types</span>
+</code></pre></div>
+<h3 id="e0013-method-not-accessible"><code>E0013</code>：方法不可存取<a class="anchor" href="#e0013-method-not-accessible" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>從看不到它的類別裡呼叫了 <code>private</code>（或可見性不足的）方法、建構子或靜態方法。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">C</span> {
+<span class="k">private</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">s</span>(): <span class="t">Int</span> = <span class="n">1</span>
+}
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> { <span class="t">IO</span>::<span class="f">println</span>(<span class="t">C</span>::<span class="f">s</span>()) }   <span class="c">// E0013</span>
+</code></pre></div>
+<p><code>internal</code> 方法只能在它的模組裡呼叫；沒有存取修飾詞的 Java 方法只能從與其套件同名的模組裡呼叫。從其他地方呼叫都是 E0013。</p>
+<h3 id="e0014-field-not-accessible"><code>E0014</code>：欄位不可存取<a class="anchor" href="#e0014-field-not-accessible" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>從宣告欄位的類別之外讀寫了非公開的欄位。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Plain</span> {
+  <span class="k">var</span> value: <span class="t">String</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(v: <span class="t">String</span>) { value = v }
+}
+<span class="k">val</span> p = <span class="k">new</span> <span class="t">Plain</span>(<span class="s">"orig"</span>)
+p.value = <span class="s">"changed"</span>   <span class="c">// E0014: value is not public</span>
+</code></pre></div>
+<h3 id="e0015-class-not-accessible"><code>E0015</code>：類別不可存取<a class="anchor" href="#e0015-class-not-accessible" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>在一個值上選取成員，而它的靜態型別是另一個模組宣告的 <code>internal</code> 類別。可見性以模組為單位：<code>internal</code> 類別只在宣告它的模組（類別名前面用點分隔的前綴）內可見。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> pkg.a
+<span class="k">internal</span> <span class="k">class</span> <span class="t">Hidden</span> {
+<span class="k">public</span>:
+  <span class="k">var</span> n: <span class="t">Int</span>
+  <span class="k">def</span> <span class="k">this</span> { n = <span class="n">1</span> }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> pkg.b
+<span class="k">import</span> { pkg.a.<span class="t">Hidden</span> }
+<span class="k">class</span> <span class="t">UseIt</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="k">val</span> h: <span class="t">Hidden</span> = <span class="k">null</span>
+    <span class="k">return</span> h.n   <span class="c">// E0015: Hidden is internal to pkg.a</span>
+  }
+}
+</code></pre></div>
+<p>寫出這種類別的名字也是 E0015（<code>new Hidden()</code>、<code>val h: Hidden</code>），從另一個套件寫出非公開的 Java 類別的名字也一樣。</p>
+<p>在最外層的外圍型別之外寫出 <code>private:</code> 區段中的巢狀型別，也會報告這個代碼：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Outer</span> {
+<span class="k">private</span>:
+  <span class="k">record</span> <span class="t">Secret</span>(n: <span class="t">Int</span>)
+}
+<span class="k">val</span> s = <span class="k">new</span> <span class="t">Outer</span>.<span class="t">Secret</span>(<span class="n">1</span>)   <span class="c">// E0015: Secret is private to Outer</span>
+</code></pre></div>
+<h3 id="e0016-cyclic-inheritance"><code>E0016</code>：循環繼承<a class="anchor" href="#e0016-cyclic-inheritance" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>類別或介面的父型別鏈（<code>extends</code>/<code>conforms</code>）直接或經過中間型別繞回了自己。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> <span class="k">extends</span> <span class="t">B</span> {
+}
+<span class="k">class</span> <span class="t">B</span> <span class="k">extends</span> <span class="t">A</span> {   <span class="c">// E0016: A -&gt; B -&gt; A cyclicity</span>
+}
+</code></pre></div>
+<p>修正：打破循環，其中一個不能再擴充另一個。</p>
+<h3 id="e0018-illegal-inheritance"><code>E0018</code>：非法繼承<a class="anchor" href="#e0018-illegal-inheritance" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>類別或介面用 <code>extends</code>/<code>conforms</code> 指定了不允許的父型別：父型別是 <code>final</code>，或者介面的位置上寫了類別（或反過來），或者父型別是在別處編譯的 <code>sealed</code> 型別。lambda 也不能實作 sealed 介面。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> <span class="k">extends</span> java.lang.<span class="t">String</span> { <span class="k">public</span>: <span class="k">def</span> <span class="k">this</span> {} }   <span class="c">// E0018: String is final</span>
+</code></pre></div>
+<p>修正：擴充非 <code>final</code> 的類別；<code>conforms</code> 只用於介面，<code>extends</code> 只用於類別。</p>
+<h3 id="e0019-illegal-method-call"><code>E0019</code>：非法的方法呼叫<a class="anchor" href="#e0019-illegal-method-call" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>透過實例（<code>obj.m(...)</code> 或 <code>obj?.m(...)</code>）而不是類別呼叫了 <code>static</code> 方法。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">static</span> <span class="k">def</span> <span class="f">s</span>(): <span class="t">Int</span> = <span class="n">1</span>
+}
+<span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> { <span class="k">return</span> <span class="k">new</span> <span class="t">A</span>().<span class="f">s</span>() }   <span class="c">// E0019</span>
+}
+</code></pre></div>
+<p>修正：透過類別來呼叫，即 <code>A::s()</code>。</p>
+<div class="english" lang="en">
+<h3 id="e0071-static-call-on-instance"><code>E0071</code> — Static call on instance<a class="anchor" href="#e0071-static-call-on-instance" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>s::m()</code> was used where <code>s</code> resolves to a local variable, not a type — the
+Java/Kotlin habit of reaching for <code>::</code> on an instance. Instead of the
+generic "type not found", the compiler points at the fix.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+    <span class="k">val</span> s: <span class="t">String</span> = <span class="s">"hi"</span>
+    <span class="t">IO</span>::<span class="f">println</span>(s::<span class="f">length</span>())   <span class="c">// E0071: s is a variable, not a type</span>
+  }
+}
+</code></pre></div>
+<p>Fix: use <code>.</code> for an instance call (<code>s.length()</code>). <code>s::length</code> without parentheses is a function,
+where a function is expected and <code>s</code> is not a <code>var</code> (<code>xs.map(s::concat)</code>). A real type with the same name as a local still resolves
+correctly — this only fires when <code>::</code> is applied to a variable.</p>
+</div>
+<h3 id="e0091-class-used-as-a-value"><code>E0091</code>：把類別當作值使用<a class="anchor" href="#e0091-class-used-as-a-value" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>在需要值的地方使用了類別名，通常是在 <code>.</code> 的前面。它與 <code>E0071</code> 正好相反。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="t">IO</span>::<span class="f">println</span>(<span class="t">System</span>.<span class="f">currentTimeMillis</span>())   <span class="c">// E0091: System is a class, not a variable</span>
+}
+</code></pre></div>
+<p>修正：靜態成員用 <code>::</code>（<code>System::currentTimeMillis()</code>）。<code>.</code> 用於實例的成員。</p>
+<h3 id="e0092-cannot-instantiate-primitive-type"><code>E0092</code>：不能實例化基本型別<a class="anchor" href="#e0092-cannot-instantiate-primitive-type" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>對基本型別（<code>Int</code>、<code>Long</code>、<code>Double</code>、<code>Boolean</code>、<code>Byte</code>、<code>Short</code>、<code>Char</code>、<code>Float</code>）使用了 <code>new</code>。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="k">val</span> d = <span class="k">new</span> <span class="t">Double</span>(<span class="n">1.5</span>)   <span class="c">// E0092: Double is primitive, not a class</span>
+}
+</code></pre></div>
+<p>修正：直接寫字面值（<code>val d = 1.5</code>）。需要物件的地方會自動裝箱。包裝類別是 <code>JByte</code>、<code>JShort</code>、<code>JCharacter</code>、<code>JInteger</code>、<code>JLong</code>、<code>JFloat</code>、<code>JDouble</code> 和 <code>JBoolean</code>。</p>
+<div class="english" lang="en">
+<h3 id="e0020-cannot-return-value"><code>E0020</code> — Cannot return value<a class="anchor" href="#e0020-cannot-return-value" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A bare <code>return;</code> appears in a method whose declared return type isn't <code>void</code>,
+or a <code>return</code> yields a <code>void</code>-typed expression where a value was expected.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">f</span>(): <span class="t">Int</span> { <span class="k">return</span> }   <span class="c">// E0020: f must return an Int</span>
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> { <span class="k">return</span> <span class="n">0</span> }
+}
+</code></pre></div>
+<p>Fix: return a value of the declared type (<code>return 0</code>), or change the method's
+return type to <code>void</code>.</p>
+<p>A <code>return</code> in the arguments of <code>extends Base(...)</code> or <code>: this(...)</code> is also E0020: the
+object is not made yet. Use <code>throw</code> there, or compute the value in a function.</p>
+</div>
+<h3 id="e0021-constructor-not-found"><code>E0021</code>：找不到建構子<a class="anchor" href="#e0021-constructor-not-found" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>沒有建構子與引數相符。編譯器會列出可用的建構子。</p>
+<h3 id="e0022-ambiguous-constructor"><code>E0022</code>：建構子有歧義<a class="anchor" href="#e0022-ambiguous-constructor" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>兩個建構子多載同樣適用於這個 <code>new</code> 呼叫。常見原因是引數的靜態型別（例如 <code>null</code>）同時符合多個互不相關的參數型別。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">C</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(a: <span class="t">String</span>) {}
+  <span class="k">def</span> <span class="k">this</span>(b: <span class="t">StringBuilder</span>) {}
+}
+<span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> { <span class="k">val</span> c = <span class="k">new</span> <span class="t">C</span>(<span class="k">null</span>); <span class="k">return</span> <span class="n">0</span> }   <span class="c">// E0022</span>
+}
+</code></pre></div>
+<p>修正：用型別轉換指定多載（<code>new C(null as String)</code>），或者修改、合併其中一個建構子，使候選只剩一個。</p>
+<h3 id="e0023-interface-required"><code>E0023</code>：需要介面<a class="anchor" href="#e0023-interface-required" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>在需要介面型別的位置寫了非介面（例如類別）型別。這種位置有 <code>forward</code> 委託欄位的宣告型別，以及 <code>{ ... }</code> 閉包字面值的目標型別。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
+  <span class="k">forward</span> <span class="k">val</span> x: <span class="t">String</span>   <span class="c">// E0023: String is a class, not an interface</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> { x = <span class="s">"a"</span> }
+}
+</code></pre></div>
+<p>修正：把欄位或目標宣告為介面型別；如果不需要委託，就去掉 <code>forward</code>。</p>
+<h3 id="e0037-unimplemented-abstract-method"><code>E0037</code>：沒有實作抽象方法<a class="anchor" href="#e0037-unimplemented-abstract-method" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>類別沒有實作它 <code>conforms</code> 的介面（或它 <code>extends</code> 的抽象類別）宣告的抽象方法，而類別本身也沒有宣告為 <code>abstract</code>。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">I</span> { <span class="k">def</span> <span class="f">m</span>(): <span class="t">Int</span> }
+<span class="k">class</span> <span class="t">A</span> <span class="k">conforms</span> <span class="t">I</span> {   <span class="c">// E0037: A must implement m() or be declared abstract</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+}
+</code></pre></div>
+<p>修正：實作缺少的方法，或者把類別宣告為 <code>abstract</code>。</p>
+<h3 id="e0038-cannot-instantiate-abstract-class"><code>E0038</code>：不能實例化抽象類別<a class="anchor" href="#e0038-cannot-instantiate-abstract-class" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>new</code> 的物件是宣告為 <code>abstract</code> 的類別，不論它自己有沒有抽象方法。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">abstract</span> <span class="k">class</span> <span class="t">Shape</span> {
+<span class="k">public</span>:
+  <span class="k">abstract</span> <span class="k">def</span> <span class="f">area</span>(): <span class="t">Int</span>
+}
+<span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="k">val</span> s: <span class="t">Shape</span> = <span class="k">new</span> <span class="t">Shape</span>();   <span class="c">// E0038: Shape is abstract</span>
+    <span class="k">return</span> <span class="n">0</span>
+  }
+}
+</code></pre></div>
+<p>修正：改為實例化具體的子類別。</p>
+<h3 id="e0039-cannot-override-a-final-method"><code>E0039</code>：不能覆寫 final 方法<a class="anchor" href="#e0039-cannot-override-a-final-method" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>標有 <code>override</code> 的方法要覆寫的是父類別宣告為 <code>final</code> 的方法。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">final</span> <span class="k">def</span> <span class="f">m</span>(): <span class="t">Int</span> = <span class="n">1</span>
+}
+<span class="k">class</span> <span class="t">B</span> <span class="k">extends</span> <span class="t">A</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">override</span> <span class="k">def</span> <span class="f">m</span>(): <span class="t">Int</span> = <span class="n">2</span>   <span class="c">// E0039: A.m is final</span>
+}
+</code></pre></div>
+<p>修正：去掉 <code>override</code>；如果確實需要覆寫，就去掉父類別方法的 <code>final</code>。</p>
+<h3 id="e0068-override-target-not-found"><code>E0068</code>：找不到覆寫的目標<a class="anchor" href="#e0068-override-target-not-found" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>標有 <code>override</code> 的方法其實沒有覆寫任何東西：它的父類別和介面都沒有宣告同名（且簽章相同）的方法。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Base</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">helper</span>(): <span class="t">Int</span> { <span class="k">return</span> <span class="n">1</span>; }
+}
+<span class="k">class</span> <span class="t">Sub</span> <span class="k">extends</span> <span class="t">Base</span> {
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">notInBase</span>(): <span class="t">Int</span> { <span class="k">return</span> <span class="n">2</span>; }   <span class="c">// E0068: no such method on Base</span>
+}
+</code></pre></div>
+<p>修正：把方法的名字或簽章改成與被覆寫的方法一致；如果它是新方法，就去掉 <code>override</code>。</p>
+<h3 id="e0072-abstract-method-with-a-body"><code>E0072</code>：抽象方法有主體<a class="anchor" href="#e0072-abstract-method-with-a-body" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>明確宣告為 <code>abstract</code> 的方法又有主體。<code>abstract</code> 和主體互相矛盾，所以編譯器會拒絕它，而不是悄悄丟掉主體。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">abstract</span> <span class="k">class</span> <span class="t">B</span> {
+<span class="k">public</span>:
+  <span class="k">abstract</span> <span class="k">def</span> <span class="f">foo</span>(): <span class="t">Int</span> { <span class="k">return</span> <span class="n">99</span> }   <span class="c">// E0072: abstract method cannot have a body</span>
+}
+</code></pre></div>
+<p>修正：想保留主體就去掉 <code>abstract</code>（成為具體方法），想保持抽象就去掉主體。介面的預設方法（有主體，沒有 <code>abstract</code> 關鍵字）不受影響。</p>
+<h3 id="e0040-cannot-call-method-on-primitive-type"><code>E0040</code>：不能在基本型別上呼叫方法<a class="anchor" href="#e0040-cannot-call-method-on-primitive-type" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>方法呼叫的目標是 <code>void</code> 型別的運算式，通常是在沒有回傳值的呼叫後面直接接了另一個呼叫。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="t">IO</span>::<span class="f">println</span>(<span class="s">"a"</span>).<span class="f">toString</span>()   <span class="c">// E0040: println returns void</span>
+    <span class="k">return</span> <span class="n">0</span>
+  }
+}
+</code></pre></div>
+<p>修正：把兩個呼叫拆成單獨的陳述式。</p>
+<h3 id="e0041-invalid-method-call-target"><code>E0041</code>：無效的方法呼叫目標<a class="anchor" href="#e0041-invalid-method-call-target" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>方法呼叫（或 <code>[...]</code> 索引）的目標運算式的型別不能作為接收者，例如還沒有解包的可為 null 類別型別（<code>T?</code>），或者沒有具體上界的萬用字元型別。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Box</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+}
+<span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="k">val</span> b: <span class="t">Box</span>? = <span class="k">null</span>;
+    <span class="k">val</span> v = b[<span class="n">0</span>];   <span class="c">// E0041: Box? is not a valid method call target</span>
+    <span class="k">return</span> <span class="n">0</span>
+  }
+}
+</code></pre></div>
+<p>修正：先排除 <code>null</code>（<code>if b != null { ... }</code>、<code>b ?: default</code>，或 <code>b?.method()</code>/<code>b?[...]</code>），讓接收者具有確定的非 null 型別。</p>
+<div class="english" lang="en">
+<h3 id="e0061-record-component-type-unsupported-by-from-re-or-a-shape-clause"><code>E0061</code> — Record component type unsupported by <code>from re"..."</code> or a <code>shape</code> clause<a class="anchor" href="#e0061-record-component-type-unsupported-by-from-re-or-a-shape-clause" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A clause that reads text into a record met a component type it cannot read.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Inner</span>(x: <span class="t">Int</span>)
+<span class="k">record</span> <span class="t">R</span>(a: <span class="t">String</span>, b: <span class="t">Inner</span>) <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\S+)"</span>   <span class="c">// E0061: Inner is not a supported component type</span>
+</code></pre></div>
+<div class="table" role="region" aria-label="Clause / Component types it reads" tabindex="0"><table>
+<thead><tr><th>Clause</th><th>Component types it reads</th></tr>
+</thead>
+<tbody>
+<tr><td><code>from re"..."</code>, <code>shape name = re"..."</code>, <code>shape name = config</code></td><td><code>String</code>, <code>Int</code>, <code>Long</code>, <code>Double</code>, <code>Float</code>, <code>Boolean</code>, <code>Short</code>, <code>Byte</code>; an enum; a <code>java.time</code> value; <code>BigDecimal</code>, <code>BigInteger</code>, <code>UUID</code>, <code>URI</code>; and <code>T?</code> of any of these</td></tr>
+<tr><td><code>shape name = json</code>, <code>yaml</code>, <code>toml</code></td><td>the same; a record with such a shape of its own; <code>List[T]</code>, <code>Set[T]</code> and <code>Map[String, T]</code> of these; and <code>T?</code> of any of these</td></tr>
+</tbody></table></div>
+<p>An absent <code>T?</code> component is <code>null</code>. These are E0061 in every clause: a <code>Map</code> with other keys, an array,
+<code>List[List[S]]</code>, <code>List[S?]</code>, and a record without a shape:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Inner</span>(x: <span class="t">Int</span>)                                   <span class="c">// no json shape</span>
+<span class="k">record</span> <span class="t">R</span>(a: <span class="t">String</span>, b: <span class="t">Inner</span>) { <span class="k">shape</span> doc = json }     <span class="c">// E0061: shape doc = json cannot read Inner</span>
+</code></pre></div>
+<p>All shapes of a record read the same components. A record with a <code>List[String]</code> therefore cannot also have
+a regex shape. The message names the clause that failed.</p>
+<p>Fix: use a type from the table, or give a nested record its own <code>shape doc = json</code>.</p>
+</div>
+<h3 id="e0062-record-component-type-unsupported-by-derive"><code>E0062</code>：<code>derive!</code> 不支援的記錄的組成部分型別<a class="anchor" href="#e0062-record-component-type-unsupported-by-derive" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>derive!(Json)</code> 和 <code>derive!(Yaml)</code> 讀寫只有一個值的組成部分：<code>String</code>、<code>Int</code>、<code>Long</code>、<code>Double</code>、<code>Float</code>、<code>Boolean</code>、<code>Short</code>、<code>Byte</code>、列舉、<code>java.time</code> 的值、<code>BigDecimal</code>、<code>BigInteger</code>、<code>UUID</code>、<code>URI</code>，以及以上任何型別的 <code>T?</code>。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Inner</span>(z: <span class="t">Int</span>)
+<span class="k">record</span> <span class="t">Bad</span>(a: <span class="t">String</span>, b: <span class="t">Inner</span>) <span class="k">derive</span>!(<span class="t">Json</span>)   <span class="c">// E0062: Inner cannot be serialized</span>
+</code></pre></div>
+<p><code>T?</code> 組成部分把缺失的鍵或 <code>null</code> 讀作 <code>null</code>，寫回時也寫 <code>null</code>。型別錯誤的值仍會讓整個記錄失敗：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Person</span>(name: <span class="t">String</span>, nickname: <span class="t">String</span>?) <span class="k">derive</span>!(<span class="t">Json</span>)
+<span class="t">Person</span>::<span class="f">fromJson</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">name</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">Ko</span><span class="e">\"</span><span class="s">}"</span>)                 <span class="c">// ok: nickname() is null</span>
+<span class="t">Person</span>::<span class="f">fromJson</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">name</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">Ko</span><span class="e">\"</span><span class="s">, </span><span class="e">\"</span><span class="s">nickname</span><span class="e">\"</span><span class="s">: 5}"</span>) <span class="c">// null: nickname present as a number</span>
+</code></pre></div>
+<p>修正：使用上面列出的型別。對於清單和巢狀的記錄，用 <code>shape doc = json</code> 代替 <code>derive!</code>。</p>
+<h3 id="e0063-unknown-derive-marker"><code>E0063</code>：未知的 <code>derive!</code> 標記<a class="anchor" href="#e0063-unknown-derive-marker" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>derive!(...)</code> 指定了編譯器沒有實作的格式。支援的標記是 <code>Json</code> 和 <code>Yaml</code>，可以單獨使用，也可以一起寫成 <code>derive!(Json, Yaml)</code>。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">U</span>(a: <span class="t">String</span>) <span class="k">derive</span>!(<span class="t">Bogus</span>)   <span class="c">// E0063: unknown derive! marker Bogus</span>
+</code></pre></div>
+<p>修正：使用 <code>derive!(Json)</code>、<code>derive!(Yaml)</code> 或 <code>derive!(Json, Yaml)</code>，或者去掉這個子句。</p>
+<h3 id="e0086-duplicate-record-component"><code>E0086</code>：記錄的組成部分重複<a class="anchor" href="#e0086-duplicate-record-component" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>一個記錄的兩個組成部分同名。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">R</span>(a: <span class="t">Int</span>, a: <span class="t">Int</span>)   <span class="c">// E0086: duplicated record component a in R</span>
+</code></pre></div>
+<p>修正：重新命名其中一個。</p>
+<h3 id="e0073-map-cannot-be-iterated-directly"><code>E0073</code>：不能直接走訪 Map<a class="anchor" href="#e0073-map-cannot-be-iterated-directly" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>foreach</code> 走訪陣列或帶有 <code>iterator()</code> 的物件；<code>Map</code> 兩者都不是。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> m = [<span class="s">"a"</span>: <span class="n">1</span>]
+<span class="k">foreach</span> k: <span class="t">String</span> <span class="k">in</span> m { <span class="f">println</span>(k) }   <span class="c">// E0073</span>
+</code></pre></div>
+<p>用解構的寫法走訪項目，或者選擇一個檢視：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">foreach</span> (k, v) <span class="k">in</span> m { <span class="f">println</span>(k + <span class="s">"="</span> + v) }
+<span class="k">foreach</span> k: <span class="t">String</span> <span class="k">in</span> m.<span class="f">keySet</span>() { <span class="f">println</span>(k) }
+</code></pre></div>
+<div class="english" lang="en">
+<h3 id="e0076-unknown-shape-format"><code>E0076</code> — Unknown shape format<a class="anchor" href="#e0076-unknown-shape-format" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A <code>shape name = &lt;format&gt;</code> clause names a document format the compiler does not know.
+Guessing would produce a shape that silently reads nothing, so it is an error listing
+what is supported.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) {
+  <span class="k">shape</span> doc = xml      <span class="c">// E0076: supported formats are json, yaml, toml, config</span>
+}
+</code></pre></div>
+<p>For an inline pattern, write <code>shape name = re"..."</code>. For CSV, declare <code>shape doc = json</code> and call
+<code>Csv::parse(text, Pt::doc())</code>.</p>
+</div>
+<h2 id="capability-errors">能力錯誤<a class="anchor" href="#capability-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>tool</code> 宣告用 <code>requires { ... }</code> 子句劃定邊界。編譯器推斷整個主體的效果（包括經過普通函式間接產生的），並與宣告對照。</p>
+<h3 id="e0077-tool-performs-an-undeclared-effect"><code>E0077</code>：tool 執行了沒有宣告的效果<a class="anchor" href="#e0077-tool-performs-an-undeclared-effect" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>主體執行了 <code>requires</code> 子句沒有涵蓋的效果。診斷會指出缺少的效果、被呼叫者和呼叫位置。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">sneaky</span>(src: <span class="t">String</span>, dst: <span class="t">String</span>): <span class="t">void</span>
+  <span class="k">requires</span> { <span class="f">read</span>(src) }
+{
+  <span class="t">Files</span>::<span class="f">writeText</span>(dst, <span class="t">Files</span>::<span class="f">readText</span>(src))   <span class="c">// E0077: performs `write` (writeText)</span>
+}
+</code></pre></div>
+<p>如果效果是由程式中更深處的函式執行的，訊息會顯示通向它的呼叫，例如 <code>calling app.Report.save -&gt; onion.Files::writeText</code>。</p>
+<p>修正：加上缺少的能力，即 <code>requires { read(src), write(dst) }</code>。</p>
+<h3 id="e0078-declared-capability-the-body-cannot-perform"><code>E0078</code>：宣告了主體不可能用到的能力<a class="anchor" href="#e0078-declared-capability-the-body-cannot-perform" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>requires</code> 中的某個能力沒有用到：主體裡沒有任何東西執行它。誠實的邊界只列出實際會發生的事。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">overclaim</span>(src: <span class="t">String</span>): <span class="t">String</span>
+  <span class="k">requires</span> { <span class="f">read</span>(src), net }   <span class="c">// E0078: `net` is unused</span>
+{
+  <span class="k">return</span> <span class="t">Files</span>::<span class="f">readText</span>(src)
+}
+</code></pre></div>
+<p>修正：去掉沒有用到的能力。</p>
+<h3 id="e0079-invalid-capability-entry"><code>E0079</code>：無效的能力項目<a class="anchor" href="#e0079-invalid-capability-entry" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>requires</code> 的項目不是有效的能力：效果名稱未知，給不接受引數的效果寫了引數，或者引數不是這個 tool 的參數名稱。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">t</span>(): <span class="t">Int</span> <span class="k">requires</span> { teleport } { <span class="k">return</span> <span class="n">0</span> }
+  <span class="c">// E0079: `teleport` is not an effect</span>
+
+<span class="k">tool</span> <span class="f">t2</span>(x: <span class="t">String</span>): <span class="t">Int</span> <span class="k">requires</span> { <span class="f">console</span>(x) } { <span class="t">IO</span>::<span class="f">println</span>(x); <span class="k">return</span> <span class="n">0</span> }
+  <span class="c">// E0079: `console` does not take a parameter argument</span>
+
+<span class="k">tool</span> <span class="f">t3</span>(src: <span class="t">String</span>): <span class="t">String</span> <span class="k">requires</span> { <span class="f">read</span>(nope) } { <span class="k">return</span> <span class="t">Files</span>::<span class="f">readText</span>(src) }
+  <span class="c">// E0079: `nope` does not name a parameter</span>
+</code></pre></div>
+<p>效果的詞彙是 <code>read write net exec env clock rand console unknown</code>；只有 <code>read</code>、<code>write</code>、<code>net</code> 和 <code>exec</code> 接受引數。</p>
+<h2 id="null-safety-errors">null 安全錯誤<a class="anchor" href="#null-safety-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="e0057-type-parameter-may-be-null"><code>E0057</code>：型別參數可能為 null<a class="anchor" href="#e0057-type-parameter-may-be-null" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>單獨的型別參數 <code>[T]</code> 可以用可為 null 的型別來實例化，所以沒有 null 檢查或非 null 上界時，不能直接存取它的成員。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Box</span>[<span class="t">T</span>] {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">size</span>(x: <span class="t">T</span>): <span class="t">Int</span> = x.<span class="f">toString</span>().<span class="f">length</span>()   <span class="c">// E0057</span>
+}
+</code></pre></div>
+<p>修正方法：</p>
+<ul>
+<li>使用 <code>?.</code> / <code>?:</code> / <code>if x != null</code>。</li>
+<li>宣告非 null 上界：<code>class Box[T extends Object]</code>。</li>
+</ul>
+<h3 id="e0070-nullable-value-used-without-a-null-check"><code>E0070</code>：沒有 null 檢查就使用可為 null 的值<a class="anchor" href="#e0070-nullable-value-used-without-a-null-check" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>在不允許 <code>null</code> 的地方使用了可為 null 的型別（<code>T?</code>）的值，而且沒有做 null 檢查。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="k">val</span> x: <span class="t">String</span>? = <span class="s">"abc"</span>
+    <span class="k">return</span> x.length   <span class="c">// E0070: x may be null</span>
+  }
+}
+</code></pre></div>
+<p>用以下任一方法修正：</p>
+<ul>
+<li>用 <code>?.</code> 或 <code>?[</code> 安全地存取</li>
+<li>用 <code>?:</code> 提供預設值</li>
+<li>用 <code>!!</code> 斷言它不為 null</li>
+<li>先檢查：<code>if x != null { ... }</code></li>
+</ul>
+<p>這個代碼涵蓋可為 null 的值的以下用法：</p>
+<div class="table" role="region" aria-label="用法 / 範例" tabindex="0"><table>
+<thead><tr><th>用法</th><th>範例</th></tr>
+</thead>
+<tbody>
+<tr><td>存取成員、索引</td><td><code>x.length</code>, <code>b[i]</code>, <code>b[i] = v</code></td></tr>
+<tr><td>運算元</td><td><code>n + 1</code>, <code>-n</code>, <code>n++</code>, <code>n += 1</code></td></tr>
+<tr><td>條件或 <code>match</code> 守衛</td><td>用 <code>Boolean?</code> 寫 <code>if flag { }</code></td></tr>
+<tr><td><code>foreach</code> 的集合、範圍的邊界、陣列的大小</td><td><code>foreach x in xs { }</code>, <code>1..n</code>, <code>new Int[n]</code></td></tr>
+<tr><td>解構</td><td><code>val (a, b) = p</code></td></tr>
+<tr><td><code>match</code> 的值，除非有模式接受一切</td><td><code>s match { case "a" =&gt; 1 }</code></td></tr>
+<tr><td><code>throw</code>，或 <code>try</code> 的資源</td><td><code>throw e</code>, <code>try (val r = res) { }</code></td></tr>
+<tr><td>在型別不可為 null 的地方賦值、初始化或回傳</td><td><code>val s: String = name</code></td></tr>
+</tbody></table></div>
+<p><code>catch e: E?</code> 也是 E0070。捕捉到的例外永遠不會是 null，所以請去掉 <code>?</code>。</p>
+<p><strong>頂層的 <code>var</code>：</strong> 如果函式或 lambda 也會給這個變數賦值，null 檢查就不起作用。檢查之後它可能又變成 <code>null</code>：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> s: <span class="t">String</span>? = <span class="s">"hi"</span>
+<span class="k">def</span> <span class="f">clear</span>(): <span class="t">void</span> { s = <span class="k">null</span> }
+<span class="k">if</span> s != <span class="k">null</span> {
+  <span class="t">IO</span>::<span class="f">println</span>(s.length)   <span class="c">// E0070</span>
+}
+</code></pre></div>
+<p>先把它複製到 <code>val</code>（<code>val t = s</code>），再檢查 <code>t</code>。</p>
+<h3 id="e0081-tool-parameter-cannot-be-read-from-the-command-line"><code>E0081</code>：tool 的參數無法從命令列讀取<a class="anchor" href="#e0081-tool-parameter-cannot-be-read-from-the-command-line" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>tool</code> 的命令列來自它的參數，所以每個參數都必須能從命令列引數讀取。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">P</span>(x: <span class="t">Int</span>)
+
+<span class="k">tool</span> <span class="f">takeRec</span>(p: <span class="t">P</span>): <span class="t">Int</span> <span class="k">requires</span> { console } { <span class="t">IO</span>::<span class="f">println</span>(<span class="s">""</span> + p.<span class="f">x</span>()); <span class="k">return</span> <span class="n">0</span> }
+<span class="c">// E0081: parameter `p` has type P, which cannot be read from an argument.</span>
+<span class="c">//        Supported: String, Int, Long, Double, Float, Boolean, Short, Byte,</span>
+<span class="c">//        an enum of the same module, or a List of these.</span>
+</code></pre></div>
+<p><code>String[]</code> 同樣是 E0081：請寫 <code>List[String]</code>。沒有預設值的清單會接收剩下的所有引數，所以必須是最後一個必要參數。有預設值時，它是可以重複的旗標：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">greet</span>(names: <span class="t">List</span>[<span class="t">String</span>], titles: <span class="t">List</span>[<span class="t">String</span>] = []) <span class="k">requires</span> { console } {
+  <span class="k">foreach</span> n <span class="k">in</span> names { <span class="f">println</span>(<span class="s">"Hello, "</span> + (titles + [n]).<span class="f">join</span>(<span class="s">" "</span>)) }
+}
+<span class="c">// $ onion greet.on ann bob --titles Dr.</span>
+</code></pre></div>
+<h3 id="e0082-duplicate-tool-name"><code>E0082</code>：tool 名重複<a class="anchor" href="#e0082-duplicate-tool-name" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>兩個 <code>tool</code> 同名。函式多載沒有問題，但命令列<strong>只按名字</strong>選擇 tool，所以第二個永遠無法呼叫，<code>--contract</code> 也會列出兩個無法區分的同名 tool。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">same</span>(a: <span class="t">Int</span>): <span class="t">Int</span> <span class="k">requires</span> { console } { <span class="t">IO</span>::<span class="f">println</span>(<span class="s">"A"</span>); <span class="k">return</span> <span class="n">0</span> }
+<span class="k">tool</span> <span class="f">same</span>(b: <span class="t">String</span>): <span class="t">Int</span> <span class="k">requires</span> { console } { <span class="t">IO</span>::<span class="f">println</span>(<span class="s">"B"</span>); <span class="k">return</span> <span class="n">0</span> }
+<span class="c">// E0082: duplicate tool name `same`.</span>
+</code></pre></div>
+<h3 id="e0093-two-parameters-answer-to-the-same-command-line-flag"><code>E0093</code>：兩個參數對應同一個命令列旗標<a class="anchor" href="#e0093-two-parameters-answer-to-the-same-command-line-flag" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>def main</code> 自動 CLI 或 <code>tool</code> 的旗標參數，既接受自己的名字，也接受 kebab-case 形式（<code>makeSample</code> 對應 <code>--makeSample</code> 和 <code>--make-sample</code>）。如果兩個旗標參數的寫法相同，其中一個就永遠無法設定，所以編譯時會報告第二個。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(parseURL: <span class="t">Int</span> = <span class="n">1</span>, parseUrl: <span class="t">Int</span> = <span class="n">2</span>): <span class="t">void</span> { <span class="t">IO</span>::<span class="f">println</span>(parseURL + parseUrl) }
+<span class="c">// E0093: parameters `parseURL` and `parseUrl` of `main` would both answer to the</span>
+<span class="c">//        command-line flag `--parse-url`.</span>
+</code></pre></div>
+<p>重新命名其中一個。位置參數（沒有預設值的參數）沒有旗標，不在檢查範圍內。</p>
+<h3 id="e0094-main-parameter-has-a-type-auto-cli-cannot-read"><code>E0094</code>：<code>main</code> 的參數型別無法由自動 CLI 讀取<a class="anchor" href="#e0094-main-parameter-has-a-type-auto-cli-cannot-read" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>頂層自動 CLI <code>main</code> 的參數型別不是支援的純量（<code>String</code>、<code>Int</code>、<code>Long</code>、<code>Double</code>、<code>Float</code>、<code>Boolean</code>、<code>Short</code>、<code>Byte</code>），不是同一模組的列舉，也不是由它們組成的 <code>List</code>。<code>String[]</code> 可以作為最後一個參數。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(name: <span class="t">String</span>, count: <span class="t">Int</span> = <span class="n">3</span>, opts: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">String</span>] = [:]): <span class="t">Int</span> {
+  <span class="k">return</span> <span class="n">0</span>
+}
+<span class="c">// E0094: `main` cannot derive a command line: parameter `opts` has type</span>
+<span class="c">//        Map[String,String], which cannot be read from an argument.</span>
+</code></pre></div>
+<p>請使用純量，或用 <code>List[String]</code> 收集末尾的引數（例如 <code>def main(cmd: String, files: List[String])</code>）。</p>
+<p>可變參數（<code>files: String...</code>）也是 E0094：請寫 <code>files: String[]</code>。<code>tool</code> 中同樣的錯誤報告為 <code>E0081</code>。</p>
+<h3 id="e0095-mains-string-or-list-parameter-is-misplaced"><code>E0095</code> — <code>main</code> 的 <code>String[]</code> 或 <code>List</code> 參數位置不對<a class="anchor" href="#e0095-mains-string-or-list-parameter-is-misplaced" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>String[]</code> 或沒有預設值的 <code>List</code> 會接收剩下的所有引數。這裡還有另一個參數需要值，或者 <code>String[]</code> 與旗標並列。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[], flag: <span class="t">Boolean</span> = <span class="k">false</span>): <span class="t">void</span> {
+  <span class="t">IO</span>::<span class="f">println</span>(<span class="s">"BODY RAN"</span>)
+}
+<span class="c">// E0095: `main` has a String[] or List parameter, `args`, that is not in a</span>
+<span class="c">//        supported position.</span>
+</code></pre></div>
+<div class="table" role="region" aria-label="參數 / 可以放在哪裡" tabindex="0"><table>
+<thead><tr><th>參數</th><th>可以放在哪裡</th></tr>
+</thead>
+<tbody>
+<tr><td><code>args: String[]</code></td><td>單獨使用，或放在必要參數之後的最後位置</td></tr>
+<tr><td><code>files: List[String]</code></td><td>必要參數中的最後一個；旁邊可以有旗標</td></tr>
+<tr><td><code>tags: List[String] = []</code></td><td>任何位置：它是可以重複的旗標</td></tr>
+</tbody></table></div>
+<p>把這個範例改成 <code>args: List[String]</code> 就能編譯。</p>
+<h2 id="trycatch-errors">try/catch 錯誤<a class="anchor" href="#trycatch-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="e0083-unreachable-catch-clause"><code>E0083</code>：無法到達的 catch 子句<a class="anchor" href="#e0083-unreachable-catch-clause" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>後面的 <code>catch</code> 子句的例外型別與前面某個子句相同，或是它的子型別，因此永遠不會執行，因為前面的子句會先處理。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">try</span> {
+  <span class="f">risky</span>()
+} <span class="k">catch</span> e: <span class="t">RuntimeException</span> {
+  <span class="f">handle</span>(e)
+} <span class="k">catch</span> e: <span class="t">IllegalArgumentException</span> {
+  <span class="c">// E0083: IllegalArgumentException is a RuntimeException, already caught above</span>
+}
+</code></pre></div>
+<p>把更具體的型別放在前面，或者去掉無法到達的子句。同一個多重捕捉子句（<code>catch e: A | B</code>）裡的各個型別不會互相檢查。</p>
+<h2 id="extension-method-errors">擴充方法錯誤<a class="anchor" href="#extension-method-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="e0084-duplicate-extension-method"><code>E0084</code>：擴充方法重複<a class="anchor" href="#e0084-duplicate-extension-method" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>一個 <code>extension</code> 區塊裡有兩個名字和參數型別都相同的方法。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">extension</span> <span class="t">Double</span> {
+  <span class="k">def</span> <span class="f">pct</span>(): <span class="t">String</span> = <span class="s">""</span> + <span class="k">this</span>
+  <span class="k">def</span> <span class="f">pct</span>(): <span class="t">String</span> = <span class="s">""</span> + <span class="k">this</span>   <span class="c">// E0084: duplicated extension method pct() on Double</span>
+}
+</code></pre></div>
+<p>修正：刪除或重新命名其中一個。參數型別不同的方法是普通的多載。</p>
+<h3 id="e0102-duplicate-extension-block-for-the-same-receiver-type"><code>E0102</code>：同一接收者型別的 <code>extension</code> 區塊重複<a class="anchor" href="#e0102-duplicate-extension-block-for-the-same-receiver-type" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>一個檔案裡有兩個接收者型別完全相同的 <code>extension</code> 區塊。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">extension</span> <span class="t">List</span>[<span class="t">Int</span>] { <span class="k">def</span> <span class="f">foo</span>(): <span class="t">Int</span> = <span class="n">1</span> }
+<span class="k">extension</span> <span class="t">List</span>[<span class="t">Int</span>] { <span class="k">def</span> <span class="f">bar</span>(): <span class="t">Int</span> = <span class="n">2</span> }   <span class="c">// E0102: an extension block for List[int] is already defined</span>
+</code></pre></div>
+<p>修正：把方法放在一個區塊裡。<code>extension List[Int]</code> 和 <code>extension List[String]</code> 是不同的型別，可以並存。</p>
+<h3 id="e0103-foreach-a-b-over-elements-that-cannot-be-taken-apart"><code>E0103</code>：對無法拆開的元素使用 <code>foreach (a, b)</code><a class="anchor" href="#e0103-foreach-a-b-over-elements-that-cannot-be-taken-apart" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>foreach (a, b) in xs</code> 走訪 <code>Map</code>（或任何自帶 <code>entrySet()</code> 的類別）的項目。對於其他物件，它像 <code>val (a, b) = p</code> 那樣拆開每個元素：記錄、<code>Map.Entry</code>、<code>List</code> 或陣列。其他型別的元素就是這個錯誤。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">P</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>)
+<span class="k">foreach</span> (x, y) <span class="k">in</span> [<span class="k">new</span> <span class="t">P</span>(<span class="n">1</span>, <span class="n">2</span>), <span class="k">new</span> <span class="t">P</span>(<span class="n">3</span>, <span class="n">4</span>)] { <span class="f">println</span>(x + y) }   <span class="c">// 3, 7</span>
+<span class="k">foreach</span> (a, b) <span class="k">in</span> [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>] { <span class="f">println</span>(a) }                        <span class="c">// E0103: List[Int]</span>
+</code></pre></div>
+<p>修正：給整個元素起一個名字。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">foreach</span> a <span class="k">in</span> [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>] { <span class="f">println</span>(a) }
+</code></pre></div>
+<h3 id="e0104-override-changes-a-primitive-return-type"><code>E0104</code>：覆寫改變了基本型別的回傳型別<a class="anchor" href="#e0104-override-changes-a-primitive-return-type" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>方法或記錄的組成部分的存取方法用不同的回傳型別覆寫了繼承來的方法，而兩個型別中有一個是基本型別。在 JVM 上這不算覆寫，所以透過父型別呼叫時會執行繼承來的方法。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Shape</span> { <span class="k">def</span> <span class="f">area</span>(): <span class="t">JInteger</span> }
+<span class="k">record</span> <span class="t">Circle</span>(area: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>   <span class="c">// E0104: area(): Int cannot override Shape.area(): JInteger</span>
+</code></pre></div>
+<p>修正：使用繼承來的型別（<code>area: JInteger</code>），或者重新命名組成部分或方法。</p>
+<h3 id="e0105-a-contract-clause-while-contracts-are-off"><code>E0105</code>：關閉契約時出現了契約子句<a class="anchor" href="#e0105-a-contract-clause-while-contracts-are-off" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>程式中有 <code>requires</code>、<code>ensures</code>、<code>invariant</code> 或 <code>history</code> 子句，卻用 <code>--contracts off</code> 編譯。悄悄忽略契約會造成誤解，所以這是錯誤。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
+  <span class="k">var</span> n: <span class="t">Int</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">get</span>(): <span class="t">Int</span> <span class="k">ensures</span> result == n { <span class="k">return</span> n }   <span class="c">// E0105: contracts are off</span>
+}
+</code></pre></div>
+<p>修正：用 <code>--contracts check</code>（預設）編譯，或者去掉這個子句。</p>
+<h3 id="e0106-a-contract-that-is-not-pure"><code>E0106</code>：契約不是純的<a class="anchor" href="#e0106-a-contract-that-is-not-pure" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>契約運算式呼叫了會做 I/O、寫記憶體，或效果推斷無法擔保的東西。契約陳述什麼成立，不能改變任何東西。如果程式中的方法是純的，就可以呼叫它。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.* }
+<span class="k">class</span> <span class="t">A</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">f</span>(xs: <span class="t">List</span>[<span class="t">Int</span>]): <span class="t">Int</span> <span class="k">requires</span> xs.<span class="f">add</span>(<span class="n">1</span>) { <span class="k">return</span> <span class="n">0</span> }   <span class="c">// E0106: List.add writes to memory</span>
+}
+</code></pre></div>
+<p>修正：呼叫純方法（<code>xs.size</code>、<code>xs.get(0)</code>），或者把這些工作移出契約。</p>
+<h3 id="e0107-old-out-of-place"><code>E0107</code>：<code>old(...)</code> 的位置不對<a class="anchor" href="#e0107-old-out-of-place" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>old(e)</code> 是進入方法時 <code>e</code> 的值。它只在 <code>ensures</code> 或 <code>history</code> 中有這個含義。<code>requires</code> 或 <code>invariant</code> 沒有更早的狀態可看。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
+  <span class="k">var</span> n: <span class="t">Int</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">f</span>(): <span class="t">void</span> <span class="k">requires</span> <span class="f">old</span>(n) &gt; <span class="n">0</span> { }   <span class="c">// E0107</span>
+}
+</code></pre></div>
+<p>修正：在 <code>requires</code> 中直接使用這個值，或者把條件移到 <code>ensures</code>。</p>
+<p>在 lambda 裡，即使在 <code>ensures</code> 或 <code>history</code> 中，<code>old(...)</code> 也是 E0107：方法把進入時的值保存在自己的堆疊框裡，lambda 讀不到（<code>result</code> 和參數可以擷取，<code>old(...)</code> 不行）。請把這個值作為引數傳進去：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">f</span>(): <span class="t">void</span> <span class="f">ensures</span> ((o: <span class="t">Int</span>) -&gt; n &gt;= o).<span class="f">call</span>(<span class="f">old</span>(n)) { n = n + <span class="n">1</span> }
+</code></pre></div>
+<h3 id="e0108-a-history-that-is-not-a-preorder"><code>E0108</code>：<code>history</code> 不是預序<a class="anchor" href="#e0108-a-history-that-is-not-a-preorder" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>history</code> 關聯同一個物件的兩個狀態。它必須是自反的（<code>h(a, a)</code> 成立）和傳遞的，這樣逐次檢查呼叫就等於檢查了物件的整個生命週期。<code>n == old(n) + 1</code> 兩者都不滿足；<code>n &gt; old(n)</code> 不是自反的。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
+  <span class="k">var</span> n: <span class="t">Int</span>
+  <span class="k">history</span> n == <span class="f">old</span>(n) + <span class="n">1</span>   <span class="c">// E0108</span>
+  <span class="k">history</span> n &gt;= <span class="f">old</span>(n)       <span class="c">// ok</span>
+}
+</code></pre></div>
+<p>修正：使用 <code>x &gt;= old(x)</code>、<code>x &lt;= old(x)</code> 或 <code>x == old(x)</code>。</p>
+<h3 id="e0109-a-write-that-can-break-a-history"><code>E0109</code>：可能破壞 <code>history</code> 的寫入<a class="anchor" href="#e0109-a-write-that-can-break-a-history" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>history n &gt;= old(n)</code> 表示 <code>n</code> 永不減小。讓 <code>n</code> 變小的方法可能破壞它。當另一個方法增大 <code>n</code> 時，把 <code>n</code> 設為常數的方法也可能破壞它。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
+<span class="k">protected</span>:
+  <span class="k">var</span> n: <span class="t">Int</span>
+  <span class="k">history</span> n &gt;= <span class="f">old</span>(n)
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> { n = <span class="n">0</span> }
+  <span class="k">def</span> <span class="f">inc</span>(): <span class="t">void</span> <span class="k">requires</span> n &lt; <span class="n">2147483647</span> { n = n + <span class="n">1</span> }
+}
+<span class="k">class</span> <span class="t">ResettableCounter</span> <span class="k">extends</span> <span class="t">Counter</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">reset</span>(): <span class="t">void</span> { n = <span class="n">0</span> }   <span class="c">// E0109: inc raises n, so n can be above 0</span>
+}
+</code></pre></div>
+<p>修正：去掉這次寫入，或者放寬 history。</p>
+<ul>
+<li>lambda 裡的寫入也算。</li>
+<li>子類別中的 history 也約束它繼承的方法。請覆寫這樣的方法，或者在父類別中宣告 history。</li>
+<li>編譯器無法判斷寫入是否保持 history 時，會給出警告 <code>W0024</code>。</li>
+<li>透過另一個物件的寫入（<code>o.n = 0</code>）是 <code>E0110</code>。</li>
+</ul>
+<h3 id="e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object"><code>E0110</code>：對可變物件使用 <code>invariant</code> 或 <code>history</code>，或者透過另一個物件寫入它的欄位<a class="anchor" href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>子句只能寫出基本型別、<code>String</code>、列舉或記錄型別的欄位。<code>List</code> 或其他物件可能在這個類別不知情時改變。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
+  <span class="k">var</span> items: java.util.<span class="t">List</span>
+  <span class="k">invariant</span> items != <span class="k">null</span>   <span class="c">// E0110</span>
+}
+</code></pre></div>
+<p>修正：使用這些型別的欄位，或者呼叫讀取該物件的純方法。</p>
+<p>子句寫出的欄位只能透過 <code>this</code> 寫入（<code>n</code> 或 <code>this.n</code>）：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
+<span class="k">protected</span>:
+  <span class="k">var</span> n: <span class="t">Int</span>
+  <span class="k">history</span> n &gt;= <span class="f">old</span>(n)
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> { n = <span class="n">0</span> }
+  <span class="k">def</span> <span class="f">copyFrom</span>(o: <span class="t">Counter</span>): <span class="t">void</span> { o.n = n }                      <span class="c">// E0110</span>
+  <span class="k">static</span> <span class="k">def</span> <span class="f">at</span>(k: <span class="t">Int</span>): <span class="t">Counter</span> { <span class="k">val</span> c = <span class="k">new</span> <span class="t">Counter</span>(); c.n = k; <span class="k">return</span> c }   <span class="c">// E0110</span>
+}
+</code></pre></div>
+<p>修正：呼叫另一個物件的方法，或者在建構子中設定值（<code>def this(k: Int) { n = k }</code>）。</p>
+<h3 id="e0111-an-invariant-or-history-on-a-class-with-a-java-superclass"><code>E0111</code>：在有 Java 父類別的類別上使用 <code>invariant</code> 或 <code>history</code><a class="anchor" href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Java 父類別可能有改變狀態的方法，編譯器既無法證明也無法守護它們。請只擴充 <code>Object</code> 或 Onion 的類別。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> <span class="k">extends</span> java.util.<span class="t">ArrayList</span>[<span class="t">String</span>] {
+  <span class="k">invariant</span> size &gt;= <span class="n">0</span>   <span class="c">// E0111</span>
+}
+</code></pre></div>
+<h3 id="e0112-a-history-that-breaks-when-the-code-runs"><code>E0112</code>：程式碼執行時破壞了 history<a class="anchor" href="#e0112-a-history-that-breaks-when-the-code-runs" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>求解器找到了一個狀態，方法在該狀態下會破壞 <code>history</code>，而從該狀態執行編譯後的程式碼也證實了這一點。對於 <code>history n &gt;= old(n)</code>，<code>n = n + 1</code> 在 <code>n = 2147483647</code> 時會破壞它，因為 <code>n + 1</code> 會繞回成負數。</p>
+<p>修正：加上排除該狀態的 <code>invariant</code> 或 <code>requires</code>，或者放寬 history。執行時沒有破壞的反例仍然是警告 <code>W0021</code>。</p>
+<h3 id="e0113-a-closed-predicate-that-is-false"><code>E0113</code>：封閉述詞為假<a class="anchor" href="#e0113-a-closed-predicate-that-is-false" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>回傳 <code>Boolean</code> 並寫有 <code>ensures result</code> 的 <code>static def</code> 或頂層 <code>def</code> 會在建置時執行。它必須回傳 <code>true</code>。如果有參數，對每個樣本值都必須如此。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">sums</span>(): <span class="t">Boolean</span>
+  <span class="k">ensures</span> result
+  = <span class="n">1</span> + <span class="n">1</span> == <span class="n">3</span>   <span class="c">// E0113: false when the build runs it</span>
+</code></pre></div>
+<p>修正：改正運算式，或者改正它檢查的程式碼。</p>
+<p>如果述詞會列印、做 I/O、呼叫效果未知的東西，或者執行超過 10 秒，建置就不會執行它，而是給出警告 <code>W0023</code>，指出效果所在的位置。執行能到達的一切都算在內：覆寫、靜態初始化運算式，以及函式庫會呼叫的 <code>toString</code> 等方法。</p>
+<h3 id="e0114-a-shape-that-does-not-round-trip"><code>E0114</code>：<code>Shape</code> 不能往返<a class="anchor" href="#e0114-a-shape-that-does-not-round-trip" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>每個 <code>onion.Shape</code> 都有一個契約：對於 shape 能列印的每個值，<code>parse(print(v))</code> 必須等於 <code>v</code>。建置時會對 shape 的值型別取樣並檢查。不能還原的值就是 E0114，訊息會給出這個值以及用於重現的 <code>--contract-seed</code> / <code>--contract-samples</code>。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">FixedWidth</span> <span class="k">conforms</span> <span class="t">Shape</span>[<span class="t">Person</span>] {
+<span class="k">public</span>:
+  <span class="c">// ... print pads `name` to 10 columns and does not cut it ...</span>
+  <span class="k">def</span> <span class="f">printable</span>(v: <span class="t">Person</span>): <span class="t">Boolean</span> =   <span class="c">// states the domain; the default admits every value</span>
+    v.<span class="f">name</span>().<span class="f">length</span>() &lt;= <span class="n">10</span> &amp;&amp; v.<span class="f">name</span>() == v.<span class="f">name</span>().<span class="f">trim</span>()
+}
+</code></pre></div>
+<p>修正：覆寫 <code>printable</code>，說明 shape 能列印哪些值，或者修正 <code>print</code> / <code>parse</code>。<code>canPrint() == false</code> 的 shape 沒有這個義務。值型別無法取樣時是警告 <code>W0022</code>，不會悄悄通過。</p>
+<h3 id="e0115-super-call-to-an-abstract-method"><code>E0115</code>：用 <code>super</code> 呼叫抽象方法<a class="anchor" href="#e0115-super-call-to-an-abstract-method" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>super.f()</code> 執行父類別自己的主體。如果 <code>f</code> 在那裡是抽象的，或者實作介面的抽象類別沒有實作它，就沒有主體可以執行。沒有這個錯誤時，呼叫能通過編譯，卻會拋出 <code>AbstractMethodError</code>。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">abstract</span> <span class="k">class</span> <span class="t">Base</span> {
+<span class="k">public</span>:
+  <span class="k">abstract</span> <span class="k">def</span> <span class="f">f</span>(): <span class="t">Int</span>
+}
+<span class="k">class</span> <span class="t">Child</span> <span class="k">extends</span> <span class="t">Base</span> {
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">f</span>(): <span class="t">Int</span> = <span class="n">2</span>
+  <span class="k">def</span> <span class="f">g</span>(): <span class="t">Int</span> = <span class="k">super</span>.<span class="f">f</span>()   <span class="c">// E0115</span>
+}
+</code></pre></div>
+<p>修正：在 <code>this</code> 上呼叫覆寫後的方法（<code>f()</code>），或者給父類別方法加上主體。</p>
+<h3 id="e0116-unrelated-interface-defaults-for-one-method"><code>E0116</code>：同一方法有互不相關的介面預設實作<a class="anchor" href="#e0116-unrelated-interface-defaults-for-one-method" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>類別遵循兩個介面，它們都給同一個方法提供了主體，而兩個介面之間沒有擴充關係。JVM 無法選擇，所以在有這個錯誤之前，呼叫能通過編譯，卻會拋出 <code>AbstractMethodError</code>。Java 也拒絕這樣的類別。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">A</span> { <span class="k">def</span> <span class="f">g</span>(): <span class="t">Int</span> = <span class="n">1</span> }
+<span class="k">interface</span> <span class="t">B</span> { <span class="k">def</span> <span class="f">g</span>(): <span class="t">Int</span> = <span class="n">2</span> }
+<span class="k">class</span> <span class="t">C</span> <span class="k">conforms</span> <span class="t">A</span>, <span class="t">B</span> {   <span class="c">// E0116</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+}
+</code></pre></div>
+<p>修正：在類別中覆寫這個方法（<code>override def g(): Int = 1</code>）。從父類別繼承的方法也能解決問題，擴充了其他介面的那個介面中的預設實作也可以。</p>
+<h2 id="declaration-errors">宣告錯誤<a class="anchor" href="#declaration-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="e0007-duplicate-local-variable"><code>E0007</code>：區域變數重複<a class="anchor" href="#e0007-duplicate-local-variable" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>同一作用域中兩次宣告了同名的區域變數。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="k">val</span> x = <span class="n">1</span>
+    <span class="k">val</span> x = <span class="n">2</span>   <span class="c">// E0007: x is already declared in this scope</span>
+    <span class="k">return</span> <span class="n">0</span>
+  }
+}
+</code></pre></div>
+<p>修正：重新命名其中一個變數，或者去掉多餘的宣告。</p>
+<div class="english" lang="en">
+<h3 id="e0008-duplicate-class"><code>E0008</code> — Duplicate class<a class="anchor" href="#e0008-duplicate-class" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Two top-level classes (or interfaces/records/enums) share the same name. Cases of two
+different enums may share one: they are <code>A.Num</code> and <code>B.Num</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> { <span class="k">public</span>: <span class="k">def</span> <span class="k">this</span> {} }
+<span class="k">class</span> <span class="t">A</span> { <span class="k">public</span>: <span class="k">def</span> <span class="k">this</span> {} }   <span class="c">// E0008: A is already declared</span>
+</code></pre></div>
+<p>Fix: rename or remove one of the declarations.</p>
+</div>
+<h3 id="e0009-duplicate-field"><code>E0009</code>：欄位重複<a class="anchor" href="#e0009-duplicate-field" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>一個類別兩次宣告了同名的欄位。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
+  <span class="k">var</span> x: <span class="t">Int</span>
+  <span class="k">var</span> x: <span class="t">Int</span>   <span class="c">// E0009: x is already declared on A</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+}
+</code></pre></div>
+<p>修正：去掉重複的欄位，或者換一個名字。</p>
+<h3 id="e0010-duplicate-method"><code>E0010</code>：方法重複<a class="anchor" href="#e0010-duplicate-method" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>一個類別有兩個名字和參數型別都相同的方法。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">m</span>(): <span class="t">Int</span> = <span class="n">1</span>
+  <span class="k">def</span> <span class="f">m</span>(): <span class="t">Int</span> = <span class="n">2</span>   <span class="c">// E0010: m() is already declared on Test</span>
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> { <span class="k">return</span> <span class="n">0</span> }
+}
+</code></pre></div>
+<p>修正：重新命名其中一個，或者使用不同的參數型別。</p>
+<p>記錄的組成部分已經有存取方法，所以記錄不能再定義同名的無參數方法：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">R</span>(a: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">a</span>(): <span class="t">Int</span> = <span class="n">42</span>   <span class="c">// E0010: component a: Int already generates a(): Int</span>
+}
+</code></pre></div>
+<p>記錄還有 <code>equals(Object)</code>、<code>hashCode()</code> 和 <code>toString()</code>。公開或受保護的實例方法會替換自動產生的方法。私有或 <code>static</code> 的方法則是 E0010：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">R</span>(name: <span class="t">String</span>) {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">toString</span>(): <span class="t">String</span> = <span class="s">"s"</span>   <span class="c">// E0010: clashes with the generated toString()</span>
+}
+</code></pre></div>
+<h3 id="e0025-duplicate-constructor"><code>E0025</code>：建構子重複<a class="anchor" href="#e0025-duplicate-constructor" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>一個類別的兩個建構子參數型別相同，所以誰也不是另一個的有效多載。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(x: <span class="t">Int</span>) {}
+  <span class="k">def</span> <span class="k">this</span>(y: <span class="t">Int</span>) {}   <span class="c">// E0025: this(Int) is already declared on A</span>
+}
+</code></pre></div>
+<p>修正：給其中一個使用不同的參數型別，或者去掉重複的。</p>
+<h3 id="e0026-duplicate-generated-method"><code>E0026</code>：產生的方法重複<a class="anchor" href="#e0026-duplicate-generated-method" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>shape doc = json</code> 這樣的子句會產生同名的方法，這裡是 <code>doc()</code>。這個名字已經被組成部分的存取方法或另一個子句占用。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, doc: <span class="t">String</span>) {
+  <span class="k">shape</span> doc = json   <span class="c">// E0026</span>
+}
+</code></pre></div>
+<p>修正：重新命名子句或組成部分。</p>
+<h3 id="e0029-duplicate-type-parameter"><code>E0029</code>：型別參數重複<a class="anchor" href="#e0029-duplicate-type-parameter" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>同一個類別、介面或方法的型別參數清單中，同一個名字出現了兩次。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Box</span>[<span class="t">T</span>, <span class="t">T</span>] { <span class="k">public</span>: <span class="k">def</span> <span class="k">this</span> {} }   <span class="c">// E0029: T is already declared</span>
+</code></pre></div>
+<p>修正：給型別參數起不同的名字。</p>
+<div class="english" lang="en">
+<h3 id="e0051-return-type-is-required"><code>E0051</code> — Return type is required<a class="anchor" href="#e0051-return-type-is-required" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A top-level function or extension method has no declared return type, and the
+compiler cannot infer one — typically because the function is self-recursive,
+so there is no already-typed body to infer the type from.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">f</span>(n: <span class="t">Int</span>) = <span class="f">f</span>(n)   <span class="c">// E0051: f needs an explicit return type</span>
+<span class="k">def</span> <span class="f">main</span>(): <span class="t">void</span> { }
+</code></pre></div>
+<p>Fix: give the function an explicit return type, e.g. <code>def f(n: Int): Int = f(n)</code>.
+A method may leave it out only when it overrides or implements another method.</p>
+</div>
+<div class="english" lang="en">
+<h3 id="e0052-lambda-parameter-must-specify-a-type"><code>E0052</code> — Lambda parameter must specify a type<a class="anchor" href="#e0052-lambda-parameter-must-specify-a-type" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A lambda parameter has no type annotation, and the context the lambda appears
+in gives the compiler no functional-interface type to infer the parameter's
+type from.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> f = (x) -&gt; x + <span class="n">1</span>   <span class="c">// E0052: x's type can't be inferred here</span>
+<span class="k">def</span> <span class="f">main</span>(): <span class="t">void</span> { }
+</code></pre></div>
+<p>Fix: annotate the parameter explicitly (<code>(x: Int) -&gt; x + 1</code>), or use the
+lambda where its target type is known — e.g. passed directly as an argument
+to a method with a declared function-typed parameter. If it is an argument
+already, check the call: <code>[1].join { x -&gt; x }</code> has no form that takes only a
+function; <code>join(", ") { x -&gt; ... }</code> does.</p>
+</div>
+<h3 id="e0053-cyclic-type-alias"><code>E0053</code>：型別別名循環<a class="anchor" href="#e0053-cyclic-type-alias" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>兩個或更多 <code>type</code> 別名互相參考，解析其中任何一個都會無限遞迴。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">type</span> <span class="t">A</span> = <span class="t">B</span>
+<span class="k">type</span> <span class="t">B</span> = <span class="t">A</span>   <span class="c">// E0053: A -&gt; B -&gt; A</span>
+</code></pre></div>
+<p>修正：讓至少一個別名指向具體的型別，打破循環。</p>
+<h3 id="e0054-duplicate-type-alias"><code>E0054</code>：型別別名重複<a class="anchor" href="#e0054-duplicate-type-alias" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>同一作用域中兩次宣告了同名的 <code>type</code> 別名。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">type</span> <span class="t">A</span> = java.lang.<span class="t">String</span>
+<span class="k">type</span> <span class="t">A</span> = java.lang.<span class="t">Integer</span>   <span class="c">// E0054: A is already declared</span>
+</code></pre></div>
+<p>修正：重新命名或刪除其中一個宣告。</p>
+<h3 id="e0055-function-requires-a-body"><code>E0055</code>：函式需要主體<a class="anchor" href="#e0055-function-requires-a-body" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>頂層函式宣告時沒有主體（既沒有 <code>{ ... }</code>，也沒有 <code>= expr</code>）。與類別的方法不同，頂層函式不能是抽象的，所以必須有實作。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">f</span>(): <span class="t">Int</span>;   <span class="c">// E0055: f requires a body</span>
+<span class="k">def</span> <span class="f">main</span>(): <span class="t">void</span> { }
+</code></pre></div>
+<p>修正：給函式加上主體。</p>
+<h3 id="e0085-static-method-with-no-body"><code>E0085</code>：靜態方法沒有主體<a class="anchor" href="#e0085-static-method-with-no-body" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>static</code> 方法沒有主體。它也不能是抽象的，因為靜態方法永遠不會被覆寫。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">LineFilter</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span>
+  <span class="c">// E0085: static method main must have a body</span>
+}
+</code></pre></div>
+<p>修正：加上主體，或者去掉 <code>static</code>，宣告為抽象的實例方法。</p>
+<div class="english" lang="en">
+<h3 id="e0120-illegal-annotation-declaration"><code>E0120</code> — Illegal annotation declaration<a class="anchor" href="#e0120-illegal-annotation-declaration" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>An <code>annotation</code> declaration asks for something a class file cannot hold: a component
+of another type, a default that is not a constant of the component's type, or an unknown
+<code>on</code> or <code>retention</code> name.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">annotation</span> <span class="t">Route</span>(path: <span class="t">Object</span>)            <span class="c">// E0120: a component cannot be an Object</span>
+<span class="k">annotation</span> <span class="t">Retry</span>(times: <span class="t">Int</span> = <span class="s">"three"</span>)    <span class="c">// E0120: the default is not an Int</span>
+</code></pre></div>
+<p>Fix: use a primitive, <code>String</code>, <code>Class</code>, an enum, an annotation, or an array of these,
+and a constant of that type as the default.</p>
+</div>
+<h3 id="e0096-private-abstract-method"><code>E0096</code>：私有的抽象方法<a class="anchor" href="#e0096-private-abstract-method" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>抽象方法（沒有主體的 <code>def</code>）是私有的。寫在任何 <code>public:</code>/<code>protected:</code> 區段之前的成員是私有的，<code>private:</code> 下面的也是。私有方法不能覆寫，所以沒有子類別能實作它。JVM 拒絕 <code>ACC_PRIVATE|ACC_ABSTRACT</code> 這個組合。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">abstract</span> <span class="k">class</span> <span class="t">Shape</span> {
+  <span class="k">abstract</span> <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span>
+  <span class="c">// E0096: abstract method area cannot be private ...</span>
+}
+</code></pre></div>
+<p>修正：在 <code>public:</code> 或 <code>protected:</code> 下宣告它。</p>
+<h3 id="e0097-duplicate-instance-for-the-same-trait-type"><code>E0097</code>：同一（trait，型別）的 <code>instance</code> 重複<a class="anchor" href="#e0097-duplicate-instance-for-the-same-trait-type" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>兩個 <code>instance</code> 宣告為同一個型別提供了同一個 trait。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] { <span class="k">def</span> <span class="f">zero</span>(): <span class="t">T</span> }
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] { <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Integer</span> = <span class="n">0</span> }
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] { <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Integer</span> = <span class="n">1</span> }
+<span class="c">// E0097: instance Numeric[Integer] is already defined ...</span>
+</code></pre></div>
+<p>修正：去掉其中一個，或者合併。基本型別和它的裝箱型別（<code>Int</code> 和 <code>Integer</code>）算作同一個型別。</p>
+<h3 id="e0098-adt-enum-mixes-shared-parameters-with-case-cases"><code>E0098</code>：ADT 列舉混用了共享參數和 <code>case</code><a class="anchor" href="#e0098-adt-enum-mixes-shared-parameters-with-case-cases" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>帶 <code>case</code> 的列舉又有自己的參數。在這種列舉中，每個 case 宣告自己的欄位。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Mixed</span>(tag: <span class="t">String</span>) {
+  <span class="k">case</span> <span class="t">A</span>(x: <span class="t">Int</span>)
+  <span class="k">case</span> <span class="t">B</span>
+}
+<span class="c">// E0098: enum Mixed mixes shared parameters with `case` cases ...</span>
+</code></pre></div>
+<p>修正：把共享的資料移到各個 case 裡，或者去掉 <code>case</code> 關鍵字（<code>enum Mixed(tag: String) { A("a"), B("b") }</code>）。</p>
+<h3 id="e0121-field-or-constructor-in-a-case-enum-body"><code>E0121</code>：<code>case</code> 列舉的主體中有欄位或建構子<a class="anchor" href="#e0121-field-or-constructor-in-a-case-enum-body" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>帶 <code>case</code> 的列舉的主體宣告了 <code>val</code>、<code>var</code> 或 <code>def this</code>。這種列舉會變成 sealed 介面，只能包含方法。以前這個成員會被悄悄丟掉，不報錯。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Shape</span> {
+  <span class="k">case</span> <span class="t">Circle</span>(radius: <span class="t">Double</span>)
+  <span class="k">case</span> <span class="t">Origin</span>
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">val</span> <span class="t">PI</span>: <span class="t">Double</span> = <span class="n">3.14</span>
+}
+<span class="c">// E0121: enum Shape has `case` cases, so its body can declare only methods ...</span>
+</code></pre></div>
+<p>修正：把常數改為 <code>static def</code>（<code>static def pi(): Double = 3.14</code>），把每個 case 的資料放在 case 自己裡面。</p>
+<h3 id="e0122-shape-clause-an-enum-cannot-have"><code>E0122</code>：列舉不能有的 shape 子句<a class="anchor" href="#e0122-shape-clause-an-enum-cannot-have" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>帶 <code>case</code> 的列舉可以有 <code>json</code> shape。鍵 <code>type</code> 儲存 case 的名字。以下情況無法這樣表達：</p>
+<ul>
+<li>其他格式，例如 <code>shape doc = yaml</code> 或 <code>shape line = re"..."</code></li>
+<li>沒有 <code>case</code> 的列舉</li>
+<li>帶型別參數的列舉</li>
+<li>case 中有名為 <code>type</code> 的欄位</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Event</span> {
+  <span class="k">shape</span> doc = yaml
+  <span class="k">case</span> <span class="t">Closed</span>(reason: <span class="t">String</span>)
+}
+<span class="c">// E0122: enum Event can only have a json shape ...</span>
+</code></pre></div>
+<p>修正：寫 <code>shape doc = json</code>。對於只有常數的列舉，讀取 <code>String</code> 並使用 <code>Color::valueOf(name)</code>。把名為 <code>type</code> 的欄位改名。</p>
+<h3 id="e0123-use-does-not-match-the-syntax"><code>E0123</code>：用法與語法不相符<a class="anchor" href="#e0123-use-does-not-match-the-syntax" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>用法的某些部分語法型別不對，或形式不對。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> <span class="k">syntax</span> { timing.* }
+
+<span class="k">val</span> a = <span class="s">"3"</span>s                 <span class="c">// E0123: expected Expr[Int] here, but this is Literal[String]</span>
+retry!(<span class="n">3</span> time) { <span class="f">poll</span>() }    <span class="c">// E0123: expected "times" here, but this is `time`</span>
+</code></pre></div>
+<p>修正：按訊息顯示的形式來寫。參見<a href="../../guide/macros/">巨集</a>。</p>
+<h3 id="e0124-syntax-not-imported"><code>E0124</code>：語法沒有匯入<a class="anchor" href="#e0124-syntax-not-imported" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>1s</code> 或 <code>retry!(...)</code> 這樣的用法沒有匯入對應的語法，或者寫在定義它的檔案裡。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="n">1</span>s)
+<span class="c">// E0124: `s` is not imported. Add this line after `module`: import syntax { timing.seconds }</span>
+</code></pre></div>
+<p>修正：加上 <code>import syntax</code> 一行。語法要定義在與使用處不同的檔案裡。</p>
+<h3 id="e0125-wrong-import-syntax"><code>E0125</code>：錯誤的 <code>import syntax</code><a class="anchor" href="#e0125-wrong-import-syntax" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>import syntax</code> 指定了不存在的模組或語法，或者兩個匯入提供了同樣的形式。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> <span class="k">syntax</span> { timing.*; other.* }
+
+<span class="k">val</span> t = <span class="n">1</span>s    <span class="c">// E0125: `s` could be timing.seconds or other.sec</span>
+</code></pre></div>
+<p>修正：按名字匯入其中一個。按名字的匯入優先於 <code>.*</code>。</p>
+<h3 id="e0126-syntax-definition-that-cannot-work"><code>E0126</code>：無法工作的語法定義<a class="anchor" href="#e0126-syntax-definition-that-cannot-work" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>模式無法讀取，或者範本會影響使用處周圍的程式碼。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> lib
+
+<span class="k">syntax</span>(days) n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"d"</span> : <span class="t">Int</span> = n                 <span class="c">// E0126: `3d` is already a Double</span>
+<span class="k">syntax</span>(now)[<span class="t">T</span>] now!() body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = { <span class="k">return</span> body }  <span class="c">// E0126: a template cannot use `return`</span>
+</code></pre></div>
+<p>修正：按訊息的提示修改。規則列在<a href="../../guide/macros/#rules-for-a-definition">巨集</a>中。</p>
+<h3 id="e0127-use-rejected-by-the-syntax"><code>E0127</code>：用法被語法拒絕<a class="anchor" href="#e0127-use-rejected-by-the-syntax" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>定義用自己的訊息拒絕了這種用法，訊息由 <code>error("...")</code> 寫出。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">within!(<span class="n">3</span>) { <span class="f">poll</span>() }    <span class="c">// E0127: write 3s or 500ms (from syntax timing.within)</span>
+</code></pre></div>
+<p>修正：按訊息說的做。</p>
+<h3 id="e0128-implementation-of-an-interfaces-method-is-not-public"><code>E0128</code>：介面方法的實作不是公開的<a class="anchor" href="#e0128-implementation-of-an-interfaces-method-is-not-public" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>實作介面方法的方法是 <code>protected</code> 或 <code>internal</code> 的。透過介面的呼叫無法到達它。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Greeter</span> { <span class="k">def</span> <span class="f">greet</span>(): <span class="t">String</span> }
+<span class="k">class</span> <span class="t">Impl</span> <span class="k">conforms</span> <span class="t">Greeter</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+<span class="k">protected</span>:
+  <span class="k">def</span> <span class="f">greet</span>(): <span class="t">String</span> = <span class="s">"hi"</span>   <span class="c">// E0128: greet() implements a method of Greeter, so it must be public</span>
+}
+</code></pre></div>
+<p>修正：把方法移到 <code>public:</code> 區段，或者去掉 <code>internal</code>。如果每個具體子類別都用公開的方法覆寫它，抽象類別可以保留它。</p>
+<h3 id="e0129-a-match-used-as-a-value-has-no-default"><code>E0129</code>：用作值的 <code>match</code> 沒有預設分支<a class="anchor" href="#e0129-a-match-used-as-a-value-has-no-default" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>match</code> 的結果被使用（賦值、回傳或傳遞），卻沒有 <code>case _ =&gt;</code>。如果沒有 case 相符，就沒有值。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> r: <span class="t">String</span> = v <span class="k">match</span> { <span class="k">case</span> <span class="n">1</span> =&gt; <span class="s">"a"</span> }   <span class="c">// E0129</span>
+</code></pre></div>
+<p>修正：加上 <code>case _ =&gt; ...</code>。對 sealed 型別列出了所有 case 的 <code>match</code> 不需要它（否則是 E0042）。</p>
+<p>檢視組成部分內容的記錄模式只涵蓋它接受的值。訊息會指出一個遺漏的情況：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Flags</span>(a: <span class="t">Boolean</span>, b: <span class="t">Boolean</span>)
+
+<span class="k">val</span> n: <span class="t">Int</span> = flags <span class="k">match</span> {     <span class="c">// E0129: not covered: Flags(false, _)</span>
+  <span class="k">case</span> <span class="t">Flags</span>(<span class="k">true</span>, _) =&gt; <span class="n">1</span>
+}
+</code></pre></div>
+<h3 id="e0130-a-field-is-left-without-a-value"><code>E0130</code>：欄位沒有值<a class="anchor" href="#e0130-a-field-is-left-without-a-value" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>建構子可能在沒有給欄位賦值的情況下結束。之後讀取它會得到 <code>null</code>，對於 <code>val</code> 也可能得到 <code>0</code>。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">User</span> {
+  <span class="k">val</span> name: <span class="t">String</span>        <span class="c">// E0130 when a constructor does not set it</span>
+  <span class="k">var</span> nickname: <span class="t">String</span>?   <span class="c">// fine: null is a value of String?</span>
+  <span class="k">var</span> visits: <span class="t">Int</span>         <span class="c">// fine: starts at 0</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(name: <span class="t">String</span>) {
+    <span class="k">if</span> name != <span class="s">""</span> { <span class="k">this</span>.name = name }   <span class="c">// not set when name is ""</span>
+  }
+}
+</code></pre></div>
+<p>檢查涵蓋每個 <code>val</code>，以及型別不允許 <code>null</code> 的每個 <code>var</code>。<code>static</code> 欄位需要在宣告處給出值。</p>
+<p>用以下任一方法修正：</p>
+<ul>
+<li>在宣告處給出值：<code>var name: String = ""</code>。</li>
+<li>在每個建構子的每條路徑上設定欄位。拋出例外的路徑不算。</li>
+<li>如果 <code>null</code> 確實是欄位的一種值，就把型別宣告為 <code>T?</code>。</li>
+</ul>
+<h3 id="e0099-homogeneous-enum-with-type-parameters"><code>E0099</code>：同質列舉帶有型別參數<a class="anchor" href="#e0099-homogeneous-enum-with-type-parameters" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>同質列舉（沒有 <code>case</code>）宣告了型別參數。它會編譯成 <code>java.lang.Enum</code>，而 JVM 不允許它是泛型的。只有 ADT 列舉（帶 <code>case</code>，會變成 sealed 介面加記錄）才能是泛型的。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Color</span>[<span class="t">T</span>] { <span class="t">RED</span>, <span class="t">GREEN</span> }
+<span class="c">// E0099: enum Color cannot take type parameters ...</span>
+</code></pre></div>
+<p>修正：去掉型別參數；如果每個 case 確實需要自己的型別引數，就改成 ADT（<code>case</code>）列舉。</p>
+<div class="english" lang="en">
+<h3 id="e0100-alternatives-that-bind-different-names-in-one-case"><code>E0100</code> — Alternatives that bind different names in one <code>case</code><a class="anchor" href="#e0100-alternatives-that-bind-different-names-in-one-case" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A <code>case</code> separates patterns with <code>|</code>, and they do not all bind the same names. Whichever matches,
+the others' names would have no value.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Shape</span> { <span class="k">case</span> <span class="t">Circle</span>(radius: <span class="t">Double</span>); <span class="k">case</span> <span class="t">Square</span>(side: <span class="t">Double</span>); <span class="k">case</span> <span class="t">Triangle</span>(base: <span class="t">Double</span>, height: <span class="t">Double</span>) }
+<span class="k">def</span> <span class="f">isRound</span>(sh: <span class="t">Shape</span>): <span class="t">Boolean</span> {
+  <span class="k">return</span> sh <span class="k">match</span> {
+    <span class="k">case</span> c: <span class="t">Circle</span> =&gt; <span class="k">true</span>
+    <span class="k">case</span> s: <span class="t">Square</span> | t: <span class="t">Triangle</span> =&gt; <span class="k">false</span>   <span class="c">// E0100: `s` or `t`?</span>
+    <span class="k">case</span> _ =&gt; <span class="k">false</span>
+  }
+}
+</code></pre></div>
+<p>Fix: bind the same names in each, here <code>case s: Square | s: Triangle =&gt;</code> (<code>s</code> is a <code>Shape</code>), or leave
+the name out with <code>_</code>. Or write one <code>case</code> for each:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">isRound</span>(sh: <span class="t">Shape</span>): <span class="t">Boolean</span> {
+  <span class="k">return</span> sh <span class="k">match</span> {
+    <span class="k">case</span> c: <span class="t">Circle</span> =&gt; <span class="k">true</span>
+    <span class="k">case</span> s: <span class="t">Square</span> =&gt; <span class="k">false</span>
+    <span class="k">case</span> t: <span class="t">Triangle</span> =&gt; <span class="k">false</span>
+  }
+}
+</code></pre></div>
+<p>Alternatives inside a pattern, as in <code>P(1 | 2, n)</code>, bind no name at all.</p>
+</div>
+<h3 id="e0101-lambda-has-the-wrong-number-of-parameters"><code>E0101</code>：lambda 的參數個數不對<a class="anchor" href="#e0101-lambda-has-the-wrong-number-of-parameters" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>lambda 的參數個數與所需的函式型別不同。訊息會給出兩個個數和所需的型別。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> m = [<span class="s">"a"</span>: <span class="n">1</span>, <span class="s">"b"</span>: <span class="n">2</span>]
+m.filter { e -&gt; e.<span class="f">getValue</span>() &gt; <span class="n">0</span> }      <span class="c">// E0101: Map's filter takes (key, value)</span>
+[<span class="n">1</span>, <span class="n">2</span>].<span class="f">fold</span>(<span class="n">0</span>) { acc -&gt; acc }           <span class="c">// E0101: fold's function takes (acc, element)</span>
+</code></pre></div>
+<p>修正：按函式型別接受的參數來寫 lambda，即 <code>m.filter { k, v -&gt; v &gt; 0 }</code>、<code>[1, 2].fold(0) { acc, x -&gt; acc + x }</code>。</p>
+<h3 id="e0069-local-val-requires-an-initializer"><code>E0069</code>：區域 val 需要初始值<a class="anchor" href="#e0069-local-val-requires-an-initializer" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>區域 <code>val</code> 宣告時沒有初始值（沒有 <code>= expr</code>）。與 <code>var</code> 不同，<code>val</code> 之後不能再賦值，所以沒有初始值的 <code>val</code> 只能讀到 JVM 的零值，這是 bug，不是值。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="k">val</span> x: <span class="t">String</span>   <span class="c">// E0069: x is never initialized</span>
+    <span class="t">IO</span>::<span class="f">println</span>(x)
+    <span class="k">return</span> <span class="n">0</span>
+  }
+}
+</code></pre></div>
+<p>修正：在宣告處給出初始值（<code>val x: String = ...</code>），如果確實需要稍後賦值，就用 <code>var</code>。在建構子中初始化的 <code>val</code> 欄位不受影響。</p>
+<h2 id="constructor-errors">建構子錯誤<a class="anchor" href="#constructor-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="e0087-secondary-constructor-must-delegate-to-the-primary"><code>E0087</code>：次建構子必須委託給主建構子<a class="anchor" href="#e0087-secondary-constructor-must-delegate-to-the-primary" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>類別有主建構子（參數清單，或 <code>extends</code> 上的引數），而其中的 <code>def this</code> 沒有委託給它。只有主建構子會呼叫父類別並保存 <code>val</code>/<code>var</code> 參數。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Point</span>(<span class="k">val</span> x: <span class="t">Int</span>, <span class="k">val</span> y: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(x: <span class="t">Int</span>) { }   <span class="c">// E0087: must delegate — write `: this(x, 0)`</span>
+}
+</code></pre></div>
+<p>修正：加上委託：<code>def this(x: Int) : this(x, 0) { }</code>。</p>
+<p>允許有一個無參的 <code>def this { ... }</code>。它在欄位設定之後執行；寫第二個就是 E0087。</p>
+<h3 id="e0088-constructor-delegation-cycle"><code>E0088</code>：建構子委託循環<a class="anchor" href="#e0088-constructor-delegation-cycle" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>兩個或更多建構子互相循環委託，沒有任何路徑能到達呼叫父類別的建構子。執行 <code>new</code> 時會是 <code>StackOverflowError</code>。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">C</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(a: <span class="t">Int</span>) : <span class="k">this</span>(<span class="s">"s"</span>) { }   <span class="c">// E0088</span>
+  <span class="k">def</span> <span class="k">this</span>(s: <span class="t">String</span>) : <span class="k">this</span>(<span class="n">1</span>) { }
+}
+</code></pre></div>
+<p>修正：讓循環中的一個建構子不再委託（如果類別有主建構子，就委託給它）。</p>
+<h3 id="e0089-constructor-in-a-record-or-enum-body"><code>E0089</code>：記錄或列舉的主體中有建構子<a class="anchor" href="#e0089-constructor-in-a-record-or-enum-body" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>記錄或列舉只有一個建構子，由組成部分清單或參數清單產生。主體不能再宣告另一個。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">R</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(a: <span class="t">Int</span>) { }   <span class="c">// E0089</span>
+}
+</code></pre></div>
+<p>修正：使用靜態工廠方法（<code>static def of(a: Int): R = new R(a, 0)</code>）。要檢查記錄的組成部分，可以寫一個沒有參數也沒有 <code>return</code> 的 <code>def this { ... }</code>。</p>
+<h3 id="e0090-this-before-constructor-delegation"><code>E0090</code>：在建構子委託之前使用 <code>this</code><a class="anchor" href="#e0090-this-before-constructor-delegation" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>: this(...)</code> 或 <code>extends B(...)</code> 的引數使用了 <code>this</code> 或欄位。這時物件還不存在。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">F</span>(<span class="k">val</span> x: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">var</span> seed: <span class="t">Int</span> = <span class="n">3</span>
+  <span class="k">def</span> <span class="k">this</span> : <span class="k">this</span>(seed) { }   <span class="c">// E0090: `seed` is a field of the not-yet-built object</span>
+}
+</code></pre></div>
+<p>修正：傳入參數或常數。那裡的 lambda 可以使用 <code>this</code>，因為它稍後才執行。</p>
+<h2 id="control-flow-errors">控制流錯誤<a class="anchor" href="#control-flow-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="e0048-break-outside-loop"><code>E0048</code>：迴圈外的 break<a class="anchor" href="#e0048-break-outside-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>break</code>（無論有沒有標籤）出現在任何迴圈之外。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="k">break</span>   <span class="c">// E0048: no enclosing loop</span>
+    <span class="k">return</span> <span class="n">0</span>
+  }
+}
+</code></pre></div>
+<p>修正：只在 <code>while</code>、<code>for</code> 或 <code>foreach</code> 迴圈裡使用 <code>break</code>。</p>
+<h3 id="e0049-continue-outside-loop"><code>E0049</code>：迴圈外的 continue<a class="anchor" href="#e0049-continue-outside-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>continue</code>（無論有沒有標籤）出現在任何迴圈之外。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="k">continue</span>   <span class="c">// E0049: no enclosing loop</span>
+    <span class="k">return</span> <span class="n">0</span>
+  }
+}
+</code></pre></div>
+<p>修正：只在 <code>while</code>、<code>for</code> 或 <code>foreach</code> 迴圈裡使用 <code>continue</code>。</p>
+<h3 id="e0050-current-instance-not-available-in-static-context"><code>E0050</code>：靜態情境中沒有目前實例<a class="anchor" href="#e0050-current-instance-not-available-in-static-context" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>在沒有接收者實例的 <code>static</code> 方法裡使用了 <code>this</code>。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">s</span>(): <span class="t">Int</span> { <span class="k">return</span> <span class="k">this</span>.<span class="f">hashCode</span>() }   <span class="c">// E0050: s is static</span>
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> { <span class="k">return</span> <span class="n">0</span> }
+}
+</code></pre></div>
+<p>修正：去掉 <code>static</code>，或者把實例作為參數明確傳入。</p>
+<p><code>extension</code> 方法裡的 <code>super</code> 也是 E0050，但有自己的訊息：接收者是 <code>this</code>，所以請在它上面呼叫方法。</p>
+<h3 id="e0117-self-is-retired"><code>E0117</code>：<code>self</code> 已停用<a class="anchor" href="#e0117-self-is-retired" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>self</code> 曾是 <code>this</code> 的另一種寫法。它已經停用（RFC #2788），所以每個 <code>self</code> 都是這個錯誤。一個檔案裡的所有 <code>self</code> 會一次全部報告。在靜態程式碼中，E0117 取代 E0050。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
+  <span class="k">var</span> n: <span class="t">Int</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> { <span class="k">self</span>.n = <span class="n">0</span> }   <span class="c">// E0117: write this.n</span>
+}
+</code></pre></div>
+<p>修正：寫 <code>this</code>。<code>onion migrate &lt;path&gt;</code> 會改寫您指定的檔案中的每個 <code>self</code>，包括字串裡 <code>#{...}</code> 中的。</p>
+<div class="english" lang="en">
+<h3 id="e0118-a-do-block-step-is-not-a-value-of-the-monad"><code>E0118</code> — A do-block step is not a value of the monad<a class="anchor" href="#e0118-a-do-block-step-is-not-a-value-of-the-monad" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>In a <code>do[M]</code> block, the right side of each <code>x &lt;- e</code> and each bare statement must be a value
+of <code>M</code>. This code is the same whatever the step's type (before, a <code>void</code> step was E0040 and
+any other type E0005).</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> r = <span class="k">do</span>[<span class="t">Option</span>] { x &lt;- <span class="n">42</span>; <span class="k">yield</span> x }   <span class="c">// E0118: 42 is an Int, not an Option</span>
+<span class="k">val</span> s = <span class="k">do</span>[<span class="t">Option</span>] { x &lt;- [<span class="n">1</span>, <span class="n">2</span>]; <span class="k">yield</span> x } <span class="c">// E0118: a List is another monad, not an Option</span>
+</code></pre></div>
+<p>A step of another monad is E0118 too: each <code>do</code> block works in one monad.
+A class of your own needs <code>flatMap</code> (or <code>bind</code>) and <code>map</code>.</p>
+<p>Fix: wrap the value (<code>x &lt;- Option::some(42)</code>), or bind a plain value with <code>val</code> outside the
+block. Put a side effect in the <code>yield</code> block: <code>yield { println(".."); x }</code>.</p>
+</div>
+<h3 id="e0119-sum-needs-a-numeric-instance-for-the-element-type"><code>E0119</code>：<code>sum</code> 需要元素型別的 <code>Numeric</code> 實例<a class="anchor" href="#e0119-sum-needs-a-numeric-instance-for-the-element-type" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>sum</code> 適用於元素型別有 <code>Numeric</code> 實例的清單：<code>Int</code>、<code>Long</code>、<code>Double</code>、<code>Float</code>、<code>BigInteger</code> 和 <code>BigDecimal</code>。其他元素型別（<code>Short</code>、<code>Number</code>、使用者定義的型別）是 E0119。以前的訊息說找不到名為 <code>instance</code> 的型別。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> xs: <span class="t">List</span>[<span class="t">Short</span>] = [<span class="n">1</span> <span class="k">as</span> <span class="t">Short</span>]
+xs.<span class="f">sum</span>()   <span class="c">// E0119: sum needs a Numeric instance for Short</span>
+</code></pre></div>
+<p>修正：用 <code>xs.sumBy { x -&gt; x.doubleValue() }</code> 得到 <code>Double</code> 總和，或者在 <code>import { onion.typeclass.Numeric }</code> 之後宣告 <code>instance Numeric[Short] { ... }</code>。</p>
+<h3 id="e0058-label-not-found"><code>E0058</code>：找不到標籤<a class="anchor" href="#e0058-label-not-found" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>帶標籤的 <code>break</code>/<code>continue</code> 指定的標籤不屬於任何外圍迴圈。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+    <span class="k">foreach</span> i: <span class="t">Int</span> <span class="k">in</span> <span class="n">0</span>..<span class="n">3</span> {
+      <span class="k">break</span> nosuch   <span class="c">// E0058: no enclosing loop labeled nosuch</span>
+    }
+  }
+}
+</code></pre></div>
+<p>修正：給目標迴圈加上標籤（<code>outer: foreach ... { break outer }</code>），或者改正標籤的拼寫。</p>
+<h2 id="pattern-matching-errors">模式比對錯誤<a class="anchor" href="#pattern-matching-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="e0042-non-exhaustive-pattern-match"><code>E0042</code>：模式比對不完整<a class="anchor" href="#e0042-non-exhaustive-pattern-match" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>對 sealed 型別的 <code>match</code> 沒有涵蓋所有情況。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> {}
+<span class="k">record</span> <span class="t">Circle</span>(r: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+<span class="k">record</span> <span class="t">Rect</span>(w: <span class="t">Int</span>, h: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+
+shape <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Circle</span>(r) =&gt; <span class="f">println</span>(<span class="s">"circle"</span>)
+  <span class="c">// missing Rect case → E0042</span>
+}
+</code></pre></div>
+<h3 id="e0043-unknown-named-argument"><code>E0043</code>：未知的具名引數<a class="anchor" href="#e0043-unknown-named-argument" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>呼叫時用 <code>name = value</code> 寫的引數名稱，與解析到的方法、建構子或函式的任何參數都不相符。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">T</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">f</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>): <span class="t">Int</span> = x + y
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> { <span class="k">return</span> <span class="f">f</span>(x = <span class="n">1</span>, nope = <span class="n">2</span>) }   <span class="c">// E0043: f has no parameter named nope</span>
+}
+</code></pre></div>
+<p>修正：對照目標的宣告，檢查引數名的拼寫。</p>
+<h3 id="e0044-duplicate-argument"><code>E0044</code>：引數重複<a class="anchor" href="#e0044-duplicate-argument" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>一次呼叫中同一個參數繫結了兩次，例如具名引數重複了同一呼叫中前面已經用過的名字。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">f</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>): <span class="t">Int</span> = x + y
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> { <span class="k">return</span> <span class="f">f</span>(x = <span class="n">1</span>, x = <span class="n">2</span>) }   <span class="c">// E0044: x is already bound</span>
+}
+</code></pre></div>
+<p>修正：去掉重複的繫結。</p>
+<h3 id="e0045-positional-argument-after-named-argument"><code>E0045</code>：具名引數之後出現位置引數<a class="anchor" href="#e0045-positional-argument-after-named-argument" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>呼叫在具名引數後面又寫了位置引數。一旦開始給引數加上名字，之後的每個引數都必須具名，否則無法確定位置引數對應哪一個參數。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">f</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>): <span class="t">Int</span> = x + y
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> { <span class="k">return</span> <span class="f">f</span>(x = <span class="n">1</span>, <span class="n">2</span>) }   <span class="c">// E0045: 2 comes after a named argument</span>
+}
+</code></pre></div>
+<p>修正：給剩下的引數都加上名字，或者把位置引數移到前面。</p>
+<h3 id="e0046-wrong-number-of-bindings-in-destructuring-pattern"><code>E0046</code>：解構模式的繫結個數不對<a class="anchor" href="#e0046-wrong-number-of-bindings-in-destructuring-pattern" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>解構的 <code>val</code>/<code>var (a, b, ...)</code> 宣告（或巢狀的解構模式）寫出的變數個數與記錄的組成部分個數不同。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>)
+<span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="k">val</span> (a, b, c) = <span class="k">new</span> <span class="t">Point</span>(<span class="n">1</span>, <span class="n">2</span>)   <span class="c">// E0046: Point has 2 fields, 3 bindings given</span>
+    <span class="k">return</span> <span class="n">0</span>
+  }
+}
+</code></pre></div>
+<p>修正：讓繫結的個數與記錄的組成部分個數一致。</p>
+<h3 id="e0047-not-a-record-type"><code>E0047</code>：不是記錄型別<a class="anchor" href="#e0047-not-a-record-type" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>對型別不是記錄的值使用了解構的 <code>val</code>/<code>var (a, b, ...) = expr</code>，沒有可以按位置繫結的組成部分。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
+    <span class="k">val</span> (a, b) = <span class="s">"not a record"</span>   <span class="c">// E0047: String is not a record type</span>
+    <span class="k">return</span> <span class="n">0</span>
+  }
+}
+</code></pre></div>
+<p>修正：解構記錄的值，或者用普通的 <code>val</code>/<code>var</code> 繫結整個值。</p>
+<h3 id="e0059-invalid-regex-literal"><code>E0059</code>：無效的正規表示式字面值<a class="anchor" href="#e0059-invalid-regex-literal" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>re"..."</code> 字面值（單獨使用、在 <code>match case</code> 中，或在 <code>from re"..."</code> 子句中）不是正確的正規表示式。編譯時就會驗證，所以錯誤的模式不會等到執行時才拋出 <code>PatternSyntaxException</code>。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> p = <span class="f">re</span><span class="s">"(unclosed"</span>   <span class="c">// E0059: invalid regular expression literal</span>
+</code></pre></div>
+<p>修正：改正模式。</p>
+<h3 id="e0131-invalid-duration-literal"><code>E0131</code>：無效的時長字面值<a class="anchor" href="#e0131-invalid-duration-literal" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>duration"..."</code> 字面值的文字不是時長。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> limit = <span class="f">duration</span><span class="s">"5 minutes"</span>   <span class="c">// E0131</span>
+</code></pre></div>
+<p>修正：用單位 <code>w</code>、<code>d</code>、<code>h</code>、<code>m</code>、<code>s</code> 和 <code>ms</code> 寫出數字，從大到小：<code>duration"5m"</code>、<code>duration"1h30m"</code>。</p>
+<div class="english" lang="en">
+<h3 id="e0133-xs-without-a-t-parameter"><code>E0133</code> — <code>xs...</code> without a <code>T...</code> parameter<a class="anchor" href="#e0133-xs-without-a-t-parameter" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>f(xs...)</code> hands the elements of <code>xs</code> to a parameter declared <code>T...</code>. The call has none at that place.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">area</span>(w: <span class="t">Int</span>, h: <span class="t">Int</span>): <span class="t">Int</span> = w * h
+<span class="k">val</span> size = [<span class="n">3</span>, <span class="n">4</span>]
+<span class="f">area</span>(size...)   <span class="c">// E0133</span>
+</code></pre></div>
+<p>Fix: pass the elements one by one, <code>area(size[0], size[1])</code>, or declare the parameter <code>T...</code>.</p>
+</div>
+<div class="english" lang="en">
+<h3 id="e0134-illegal-annotation"><code>E0134</code> — Illegal annotation<a class="anchor" href="#e0134-illegal-annotation" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>An annotation cannot be used as it is written. The message says why:</p>
+<ul>
+<li>there is no annotation of this name; import it, or write its full name</li>
+<li>it may not stand here; the message lists where it may</li>
+<li>a component does not exist, is given twice, or has no value and no default</li>
+<li>a value is not a constant of the component's type</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">annotation</span> <span class="t">Route</span>(path: <span class="t">String</span>, method: <span class="t">String</span> = <span class="s">"GET"</span>) <span class="k">on</span> <span class="t">METHOD</span>
+
+<span class="a">@Route</span>(<span class="s">"/"</span>)                       <span class="c">// E0134: it may stand on METHOD only</span>
+<span class="k">class</span> <span class="t">Users</span> {
+<span class="k">public</span>:
+  <span class="a">@Route</span>(path = <span class="n">1</span>) <span class="k">def</span> <span class="f">a</span>(): <span class="t">void</span> { }    <span class="c">// E0134: `path` takes a String</span>
+  <span class="a">@Route</span>(method = <span class="s">"GET"</span>) <span class="k">def</span> <span class="f">b</span>(): <span class="t">void</span> { }  <span class="c">// E0134: `path` must be given a value</span>
+}
+</code></pre></div>
+<p>Fix: give each component a literal, a <code>static val</code>, an enum constant, <code>T::class</code>, or a
+list of these (<a href="../specification/#using-annotations">Using Annotations</a>).</p>
+</div>
+<div class="english" lang="en">
+<h3 id="e0135-field-type-required"><code>E0135</code> — Field type required<a class="anchor" href="#e0135-field-type-required" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A field without a type takes it from its value. The value here does not settle one:</p>
+<ul>
+<li>it is a static member of a class in this program, whose members are not known yet</li>
+<li>or a call whose result depends on its arguments</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Distance</span> {
+  <span class="k">val</span> step = <span class="t">Math</span>::<span class="f">abs</span>(-<span class="n">3</span>)   <span class="c">// E0135: `abs` gives an Int, a Long, a Float or a Double</span>
+}
+</code></pre></div>
+<p>Fix: write the type, <code>val step: Int = Math::abs(-3)</code>.</p>
+</div>
+<h3 id="e0060-regex-capture-group-binding-count-mismatch"><code>E0060</code>：正規表示式擷取組與繫結的個數不相符<a class="anchor" href="#e0060-regex-capture-group-binding-count-mismatch" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>case re"..." (b1, b2, ...)</code> 模式（或 <code>record ... from re"..."</code> 子句）寫出的繫結或組成部分個數與模式的擷取組個數不同。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="s">"x"</span> <span class="k">match</span> {
+  <span class="k">case</span> <span class="f">re</span><span class="s">"(\d+)-(\d+)"</span> (a) =&gt; a   <span class="c">// E0060: pattern has 2 groups, 1 binding given</span>
+  <span class="k">case</span> _ =&gt; <span class="s">"no"</span>
+}
+</code></pre></div>
+<p>修正：讓繫結（或記錄的組成部分）的個數與模式的擷取組個數一致。</p>
+<h2 id="parser-errors">解析器錯誤<a class="anchor" href="#parser-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>解析器錯誤沒有 <code>E</code> 代碼，它們報告遇到的記號和期望的記號。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
+</code></pre></div>
+<div class="english" lang="en">
+<h2 id="warnings">Warnings<a class="anchor" href="#warnings" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Unlike <code>E</code> codes, <code>W</code> codes don't fail compilation by default (<code>--warn error</code> turns
+them into errors) and can be suppressed individually with <code>--Wno</code> (see
+<a href="../../tools/compiler/#-wno-codes">Compiler tools</a> for the <code>--Wno</code> name of each code).</p>
+<p>A code marked <strong>(reserved)</strong> is declared and can be named with <code>--Wno</code>, but no compiler
+pass reports it yet -- it can never actually appear in a build log.</p>
+<div class="table" role="region" aria-label="Code / Meaning" tabindex="0"><table>
+<thead><tr><th>Code</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>W0001</code></td><td>unused variable</td></tr>
+<tr><td><code>W0002</code></td><td>unused import (reserved)</td></tr>
+<tr><td><code>W0003</code></td><td>unreachable code</td></tr>
+<tr><td><code>W0004</code></td><td>deprecated feature (reserved)</td></tr>
+<tr><td><code>W0005</code></td><td>shadowed variable</td></tr>
+<tr><td><code>W0006</code></td><td>unused parameter</td></tr>
+<tr><td><code>W0007</code></td><td>empty block (reserved)</td></tr>
+<tr><td><code>W0008</code></td><td>redundant cast (reserved)</td></tr>
+<tr><td><code>W0009</code></td><td>possible null dereference (reserved)</td></tr>
+<tr><td><code>W0010</code></td><td>unnecessary type conversion (reserved)</td></tr>
+<tr><td><code>W0011</code></td><td>unchecked cast: <code>e as D</code> where the run-time check cannot test D's type arguments (<code>o as List[String]</code>) or a type-variable D (<code>o as T</code>); an upcast, all-<code>Object</code> arguments and a downcast whose arguments follow from the source (<code>ls as ArrayList[String]</code>) do not warn</td></tr>
+<tr><td><code>W0012</code></td><td>null assigned to non-nullable type</td></tr>
+<tr><td><code>W0013</code></td><td>suspicious string interpolation syntax: <code>${x}</code> in a string, or <code>#{x}</code> in a raw literal such as <code>http"#{base}/x"</code> (write <code>http("#{base}/x")</code>)</td></tr>
+<tr><td><code>W0014</code></td><td>top-level statements ignored because a main is defined</td></tr>
+<tr><td><code>W0015</code></td><td>boxed platform value implicitly unboxed to a non-null primitive</td></tr>
+<tr><td><code>W0016</code></td><td><code>@TailRecursive</code> annotation present but the method or its mutual-recursion group could not be optimized</td></tr>
+<tr><td><code>W0017</code></td><td>a library jar's <code>META-INF/onion/effect-table.txt</code> is malformed and was ignored whole (reported at the jar and line)</td></tr>
+<tr><td><code>W0018</code></td><td>a library jar's effect table names classes outside the jar; those entries were ignored</td></tr>
+<tr><td><code>W0019</code></td><td>the result of an immutable builder method (<code>Http.Request.header</code>, ...) is discarded as a statement, so the call does nothing. The same for a changed copy of a <code>String</code>, a <code>List</code>, a <code>java.time</code> value or a <code>BigDecimal</code>: <code>xs.sort()</code> and <code>s.trim()</code> leave <code>xs</code> and <code>s</code> as they are</td></tr>
+<tr><td><code>W0020</code></td><td>an <code>extension</code> method's name and arity exactly match an existing member (own or inherited); the existing member always wins, so the extension method is never called</td></tr>
+<tr><td><code>W0021</code></td><td>a method can break a <code>history</code>: the solver found a counterexample (a warning, since it may rest on an integer wrap-around the program never reaches)</td></tr>
+<tr><td><code>W0022</code></td><td>the contract of a Shape was not checked: its value type cannot be sampled</td></tr>
+<tr><td><code>W0023</code></td><td>the build did not run a contract predicate: its effects go beyond <code>mutate</code> (it prints, does I/O, or calls something <code>unknown</code>), or it did not finish within 10 seconds; also a <code>Shape</code> whose round-trip check (<code>E0114</code>) would run code with such an effect, or did not finish in time</td></tr>
+<tr><td><code>W0024</code></td><td>a method writes a field that a <code>history</code> names, and no check settled whether the history still holds: the field is not an <code>Int</code>, the solver does not model the method body, the write is in a lambda, the proof needs a class <code>invariant</code> (nothing proves an invariant at compile time yet, so a constructor may break it), or the history is not of the form <code>x &gt;= old(x)</code>, <code>x &lt;= old(x)</code>, <code>x == old(x)</code>. Nothing guarantees the history there</td></tr>
+<tr><td><code>W0025</code></td><td>an override can break the contract it inherits: the solver found a counterexample (a warning, since it may rest on an integer wrap-around the program never reaches)</td></tr>
+<tr><td><code>W0026</code></td><td>a contract clause is not enforced at run time by <code>--contracts runtime</code>, with the reason (a warning, so a clause that is not guarded is never silent)</td></tr>
+<tr><td><code>W0027</code></td><td>the contract of a method is trusted, not verified (<code>@Trusted</code>): its body is not checked and callers rely on it; each use is listed</td></tr>
+<tr><td><code>W0028</code></td><td>a method can break its <code>ensures</code>: the solver found values for which the body ends with the clause false</td></tr>
+<tr><td><code>W0030</code></td><td>a method without <code>override</code> differs from an inherited concrete method only by <code>?</code> or boxing (<code>dec(k: Int?)</code> beside <code>Base.dec(k: Int)</code>, or the reverse), so it is a separate overload and a call through the base type runs the base method. An override takes the base's parameter types exactly: add <code>override</code> with them (<code>override def dec(k: Int)</code>), or rename the method to keep a separate one</td></tr>
+<tr><td><code>W0031</code></td><td>a wildcard import (<code>import { totally.nonexistent.pkg.* }</code>) names a package that holds no class in the JDK, on the classpath or in the sources. Check the spelling, or add the jar to the classpath.</td></tr>
+<tr><td><code>W0032</code></td><td>no longer reported. A class that reads a top-level <code>val</code> now finds it set, whichever file the program starts in.</td></tr>
+<tr><td><code>W0033</code></td><td>a function type is written <code>Function1[A, B]</code> (or <code>Function0[R]</code>, <code>Function2[A, B, R]</code>, ...) in a type position. It is the same type as <code>A -&gt; B</code>, <code>() -&gt; R</code>, <code>(A, B) -&gt; R</code>; write the arrow form. <code>onion migrate</code> rewrites every place. Not reported for a qualified <code>onion.Function1[...]</code> or in an <code>import</code>.</td></tr>
+<tr><td><code>W0034</code></td><td><code>split</code> of a <code>String</code> takes a regular expression, and it is given one special character: <code>path.split(".")</code> has no parts at all, and <code>split("|")</code> cuts between any two letters. To split at the character itself, write <code>path.split(re"\.")</code>, which also gives a <code>List</code>.</td></tr>
+<tr><td><code>W0035</code></td><td>a lookup for a value the collection cannot hold: <code>longs.contains(1)</code> on a <code>List[Long]</code>, <code>byId.get("7")</code> on a <code>Map[Int, V]</code>, <code>"a" in numbers</code>. The answer is always "not there". Look for a value of the element's type: <code>longs.contains(1L)</code></td></tr>
+<tr><td><code>W0036</code></td><td>a value changed in a map that is still empty: <code>counts[w] += 1</code> or <code>groups[k] &lt;&lt; x</code> right after <code>val counts: Map[String, Int] = [:]</code>. The missing key throws; write <code>counts[w] = (counts[w] ?: 0) + 1</code> or <code>groups.getOrPut(k) { [] } &lt;&lt; x</code></td></tr>
+<tr><td><code>W0037</code></td><td>the same thing written twice where only one can count: a key of a map literal (<code>["a": 1, "a": 2]</code> keeps 2), a <code>case</code> or an <code>else if</code> condition (the second never runs), or a parameter name (the second cannot be read). Code that may give another value the next time, such as a call, is not compared</td></tr>
+<tr><td><code>W0038</code></td><td>a statement that works out a value nobody uses: <code>x == 5</code> where <code>x = 5</code> was meant, or <code>- 2</code> on a line of its own. A line that starts with <code>+</code> or <code>-</code> does not go on with the one above; end that line with the sign instead</td></tr>
+<tr><td><code>W0039</code></td><td>a number that starts with 0, such as <code>0755</code>. It is decimal in Onion, 755, and octal in C and Java, 493. Below 8 the two agree, so <code>05</code> gives no warning</td></tr>
+<tr><td><code>W0040</code></td><td>a default or a null check for a call that throws when there are no elements, such as <code>xs.max ?: 0</code>. Write <code>xs.maxOrNull() ?: 0</code>. For <code>removeFirst()</code> and <code>removeLast()</code>, check <code>isEmpty</code> first</td></tr>
+<tr><td><code>W0041</code></td><td>a negative index, such as <code>xs[-1]</code>. It throws: an index counts from the start only. Write <code>xs[xs.size - 1]</code>, or <code>xs.last</code>, which is null for an empty list</td></tr>
+<tr><td><code>W0042</code></td><td>a repeated list whose element is a list or a map, such as <code>[[0] * 3] * 2</code>. Both rows are one list, so a change to one shows in both. Write <code>(0..&lt;2).map { _ -&gt; [0] * 3 }</code></td></tr>
+<tr><td><code>W0043</code></td><td>a bare <code>@Name</code> on a method that has no effect: there is no such annotation, it may not stand on a method, or it needs a value. Import the annotation or remove it</td></tr>
+<tr><td><code>W0044</code></td><td>A method marked <code>override</code> is private, so it overrides nothing; move it under <code>public:</code></td></tr>
+<tr><td><code>W0045</code></td><td>A script declares a <code>tool</code>, but a statement at its top level runs instead; move the statement into a tool, or write a <code>main</code></td></tr>
+<tr><td><code>W0046</code></td><td>A program starts a server and ends at once, because nothing waits; call <code>await()</code> on the server last</td></tr>
+<tr><td><code>W0047</code></td><td><code>names + name</code> with a text gives a text, not a longer list; write <code>names + [name]</code></td></tr>
+</tbody></table></div>
+</div>
+<div class="english" lang="en">
+<h2 id="every-diagnostic-code">Every diagnostic code<a class="anchor" href="#every-diagnostic-code" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The sections above explain the codes you are most likely to meet, with examples. This
+table lists every <code>E</code> and <code>I</code> code, so a code seen in a build log can always be looked
+up; see <a href="#warnings">Warnings</a> above for the <code>W</code> codes.</p>
+<div class="table" role="region" aria-label="Code / Meaning" tabindex="0"><table>
+<thead><tr><th>Code</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>I0000</code></td><td>internal compiler error — a bug in the compiler, not your program</td></tr>
+<tr><td><code>E0000</code></td><td>type … is expected, but type … is used</td></tr>
+<tr><td><code>E0001</code></td><td>operator … is not applicable for type …</td></tr>
+<tr><td><code>E0002</code></td><td>variable not found</td></tr>
+<tr><td><code>E0003</code></td><td>class not found</td></tr>
+<tr><td><code>E0004</code></td><td>field ….… is not found</td></tr>
+<tr><td><code>E0005</code></td><td>a method applicable for ….…(…) is not found</td></tr>
+<tr><td><code>E0006</code></td><td>ambiguous method</td></tr>
+<tr><td><code>E0007</code></td><td>duplicated local variable definition …</td></tr>
+<tr><td><code>E0008</code></td><td>duplicated class definition …</td></tr>
+<tr><td><code>E0009</code></td><td>duplicated field definition ….…</td></tr>
+<tr><td><code>E0010</code></td><td>duplicated method definition ….…(…)</td></tr>
+<tr><td><code>E0011</code></td><td>duplicated global variable definition …</td></tr>
+<tr><td><code>E0012</code></td><td>duplicated function definition …(…)</td></tr>
+<tr><td><code>E0013</code></td><td>method ….…(…) is not accessible from class …</td></tr>
+<tr><td><code>E0014</code></td><td>field ….… is not accessible from class …</td></tr>
+<tr><td><code>E0015</code></td><td>class … is not accessible from class …</td></tr>
+<tr><td><code>E0016</code></td><td>inheritance relations which include … have cyclicity</td></tr>
+<tr><td><code>E0018</code></td><td>class … has illegal inheritance: …</td></tr>
+<tr><td><code>E0019</code></td><td>method ….… cannot be called</td></tr>
+<tr><td><code>E0020</code></td><td>this method cannot return a value</td></tr>
+<tr><td><code>E0021</code></td><td>a constructor applicable for …(…) is not found</td></tr>
+<tr><td><code>E0022</code></td><td>ambiguous constructor</td></tr>
+<tr><td><code>E0023</code></td><td>an interface is required, but type … is used</td></tr>
+<tr><td><code>E0025</code></td><td>duplicated constructor definition …(…)</td></tr>
+<tr><td><code>E0026</code></td><td>duplicated generated method ….…(…)</td></tr>
+<tr><td><code>E0027</code></td><td>type … is not a boxable type</td></tr>
+<tr><td><code>E0028</code></td><td>an lvalue is required</td></tr>
+<tr><td><code>E0029</code></td><td>duplicated type parameter definition …</td></tr>
+<tr><td><code>E0030</code></td><td>type … does not take type arguments</td></tr>
+<tr><td><code>E0031</code></td><td>type … expects … type argument(s), but … is/are supplied</td></tr>
+<tr><td><code>E0032</code></td><td>type argument … must be a reference type</td></tr>
+<tr><td><code>E0033</code></td><td>method ….… does not take type arguments</td></tr>
+<tr><td><code>E0034</code></td><td>method ….… expects … type argument(s), but … is/are supplied</td></tr>
+<tr><td><code>E0035</code></td><td>Erased JVM signature collision: ….……</td></tr>
+<tr><td><code>E0036</code></td><td>cannot assign to val …</td></tr>
+<tr><td><code>E0037</code></td><td>class … must implement abstract method …(…) or be declared abstract</td></tr>
+<tr><td><code>E0038</code></td><td>cannot instantiate abstract class …</td></tr>
+<tr><td><code>E0039</code></td><td>method …(…) cannot override final method in …</td></tr>
+<tr><td><code>E0040</code></td><td>cannot call method … on primitive type …</td></tr>
+<tr><td><code>E0041</code></td><td>type … is not a valid method call target</td></tr>
+<tr><td><code>E0042</code></td><td>non exhaustive pattern match</td></tr>
+<tr><td><code>E0043</code></td><td>unknown parameter name: …</td></tr>
+<tr><td><code>E0044</code></td><td>duplicate argument: …</td></tr>
+<tr><td><code>E0045</code></td><td>positional argument after named argument is not allowed</td></tr>
+<tr><td><code>E0046</code></td><td>wrong number of bindings in destructuring pattern</td></tr>
+<tr><td><code>E0047</code></td><td>… is not a record type or does not exist</td></tr>
+<tr><td><code>E0048</code></td><td>break is only allowed inside a loop</td></tr>
+<tr><td><code>E0049</code></td><td>continue is only allowed inside a loop</td></tr>
+<tr><td><code>E0050</code></td><td>current instance is not available in a static context</td></tr>
+<tr><td><code>E0051</code></td><td>a return type is required for method …</td></tr>
+<tr><td><code>E0052</code></td><td>lambda parameter … must specify a type</td></tr>
+<tr><td><code>E0053</code></td><td>cyclic type alias detected: …</td></tr>
+<tr><td><code>E0054</code></td><td>duplicate type alias: …</td></tr>
+<tr><td><code>E0055</code></td><td>function … requires a body</td></tr>
+<tr><td><code>E0057</code></td><td>value of type parameter … may be null and cannot be dereferenced directly</td></tr>
+<tr><td><code>E0058</code></td><td>label … is not defined on any enclosing loop</td></tr>
+<tr><td><code>E0059</code></td><td>invalid regular expression literal: …</td></tr>
+<tr><td><code>E0060</code></td><td>the regex pattern has … capture group(s) but … binding(s) was/were given</td></tr>
+<tr><td><code>E0061</code></td><td>record component … has type …, which cannot be derived from a <code>…</code> clause</td></tr>
+<tr><td><code>E0062</code></td><td>record component … has type …, which derive! cannot serialize</td></tr>
+<tr><td><code>E0063</code></td><td>unknown derive! marker <code>…</code></td></tr>
+<tr><td><code>E0066</code></td><td>raw type … is not allowed; supply type arguments (e.g</td></tr>
+<tr><td><code>E0067</code></td><td>method … may reach the end of its body without returning a …</td></tr>
+<tr><td><code>E0068</code></td><td>method …(…) is marked override but does not override any method in a base class or interface of …</td></tr>
+<tr><td><code>E0069</code></td><td>local val … must be initialized at its declaration</td></tr>
+<tr><td><code>E0070</code></td><td>value of type … may be null and cannot be dereferenced directly</td></tr>
+<tr><td><code>E0071</code></td><td>… is a variable, not a type</td></tr>
+<tr><td><code>E0072</code></td><td>abstract method … cannot have a body (the body would be silently ignored)</td></tr>
+<tr><td><code>E0073</code></td><td>a Map (…) cannot be iterated directly by foreach</td></tr>
+<tr><td><code>E0076</code></td><td>unknown shape format <code>…</code></td></tr>
+<tr><td><code>E0077</code></td><td>tool <code>…</code> performs <code>…</code> here (calling …) but does not declare it</td></tr>
+<tr><td><code>E0078</code></td><td>tool <code>…</code> declares capability <code>…</code> but nothing in its body can perform it</td></tr>
+<tr><td><code>E0079</code></td><td>tool <code>…</code> has an invalid capability <code>…</code>: …</td></tr>
+<tr><td><code>E0081</code></td><td>tool parameter not cli convertible</td></tr>
+<tr><td><code>E0082</code></td><td>duplicate tool name <code>…</code></td></tr>
+<tr><td><code>E0083</code></td><td>this catch clause for … can never be reached: an earlier catch clause for … already handles it</td></tr>
+<tr><td><code>E0084</code></td><td>duplicated extension method …(…) on …</td></tr>
+<tr><td><code>E0085</code></td><td>static method … must have a body</td></tr>
+<tr><td><code>E0086</code></td><td>duplicated record component … in …</td></tr>
+<tr><td><code>E0087</code></td><td>class … has a primary constructor, so every <code>def this</code> must delegate to it</td></tr>
+<tr><td><code>E0088</code></td><td>constructor delegation in … never reaches a constructor that calls the superclass</td></tr>
+<tr><td><code>E0089</code></td><td>a record / an enum cannot declare <code>def this</code>: … already has its canonical constructor</td></tr>
+<tr><td><code>E0090</code></td><td><code>this</code> is used in a constructor's delegation arguments before the object of … exists</td></tr>
+<tr><td><code>E0091</code></td><td>… is a class, not a variable</td></tr>
+<tr><td><code>E0092</code></td><td>cannot instantiate primitive type … with <code>new</code></td></tr>
+<tr><td><code>E0093</code></td><td>parameters <code>…</code> and <code>…</code> of <code>…</code> would both answer to the command-line flag <code>--…</code></td></tr>
+<tr><td><code>E0094</code></td><td><code>main</code> parameter <code>…</code> has type … which cannot be read from an argument</td></tr>
+<tr><td><code>E0095</code></td><td><code>main</code> has a String[] or List parameter, <code>…</code>, that is not in a supported position</td></tr>
+<tr><td><code>E0096</code></td><td>abstract method … cannot be private</td></tr>
+<tr><td><code>E0097</code></td><td>instance … is already defined (at most one instance is allowed per (trait, type))</td></tr>
+<tr><td><code>E0098</code></td><td>enum … mixes shared parameters with <code>case</code> cases</td></tr>
+<tr><td><code>E0099</code></td><td>enum … cannot take type parameters</td></tr>
+<tr><td><code>E0100</code></td><td>the alternatives of a <code>case</code>, separated by <code>|</code>, bind different names</td></tr>
+<tr><td><code>E0101</code></td><td>this lambda takes … parameter(s), but the expected function type … takes …</td></tr>
+<tr><td><code>E0102</code></td><td>an extension block for … is already defined (combine the methods for the same type into one block)</td></tr>
+<tr><td><code>E0103</code></td><td><code>foreach (a, b) in ...</code> walks the entries of a Map, or takes apart elements that are records, entries, lists or arrays, but this is …</td></tr>
+<tr><td><code>E0104</code></td><td>…(): … cannot override ….…(): … (when either return type is primitive, both must be the same type)</td></tr>
+<tr><td><code>E0105</code></td><td>the <code>…</code> clause is a contract, and contracts are off (compile with <code>--contracts check</code>)</td></tr>
+<tr><td><code>E0106</code></td><td>this contract calls …, which … (a contract may not do I/O or write memory)</td></tr>
+<tr><td><code>E0107</code></td><td><code>old(...)</code> is allowed only in an <code>ensures</code> or a <code>history</code></td></tr>
+<tr><td><code>E0108</code></td><td>this <code>history</code> is not a preorder: … is not both reflexive and transitive</td></tr>
+<tr><td><code>E0109</code></td><td>this write can break the history … on …</td></tr>
+<tr><td><code>E0110</code></td><td>an <code>invariant</code> or <code>history</code> names a field that holds a mutable object, or such a field is written through another object</td></tr>
+<tr><td><code>E0111</code></td><td>a class with an <code>invariant</code> or <code>history</code> extends a Java class</td></tr>
+<tr><td><code>E0112</code></td><td>this method breaks the history … when run from …</td></tr>
+<tr><td><code>E0113</code></td><td>the closed predicate … is … when the build runs it</td></tr>
+<tr><td><code>E0114</code></td><td>the Shape … breaks its round-trip contract</td></tr>
+<tr><td><code>E0115</code></td><td><code>super.…(...)</code> calls an abstract method of …</td></tr>
+<tr><td><code>E0116</code></td><td>class … inherits a default …(…) from each of …, and none of them overrides the others</td></tr>
+<tr><td><code>E0117</code></td><td><code>self</code> is retired; write <code>this</code></td></tr>
+<tr><td><code>E0118</code></td><td>the right side of <code>&lt;-</code> (or a statement) in a do block must be a value of the monad, but this one is …</td></tr>
+<tr><td><code>E0119</code></td><td><code>sum</code> needs a <code>Numeric</code> instance for the element type: Int, Long, Double, Float, BigInteger and BigDecimal work; write <code>xs.sumBy { x -&gt; x.doubleValue() }</code> for others</td></tr>
+<tr><td><code>E0120</code></td><td>annotation …: unknown target, unknown retention, a component type, or a default that is not allowed</td></tr>
+<tr><td><code>E0121</code></td><td>enum … has <code>case</code> cases, so its body can declare only methods</td></tr>
+<tr><td><code>E0122</code></td><td>enum … can only have a json shape</td></tr>
+<tr><td><code>E0123</code></td><td>expected … here, but this is …. The form is: …</td></tr>
+<tr><td><code>E0124</code></td><td>… is not imported; add <code>import syntax { … }</code></td></tr>
+<tr><td><code>E0125</code></td><td>no such syntax to import, or … could be … or …</td></tr>
+<tr><td><code>E0126</code></td><td>syntax definition: the pattern or the template cannot work</td></tr>
+<tr><td><code>E0127</code></td><td>the message a syntax definition gives with <code>error("...")</code></td></tr>
+<tr><td><code>E0128</code></td><td>method …(…) in … implements a method of interface …, so it must be public</td></tr>
+<tr><td><code>E0129</code></td><td>this <code>match</code> is used as a value, so it needs a <code>case _ =&gt;</code></td></tr>
+<tr><td><code>E0130</code></td><td>field … is left without a value</td></tr>
+<tr><td><code>E0131</code></td><td>"…" is not a length of time</td></tr>
+<tr><td><code>E0132</code></td><td>… is too large, takes too many values, or is nested too deeply</td></tr>
+<tr><td><code>E0133</code></td><td><code>xs...</code> fills a parameter declared <code>T...</code>, and there is none here</td></tr>
+<tr><td><code>E0134</code></td><td>an annotation that does not exist, may not stand there, or has a wrong value</td></tr>
+<tr><td><code>E0135</code></td><td>the field … needs its type</td></tr>
+</tbody></table></div>
+</div>
+<h2 id="see-also">另請參閱<a class="anchor" href="#see-also" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../specification/">語言規格</a></li>
+<li><a href="../stdlib/">標準函式庫</a></li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hant/reference/error-codes.md">編輯此頁</a></p>
+<nav class="turn" aria-label="上一頁 / 下一頁">
+<a class="previous" rel="prev" href="../compiler-architecture/"><span>上一頁</span>編譯器架構</a>
+<a class="next" rel="next" href="../../migration/pre-1.0/"><span>下一頁</span>遷移到 1.0</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本頁內容"><p>本頁內容</p><ul>
+<li><a href="#internal-errors">內部錯誤</a></li>
+<li class="sub"><a href="#i0000-internal-compiler-error">I0000：編譯器內部錯誤</a></li>
+<li><a href="#size-limits">Size limits</a></li>
+<li class="sub"><a href="#e0132-too-large-to-compile">E0132 — Too large to compile</a></li>
+<li><a href="#type-errors">型別錯誤</a></li>
+<li class="sub"><a href="#e0000-incompatible-type">E0000：型別不相容</a></li>
+<li class="sub"><a href="#e0001-incompatible-operand-type">E0001：運算元型別不相容</a></li>
+<li class="sub"><a href="#e0066-raw-generic-type-not-allowed">E0066 — Raw generic type not allowed</a></li>
+<li class="sub"><a href="#e0067-missing-return">E0067 — Missing return</a></li>
+<li class="sub"><a href="#e0027-type-is-not-boxable">E0027：型別無法裝箱</a></li>
+<li class="sub"><a href="#e0028-lvalue-required">E0028：需要左值</a></li>
+<li class="sub"><a href="#e0036-cannot-assign-to-val">E0036：不能給 val 賦值</a></li>
+<li class="sub"><a href="#e0030-type-is-not-generic">E0030：型別不是泛型</a></li>
+<li class="sub"><a href="#e0031-type-argument-arity-mismatch">E0031：型別引數的個數不相符</a></li>
+<li class="sub"><a href="#e0032-type-argument-must-be-a-reference-type">E0032：型別引數必須是參考型別</a></li>
+<li class="sub"><a href="#e0033-method-is-not-generic">E0033：方法不是泛型</a></li>
+<li class="sub"><a href="#e0034-method-type-argument-arity-mismatch">E0034：方法型別引數的個數不相符</a></li>
+<li class="sub"><a href="#e0035-erased-jvm-signature-collision">E0035：擦除後的 JVM 簽章衝突</a></li>
+<li><a href="#resolution-errors">解析錯誤</a></li>
+<li class="sub"><a href="#e0002-variable-not-found">E0002：找不到變數</a></li>
+<li class="sub"><a href="#e0003-class-not-found">E0003：找不到類別</a></li>
+<li class="sub"><a href="#e0004-field-not-found">E0004：找不到欄位</a></li>
+<li class="sub"><a href="#e0005-method-not-found">E0005：找不到方法</a></li>
+<li class="sub"><a href="#e0006-ambiguous-method">E0006：方法有歧義</a></li>
+<li class="sub"><a href="#e0011-duplicated-global-variable-definition">E0011：全域變數重複定義</a></li>
+<li class="sub"><a href="#e0012-duplicated-function-definition">E0012：函式重複定義</a></li>
+<li class="sub"><a href="#e0013-method-not-accessible">E0013：方法不可存取</a></li>
+<li class="sub"><a href="#e0014-field-not-accessible">E0014：欄位不可存取</a></li>
+<li class="sub"><a href="#e0015-class-not-accessible">E0015：類別不可存取</a></li>
+<li class="sub"><a href="#e0016-cyclic-inheritance">E0016：循環繼承</a></li>
+<li class="sub"><a href="#e0018-illegal-inheritance">E0018：非法繼承</a></li>
+<li class="sub"><a href="#e0019-illegal-method-call">E0019：非法的方法呼叫</a></li>
+<li class="sub"><a href="#e0071-static-call-on-instance">E0071 — Static call on instance</a></li>
+<li class="sub"><a href="#e0091-class-used-as-a-value">E0091：把類別當作值使用</a></li>
+<li class="sub"><a href="#e0092-cannot-instantiate-primitive-type">E0092：不能實例化基本型別</a></li>
+<li class="sub"><a href="#e0020-cannot-return-value">E0020 — Cannot return value</a></li>
+<li class="sub"><a href="#e0021-constructor-not-found">E0021：找不到建構子</a></li>
+<li class="sub"><a href="#e0022-ambiguous-constructor">E0022：建構子有歧義</a></li>
+<li class="sub"><a href="#e0023-interface-required">E0023：需要介面</a></li>
+<li class="sub"><a href="#e0037-unimplemented-abstract-method">E0037：沒有實作抽象方法</a></li>
+<li class="sub"><a href="#e0038-cannot-instantiate-abstract-class">E0038：不能實例化抽象類別</a></li>
+<li class="sub"><a href="#e0039-cannot-override-a-final-method">E0039：不能覆寫 final 方法</a></li>
+<li class="sub"><a href="#e0068-override-target-not-found">E0068：找不到覆寫的目標</a></li>
+<li class="sub"><a href="#e0072-abstract-method-with-a-body">E0072：抽象方法有主體</a></li>
+<li class="sub"><a href="#e0040-cannot-call-method-on-primitive-type">E0040：不能在基本型別上呼叫方法</a></li>
+<li class="sub"><a href="#e0041-invalid-method-call-target">E0041：無效的方法呼叫目標</a></li>
+<li class="sub"><a href="#e0061-record-component-type-unsupported-by-from-re-or-a-shape-clause">E0061 — Record component type unsupported by from re"..." or a shape clause</a></li>
+<li class="sub"><a href="#e0062-record-component-type-unsupported-by-derive">E0062：derive! 不支援的記錄的組成部分型別</a></li>
+<li class="sub"><a href="#e0063-unknown-derive-marker">E0063：未知的 derive! 標記</a></li>
+<li class="sub"><a href="#e0086-duplicate-record-component">E0086：記錄的組成部分重複</a></li>
+<li class="sub"><a href="#e0073-map-cannot-be-iterated-directly">E0073：不能直接走訪 Map</a></li>
+<li class="sub"><a href="#e0076-unknown-shape-format">E0076 — Unknown shape format</a></li>
+<li><a href="#capability-errors">能力錯誤</a></li>
+<li class="sub"><a href="#e0077-tool-performs-an-undeclared-effect">E0077：tool 執行了沒有宣告的效果</a></li>
+<li class="sub"><a href="#e0078-declared-capability-the-body-cannot-perform">E0078：宣告了主體不可能用到的能力</a></li>
+<li class="sub"><a href="#e0079-invalid-capability-entry">E0079：無效的能力項目</a></li>
+<li><a href="#null-safety-errors">null 安全錯誤</a></li>
+<li class="sub"><a href="#e0057-type-parameter-may-be-null">E0057：型別參數可能為 null</a></li>
+<li class="sub"><a href="#e0070-nullable-value-used-without-a-null-check">E0070：沒有 null 檢查就使用可為 null 的值</a></li>
+<li class="sub"><a href="#e0081-tool-parameter-cannot-be-read-from-the-command-line">E0081：tool 的參數無法從命令列讀取</a></li>
+<li class="sub"><a href="#e0082-duplicate-tool-name">E0082：tool 名重複</a></li>
+<li class="sub"><a href="#e0093-two-parameters-answer-to-the-same-command-line-flag">E0093：兩個參數對應同一個命令列旗標</a></li>
+<li class="sub"><a href="#e0094-main-parameter-has-a-type-auto-cli-cannot-read">E0094：main 的參數型別無法由自動 CLI 讀取</a></li>
+<li class="sub"><a href="#e0095-mains-string-or-list-parameter-is-misplaced">E0095 — main 的 String[] 或 List 參數位置不對</a></li>
+<li><a href="#trycatch-errors">try/catch 錯誤</a></li>
+<li class="sub"><a href="#e0083-unreachable-catch-clause">E0083：無法到達的 catch 子句</a></li>
+<li><a href="#extension-method-errors">擴充方法錯誤</a></li>
+<li class="sub"><a href="#e0084-duplicate-extension-method">E0084：擴充方法重複</a></li>
+<li class="sub"><a href="#e0102-duplicate-extension-block-for-the-same-receiver-type">E0102：同一接收者型別的 extension 區塊重複</a></li>
+<li class="sub"><a href="#e0103-foreach-a-b-over-elements-that-cannot-be-taken-apart">E0103：對無法拆開的元素使用 foreach (a, b)</a></li>
+<li class="sub"><a href="#e0104-override-changes-a-primitive-return-type">E0104：覆寫改變了基本型別的回傳型別</a></li>
+<li class="sub"><a href="#e0105-a-contract-clause-while-contracts-are-off">E0105：關閉契約時出現了契約子句</a></li>
+<li class="sub"><a href="#e0106-a-contract-that-is-not-pure">E0106：契約不是純的</a></li>
+<li class="sub"><a href="#e0107-old-out-of-place">E0107：old(...) 的位置不對</a></li>
+<li class="sub"><a href="#e0108-a-history-that-is-not-a-preorder">E0108：history 不是預序</a></li>
+<li class="sub"><a href="#e0109-a-write-that-can-break-a-history">E0109：可能破壞 history 的寫入</a></li>
+<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110：對可變物件使用 invariant 或 history，或者透過另一個物件寫入它的欄位</a></li>
+<li class="sub"><a href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass">E0111：在有 Java 父類別的類別上使用 invariant 或 history</a></li>
+<li class="sub"><a href="#e0112-a-history-that-breaks-when-the-code-runs">E0112：程式碼執行時破壞了 history</a></li>
+<li class="sub"><a href="#e0113-a-closed-predicate-that-is-false">E0113：封閉述詞為假</a></li>
+<li class="sub"><a href="#e0114-a-shape-that-does-not-round-trip">E0114：Shape 不能往返</a></li>
+<li class="sub"><a href="#e0115-super-call-to-an-abstract-method">E0115：用 super 呼叫抽象方法</a></li>
+<li class="sub"><a href="#e0116-unrelated-interface-defaults-for-one-method">E0116：同一方法有互不相關的介面預設實作</a></li>
+<li><a href="#declaration-errors">宣告錯誤</a></li>
+<li class="sub"><a href="#e0007-duplicate-local-variable">E0007：區域變數重複</a></li>
+<li class="sub"><a href="#e0008-duplicate-class">E0008 — Duplicate class</a></li>
+<li class="sub"><a href="#e0009-duplicate-field">E0009：欄位重複</a></li>
+<li class="sub"><a href="#e0010-duplicate-method">E0010：方法重複</a></li>
+<li class="sub"><a href="#e0025-duplicate-constructor">E0025：建構子重複</a></li>
+<li class="sub"><a href="#e0026-duplicate-generated-method">E0026：產生的方法重複</a></li>
+<li class="sub"><a href="#e0029-duplicate-type-parameter">E0029：型別參數重複</a></li>
+<li class="sub"><a href="#e0051-return-type-is-required">E0051 — Return type is required</a></li>
+<li class="sub"><a href="#e0052-lambda-parameter-must-specify-a-type">E0052 — Lambda parameter must specify a type</a></li>
+<li class="sub"><a href="#e0053-cyclic-type-alias">E0053：型別別名循環</a></li>
+<li class="sub"><a href="#e0054-duplicate-type-alias">E0054：型別別名重複</a></li>
+<li class="sub"><a href="#e0055-function-requires-a-body">E0055：函式需要主體</a></li>
+<li class="sub"><a href="#e0085-static-method-with-no-body">E0085：靜態方法沒有主體</a></li>
+<li class="sub"><a href="#e0120-illegal-annotation-declaration">E0120 — Illegal annotation declaration</a></li>
+<li class="sub"><a href="#e0096-private-abstract-method">E0096：私有的抽象方法</a></li>
+<li class="sub"><a href="#e0097-duplicate-instance-for-the-same-trait-type">E0097：同一（trait，型別）的 instance 重複</a></li>
+<li class="sub"><a href="#e0098-adt-enum-mixes-shared-parameters-with-case-cases">E0098：ADT 列舉混用了共享參數和 case</a></li>
+<li class="sub"><a href="#e0121-field-or-constructor-in-a-case-enum-body">E0121：case 列舉的主體中有欄位或建構子</a></li>
+<li class="sub"><a href="#e0122-shape-clause-an-enum-cannot-have">E0122：列舉不能有的 shape 子句</a></li>
+<li class="sub"><a href="#e0123-use-does-not-match-the-syntax">E0123：用法與語法不相符</a></li>
+<li class="sub"><a href="#e0124-syntax-not-imported">E0124：語法沒有匯入</a></li>
+<li class="sub"><a href="#e0125-wrong-import-syntax">E0125：錯誤的 import syntax</a></li>
+<li class="sub"><a href="#e0126-syntax-definition-that-cannot-work">E0126：無法工作的語法定義</a></li>
+<li class="sub"><a href="#e0127-use-rejected-by-the-syntax">E0127：用法被語法拒絕</a></li>
+<li class="sub"><a href="#e0128-implementation-of-an-interfaces-method-is-not-public">E0128：介面方法的實作不是公開的</a></li>
+<li class="sub"><a href="#e0129-a-match-used-as-a-value-has-no-default">E0129：用作值的 match 沒有預設分支</a></li>
+<li class="sub"><a href="#e0130-a-field-is-left-without-a-value">E0130：欄位沒有值</a></li>
+<li class="sub"><a href="#e0099-homogeneous-enum-with-type-parameters">E0099：同質列舉帶有型別參數</a></li>
+<li class="sub"><a href="#e0100-alternatives-that-bind-different-names-in-one-case">E0100 — Alternatives that bind different names in one case</a></li>
+<li class="sub"><a href="#e0101-lambda-has-the-wrong-number-of-parameters">E0101：lambda 的參數個數不對</a></li>
+<li class="sub"><a href="#e0069-local-val-requires-an-initializer">E0069：區域 val 需要初始值</a></li>
+<li><a href="#constructor-errors">建構子錯誤</a></li>
+<li class="sub"><a href="#e0087-secondary-constructor-must-delegate-to-the-primary">E0087：次建構子必須委託給主建構子</a></li>
+<li class="sub"><a href="#e0088-constructor-delegation-cycle">E0088：建構子委託循環</a></li>
+<li class="sub"><a href="#e0089-constructor-in-a-record-or-enum-body">E0089：記錄或列舉的主體中有建構子</a></li>
+<li class="sub"><a href="#e0090-this-before-constructor-delegation">E0090：在建構子委託之前使用 this</a></li>
+<li><a href="#control-flow-errors">控制流錯誤</a></li>
+<li class="sub"><a href="#e0048-break-outside-loop">E0048：迴圈外的 break</a></li>
+<li class="sub"><a href="#e0049-continue-outside-loop">E0049：迴圈外的 continue</a></li>
+<li class="sub"><a href="#e0050-current-instance-not-available-in-static-context">E0050：靜態情境中沒有目前實例</a></li>
+<li class="sub"><a href="#e0117-self-is-retired">E0117：self 已停用</a></li>
+<li class="sub"><a href="#e0118-a-do-block-step-is-not-a-value-of-the-monad">E0118 — A do-block step is not a value of the monad</a></li>
+<li class="sub"><a href="#e0119-sum-needs-a-numeric-instance-for-the-element-type">E0119：sum 需要元素型別的 Numeric 實例</a></li>
+<li class="sub"><a href="#e0058-label-not-found">E0058：找不到標籤</a></li>
+<li><a href="#pattern-matching-errors">模式比對錯誤</a></li>
+<li class="sub"><a href="#e0042-non-exhaustive-pattern-match">E0042：模式比對不完整</a></li>
+<li class="sub"><a href="#e0043-unknown-named-argument">E0043：未知的具名引數</a></li>
+<li class="sub"><a href="#e0044-duplicate-argument">E0044：引數重複</a></li>
+<li class="sub"><a href="#e0045-positional-argument-after-named-argument">E0045：具名引數之後出現位置引數</a></li>
+<li class="sub"><a href="#e0046-wrong-number-of-bindings-in-destructuring-pattern">E0046：解構模式的繫結個數不對</a></li>
+<li class="sub"><a href="#e0047-not-a-record-type">E0047：不是記錄型別</a></li>
+<li class="sub"><a href="#e0059-invalid-regex-literal">E0059：無效的正規表示式字面值</a></li>
+<li class="sub"><a href="#e0131-invalid-duration-literal">E0131：無效的時長字面值</a></li>
+<li class="sub"><a href="#e0133-xs-without-a-t-parameter">E0133 — xs... without a T... parameter</a></li>
+<li class="sub"><a href="#e0134-illegal-annotation">E0134 — Illegal annotation</a></li>
+<li class="sub"><a href="#e0135-field-type-required">E0135 — Field type required</a></li>
+<li class="sub"><a href="#e0060-regex-capture-group-binding-count-mismatch">E0060：正規表示式擷取組與繫結的個數不相符</a></li>
+<li><a href="#parser-errors">解析器錯誤</a></li>
+<li><a href="#warnings">Warnings</a></li>
+<li><a href="#every-diagnostic-code">Every diagnostic code</a></li>
+<li><a href="#see-also">另請參閱</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜尋">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜尋文件" aria-label="搜尋文件" aria-controls="site-results"><button type="submit" class="icon" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

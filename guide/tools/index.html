@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/tools/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/tools/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/tools/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/tools/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/tools/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/tools/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/tools/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/tools/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/tools/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/tools/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/tools/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/tools/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/tools/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/tools/">
 <link rel="icon" href="../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" aria-current="true" href="./">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../ja/guide/tools/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/guide/tools/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/guide/tools/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../es/guide/tools/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/guide/tools/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../ko/guide/tools/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../fr/guide/tools/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../de/guide/tools/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../ru/guide/tools/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/guide/tools/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/guide/tools/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/guide/tools/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/guide/tools/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -185,7 +195,8 @@ existing code.</p>
 <h2 id="from-declaration-to-command-line">From declaration to command line<a class="anchor" href="#from-declaration-to-command-line" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>A script whose top level declares tools — and has neither its own <code>main</code> nor top-level
 statements — <em>is</em> a command-line program. The compiler derives everything from the
-declarations. Here <code>ingest</code> also takes <code>count: Int = 3</code> and <code>loud: Boolean = false</code>, and
+declarations. The tools may share a plain value, such as <code>val path = "tasks.json"</code>; one that has
+to be worked out by a call belongs in a function (W0045 warns). Here <code>ingest</code> also takes <code>count: Int = 3</code> and <code>loud: Boolean = false</code>, and
 declares <code>console</code>:</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">$ onion ingest.on --contract
 [{<span class="s">"tool"</span>:<span class="s">"ingest"</span>,
@@ -253,7 +264,7 @@ yourself and return <code>0</code>:</p>
 }
 </code></pre></div>
 <p>Every parameter of every <code>tool</code> must be one of the CLI-convertible types — <code>String</code>,
-<code>Int</code>, <code>Long</code>, <code>Double</code>, <code>Float</code>, <code>Boolean</code>, <code>Short</code>, <code>Byte</code>, or an enum — since there is no general
+<code>Int</code>, <code>Long</code>, <code>Double</code>, <code>Float</code>, <code>Boolean</code>, <code>Short</code>, <code>Byte</code>, an enum, or a <code>List</code> of these — since there is no general
 way to parse an arbitrary type from a command-line string. A <code>tool</code> with a parameter of
 any other type (a record, for instance) fails to compile, naming the offending tool and
 parameter, rather than silently compiling to a script that never calls it.</p>
@@ -271,6 +282,19 @@ option `--order`: `color` is not a valid Order (SIZE, NAME, AGE).
 </code></pre></div>
 <p>The enum must be declared in the tool's own module, in any of its files, and its constants
 must not be <code>case</code>s. <code>--help</code> lists the constants, and the contract has them as <code>"choices"</code>.</p>
+<p>A <code>List</code> takes several values. Without a default it takes every argument that is left; with one it is
+a flag that may be repeated:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">lines</span>(paths: <span class="t">List</span>[<span class="t">String</span>], skip: <span class="t">List</span>[<span class="t">String</span>] = []) <span class="k">requires</span> { <span class="f">read</span>(paths), console } {
+  <span class="k">foreach</span> p <span class="k">in</span> paths {
+    <span class="k">if</span> p !<span class="k">in</span> skip { <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>p<span class="i">}</span><span class="s">: </span><span class="i">#{</span><span class="t">Files</span>::<span class="f">readLines</span>(p).size<span class="i">}</span><span class="s">"</span>) }
+  }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion lines.on a.txt b.txt c.txt --skip b.txt --skip c.txt
+a.txt: 12
+</code></pre></div>
+<p>A list without a default must be the last required parameter. Its contract entry has
+<code>"element":"String","repeated":true</code> beside its type.</p>
 <p>The capability line in <code>--help</code> and the <code>capabilities</code> field in the contract are not
 documentation — they are the checked declaration from the section above. What the
 contract says the tool may do is what the compiler proved it cannot exceed.</p>

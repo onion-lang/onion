@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guía de desarrollo - Onion Programming Language</title>
+<meta name="description" content="Cómo cambiar el compilador, la biblioteca o la documentación, y cómo comprobar el cambio.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Guía de desarrollo - Onion Programming Language">
+<meta property="og:description" content="Cómo cambiar el compilador, la biblioteca o la documentación, y cómo comprobar el cambio.">
+<link rel="canonical" href="https://onion-lang.org/es/contributing/development/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/contributing/development/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/contributing/development/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/contributing/development/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/contributing/development/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/contributing/development/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/contributing/development/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/contributing/development/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/contributing/development/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/contributing/development/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/contributing/development/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/contributing/development/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/contributing/development/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/contributing/development/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/contributing/development/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="No se encontró nada" data-results="resultados" data-failed="No se pudo cargar el índice de búsqueda" data-prefix="es/">
+<a class="skip" href="#site-main">Ir al contenido</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menú" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Español"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Español</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../contributing/development/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/contributing/development/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/contributing/development/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/contributing/development/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" aria-current="true" href="./">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/contributing/development/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/contributing/development/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/contributing/development/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/contributing/development/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/contributing/development/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/contributing/development/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/contributing/development/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/contributing/development/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/contributing/development/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Cambiar entre claro y oscuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Secciones"><ul>
+<li><a href="../../">Inicio</a></li>
+<li><a href="../../getting-started/installation/">Primeros pasos</a></li>
+<li><a href="../../guide/overview/">Guía del lenguaje</a></li>
+<li><a href="../../guide/testing/">Trabajar con Onion</a></li>
+<li><a href="../../examples/overview/">Ejemplos</a></li>
+<li><a href="../../tools/compiler/">Herramientas</a></li>
+<li><a href="../../batteries/llm/">Baterías</a></li>
+<li><a href="../../reference/specification/">Referencia</a></li>
+<li><a href="./" class="open">Contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de diseño</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menú"><ul>
+<li><a class="tab" href="../../">Inicio</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeros pasos</a></li>
+<li><a class="tab" href="../../guide/overview/">Guía del lenguaje</a></li>
+<li><a class="tab" href="../../guide/testing/">Trabajar con Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Ejemplos</a></li>
+<li><a class="tab" href="../../tools/compiler/">Herramientas</a></li>
+<li><a class="tab" href="../../batteries/llm/">Baterías</a></li>
+<li><a class="tab" href="../../reference/specification/">Referencia</a></li>
+<li class="open"><a class="tab" href="./">Contribuir</a><ul>
+<li><a href="./" aria-current="page">Guía de desarrollo</a></li>
+<li><a href="../building/">Compilar desde el código fuente</a></li>
+<li><a href="../syntax-highlighting/">Resaltado de sintaxis</a></li>
+<li><a href="../../../RELEASING/">Releasing&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de diseño</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="development-guide">Guía de desarrollo<a class="anchor" href="#development-guide" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>En esta página</summary><ul>
+<li><a href="#getting-started">Primeros pasos</a></li>
+<li class="sub"><a href="#prerequisites">Requisitos previos</a></li>
+<li class="sub"><a href="#clone-the-repository">Clonar el repositorio</a></li>
+<li class="sub"><a href="#build-the-project">Construir el proyecto</a></li>
+<li><a href="#project-structure">Estructura del proyecto</a></li>
+<li><a href="#development-workflow">Flujo de trabajo</a></li>
+<li class="sub"><a href="#1-create-a-feature-branch">1. Crea una rama para tu cambio</a></li>
+<li class="sub"><a href="#2-make-changes">2. Haz los cambios</a></li>
+<li class="sub"><a href="#3-build">3. Construye</a></li>
+<li class="sub"><a href="#4-run-tests">4. Ejecuta las pruebas</a></li>
+<li class="sub"><a href="#5-test-manually">5. Prueba a mano</a></li>
+<li class="sub"><a href="#6-match-the-style">6. Respeta el estilo</a></li>
+<li class="sub"><a href="#7-commit-changes">7. Confirma los cambios</a></li>
+<li class="sub"><a href="#8-push-and-create-pr">8. Sube la rama y crea el PR</a></li>
+<li><a href="#common-development-tasks">Tareas de desarrollo habituales</a></li>
+<li class="sub"><a href="#modifying-the-parser">Modificar el analizador sintáctico</a></li>
+<li class="sub"><a href="#adding-a-language-feature">Añadir una función al lenguaje</a></li>
+<li class="sub"><a href="#adding-a-test">Añadir una prueba</a></li>
+<li class="sub"><a href="#debugging-the-compiler">Depurar el compilador</a></li>
+<li><a href="#code-organization">Organización del código</a></li>
+<li><a href="#testing-strategy">Estrategia de pruebas</a></li>
+<li><a href="#documentation">Documentación</a></li>
+<li class="sub"><a href="#code-documentation">Documentación del código</a></li>
+<li class="sub"><a href="#user-documentation">Documentación para el usuario</a></li>
+<li class="sub"><a href="#translations">Traducciones</a></li>
+<li><a href="#commits-and-pull-requests">Commits y Pull Requests</a></li>
+<li><a href="#release-process">Publicación de versiones</a></li>
+<li><a href="#next-steps">Próximos pasos</a></li>
+</ul></details>
+<p>Cómo cambiar el compilador, la biblioteca o la documentación, y cómo comprobar el cambio.</p>
+<h2 id="getting-started">Primeros pasos<a class="anchor" href="#getting-started" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="prerequisites">Requisitos previos<a class="anchor" href="#prerequisites" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li>JDK 17 o posterior</li>
+<li>Git</li>
+<li>Un editor de texto. La extensión de VS Code en <code>vscode-onion/</code> resalta los archivos <code>.on</code></li>
+</ul>
+<h3 id="clone-the-repository">Clonar el repositorio<a class="anchor" href="#clone-the-repository" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">git clone https://github.com/onion-lang/onion.git
+cd onion
+</code></pre></div>
+<h3 id="build-the-project">Construir el proyecto<a class="anchor" href="#build-the-project" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on build
+</code></pre></div>
+<p>Esto descarga las dependencias y construye el compilador en <code>target/standalone/dist</code>. En Windows, ejecuta <code>java -jar bootstrap/seed/onion-seed.jar build.on build</code>. <a href="../building/">Compilar desde el código fuente</a> enumera todas las tareas.</p>
+<h2 id="project-structure">Estructura del proyecto<a class="anchor" href="#project-structure" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-text">onion/
+├── build.on                 # The build, an Onion script
+├── bootstrap/seed/          # The compiler that starts the build
+├── src/
+│   ├── main/
+│   │   ├── onion/           # Trees, scanner, standard library and other early sources
+│   │   └── onion-late/      # Compiler phases, CLI entry points and other late sources
+│   └── test/
+│       ├── onion/
+│       │   ├── src/         # Shared test helpers
+│       │   └── tests/       # Test suites, *_test.on
+│       └── run/             # Programs the tests use
+├── batteries/               # Optional libraries
+├── tools/site/              # The documentation site generator
+├── run/                     # Example Onion programs
+└── docs/                    # Documentation
+</code></pre></div>
+<h2 id="development-workflow">Flujo de trabajo<a class="anchor" href="#development-workflow" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="1-create-a-feature-branch">1. Crea una rama para tu cambio<a class="anchor" href="#1-create-a-feature-branch" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">git checkout -b feature/my-new-feature
+</code></pre></div>
+<h3 id="2-make-changes">2. Haz los cambios<a class="anchor" href="#2-make-changes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Escribe en Onion los cambios del compilador y las pruebas. Añade una prueba que falle sin tu cambio.</p>
+<h3 id="3-build">3. Construye<a class="anchor" href="#3-build" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on build
+</code></pre></div>
+<h3 id="4-run-tests">4. Ejecuta las pruebas<a class="anchor" href="#4-run-tests" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mientras trabajas, <a href="../building/#one-suite">ejecuta las suites que hayas tocado</a>. Antes de abrir un PR, ejecútalo todo:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on test
+</code></pre></div>
+<h3 id="5-test-manually">5. Prueba a mano<a class="anchor" href="#5-test-manually" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c"># Run a script</span>
+target/standalone/dist/bin/onion run/Hello.on
+
+<span class="c"># Or compile it to class files</span>
+target/standalone/dist/bin/onionc -d /tmp run/Hello.on
+</code></pre></div>
+<h3 id="6-match-the-style">6. Respeta el estilo<a class="anchor" href="#6-match-the-style" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Sigue el código que lo rodea: 2 espacios de sangría y líneas de 120 caracteres como máximo.</p>
+<h3 id="7-commit-changes">7. Confirma los cambios<a class="anchor" href="#7-commit-changes" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">git add .
+git commit -m <span class="s">"fix(server): answer HEAD for a file"</span>
+</code></pre></div>
+<h3 id="8-push-and-create-pr">8. Sube la rama y crea el PR<a class="anchor" href="#8-push-and-create-pr" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">git push origin feature/my-new-feature
+</code></pre></div>
+<p>Después crea un Pull Request en GitHub.</p>
+<h2 id="common-development-tasks">Tareas de desarrollo habituales<a class="anchor" href="#common-development-tasks" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="modifying-the-parser">Modificar el analizador sintáctico<a class="anchor" href="#modifying-the-parser" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Cambia el archivo que contiene la regla, en <code>src/main/onion-late/onion/compiler/parser/</code>. Después construye y ejecuta <code>FastPathParserParity_test.on</code> y <code>ErrorRecoveryParity_test.on</code>.</p>
+<h3 id="adding-a-language-feature">Añadir una función al lenguaje<a class="anchor" href="#adding-a-language-feature" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li>Cambia el archivo de <code>parser/</code> que contiene la regla.</li>
+<li>Cambia <code>AST.on</code> y, si hace falta, <code>TypedAST.on</code>.</li>
+<li>Cambia la comprobación de tipos en <code>Typing.on</code> y <code>typing/</code>.</li>
+<li>Cambia la generación de bytecode en <code>backend/BytecodeGenerationPhase.on</code> y <code>backend/asm/</code>.</li>
+<li>Añade pruebas y ejecuta <code>./build.on test-bootstrap</code>.</li>
+</ol>
+<p>Antes de usar sintaxis nueva en el propio compilador, construye un compilador que la admita y renueva la semilla con <code>./build.on update-seed</code>.</p>
+<h3 id="adding-a-test">Añadir una prueba<a class="anchor" href="#adding-a-test" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Crea <code>src/test/onion/tests/MyFeature_test.on</code>. La construcción ejecuta todos los archivos <code>*_test.on</code> de ese directorio.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { regression.<span class="t">ShellSuite</span> }
+
+<span class="k">class</span> <span class="t">MyFeatureSpec</span> <span class="k">extends</span> <span class="t">ShellSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"returns the result of main"</span>) {
+      <span class="k">val</span> source = <span class="s">"""
+class Answer {
+public:
+  static def main(args: String[]): Int = 42
+}
+"""</span>
+      <span class="f">assertSuccess</span>(<span class="n">42</span>, <span class="f">runScript</span>(source, <span class="s">"Answer.on"</span>))
+    }
+
+    <span class="f">test</span>(<span class="s">"rejects a String where an Int is expected"</span>) {
+      <span class="k">val</span> codes = <span class="f">errorCodes</span>(<span class="s">"val x: Int = </span><span class="e">\"</span><span class="s">hello</span><span class="e">\"</span><span class="s">"</span>, <span class="s">"Wrong.on"</span>, <span class="n">10</span>)
+      <span class="f">assert</span>(codes.<span class="f">contains</span>(<span class="s">"E0000"</span>), codes.<span class="f">toString</span>())
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">MyFeatureSpec</span>().<span class="f">run</span>()
+</code></pre></div>
+<p>Construye el compilador y después ejecuta la prueba:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">cd src/test/onion
+bin=../../../target/standalone/dist/bin
+$bin/onionc -d ../../../target/test-helpers src/*.on
+$bin/onion -classpath ../../../target/test-helpers tests/MyFeature_test.on
+</code></pre></div>
+<h3 id="debugging-the-compiler">Depurar el compilador<a class="anchor" href="#debugging-the-compiler" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mira lo que ha producido una fase:</p>
+<div class="table" role="region" aria-label="Comando / Qué muestra" tabindex="0"><table>
+<thead><tr><th>Comando</th><th>Qué muestra</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onionc --dump-ast file.on</code></td><td>El árbol después del análisis sintáctico</td></tr>
+<tr><td><code>onionc --dump-typed-ast file.on</code></td><td>Un resumen del árbol después de comprobar los tipos</td></tr>
+<tr><td><code>onionc --profile-compile file.on</code></td><td>El tiempo que tardó cada fase</td></tr>
+<tr><td><code>javap -c -p Name.class</code></td><td>El bytecode</td></tr>
+</tbody></table></div>
+<p>Un error con el código <code>I0000</code> es un fallo del compilador. Su mensaje nombra la fase que falló.</p>
+<p>También puedes conectar un depurador de la JVM. Esto espera a uno en el puerto 5005:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_JAVA_OPTS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5005 \
+  target/standalone/dist/bin/onionc -d /tmp run/Hello.on
+</code></pre></div>
+<h2 id="code-organization">Organización del código<a class="anchor" href="#code-organization" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><a href="../../reference/compiler-architecture/">Arquitectura del compilador</a> recorre las fases una por una y nombra los archivos de cada una.</p>
+<h2 id="testing-strategy">Estrategia de pruebas<a class="anchor" href="#testing-strategy" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Las pruebas son clases de Onion basadas en <code>onion.test.FunSuite</code>. Las clases auxiliares de <code>src/test/onion/src</code> la extienden:</p>
+<div class="table" role="region" aria-label="Extiende / Para probar" tabindex="0"><table>
+<thead><tr><th>Extiende</th><th>Para probar</th></tr>
+</thead>
+<tbody>
+<tr><td><code>ShellSuite</code></td><td>Lo que un programa devuelve (<code>runScript</code>) o imprime (<code>captureScript</code>)</td></tr>
+<tr><td><code>CompilerSuite</code></td><td>Diagnósticos: <code>errorCodes</code>, <code>errorMessages</code>, <code>errors</code></td></tr>
+<tr><td><code>HintSuite</code></td><td>Una sugerencia en los mensajes en inglés y en japonés</td></tr>
+<tr><td><code>CliSuite</code></td><td>Una herramienta de línea de comandos</td></tr>
+<tr><td><code>CorpusSuite</code></td><td>Archivos de este repositorio, como <code>run/</code> y <code>docs/</code></td></tr>
+</tbody></table></div>
+<p>Los mensajes de error dependen de la configuración regional, y la CI ejecuta la suite en inglés y en japonés. Comprueba códigos de error como <code>E0000</code>, no el texto del mensaje.</p>
+<p>La ejecución completa también compila los programas de ejemplo y los ejemplos de la documentación.</p>
+<h2 id="documentation">Documentación<a class="anchor" href="#documentation" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="code-documentation">Documentación del código<a class="anchor" href="#code-documentation" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Usa comentarios de documentación en las API públicas de Onion.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">/** Return generated classes or diagnostics for the given files. */</span>
+<span class="k">def</span> <span class="f">compile</span>(fileNames: <span class="t">String</span>[]): <span class="t">CompilationOutcome</span> = <span class="f">compileDetailed</span>(fileNames).<span class="f">toOutcome</span>()
+</code></pre></div>
+<h3 id="user-documentation">Documentación para el usuario<a class="anchor" href="#user-documentation" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Cambia la página de <code>docs/</code> y la página japonesa de <code>docs/ja/</code> en el mismo PR. Pon un ejemplo de código donde ayude; las pruebas lo compilan.</p>
+<h3 id="translations">Traducciones<a class="anchor" href="#translations" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Edita la página inglesa y la japonesa, y no toques los demás idiomas. Estos siguen al inglés sección por sección:</p>
+<ul>
+<li>Cada sección traducida indica el texto inglés del que procede: <code>&lt;!-- en: 0123456789 --&gt;</code>.</li>
+<li>Cuando la sección inglesa cambia, el sitio muestra ahí el nuevo texto en inglés.</li>
+<li>Así, una traducción nunca queda desfasada y nunca detiene tu PR.</li>
+</ul>
+<p>Compila una vez la herramienta del sitio y usa su comando <code>translate</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp bootstrap/seed/onion-seed.jar onion.tools.CompilerFrontend -d target/site-tool tools/site/src/*.on
+alias site=<span class="s">'java -cp bootstrap/seed/onion-seed.jar:target/site-tool onion.site.Main'</span>
+site translate                                <span class="c"># what is left to translate, by language</span>
+site translate es                             <span class="c"># put the new English text into the Spanish pages</span>
+site translate es guide/shapes.md             <span class="c"># start a new page</span>
+site build                                    <span class="c"># check and write the site</span>
+</code></pre></div>
+<ol>
+<li><code>translate</code> marca con <code>todo</code> cada sección por traducir: <code>&lt;!-- en: 0123456789 todo --&gt;</code>.</li>
+<li>Traduce el texto que hay bajo la marca y borra la palabra <code>todo</code>. Conserva el resto de la marca.</li>
+<li>Deja como están el código, los enlaces y los niveles de los títulos. Los comentarios del código se pueden traducir. <code>site build</code> avisa de cualquier otra diferencia.</li>
+</ol>
+<p><strong>Un idioma nuevo</strong> necesita tres cosas: su código en <code>translations</code> dentro de <code>docs/site.json</code>, un <code>docs/&lt;code&gt;/language.json</code> con su nombre, las palabras del menú y los títulos de las páginas, y un <code>docs/&lt;code&gt;/index.md</code>.</p>
+<h2 id="commits-and-pull-requests">Commits y Pull Requests<a class="anchor" href="#commits-and-pull-requests" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><a href="https://github.com/onion-lang/onion/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> dice cómo nombrar un commit, qué necesita un Pull Request y qué ocurre después. Comunica un problema de seguridad como indica <a href="https://github.com/onion-lang/onion/blob/main/SECURITY.md">SECURITY.md</a>, nunca en un issue.</p>
+<h2 id="release-process">Publicación de versiones<a class="anchor" href="#release-process" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><a href="../../../RELEASING/">RELEASING.md</a> enumera los pasos.</p>
+<h2 id="next-steps">Próximos pasos<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../building/">Compilar desde el código fuente</a> - Instrucciones detalladas de construcción</li>
+<li><a href="../../reference/compiler-architecture/">Arquitectura del compilador</a> - El interior del compilador</li>
+<li><a href="../../reference/specification/">Especificación del lenguaje</a> - Detalles del lenguaje</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/es/contributing/development.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Siguiente">
+<a class="previous" rel="prev" href="../../migration/pre-1.0/"><span>Anterior</span>Migrar a 1.0</a>
+<a class="next" rel="next" href="../building/"><span>Siguiente</span>Compilar desde el código fuente</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="En esta página"><p>En esta página</p><ul>
+<li><a href="#getting-started">Primeros pasos</a></li>
+<li class="sub"><a href="#prerequisites">Requisitos previos</a></li>
+<li class="sub"><a href="#clone-the-repository">Clonar el repositorio</a></li>
+<li class="sub"><a href="#build-the-project">Construir el proyecto</a></li>
+<li><a href="#project-structure">Estructura del proyecto</a></li>
+<li><a href="#development-workflow">Flujo de trabajo</a></li>
+<li class="sub"><a href="#1-create-a-feature-branch">1. Crea una rama para tu cambio</a></li>
+<li class="sub"><a href="#2-make-changes">2. Haz los cambios</a></li>
+<li class="sub"><a href="#3-build">3. Construye</a></li>
+<li class="sub"><a href="#4-run-tests">4. Ejecuta las pruebas</a></li>
+<li class="sub"><a href="#5-test-manually">5. Prueba a mano</a></li>
+<li class="sub"><a href="#6-match-the-style">6. Respeta el estilo</a></li>
+<li class="sub"><a href="#7-commit-changes">7. Confirma los cambios</a></li>
+<li class="sub"><a href="#8-push-and-create-pr">8. Sube la rama y crea el PR</a></li>
+<li><a href="#common-development-tasks">Tareas de desarrollo habituales</a></li>
+<li class="sub"><a href="#modifying-the-parser">Modificar el analizador sintáctico</a></li>
+<li class="sub"><a href="#adding-a-language-feature">Añadir una función al lenguaje</a></li>
+<li class="sub"><a href="#adding-a-test">Añadir una prueba</a></li>
+<li class="sub"><a href="#debugging-the-compiler">Depurar el compilador</a></li>
+<li><a href="#code-organization">Organización del código</a></li>
+<li><a href="#testing-strategy">Estrategia de pruebas</a></li>
+<li><a href="#documentation">Documentación</a></li>
+<li class="sub"><a href="#code-documentation">Documentación del código</a></li>
+<li class="sub"><a href="#user-documentation">Documentación para el usuario</a></li>
+<li class="sub"><a href="#translations">Traducciones</a></li>
+<li><a href="#commits-and-pull-requests">Commits y Pull Requests</a></li>
+<li><a href="#release-process">Publicación de versiones</a></li>
+<li><a href="#next-steps">Próximos pasos</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar en la documentación" aria-label="Buscar en la documentación" aria-controls="site-results"><button type="submit" class="icon" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

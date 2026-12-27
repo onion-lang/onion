@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kurulum - Onion Programming Language</title>
+<meta name="description" content="Bu kılavuz, Onion programlama dilini sisteminize kurmanıza ve ayarlamanıza yardımcı olur.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Kurulum - Onion Programming Language">
+<meta property="og:description" content="Bu kılavuz, Onion programlama dilini sisteminize kurmanıza ve ayarlamanıza yardımcı olur.">
+<link rel="canonical" href="https://onion-lang.org/tr/getting-started/installation/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/getting-started/installation/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/getting-started/installation/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/getting-started/installation/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/getting-started/installation/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/getting-started/installation/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/getting-started/installation/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/getting-started/installation/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/getting-started/installation/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/getting-started/installation/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/getting-started/installation/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/getting-started/installation/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/getting-started/installation/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/getting-started/installation/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/getting-started/installation/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopyala" data-copied="Kopyalandı" data-none="Hiçbir şey bulunamadı" data-results="sonuç" data-failed="Arama dizini yüklenemedi" data-prefix="tr/">
+<a class="skip" href="#site-main">İçeriğe geç</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Ara"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Ara</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Dil: Türkçe"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Türkçe</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../getting-started/installation/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/getting-started/installation/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/getting-started/installation/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/getting-started/installation/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/getting-started/installation/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/getting-started/installation/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/getting-started/installation/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/getting-started/installation/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/getting-started/installation/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/getting-started/installation/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/getting-started/installation/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" aria-current="true" href="./">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/getting-started/installation/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/getting-started/installation/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Açık/koyu görünüm"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bölümler"><ul>
+<li><a href="../../">Ana Sayfa</a></li>
+<li><a href="./" class="open">Başlarken</a></li>
+<li><a href="../../guide/overview/">Dil Kılavuzu</a></li>
+<li><a href="../../guide/testing/">Onion ile Çalışmak</a></li>
+<li><a href="../../examples/overview/">Örnekler</a></li>
+<li><a href="../../tools/compiler/">Araçlar</a></li>
+<li><a href="../../batteries/llm/">Ek Kütüphaneler</a></li>
+<li><a href="../../reference/specification/">Başvuru</a></li>
+<li><a href="../../contributing/development/">Katkıda Bulunma</a></li>
+<li><a href="../../../design/typed-boundaries/">Tasarım Notları</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Ana Sayfa</a></li>
+<li class="open"><a class="tab" href="./">Başlarken</a><ul>
+<li><a href="./" aria-current="page">Kurulum</a></li>
+<li><a href="../hello-world/">Hello World</a></li>
+<li><a href="../quick-start/">Hızlı Başlangıç</a></li>
+<li><a href="../../guide/from-java/">Java Programcıları İçin</a></li>
+<li><a href="../../guide/from-kotlin/">Kotlin Programcıları İçin</a></li>
+<li><a href="../../guide/from-python/">Python Programcıları İçin</a></li>
+</ul></li>
+<li><a class="tab" href="../../guide/overview/">Dil Kılavuzu</a></li>
+<li><a class="tab" href="../../guide/testing/">Onion ile Çalışmak</a></li>
+<li><a class="tab" href="../../examples/overview/">Örnekler</a></li>
+<li><a class="tab" href="../../tools/compiler/">Araçlar</a></li>
+<li><a class="tab" href="../../batteries/llm/">Ek Kütüphaneler</a></li>
+<li><a class="tab" href="../../reference/specification/">Başvuru</a></li>
+<li><a class="tab" href="../../contributing/development/">Katkıda Bulunma</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Tasarım Notları</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="installation">Kurulum<a class="anchor" href="#installation" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Bu sayfada</summary><ul>
+<li><a href="#install">Kurma</a></li>
+<li><a href="#other-ways-to-install">Diğer Kurulum Yolları</a></li>
+<li class="sub"><a href="#download-the-zip">ZIP'i İndirme</a></li>
+<li class="sub"><a href="#build-from-source">Kaynaktan Derleme</a></li>
+<li><a href="#verify-installation">Kurulumu Doğrulama</a></li>
+<li><a href="#startup-time-and-jvm-flags">Başlangıç Süresi ve JVM Seçenekleri</a></li>
+<li class="sub"><a href="#console-encoding-windows">Konsol kodlaması (Windows)</a></li>
+<li class="sub"><a href="#the-compile-daemon">Derleme arka plan süreci</a></li>
+<li><a href="#ide-setup">IDE Ayarları</a></li>
+<li class="sub"><a href="#visual-studio-code">Visual Studio Code</a></li>
+<li class="sub"><a href="#other-editors">Diğer düzenleyiciler</a></li>
+<li class="sub"><a href="#intellij-idea">IntelliJ IDEA</a></li>
+<li><a href="#next-steps">Sonraki Adımlar</a></li>
+</ul></details>
+<p>Bu kılavuz, Onion programlama dilini sisteminize kurmanıza ve ayarlamanıza yardımcı olur.</p>
+<h2 id="install">Kurma<a class="anchor" href="#install" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Tek bir komut yeter. Ne Java ne de yönetici yetkisi gerekir; yepyeni bir makinede de çalışır.</p>
+<p><strong>Linux ve macOS</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh
+</code></pre></div>
+<p><strong>Windows</strong> (PowerShell)</p>
+<div class="code"><pre tabindex="0"><code class="language-powershell">irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1 | iex
+</code></pre></div>
+<p>Yeni bir terminal açıp deneyin:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion repl          <span class="c"># type Onion, see the result</span>
+onion new hello     <span class="c"># start a project</span>
+</code></pre></div>
+<p>Kurulum programının yaptıkları:</p>
+<ul>
+<li><strong>Onion:</strong> en son sürümü indirir ve o sürümün sağlama toplamlarıyla karşılaştırır. <code>onion</code>, <code>onionc</code>, <code>onion-repl</code> ve düzenleyiciler için <code>onion-lsp</code> kurulur.</li>
+<li><strong>Java:</strong> sizdeki JDK 17 veya üstünü kullanır. Yoksa, yalnızca Onion'ın kullandığı bir JDK (<a href="https://adoptium.net/">Eclipse Temurin</a>) indirir. Kendi Java'nız olduğu gibi kalır.</li>
+<li><strong>PATH:</strong> komutları, kabuğunuzun başlangıç dosyasında veya Windows kullanıcı ayarlarınızda <code>PATH</code>'e ekler.</li>
+</ul>
+<div class="table" role="region" aria-label="/ Linux ve macOS / Windows" tabindex="0"><table>
+<thead><tr><th></th><th>Linux ve macOS</th><th>Windows</th></tr>
+</thead>
+<tbody>
+<tr><td>Nereye kurulur</td><td><code>~/.local</code></td><td><code>%LOCALAPPDATA%\Onion</code></td></tr>
+<tr><td>Güncelleme</td><td>Aynı komutu yeniden çalıştırın</td><td>Aynı komutu yeniden çalıştırın</td></tr>
+<tr><td>Başka bir yer</td><td><code>ONION_INSTALL_DIR</code></td><td><code>ONION_INSTALL_DIR</code></td></tr>
+<tr><td>Belirli bir sürüm</td><td><code>--version=0.170.0</code></td><td><code>-Version 0.170.0</code></td></tr>
+<tr><td>JDK indirmeden</td><td><code>--no-jdk</code></td><td><code>-NoJdk</code></td></tr>
+<tr><td>VS Code uzantısını ekleme</td><td><code>--vscode</code></td><td><code>-VSCode</code></td></tr>
+<tr><td><code>PATH</code>'e dokunmama</td><td><code>--no-modify-path</code></td><td><code>-NoModifyPath</code></td></tr>
+<tr><td>Onion'ı kaldırma</td><td><code>--uninstall</code></td><td><code>-Uninstall</code></td></tr>
+</tbody></table></div>
+<p>Seçenekler sona yazılır:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --uninstall
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-powershell">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -Uninstall
+</code></pre></div>
+<h2 id="other-ways-to-install">Diğer Kurulum Yolları<a class="anchor" href="#other-ways-to-install" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="download-the-zip">ZIP'i İndirme<a class="anchor" href="#download-the-zip" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Bunun için JDK 17 veya üstü gerekir.</p>
+<ol>
+<li><a href="https://github.com/onion-lang/onion/releases">Sürümler sayfasından</a> <code>onion-dist-&lt;version&gt;.zip</code> dosyasını indirin.</li>
+<li>Arşivi açın:
+<div class="code"><pre tabindex="0"><code class="language-bash">unzip onion-dist-*.zip -d onion-dist
+chmod +x onion-dist/bin/*    <span class="c"># Linux and macOS</span>
+</code></pre></div></li>
+<li>İçindeki <code>bin</code> dizinini <code>PATH</code>'inize ekleyin.</li>
+</ol>
+<h3 id="build-from-source">Kaynaktan Derleme<a class="anchor" href="#build-from-source" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Bunun için JDK 17 veya üstü gerekir, başka bir şey gerekmez.</p>
+<ol>
+<li><p>Depoyu klonlayın:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">git clone https://github.com/onion-lang/onion.git
+cd onion
+</code></pre></div></li>
+<li><p>Dağıtımı derleyin. İlk çalıştırma, sürümleri sabitlenmiş bağımlılıkları indirir.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on dist
+</code></pre></div>
+<p>Windows'ta bunun yerine <code>java -jar bootstrap/seed/onion-seed.jar build.on dist</code> komutunu çalıştırın.</p>
+<p>Arşiv <code>target/standalone/onion-dist.zip</code> dosyasıdır. <code>target/standalone/dist/bin</code> dizinini doğrudan PATH'e de ekleyebilirsiniz.</p></li>
+<li><p>Derleyiciyi ve bağımlılıklarını tek bir JAR'da paketlemek için şunu çalıştırın</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on assembly
+java -jar target/standalone/onion-assembly.jar --help
+</code></pre></div></li>
+<li><p>Kabuk komutlarını <code>~/.local/bin</code> içinde istiyorsanız yerel kurulum programını çalıştırın:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./install.sh --from-source
+</code></pre></div></li>
+</ol>
+<h2 id="verify-installation">Kurulumu Doğrulama<a class="anchor" href="#verify-installation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion'ın doğru kurulduğunu denetleyin:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c"># If using the distribution</span>
+onionc --help
+onion repl
+onion-repl
+
+<span class="c"># If using the JAR directly</span>
+java -jar onion.jar --help
+</code></pre></div>
+<h2 id="startup-time-and-jvm-flags">Başlangıç Süresi ve JVM Seçenekleri<a class="anchor" href="#startup-time-and-jvm-flags" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion her çağrıda bir JVM başlatır ve bu sürenin büyük bölümü derleyicinin yüklenmesine gider. Onion bu sınıfları bir başlangıç arşivinde tutar (<a href="https://docs.oracle.com/en/java/javase/21/vm/class-data-sharing.html">sınıf verisi paylaşımı</a>). Böylece <code>run/Hello.on</code> programını çalıştırma süresi yaklaşık 0,32 saniyeden 0,15 saniyeye iner (JDK 21).</p>
+<p>Bunun için bir şey yapmanız gerekmez:</p>
+<ul>
+<li>İlk çalıştırma arşivi arka planda oluşturur. Bu yaklaşık iki saniye sürer.</li>
+<li>Onion veya JDK yükseltildikten sonra, bir sonraki çalıştırma yenisini oluşturur.</li>
+<li>Arşiv, <code>onion.jar</code> yanındaki <code>lib/onion.jsa</code> dosyasıdır (yaklaşık 20 MB). Oraya yazamıyorsanız Onion'ın önbellek dizinine konur (<code>$ONION_CACHE_DIR</code>, Linux'ta ise <code>~/.cache/onion</code>).</li>
+</ul>
+<p><code>ONION_CDS_ARCHIVE=&lt;path&gt;</code> arşivi başka bir yere koyar, <code>ONION_CDS_ARCHIVE=off</code> ise kapatır.</p>
+<p>Ek JVM seçenekleri <code>ONION_JAVA_OPTS</code> içine yazılır:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_JAVA_OPTS=<span class="s">"-Xmx4g"</span> onion big-job.on
+ONION_JAVA_OPTS=<span class="s">"-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5005"</span> onion script.on
+</code></pre></div>
+<p><code>ONION_DEBUG_STARTUP=1</code>, başlatıcının JVM'nin sınıf paylaşımı iletilerini gizlemesini durdurur. Bir arşivin neden yok sayıldığını böyle öğrenebilirsiniz.</p>
+<h3 id="console-encoding-windows">Konsol kodlaması (Windows)<a class="anchor" href="#console-encoding-windows" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Windows'ta <code>onion</code>, <code>onionc</code>, <code>onion repl</code> ve proje komutları, çıktı bir Windows konsoluna gitmiyorsa çıktılarını ve tanı iletilerini UTF-8 ile yazar: örneğin bir boru, bir dosya veya Git Bash (mintty) gibi bir terminal. Gerçek bir konsol (cmd.exe, PowerShell, Windows Terminal, VS Code terminali) kendi kod sayfasını korur; zaten onu doğru gösterir. stdout ve stderr ayrı ayrı değerlendirilir; bu yüzden <code>onion script.on &gt; out.txt</code> dosyaya UTF-8 yazarken konsoldaki tanı iletileri okunur kalır. Diğer platformlarda yalnızca yerel ayarın eksik olması önemlidir: bir kapsayıcıda veya cron altında Java, çıktıda, argümanlarda ve dosya adlarında her <code>é</code> harfini <code>?</code> yapardı. Onion orada UTF-8 kullanır. Kaynak dosyalar, <code>-encoding</code> başka bir şey belirtmedikçe UTF-8 olarak okunur.</p>
+<p>Standart girdi de aynı kurala uyar: <code>IO::readLine</code> ve diğer <code>IO</code> okuyucuları, boruyu veya dosyayı UTF-8 olarak (<code>echo 日本語 | onion script.on</code>), Windows konsolunu ise kendi kod sayfasıyla çözer; bu JDK 17'de de JDK 18+ sürümlerinde de böyledir. Diğer platformlar, JDK 18+ sürümlerinin zaten yaptığı gibi stdin'i UTF-8 olarak okur. <code>onion.Files</code> ve <code>file"…"</code>, platformun karakter kümesi ne olursa olsun metni her zaman UTF-8 olarak okur ve yazar; başka kodlamalar için <code>Files::readText</code>/<code>writeText</code> bir <code>java.nio.charset.Charset</code> alır.</p>
+<p><code>ONION_CONSOLE_ENCODING</code> bu seçimi değiştirir:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_CONSOLE_ENCODING=utf-8 onion script.on   <span class="c"># always UTF-8, consoles included (any OS)</span>
+ONION_CONSOLE_ENCODING=native onion script.on  <span class="c"># leave it to the JVM, as before</span>
+</code></pre></div>
+<p>Ayarlanmamışsa veya <code>auto</code> ise yukarıda anlatılan davranış geçerlidir. Başka bir kodlamayı sabitlemek için <code>native</code> değerini <code>ONION_JAVA_OPTS</code> içindeki JVM seçenekleriyle birlikte kullanın: JDK 19+ için <code>-Dstdout.encoding=...</code> ve <code>-Dstderr.encoding=...</code>, JDK 17 ve 18 için <code>-Dsun.stdout.encoding=...</code> ve <code>-Dsun.stderr.encoding=...</code>. Standart girdi <code>-Donion.stdin.encoding=...</code> ile sabitlenir ve başlatıcılar bunu olduğu gibi bırakır; <code>native</code> ile stdin, eskisi gibi JVM'nin varsayılan karakter kümesiyle çözülür.</p>
+<h3 id="the-compile-daemon">Derleme arka plan süreci<a class="anchor" href="#the-compile-daemon" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Her <code>onionc</code> çalıştırması, sıra dosyanıza gelmeden önce bir JVM başlatır, derleyiciyi yükler ve onu çalışma anında derler. <code>ONION_DAEMON=1</code> ile <code>onionc</code> bunun yerine komut satırını bellekte kalan bir derleyici sürecine verir, onun çıktısını ve çıkış kodunu size aktarır. Bu süreç ilk kullanımda başlar; her kullanıcı, JDK ve Onion kurulumu için bir tane vardır. Isınmış derleyiciyi çalıştırmalar arasında tuttuğu için, sıradan tek dosyalık bir derleme eskisinin küçük bir bölümü kadar sürer:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="k">export</span> ONION_DAEMON=1
+onionc Hello.on            <span class="c"># starts the daemon the first time, then reuses it</span>
+</code></pre></div>
+<p>Süreç, 30 dakika iş gelmezse kendiliğinden durur; <code>java -cp onion.jar onion.tools.daemon.DaemonClient stop</code> (veya <code>status</code>) onu elle yönetir. Yalnızca sizin okuyabildiğiniz bir dizindeki Unix alan soketini dinler (<code>$XDG_RUNTIME_DIR</code> veya geçici dizin; <code>ONION_DAEMON_SOCKET</code> ile değiştirilir), bu yüzden Java 16 veya üstü gerekir. Sürece ulaşılamadığında veya başlatılamadığında <code>onionc</code> eskisi gibi kendi sürecinde derler. <code>ONION_DAEMON_JAVA_OPTS</code>, arka plan sürecinin kendisine JVM seçenekleri ekler. <code>onion script.on</code> da onu kullanır: arka plan süreci derler ve sınıfları geri verir, program ise her zamanki gibi sizin sürecinizde çalışır.</p>
+<h2 id="ide-setup">IDE Ayarları<a class="anchor" href="#ide-setup" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="visual-studio-code">Visual Studio Code<a class="anchor" href="#visual-studio-code" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Uzantılar görünümünde "Onion Language" diye arayın veya <a href="https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang">Marketplace sayfasını</a> açın. VSCodium, Cursor ve Windsurf onu <a href="https://open-vsx.org/extension/onion-lang/onion-lang">Open VSX</a> üzerinde bulur. Bir <code>.on</code> dosyası açtığınızda uzantı Onion'ı da kurmayı önerir.</p>
+<p>Terminalde <code>--vscode</code>, kurulum programının uzantıyı da eklemesini sağlar; bu, bu düzenleyicilerin hepsinde geçerlidir.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-powershell">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -VSCode
+</code></pre></div>
+<p>Bir <code>.on</code> dosyası açın, kesme noktası koymak için satır numarasının soluna tıklayın ve F5'e basın. Hata bildirimleri, tamamlama, başvurular ve bir hata ayıklayıcı elde edersiniz (<a href="../../tools/language-server/">dil sunucusu</a>).</p>
+<ul>
+<li><strong>Onion başka bir yerdeyse,</strong> <code>ONION_HOME</code> değişkenini <code>bin</code> dizinini içeren dizine ayarlayın veya VS Code'da <code>onion.serverPath</code> ayarına <code>onion-lsp</code> yolunu yazın.</li>
+<li><strong>Uzantıyı elle eklemek için,</strong> dağıtımdan <code>editors/onion-lang.vsix</code> dosyasını alın ve <code>code --install-extension onion-lang.vsix</code> komutunu çalıştırın. Bu dosya 0.171.0 sürümünden itibaren yayımlanan sürümlerde bulunur.</li>
+</ul>
+<h3 id="other-editors">Diğer düzenleyiciler<a class="anchor" href="#other-editors" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Language Server Protocol destekleyen her düzenleyici <code>onion-lsp</code> programını başlatabilir. Program standart girdi ve çıktı üzerinden konuşur. Bkz. <a href="../../tools/language-server/">Dil Sunucusu</a>.</p>
+<h3 id="intellij-idea">IntelliJ IDEA<a class="anchor" href="#intellij-idea" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Onion derleyicisinin kendisini geliştirmek için:</p>
+<p>Deponun kök dizinini açın ve bir JDK ayarlayın. Bağımlılıkları indirmek, derlemek ve Onion testlerini çalıştırmak için terminalde <code>./build.on test</code> komutunu çalıştırın.</p>
+<h2 id="next-steps">Sonraki Adımlar<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../hello-world/">Hello World Eğitimi</a> - İlk Onion programınızı yazın</li>
+<li><a href="../quick-start/">Hızlı Başlangıç Kılavuzu</a> - Temel özellikleri öğrenin</li>
+<li><a href="../../guide/from-java/">Java</a>, <a href="../../guide/from-kotlin/">Kotlin</a> veya <a href="../../guide/from-python/">Python</a> bilenler için</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/tr/getting-started/installation.md">Bu sayfayı düzenle</a></p>
+<nav class="turn" aria-label="Önceki / Sonraki">
+<a class="previous" rel="prev" href="../../"><span>Önceki</span>Ana Sayfa</a>
+<a class="next" rel="next" href="../hello-world/"><span>Sonraki</span>Hello World</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Bu sayfada"><p>Bu sayfada</p><ul>
+<li><a href="#install">Kurma</a></li>
+<li><a href="#other-ways-to-install">Diğer Kurulum Yolları</a></li>
+<li class="sub"><a href="#download-the-zip">ZIP'i İndirme</a></li>
+<li class="sub"><a href="#build-from-source">Kaynaktan Derleme</a></li>
+<li><a href="#verify-installation">Kurulumu Doğrulama</a></li>
+<li><a href="#startup-time-and-jvm-flags">Başlangıç Süresi ve JVM Seçenekleri</a></li>
+<li class="sub"><a href="#console-encoding-windows">Konsol kodlaması (Windows)</a></li>
+<li class="sub"><a href="#the-compile-daemon">Derleme arka plan süreci</a></li>
+<li><a href="#ide-setup">IDE Ayarları</a></li>
+<li class="sub"><a href="#visual-studio-code">Visual Studio Code</a></li>
+<li class="sub"><a href="#other-editors">Diğer düzenleyiciler</a></li>
+<li class="sub"><a href="#intellij-idea">IntelliJ IDEA</a></li>
+<li><a href="#next-steps">Sonraki Adımlar</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Ara">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Belgelerde ara" aria-label="Belgelerde ara" aria-controls="site-results"><button type="submit" class="icon" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

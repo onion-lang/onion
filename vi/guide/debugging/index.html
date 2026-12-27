@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gỡ lỗi - Onion Programming Language</title>
+<meta name="description" content="Hãy bắt đầu từ những gì báo cáo lỗi nói. Sau đó in ra, và cuối cùng mới dừng chương trình bằng trình gỡ lỗi.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Gỡ lỗi - Onion Programming Language">
+<meta property="og:description" content="Hãy bắt đầu từ những gì báo cáo lỗi nói. Sau đó in ra, và cuối cùng mới dừng chương trình bằng trình gỡ lỗi.">
+<link rel="canonical" href="https://onion-lang.org/vi/guide/debugging/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/debugging/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/debugging/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/debugging/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/debugging/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/debugging/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/debugging/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/debugging/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/debugging/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/debugging/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/debugging/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/debugging/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/debugging/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/debugging/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/debugging/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Sao chép" data-copied="Đã sao chép" data-none="Không tìm thấy gì" data-results="kết quả" data-failed="Không tải được chỉ mục tìm kiếm" data-prefix="vi/">
+<a class="skip" href="#site-main">Đến nội dung</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Tìm kiếm</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Ngôn ngữ: Tiếng Việt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Tiếng Việt</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/debugging/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/debugging/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/debugging/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/debugging/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/debugging/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/debugging/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/debugging/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/debugging/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/debugging/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/debugging/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/debugging/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/debugging/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" aria-current="true" href="./">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/debugging/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Chuyển giữa sáng và tối"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Mục"><ul>
+<li><a href="../../">Trang chủ</a></li>
+<li><a href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a href="../overview/">Hướng dẫn ngôn ngữ</a></li>
+<li><a href="../testing/" class="open">Làm việc với Onion</a></li>
+<li><a href="../../examples/overview/">Ví dụ</a></li>
+<li><a href="../../tools/compiler/">Công cụ</a></li>
+<li><a href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a href="../../reference/specification/">Tham khảo</a></li>
+<li><a href="../../contributing/development/">Đóng góp</a></li>
+<li><a href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Trang chủ</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a class="tab" href="../overview/">Hướng dẫn ngôn ngữ</a></li>
+<li class="open"><a class="tab" href="../testing/">Làm việc với Onion</a><ul>
+<li><a href="../testing/">Kiểm thử</a></li>
+<li><a href="./" aria-current="page">Gỡ lỗi</a></li>
+<li><a href="../database/">Cơ sở dữ liệu</a></li>
+<li><a href="../production/">Chạy trong môi trường thực tế</a></li>
+<li><a href="../style/">Hướng dẫn phong cách</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/overview/">Ví dụ</a></li>
+<li><a class="tab" href="../../tools/compiler/">Công cụ</a></li>
+<li><a class="tab" href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a class="tab" href="../../reference/specification/">Tham khảo</a></li>
+<li><a class="tab" href="../../contributing/development/">Đóng góp</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="debugging">Gỡ lỗi<a class="anchor" href="#debugging" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Trên trang này</summary><ul>
+<li><a href="#read-the-report">Read the report</a></li>
+<li><a href="#print-and-log">In ra và ghi log</a></li>
+<li><a href="#ask-for-a-type">Hỏi kiểu</a></li>
+<li><a href="#see-the-variables-without-stepping">Xem biến mà không cần chạy từng bước</a></li>
+<li><a href="#stop-at-a-line">Dừng tại một dòng</a></li>
+<li class="sub"><a href="#with-jdb">Với jdb</a></li>
+<li><a href="#a-program-that-hangs-or-is-slow">Chương trình bị treo hoặc chậm</a></li>
+<li><a href="#only-in-production">Chỉ xảy ra trên môi trường thật</a></li>
+<li><a href="#the-compiler-is-wrong">Trình biên dịch sai</a></li>
+<li><a href="#next-steps">Bước tiếp theo</a></li>
+</ul></details>
+<p class="partly">Các phần tiếng Anh là phần mới, hoặc đã thay đổi sau khi trang này được dịch.</p>
+<p>Hãy bắt đầu từ những gì báo cáo lỗi nói. Sau đó in ra, và cuối cùng mới dừng chương trình bằng trình gỡ lỗi.</p>
+<div class="english" lang="en">
+<h2 id="read-the-report">Read the report<a class="anchor" href="#read-the-report" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A script names the line that failed, shows it, and lists the calls that led there. So does <code>onion run</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion cart.on
+cart.on:6: error: IllegalArgumentException: negative count: ink
+  6 |     <span class="k">if</span> i.count() &lt; 0 { throw new IllegalArgumentException(<span class="s">"negative count: "</span> + i.name()) }
+  called from cart.on:11
+  (run with --stacktrace <span class="k">for</span> the full JVM trace)
+</code></pre></div>
+<div class="table" role="region" aria-label="You ran / For the whole trace" tabindex="0"><table>
+<thead><tr><th>You ran</th><th>For the whole trace</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onion script.on</code></td><td><code>onion --stacktrace script.on</code></td></tr>
+<tr><td><code>onion run</code></td><td><code>onion run --verbose</code></td></tr>
+<tr><td><code>onion test</code></td><td>the failing line is in the report; <code>--verbose</code> also shows what the tests printed</td></tr>
+<tr><td><code>java -jar app.jar</code></td><td>it is always printed</td></tr>
+</tbody></table></div>
+<p>In a trace, look for your own files:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">    at cartMain.total(cart.on:6)
+    at mainMain.main(main.on:3)
+</code></pre></div>
+<p>The functions of <code>cart.on</code> are in the class <code>cartMain</code>. The code of a lambda has a class of its own,
+such as <code>cartMain$Closure1</code>.</p>
+</div>
+<h2 id="print-and-log">In ra và ghi log<a class="anchor" href="#print-and-log" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong><code>println(x)</code></strong> thì nhanh. Record, list và map hiện nội dung của chúng.</li>
+<li><strong><code>Log::debug("cache", ["size": n])</code></strong> có thể để lại trong chương trình. Nó chỉ in khi có <code>ONION_LOG=debug</code>.</li>
+</ul>
+<h2 id="ask-for-a-type">Hỏi kiểu<a class="anchor" href="#ask-for-a-type" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Khi trình biên dịch không đồng ý với bạn về một kiểu, hãy hỏi nó. <code>:type</code> trong REPL không chạy mã:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion repl
+onion&gt; val x = [1, 2]
+onion&gt; :type x.map { y -&gt; y * 2.0 }
+x.map { y -&gt; y * 2.0 }: List[Double]
+</code></pre></div>
+<p>Trình soạn thảo có <a href="../../tools/language-server/">language server</a> hiện kiểu khi bạn trỏ vào một tên.</p>
+<h2 id="see-the-variables-without-stepping">Xem biến mà không cần chạy từng bước<a class="anchor" href="#see-the-variables-without-stepping" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion debug</code> chạy chương trình một lần và viết báo cáo. Không ai phải ngồi trước trình gỡ lỗi, nên nó hợp với tác tử AI, với log và khi bạn vội. Ngoại lệ đi kèm các biến của mọi lời gọi:</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion debug cart.on
+[1] exception java.lang.IllegalArgumentException: negative count: ink  (not caught)
+  at cart.on:6 in cartMain.total
+    6 | <span class="k">if</span> i.count() &lt; 0 { throw new IllegalArgumentException(<span class="s">"negative count: "</span> + i.name()) }
+    items: ArrayList = [Item(name=pen, price=120, count=2), Item(name=ink, price=80, count=-1)]
+    sum: Int = 240
+    i: Item = Item(name=ink, price=80, count=-1)
+  at cart.on:11 in cartMain.start
+    11 | println(total([new Item(<span class="s">"pen"</span>, 120, 2), new Item(<span class="s">"ink"</span>, 80, -1)]))
+    args: String[] = []
+exit code: 1
+</code></pre></div>
+<p>Để biết một giá trị hình thành ra sao, hãy theo dõi một hàm. Mỗi dòng cho thấy nó đã thay đổi gì:</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion debug --trace total cart.on
+[1] trace of cartMain.total, called from cart.on:11
+    items: ArrayList = [Item(name=pen, price=120, count=2), Item(name=ink, price=80, count=-1)]
+    4 | var sum = 0    <span class="c"># sum = 0</span>
+    5 | foreach i in items {    <span class="c"># i = Item(name=pen, price=120, count=2)</span>
+    6 | <span class="k">if</span> i.count() &lt; 0 { throw new IllegalArgumentException(<span class="s">"negative count: "</span> + i.name()) }
+    7 | sum += i.price() * i.count()    <span class="c"># sum: 0 -&gt; 240</span>
+    5 | foreach i in items {    <span class="c"># i = Item(name=ink, price=80, count=-1)</span>
+</code></pre></div>
+<div class="table" role="region" aria-label="Bạn muốn / Tùy chọn" tabindex="0"><table>
+<thead><tr><th>Bạn muốn</th><th>Tùy chọn</th></tr>
+</thead>
+<tbody>
+<tr><td>Các biến tại một dòng hoặc một hàm</td><td><code>--at 7</code>, <code>--at cart.on:7</code>, <code>--at total</code>, <code>--at Cart.total</code></td></tr>
+<tr><td>Chỉ lần đi qua đáng chú ý</td><td><code>--at "7 if sum &gt; 100"</code></td></tr>
+<tr><td>Một số biểu thức thay vì mọi biến</td><td><code>--at 7 --show "i.name()" --show "sum / 2"</code></td></tr>
+<tr><td>Mọi dòng của một hàm</td><td><code>--trace total</code></td></tr>
+<tr><td>Cả những ngoại lệ mà chương trình bắt</td><td><code>--caught</code></td></tr>
+<tr><td>Nhiều hơn 5 lần đầu đi qua một chỗ</td><td><code>--hits 50</code></td></tr>
+<tr><td>Câu trả lời sớm hơn 60 giây</td><td><code>--timeout 5</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Dùng được với</strong> script, với dự án bằng <code>onion debug run -- &lt;arguments&gt;</code>, và với các bài kiểm thử của nó bằng <code>onion debug test &lt;name&gt;</code>. Tùy chọn đứng trước các từ đó.</li>
+<li><strong>Chương trình không kết thúc</strong> bị dừng khi đến giới hạn. Báo cáo khi đó cho biết mỗi luồng đang ở đâu, cùng các biến của nó, và nếu có deadlock thì ai đang giữ khóa.</li>
+<li><strong>Những gì chương trình in ra</strong> nằm đúng chỗ giữa các lần dừng, sau <code>out|</code> hoặc <code>err|</code>. Với đầu ra dài, các dòng đầu và cuối được giữ lại.</li>
+<li><strong>Hiện một giá trị</strong> sẽ chạy <code>toString()</code> của nó. <code>--show</code> hoặc <code>if</code> cũng có thể gọi phương thức của chương trình.</li>
+<li><strong>Mã thoát</strong> là <code>0</code> khi chương trình chạy được. Mã của chính chương trình nằm ở dòng cuối.</li>
+</ul>
+<h2 id="stop-at-a-line">Dừng tại một dòng<a class="anchor" href="#stop-at-a-line" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Trong VS Code có <a href="../../tools/language-server/#vscode-integration">phần mở rộng Onion</a>, bấm vào lề cạnh dòng đó rồi nhấn F5. Chương trình dừng ở đó và hiện các biến.</p>
+<p>Các trình soạn thảo khác hỗ trợ Debug Adapter Protocol, như Neovim hoặc Emacs, cũng làm được. <a href="../../tools/language-server/#debugging">Thiết lập</a> bằng <code>onion-lsp --debug-adapter</code>.</p>
+<h3 id="with-jdb">Với jdb<a class="anchor" href="#with-jdb" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mọi trình gỡ lỗi JVM đều dừng được chương trình Onion và hiện các biến. Khởi động chương trình sao cho nó chờ trình gỡ lỗi:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="k">export</span> ONION_JAVA_OPTS=<span class="s">"-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:5005"</span>
+onion run                 <span class="c"># or: onion script.on</span>
+</code></pre></div>
+<p>Kết nối từ một terminal khác. <code>jdb</code> đi kèm JDK:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ jdb -attach 127.0.0.1:5005
+main[1] stop at cartMain:7
+main[1] run
+Breakpoint hit: "thread=main", cartMain.total(), line=7 bci=83
+main[1] locals
+Method arguments:
+items = instance of java.util.ArrayList(id=1237)
+Local variables:
+sum = 0
+i = instance of Item(id=1238)
+main[1] print i
+ i = "Item(name=pen, price=120, count=2)"
+main[1] where
+  [1] cartMain.total (cart.on:7)
+  [2] mainMain.main (main.on:3)
+</code></pre></div>
+<div class="table" role="region" aria-label="Lệnh / Tác dụng" tabindex="0"><table>
+<thead><tr><th>Lệnh</th><th>Tác dụng</th></tr>
+</thead>
+<tbody>
+<tr><td><code>stop at cartMain:7</code>, <code>stop in Item.name</code></td><td>đặt điểm dừng, theo dòng hoặc theo phương thức</td></tr>
+<tr><td><code>locals</code>, <code>print i</code></td><td>hiện các biến, hoặc một giá trị</td></tr>
+<tr><td><code>next</code>, <code>step</code>, <code>cont</code></td><td>tới dòng tiếp theo, vào trong lời gọi, hoặc chạy tiếp</td></tr>
+<tr><td><code>catch java.lang.IllegalArgumentException</code></td><td>dừng ở nơi ngoại lệ được ném</td></tr>
+</tbody></table></div>
+<ul>
+<li>Với jar, truyền cùng tùy chọn đó cho Java: <code>java -agentlib:jdwp=... -jar app.jar</code>.</li>
+<li>Chạy <code>unset ONION_JAVA_OPTS</code> khi xong. Nếu không, mọi lệnh <code>onion</code> đều chờ trình gỡ lỗi.</li>
+<li><strong>Giữ nguyên địa chỉ <code>127.0.0.1</code>.</strong> Ai tới được cổng đó đều có thể chạy mã với quyền của bạn.</li>
+</ul>
+<h2 id="a-program-that-hangs-or-is-slow">Chương trình bị treo hoặc chậm<a class="anchor" href="#a-program-that-hangs-or-is-slow" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Các công cụ của JDK dùng được với chương trình Onion đang chạy:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">jps -l                                   <span class="c"># the process id</span>
+jcmd &lt;pid&gt; Thread.print                  <span class="c"># what every thread is doing now</span>
+jcmd &lt;pid&gt; GC.class_histogram            <span class="c"># which objects fill the memory</span>
+</code></pre></div>
+<p><code>Thread.print</code> nêu tên các hàm và dòng của bạn, giống như vết. Hãy chạy hai lần cách nhau vài giây: dòng có mặt cả hai lần là nơi chương trình đang chờ.</p>
+<p>Để biết thời gian đi đâu, hãy ghi lại bằng Flight Recorder và mở tệp trong <a href="https://jdk.java.net/jmc/">JDK Mission Control</a>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_JAVA_OPTS=<span class="s">"-XX:StartFlightRecording=filename=run.jfr"</span> onion report.on
+jfr summary run.jfr
+</code></pre></div>
+<p>Để đo thời gian một phần, dùng <code>Timing::measure("load") { load() }</code>.</p>
+<h2 id="only-in-production">Chỉ xảy ra trên môi trường thật<a class="anchor" href="#only-in-production" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>Ghi log kèm các trường để có thể tìm kiếm: <code>Log::error("could not save", ["id": id], e)</code>.</li>
+<li><code>server.accessLog()</code> gán cho mỗi yêu cầu một <code>id</code>. Dòng của ngoại lệ có cùng id đó.</li>
+<li><a href="../production/">Chạy trên môi trường thật</a> nói về log, số liệu và kiểm tra tình trạng.</li>
+</ul>
+<h2 id="the-compiler-is-wrong">Trình biên dịch sai<a class="anchor" href="#the-compiler-is-wrong" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Nếu nó bị sập, hoặc chương trình làm khác với những gì mã nguồn nói, đó là lỗi của Onion. Hãy rút chương trình ngắn hết mức có thể và <a href="https://github.com/onion-lang/onion/issues/new?template=friction.md">báo lỗi</a>.</p>
+<h2 id="next-steps">Bước tiếp theo<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../../tools/script-runner/">Trình chạy script</a> - Mọi tùy chọn của <code>onion</code></li>
+<li><a href="../../reference/error-codes/">Mã lỗi</a> - Ý nghĩa của lỗi biên dịch</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/vi/guide/debugging.md">Sửa trang này</a></p>
+<nav class="turn" aria-label="Trước / Tiếp">
+<a class="previous" rel="prev" href="../testing/"><span>Trước</span>Kiểm thử</a>
+<a class="next" rel="next" href="../database/"><span>Tiếp</span>Cơ sở dữ liệu</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Trên trang này"><p>Trên trang này</p><ul>
+<li><a href="#read-the-report">Read the report</a></li>
+<li><a href="#print-and-log">In ra và ghi log</a></li>
+<li><a href="#ask-for-a-type">Hỏi kiểu</a></li>
+<li><a href="#see-the-variables-without-stepping">Xem biến mà không cần chạy từng bước</a></li>
+<li><a href="#stop-at-a-line">Dừng tại một dòng</a></li>
+<li class="sub"><a href="#with-jdb">Với jdb</a></li>
+<li><a href="#a-program-that-hangs-or-is-slow">Chương trình bị treo hoặc chậm</a></li>
+<li><a href="#only-in-production">Chỉ xảy ra trên môi trường thật</a></li>
+<li><a href="#the-compiler-is-wrong">Trình biên dịch sai</a></li>
+<li><a href="#next-steps">Bước tiếp theo</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Tìm kiếm">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Tìm trong tài liệu" aria-label="Tìm trong tài liệu" aria-controls="site-results"><button type="submit" class="icon" aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

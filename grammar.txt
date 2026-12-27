@@ -1,6 +1,8 @@
 The following is an informal EBNF-style sketch of Onion’s current grammar.
 The parser, in `src/main/onion-late/onion/compiler/parser/`, is the authority.
 Control-flow forms are expressions and can appear wherever a term is expected.
+An `id` is also `type`, `record`, `instance` or `forward` where no declaration follows, and any
+keyword but `class`, `this`, `super` and `new` after `.`, `?.`, `::` and `def`.
 
 block_comment        ::= '/*' ... '*/'
 line_comment         ::= '//' ... EOL
@@ -8,7 +10,7 @@ shell_comment        ::= '#!' ... EOL
 
 compile_unit         ::= module_decl? import_decl? syntax_import* (top_level [';'])* EOF   (* the ';' only right after a '}' *)
 top_level            ::= block_element
-                       | modifiers? (class_decl | interface_decl | record_decl | annotation_decl | function_decl | global_var_decl)
+                       | annotation* modifiers? (class_decl | interface_decl | record_decl | annotation_decl | function_decl | global_var_decl)
                        | syntax_decl
 
 module_decl          ::= 'module' id ('.' id)* eos
@@ -39,34 +41,42 @@ function_type         ::= '(' [type (',' type)*] ')' '->' type
 grouped_type          ::= '(' type '->' type ')'      -- `(Int -> Int)` is `Int -> Int`
 raw_or_param_type     ::= raw_type [type_arguments]
 raw_type              ::= primitive | id | fqcn
-type_arguments         ::= '[' type (',' type)* ']'
+type_arguments         ::= '[' type (',' type)* ','? ']'
 array_suffix          ::= '[]'
 
-type_params           ::= '[' type_param (',' type_param)* ']'
+type_params           ::= '[' type_param (',' type_param)* ','? ']'
 type_param            ::= id ['extends' type]
 
 class_decl            ::= modifiers 'class' id type_params?
-                         ['(' primary_param (',' primary_param)* ')']
-                         ['extends' type ['(' terms? ')']]
+                         ['(' primary_param (',' primary_param)* ','? ')']
+                         ['extends' type ['(' arguments? ')']]
                          ['conforms' type (',' type)*]
                          ('{' default_section? access_section* '}' | ';' | )
-primary_param         ::= ('val' | 'var')? argument
+primary_param         ::= annotation* ((access | 'internal')? ('val' | 'var'))? argument
 interface_decl        ::= modifiers 'interface' id type_params?
                          ['conforms' type (',' type)*]
-                         '{' (interface_method_sig | 'static' method_decl | modifiers? nested_type_decl)* '}'
-annotation_decl       ::= modifiers? 'annotation' id '(' args? ')' ['on' id (',' id)*] ['retention' id] eos
-                          -- 'annotation', 'on' and 'retention' are words only here; an argument may have '=' literal
-record_decl           ::= modifiers 'record' id type_params? '(' args? ')' ['from' regex_literal]
-                         ['derive' '!' '(' id (',' id)* ')'] ['conforms' type (',' type)*]
+                         '{' ('public' ':' | interface_method_sig | 'static' method_decl | modifiers? nested_type_decl)* '}'
+annotation_decl       ::= modifiers? 'annotation' id '(' [annotation_component (',' annotation_component)* ','?] ')'
+                         ['on' id (',' id)*] ['retention' id] eos
+                          -- 'annotation', 'on' and 'retention' are words only here
+annotation_component  ::= id ':' type ['=' annotation_value]
+annotation            ::= '@' id ('.' id)* ['(' [annotation_argument (',' annotation_argument)* ','?] ')']
+                          -- before a class, record, interface, enum, enum constant, method, constructor, field,
+                          -- top-level function or 'annotation' declaration, also before its modifiers; and before a parameter
+annotation_argument   ::= [id '='] annotation_value
+annotation_value      ::= term | annotation | '[' [annotation_value (',' annotation_value)* ','?] ']'
+record_decl           ::= modifiers 'record' id type_params? '(' args? ')' record_clause*
                          ['{' default_section? access_section* '}']
                          -- 'shape' clauses and contract clauses may stand between the members
+record_clause         ::= 'from' regex_literal | 'derive' '!' '(' id (',' id)* ')' | 'conforms' type (',' type)*
+                         -- each at most once, in any order
 enum_decl             ::= modifiers 'enum' id type_params? ['(' args? ')']
-                         '{' (enum_constant (',' enum_constant)* ','? default_section?
+                         '{' (enum_constant (',' enum_constant)* ','? ';'? default_section?
                          | (shape_clause ';'?)* ('case' id ['(' args? ')'] ';'?)+) access_section* '}'
-enum_constant         ::= id ['(' terms? ')']
+enum_constant         ::= annotation* id ['(' arguments? ')']
 
-default_section       ::= (modifiers? (member_decl | nested_type_decl))*
-access_section        ::= access ':' (modifiers? (member_decl | nested_type_decl))*
+default_section       ::= (annotation* modifiers? (member_decl | nested_type_decl))*
+access_section        ::= access ':' (annotation* modifiers? (member_decl | nested_type_decl))*
 nested_type_decl      ::= class_decl | record_decl | interface_decl | enum_decl
 
 member_decl           ::= field_decl
@@ -82,20 +92,24 @@ method_decl           ::= 'def' modifiers id type_params?
                          ['(' args? ')'] [':' return_type] [throws_clause]
                          (block | '=' term eos | eos)
 constructor_decl      ::= 'def' 'this'
-                         ['(' args? ')'] [':' 'this' '(' terms? ')'] [throws_clause] block
+                         ['(' args? ')'] [':' 'this' '(' arguments? ')'] [throws_clause] block ';'?
 throws_clause         ::= 'throws' (id | fqcn) (',' (id | fqcn))*
 
 function_decl         ::= modifiers 'def' id type_params?
                          ['(' args? ')'] [':' return_type]
                          (block | '=' term eos | eos)
 global_var_decl       ::= modifiers ('val' | 'var') id ':' type ['=' term] eos
-local_var_decl        ::= ('val' | 'var') id (':' type ['=' term] | '=' term) eos
+local_var_decl        ::= ('val' | 'var') (id (':' type ['=' term] | '=' term) | parts '=' term | '(' (part ',')+ id '...' ')' '=' term) eos
+parts                 ::= '(' part (',' part)+ ')'
+part                  ::= id | parts
 local_fun_decl        ::= 'def' id '(' args? ')' [':' return_type] (block | '=' term eos)
                           -- in a block only; a top-level 'def' is a fun_decl
 
-args                  ::= argument (',' argument)*    -- line breaks allowed after '(' and ',' and before ')'
-argument              ::= id ':' type
-return_type           ::= 'Void' | type
+membership            ::= term ('in' | '!' 'in') term       -- on one line, at the level of '<': `x in xs` is `xs.contains(x)`
+
+args                  ::= argument (',' argument)* ','?    -- line breaks allowed after '(' and ',' and before ')'
+argument              ::= annotation* id ':' type
+return_type           ::= 'Void' | 'Nothing' | type           -- `Nothing`: the method never returns
 
 block_element         ::= block
                        | if_expr | while_expr | for_expr | foreach_expr
@@ -110,13 +124,17 @@ match_expr            ::= logical_or ('match' '{' match_case+ '}')+             
 match_case            ::= 'case' pattern ('|' pattern)* ['if' term] '=>' block_elements
 pattern               ::= '_' [':' type]
                        | id [':' type]                                              (* a small-letter id binds; `quoted` or capitalised compares *)
-                       | fqcn_or_id '(' [pattern (',' pattern)*] ')'                (* a record's components *)
+                       | fqcn_or_id '(' [part (',' part)* ','?] ')'                      (* a record's components *)
+                       | id '@' (pattern | '(' part ')')                            (* the whole value, with a name *)
+                       | '[' [list_part (',' list_part)* ','?] ']'                 (* a list's or an array's elements; one '...' at most *)
                        | regex_literal ['(' id (',' id)* ')']
                        | term ('..' | '..<') term                                   (* a value between the two *)
                        | term                                                       (* compared with ==; parenthesize a '|' *)
+part                  ::= pattern ('|' pattern)*                                      (* no choice binds a name *)
+list_part             ::= part | (id | '_') '...'                                (* '...' takes any number of elements *)
 while_expr            ::= 'while' term block
 for_expr              ::= 'for' (local_var_decl | expr_element | ';') [term] ';' [term] block
-foreach_expr          ::= 'foreach' (argument | '(' id (',' id)+ ')') 'in' term block
+foreach_expr          ::= 'foreach' (argument | id | parts) 'in' term block
 try_expr              ::= 'try' block ('catch' argument block)* ['finally' block]
 synchronized_expr     ::= 'synchronized' [term] block
 return_expr           ::= 'return' [term] eos
@@ -127,19 +145,22 @@ expr_element          ::= term eos
 block_elements        ::= (block_element [';'])+   (* the ';' only right after a '}' *)
 
 term                  ::= assignable
-assignable            ::= (logical_or | match_expr) [assign_op assignable]
+pipeline              ::= logical_or ('|>' (logical_or | trailing_lambda))*   (* a lambda takes the value: x |> { a -> ... } *)
+assignable            ::= (pipeline | match_expr) [assign_op assignable]
 assign_op             ::= '=' | '+=' | '-=' | '*=' | '/=' | '%='
 
 expression            ::= ... (see parser for full precedence table)
 primary               ::= id
-                       | id type_arguments '(' terms? ')'
-                       | id '(' terms? ')'
-                       | type '::' id
-                       | type '::' id '(' terms? ')'
-                       | type '::' id type_arguments '(' terms? ')'
-                       | 'new' type ('[' terms? ']' | ['(' terms? ')'] object_body?)   (* no object_body in a condition *)
+                       | id type_arguments '(' arguments? ')'
+                       | id '(' arguments? ')'
+                       | type '::' id                                 (* or a variable's name: a method as a function *)
+                       | 'this' '::' id
+                       | type '::' id '(' arguments? ')'
+                       | type '::' id type_arguments '(' arguments? ')'
+                       | 'new' type ('[' terms? ']' | ['(' arguments? ')'] (object_body | trailing_lambda)?)   (* no object_body in a condition; the lambda has an arrow *)
                        | list_literal
                        | lambda
+                       | if_expr                                    (* as an operand, `n + if c { 1 } else { 2 }`; not in a condition *)
                        | 'this' | 'self' | 'super'
                        | literals
 
@@ -160,10 +181,11 @@ lambda                ::= '(' [lambda_param (',' lambda_param)*] ')' '->' (block
 lambda_param          ::= id [':' type]
 trailing_lambda       ::= '{' [[trailing_param (',' trailing_param)*] '->'] block_elements? '}'
 trailing_param        ::= id [':' type_no_arrow]
-                       | '(' id (',' id)+ ')'
+                       | parts
 
 list_literal          ::= '[' terms? ']'
-terms                 ::= term (',' term)*
+terms                 ::= term (',' term)* ','?
+arguments             ::= term (',' term)* ['...'] ','?
 eos                   ::= ';' | NEWLINE+
 id                    ::= ([a-z] | [A-Z] | '_') ([a-z] | [A-Z] | [0-9] | '_')*
 fqcn                  ::= id ('.' id)+

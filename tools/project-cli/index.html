@@ -4,15 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Project CLI - Onion Programming Language</title>
-<meta name="description" content="The onion command also understands a small, convention-over-configuration project workflow. It sits alongside the script runner and REPL: new, init, build, run,…">
+<meta name="description" content="The onion command creates, builds, runs, tests and shares projects. A project is a directory with an onion.toml, its sources in src/ and its tests in tests/.…">
 <meta name="author" content="Onion Language Team">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Onion Programming Language">
 <meta property="og:title" content="Project CLI - Onion Programming Language">
-<meta property="og:description" content="The onion command also understands a small, convention-over-configuration project workflow. It sits alongside the script runner and REPL: new, init, build, run,…">
+<meta property="og:description" content="The onion command creates, builds, runs, tests and shares projects. A project is a directory with an onion.toml, its sources in src/ and its tests in tests/.…">
 <link rel="canonical" href="https://onion-lang.org/tools/project-cli/">
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/project-cli/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/project-cli/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/project-cli/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/project-cli/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/project-cli/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/project-cli/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/project-cli/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/project-cli/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/project-cli/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/project-cli/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/project-cli/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/project-cli/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/project-cli/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/project-cli/">
 <link rel="icon" href="../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
@@ -29,13 +41,18 @@
 <details class="languages" id="site-languages"><summary aria-label="Language: English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>English</span></summary><ul>
 <li><a lang="en" hreflang="en" aria-current="true" href="./">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../ja/tools/project-cli/">日本語</a></li>
-<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
-<li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
-<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
-<li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
-<li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
-<li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
-<li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/tools/project-cli/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/tools/project-cli/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../es/tools/project-cli/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/tools/project-cli/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../ko/tools/project-cli/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../fr/tools/project-cli/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../de/tools/project-cli/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../ru/tools/project-cli/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/tools/project-cli/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/tools/project-cli/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/tools/project-cli/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/tools/project-cli/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -74,7 +91,7 @@
 <li><a class="tab" href="../../design/typed-boundaries/">Design Notes</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
-<h1 id="project-cli-onion-newinitbuildruntestcheckexplainsearchaddremoveoutdatedupdatepackagepublishclean">Project CLI (onion new/init/build/run/test/check/explain/search/add/remove/outdated/update/package/publish/clean)<a class="anchor" href="#project-cli-onion-newinitbuildruntestcheckexplainsearchaddremoveoutdatedupdatepackagepublishclean" aria-hidden="true" tabindex="-1">#</a></h1>
+<h1 id="project-cli">Project CLI<a class="anchor" href="#project-cli" aria-hidden="true" tabindex="-1">#</a></h1>
 <details class="contents-small"><summary>On this page</summary><ul>
 <li><a href="#quick-start">Quick Start</a></li>
 <li><a href="#commands">Commands</a></li>
@@ -99,13 +116,14 @@
 <li class="sub"><a href="#onion-fmt">onion fmt</a></li>
 <li class="sub"><a href="#onion-migrate">onion migrate</a></li>
 <li class="sub"><a href="#onion-doc">onion doc</a></li>
+<li class="sub"><a href="#where-commands-work-and-exit-codes">Where commands work, and exit codes</a></li>
 <li><a href="#manifest">Manifest</a></li>
 <li class="sub"><a href="#dependencies">[dependencies]</a></li>
 <li class="sub"><a href="#test-dependencies">[test-dependencies]</a></li>
 <li class="sub"><a href="#another-project-by-path">Another project by path</a></li>
 <li class="sub"><a href="#a-project-from-git">A project from git</a></li>
 <li class="sub"><a href="#repositories">[[repositories]]</a></li>
-<li class="sub"><a href="#not-yet-supported">Not yet supported</a></li>
+<li class="sub"><a href="#where-libraries-are-kept">Where libraries are kept</a></li>
 <li class="sub"><a href="#onionlock">onion.lock</a></li>
 <li><a href="#source-layout">Source Layout</a></li>
 <li><a href="#build-cache">Build Cache</a></li>
@@ -118,11 +136,9 @@
 <li><a href="#deferred">Deferred</a></li>
 <li><a href="#next-steps">Next Steps</a></li>
 </ul></details>
-<p>The <code>onion</code> command also understands a small, convention-over-configuration
-project workflow. It sits alongside the script runner and REPL: <code>new</code>, <code>init</code>,
-<code>build</code>, <code>run</code>, <code>test</code>, <code>check</code>, <code>explain</code>, <code>mcp</code>, <code>search</code>, <code>add</code>, <code>remove</code>, <code>outdated</code>, <code>update</code>, <code>generate</code>, the <code>db:</code> commands, <code>package</code>, <code>publish</code>, and <code>clean</code> are reserved only when they are the exact
-first argument, so every existing <code>onion [options] file.on [args...]</code> and
-<code>onion repl</code> invocation keeps working unchanged.</p>
+<p>The <code>onion</code> command creates, builds, runs, tests and shares projects. A project is a directory with
+an <code>onion.toml</code>, its sources in <code>src/</code> and its tests in <code>tests/</code>. There is nothing else to set up.</p>
+<p>A single file needs no project: <code>onion file.on</code> <a href="../script-runner/">runs it</a>.</p>
 <h2 id="quick-start">Quick Start<a class="anchor" href="#quick-start" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion new hello
 cd hello
@@ -169,7 +185,7 @@ onion new [--web] &lt;name&gt;
 onion init [--web] [&lt;name&gt;]
 onion build [--verbose]
 onion run [--verbose] [-- &lt;arguments...&gt;]
-onion test [--verbose] [--coverage] [--report-xml &lt;path&gt;] [&lt;name&gt;...]
+onion test [--verbose] [--coverage] [--update-snapshots] [--report-xml &lt;path&gt;] [&lt;name&gt;...]
 onion check [--format text|json|github] [--deny-warnings] [&lt;path&gt;...]
 onion debug [--at &lt;place&gt;] [--trace &lt;function&gt;] [...] &lt;source.on&gt; | run | test
 onion explain &lt;code&gt;
@@ -268,13 +284,10 @@ matches.</li>
 <li>A file that declares a suite is started to find its tests, so its own top-level code runs.</li>
 </ul>
 <h3 id="onion-test-report-xml"><code>onion test --report-xml</code><a class="anchor" href="#onion-test-report-xml" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Writes the run as JUnit XML, which is what CI reads to annotate a build with the tests that
-failed rather than only that something did:</p>
+<p>Writes the results as JUnit XML, so that CI can show which tests failed:</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion test --report-xml target/test-reports/junit.xml
 </code></pre></div>
-<p>The summary line and the exit code are unchanged. A report that cannot be written is an
-error in its own right — it does not silently turn a failing run into a passing one, and it
-does not hide a genuine test failure behind an I/O problem.</p>
+<p>The summary and the exit code stay the same. A report that cannot be written is an error of its own.</p>
 <h3 id="onion-test-coverage"><code>onion test --coverage</code><a class="anchor" href="#onion-test-coverage" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Shows which lines of <code>src/</code> the tests ran:</p>
 <div class="code"><pre tabindex="0"><code class="language-text">$ onion test --coverage
@@ -303,7 +316,8 @@ test starts as another process.</li>
 <h3 id="onion-check"><code>onion check</code><a class="anchor" href="#onion-check" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Finds the errors and warnings without running anything:</p>
 <div class="code"><pre tabindex="0"><code class="language-text">$ onion check
-src/main.on:3:14: [E0000] type Int is expected, but type String is used. Consider a cast or check return type.
+src/main.on:3:14: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
   3 | val x: Int = "s"
     |              ~~~
 Checked 12 file(s): 1 error(s), 0 warning(s)
@@ -525,139 +539,115 @@ use it.</li>
 <li><strong>Dependencies must be published too.</strong> <code>path</code> and <code>git</code> dependencies and snapshots are refused.</li>
 </ul>
 <h3 id="onion-fmt"><code>onion fmt</code><a class="anchor" href="#onion-fmt" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Normalises spacing. With no arguments inside a project it formats everything under <code>src/</code>
-and <code>tests/</code>:</p>
+<p>Indents the code and tidies its spacing. In a project it formats everything under <code>src/</code> and <code>tests/</code>:</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion fmt
 </code></pre></div>
-<p>A path may be a file or a directory, and a directory is walked for <code>.on</code> files, so it also
-works outside a project:</p>
+<p>With paths it formats those files and directories, also outside a project:</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion fmt scripts/
 </code></pre></div>
-<p><code>--check</code> writes nothing, lists the files that would change, and exits <code>1</code> if there are
-any — the shape a CI step needs:</p>
+<p><code>--check</code> writes nothing, lists the files that would change, and exits with <code>1</code> if there are any. Use it in CI:</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion fmt --check
 </code></pre></div>
-<p><strong>What it changes is deliberately small</strong>, and each boundary was measured rather than
-guessed. It tightens the punctuation that binds to what it touches — <code>f(a , b)</code> to
-<code>f(a, b)</code>, <code>"=" .rep(60)</code> to <code>"=".rep(60)</code>, <code>f(- 1)</code> to <code>f(-1)</code> — and adds a missing
-newline at the end of a file. Everything else is reproduced byte for byte, tabs included.</p>
-<p>It does <strong>not</strong> reindent. Onion's continuations are not bracketed: an expression body on
-the line after <code>=</code>, a method chain led by <code>.filter</code>, an expression carried on by a trailing
-<code>+</code>, a <code>from re"…"</code> clause under a record. Nothing lexical separates those from a
-misindented line, so a formatter that computes indentation from brace depth reindents
-correct code — measured against the sample programs, that design rewrote 36% of their
-lines, almost all of it wrongly.</p>
-<p>It does <strong>not</strong> move a line break. A line break can end a statement in Onion, so moving one
-would be a semantic change rather than a cosmetic one.</p>
-<p>It does <strong>not</strong> touch a bracket, in either direction, and the sample programs are why.
-Closing <code>f( a )</code> up to <code>f(a)</code> reads like an improvement until you meet <code>new Employee( 1, …)</code>
-sitting above <code>new Employee(10, …)</code>, where the space is a right-aligned ID column. Closing
-<code>f (1)</code> up reads like an improvement until you meet an enum whose cases are padded so their
-argument lists line up — with five spaces on one line and a single space on the next, so not
-even "collapse a lone space" separates the typo from the intent. Across the 182 sample
-programs those two rules fired dozens of times and every firing was damage.</p>
-<p>The result is a small tool. Run over the whole sample corpus it changes four lines. That is
-the honest size of the problem a formatter working from tokens alone can see here; the rest
-needs a parser.</p>
-<p>Before writing any file, the formatted text is re-lexed and compared token for token,
-comments included, against the original. If they differ the file is left untouched and the
-command reports it as a bug.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+<span class="k">val</span> total=args.length+<span class="n">1</span>
+    <span class="k">if</span> total&gt;<span class="n">1</span> {
+  <span class="f">println</span>(<span class="s">"many"</span>)
+      } <span class="k">else</span> { <span class="f">println</span>(<span class="s">"one"</span>) }
+}
+</code></pre></div>
+<p>becomes</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="k">val</span> total = args.length + <span class="n">1</span>
+  <span class="k">if</span> total &gt; <span class="n">1</span> {
+    <span class="f">println</span>(<span class="s">"many"</span>)
+  } <span class="k">else</span> { <span class="f">println</span>(<span class="s">"one"</span>) }
+}
+</code></pre></div>
+<p>The rules:</p>
+<div class="table" role="region" aria-label="What / How" tabindex="0"><table>
+<thead><tr><th>What</th><th>How</th></tr>
+</thead>
+<tbody>
+<tr><td>A block</td><td>Two spaces further in than the line it belongs to</td></tr>
+<tr><td><code>public:</code>, <code>private:</code></td><td>At the level of the <code>class</code></td></tr>
+<tr><td><code>case</code></td><td>Two spaces further in than <code>match</code>; what it does, two more</td></tr>
+<tr><td><code>else</code>, <code>catch</code>, <code>finally</code></td><td>Under their <code>if</code> or <code>try</code></td></tr>
+<tr><td>A line that goes on with the one above (<code>.map</code>, an argument, a value after <code>=</code>)</td><td>Keeps its distance from it</td></tr>
+<tr><td>A comment on its own line</td><td>Stands with the code below it</td></tr>
+<tr><td>A tab at the start of a line</td><td>Becomes spaces</td></tr>
+<tr><td>Operators, commas, braces</td><td><code>a+b</code> becomes <code>a + b</code>, <code>f(a ,b)</code> becomes <code>f(a, b)</code>, <code>{x}</code> becomes <code>{ x }</code></td></tr>
+<tr><td>A minus sign</td><td><code>f(- 1)</code> becomes <code>f(-1)</code></td></tr>
+<tr><td>A missing newline at the end of the file</td><td>Added</td></tr>
+</tbody></table></div>
+<p>It leaves these alone:</p>
+<ul>
+<li><strong>Line breaks.</strong> A line break can end a statement, so moving one could change the program.</li>
+<li><strong>Several spaces in a row, and spaces inside <code>( )</code>.</strong> They often line up columns.</li>
+<li><strong>The indentation of a file with a syntax error.</strong> Fix the error first; <code>onion check</code> shows it.</li>
+</ul>
+<p>Before it writes a file, it checks that the new text has the same tokens and comments as the old one.
+If not, the file stays as it was and the command reports a bug.</p>
 <h3 id="onion-migrate"><code>onion migrate</code><a class="anchor" href="#onion-migrate" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Rewrites code written before a pre-1.0 breaking change so it compiles today. It edits the
-files in place and prints each change:</p>
+<p>Rewrites code that an older Onion took, so that it compiles today. It changes the files in place and
+prints each change:</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion migrate scripts/
 </code></pre></div>
 <div class="code"><pre tabindex="0"><code class="language-text">scripts/old.on:5:3: ret -&gt; yield
 Migrated 1 of 4 file(s)
 </code></pre></div>
-<ul>
-<li><strong>Paths are required.</strong> A file or a directory; a directory is walked for <code>.on</code> files.</li>
-<li><strong><code>--check</code></strong> writes nothing, prints what would change, and exits <code>1</code> if anything would.</li>
-<li><strong>Only code changes.</strong> Strings, comments and spacing stay byte for byte. Code inside a
-string's <code>#{...}</code> is code, so it is migrated too.</li>
-<li><strong>The compiler decides.</strong> A file that compiles as written is never changed. A file that does
-not is rewritten only if every error in it is at a <code>ret</code> it would rewrite, and the rewritten
-file compiles.</li>
-<li><strong>It does not guess.</strong> If neither version compiles, each place is printed with its line, and
-the file is left as it was. The summary counts it (<code>1 file(s) need a manual change</code>), and
-the exit code is <code>1</code>. The compiler's first error is printed too. Fix it, or the line by hand.</li>
-<li><strong>Files that use each other are fine.</strong> Each file is also checked compiled together with
-every file you named. If it compiles that way as written (another file declares <code>ret</code>, say,
-in an <code>extension</code>), it is left alone. Name the files that make up one program:
-<code>onion migrate src/ tests/</code>.
-An error that is not at a <code>ret</code>, in any named file, decides nothing. Two unrelated scripts
-that both declare <code>class Helper</code> give one of them an <code>E0008</code>; then no file is rewritten,
-and each <code>ret</code> is reported. Migrate such scripts one at a time:
-<code>for f in scripts/*.on; do onion migrate "$f"; done</code>.
-A syntax error stops that compile before it can check anything. A file with a <code>ret</code> to
-decide then counts as needing a manual change, and the syntax error is printed. The
-exception is an old <code>ret [a, b]</code>, which does not parse today: that file is read with
-<code>yield</code>.
-A file that cannot be read (onion migrate reads UTF-8 only) is reported. It may declare
-a <code>ret</code>, so while one is left out no file is rewritten, and each <code>ret</code> is reported.
-A file named twice (<code>src</code> and <code>./src/Main.on</code>) is read once.</li>
-<li><strong><code>-classpath &lt;path&gt;</code></strong> is where classes from outside the named files come from, such as a
-library's jar.</li>
-</ul>
-<p>Rules so far:</p>
-<div class="table" role="region" aria-label="Rule / Before / After" tabindex="0"><table>
-<thead><tr><th>Rule</th><th>Before</th><th>After</th></tr>
+<div class="table" role="region" aria-label="What / Before / After" tabindex="0"><table>
+<thead><tr><th>What</th><th>Before</th><th>After</th></tr>
 </thead>
 <tbody>
+<tr><td>Pattern matching</td><td><code>select n { case 1, 2: a() else: b() }</code></td><td><code>n match { case 1 | 2 =&gt; a() case _ =&gt; b() }</code></td></tr>
+<tr><td>The object itself</td><td><code>self</code></td><td><code>this</code></td></tr>
+<tr><td>A function type</td><td><code>Function1[Int, Int]</code></td><td><code>Int -&gt; Int</code></td></tr>
 <tr><td>A <code>do</code> block's final value</td><td><code>ret a + b</code></td><td><code>yield a + b</code></td></tr>
-<tr><td>A record's <code>law</code> (removed in 0.151.0)</td><td><code>law rt(p: Pt) { e }</code></td><td><code>public: static def rt(p: Pt): Boolean ensures result = e</code></td></tr>
-<tr><td>An <code>example</code>, in a record or at the top level</td><td><code>example { e }</code></td><td><code>static def example1(): Boolean ensures result = e</code> (top level: <code>def</code>)</td></tr>
+<tr><td>A random integer</td><td><code>OnionMath::randomInt(1, 6)</code></td><td><code>Rand::nextInt(1, 7)</code></td></tr>
+<tr><td>A record's <code>law</code></td><td><code>law rt(p: Pt) { e }</code></td><td><code>public: static def rt(p: Pt): Boolean ensures result = e</code></td></tr>
+<tr><td>An <code>example</code></td><td><code>example { e }</code></td><td><code>static def example1(): Boolean ensures result = e</code></td></tr>
 </tbody></table></div>
-<p>A <code>ret</code> that starts the last clause of a <code>do</code> block may be the old keyword, or a name <code>ret</code>
-declared elsewhere (an inherited method or field) followed by another clause. Only the
-compiler can tell:</p>
-<div class="table" role="region" aria-label="The file / What migrate does" tabindex="0"><table>
-<thead><tr><th>The file</th><th>What <code>migrate</code> does</th></tr>
-</thead>
-<tbody>
-<tr><td>Compiles as written, alone or with the other named files</td><td>Leaves it, with a <code>note:</code>: <code>ret</code> is a name here</td></tr>
-<tr><td>Does not compile, every error in the named files is at a <code>ret</code>, and it compiles with <code>yield</code></td><td>Rewrites it to <code>yield</code></td></tr>
-<tr><td>Has another error, or does not compile with <code>yield</code> either</td><td>Reports it, with that error, and exits 1</td></tr>
-</tbody></table></div>
-<p>A <code>ret</code> with another clause after it (<code>ret(a); yield a</code>) is always left alone, with a <code>note:</code>:
-the old keyword was only legal last, so it is a call.</p>
-<p>A <code>law</code> or <code>example</code> is rewritten the same way: only when the file does not compile as written
-and does compile rewritten. A top-level <code>example { e }</code> also reads today as a call of a function
-<code>example</code>, so a file where that call compiles is left alone. So is a top-level <code>example</code> in a
-file with a <code>::*</code> import, which may bring in such a function; a <code>note:</code> says so. A false
-predicate stays false: it is E0113 after the rewrite, so such a file is reported at that
-clause's line, not rewritten.</p>
-<p>See <a href="../../migration/pre-1.0/">Migrating to 1.0</a> for each change.</p>
+<ul>
+<li><strong>Name the files of one program together:</strong> <code>onion migrate src/ tests/</code>. Migrate unrelated scripts
+one at a time. A directory is searched for <code>.on</code> files.</li>
+<li><strong><code>--check</code></strong> writes nothing, prints what would change, and exits with <code>1</code> if anything would.</li>
+<li><strong>Only code changes.</strong> Strings, comments and spacing stay as they are. Code inside a string's <code>#{...}</code>
+is changed too.</li>
+<li><strong>The compiler decides.</strong> Where an old word such as <code>ret</code> or <code>self</code> may be a name of yours, the file is
+changed only if it does not compile as written and does compile afterwards.</li>
+<li><strong>It does not guess.</strong> What it cannot decide is printed with its line and the compiler's error, and the
+file stays as it was. The exit code is then <code>1</code>. Fix that error, or change the line by hand.</li>
+<li><strong><code>-classpath &lt;path&gt;</code></strong> names the classes that come from elsewhere, such as a library's jar.</li>
+</ul>
+<p><a href="../../migration/pre-1.0/">Migrating to 1.0</a> explains every change, including those with no automatic rewrite.</p>
 <h3 id="onion-doc"><code>onion doc</code><a class="anchor" href="#onion-doc" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Generates API documentation as HTML. With no arguments inside a project it documents the
-production sources under <code>src/</code> into <code>target/doc</code>:</p>
+<p>Writes API documentation as HTML. In a project it documents <code>src/</code> into <code>target/doc</code>:</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion doc
 </code></pre></div>
-<p><code>-d &lt;dir&gt;</code> writes somewhere else, and naming source files explicitly makes it work outside
-a project entirely:</p>
+<p><code>-d &lt;dir&gt;</code> writes somewhere else. With source files it also works outside a project:</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion doc -d api src/main.on src/util.on
 </code></pre></div>
-<p>Doc comments (<code>/** … */</code>) on classes, interfaces, records, enums and methods are carried
-across, not just the signatures.</p>
-<p><code>build</code>, <code>run</code>, <code>test</code>, <code>add</code>, <code>remove</code>, <code>outdated</code>, <code>update</code>, <code>generate</code>, the <code>db:</code> commands, <code>package</code>, <code>publish</code>, <code>doc</code>, <code>fmt</code>, and <code>clean</code> start at the current directory and walk
-upward until they find <code>onion.toml</code>, so any of them also work from <code>src/</code>,
-<code>tests/</code>, or another nested subdirectory of the project — there is no need to
-<code>cd</code> back to the project root first.</p>
-<p>Exit codes are stable across every project command:</p>
-<ul>
-<li><code>0</code> — the command completed successfully.</li>
-<li><code>1</code> — a project, manifest, build, test, or runtime failure.</li>
-<li><code>2</code> — invalid command-line usage.</li>
-</ul>
+<p>The pages show the comments <code>/** … */</code> on classes, interfaces, records, enums and methods.</p>
+<h3 id="where-commands-work-and-exit-codes">Where commands work, and exit codes<a class="anchor" href="#where-commands-work-and-exit-codes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>The project commands look for <code>onion.toml</code> in the current directory and then in each one above it. So they
+also work from <code>src/</code> or any other directory of the project.</p>
+<div class="table" role="region" aria-label="Exit code / Meaning" tabindex="0"><table>
+<thead><tr><th>Exit code</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0</code></td><td>It worked</td></tr>
+<tr><td><code>1</code></td><td>The project, the manifest, the build, a test or the program failed</td></tr>
+<tr><td><code>2</code></td><td>The command line is wrong</td></tr>
+</tbody></table></div>
 <h2 id="manifest">Manifest<a class="anchor" href="#manifest" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>The manifest requires <code>[package]</code>, with exactly two required string keys: <code>name</code>
-(matching <code>[A-Za-z][A-Za-z0-9_-]*</code>) and <code>version</code> (a valid
-<a href="https://semver.org/spec/v2.0.0.html">SemVer 2.0</a> version). Unknown keys or tables,
-duplicate keys, malformed TOML, and invalid names or versions are all reported as errors,
-with a line and column when the TOML parser can supply one. No source-root overrides,
-entrypoint overrides, compiler flags, or scripts are accepted.</p>
+<p><code>onion.toml</code> needs <code>[package]</code> with two keys:</p>
+<ul>
+<li><code>name</code>: a letter, then letters, digits, <code>_</code> and <code>-</code>.</li>
+<li><code>version</code>: a <a href="https://semver.org/spec/v2.0.0.html">SemVer 2.0</a> version, such as <code>0.1.0</code>.</li>
+</ul>
+<p>A key or table that Onion does not know is an error, so a misspelled one does not go unnoticed.</p>
 <h3 id="dependencies"><code>[dependencies]</code><a class="anchor" href="#dependencies" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Maven coordinates, one per line, as <code>"group:artifact" = "version"</code>:</p>
+<p>Libraries from Maven, one per line, as <code>"group:artifact" = "version"</code>:</p>
 <div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[package]</span>
 name = <span class="s">"report"</span>
 version = <span class="s">"0.1.0"</span>
@@ -666,24 +656,15 @@ version = <span class="s">"0.1.0"</span>
 <span class="s">"org.postgresql:postgresql"</span> = <span class="s">"42.7.3"</span>
 <span class="s">"com.fasterxml.jackson.core:jackson-databind"</span> = <span class="s">"2.17.0"</span>
 </code></pre></div>
-<p>The key has to be quoted, because a Maven coordinate contains a colon. Versions are
-exact — no ranges, no <code>latest</code>. The manifest rejects, naming the dependency and its
-line, a Maven range (<code>[1.0,2.0)</code>, <code>(,1.0]</code>, or anything else with <code>[</code>, <code>]</code>, <code>(</code>, <code>)</code>
-or <code>,</code>), a dynamic revision ending in <code>+</code> (<code>1.+</code>), and the moving aliases <code>LATEST</code>,
-<code>RELEASE</code> and <code>latest.*</code> (<code>latest.release</code>, <code>latest.integration</code>). A <code>+</code> inside SemVer
-build metadata (<code>1.0.0+build.5</code>) and a <code>-SNAPSHOT</code> version are accepted. A script's
-<code>//&gt; using dep</code> directive applies the same rule. Transitive dependencies are resolved and land on the
-classpath for <code>build</code>, <code>run</code> and <code>test</code> alike, so a library you compile against is also
-there when the program runs.</p>
-<p>The <strong>resolved</strong> set — transitives included — is part of the build fingerprint, not just
-the manifest text. A transitive moving underneath you invalidates the cache and forces a
-recompile, rather than serving classes compiled against the old classpath as current.</p>
-<p>A coordinate that cannot be resolved fails the build with Ivy's message, which names
-the coordinate it could not find.</p>
-<p>A single-file script declares the same thing with <code>//&gt; using dep "group:artifact:version"</code>
-lines at its top (see <a href="../script-runner/">Script Runner</a>). A script
-has no <code>onion.lock</code>, so its transitive versions are not pinned; when that matters, make it
-a project.</p>
+<ul>
+<li><strong>Quote the name,</strong> because it contains a colon.</li>
+<li><strong>Versions are exact.</strong> A range (<code>[1.0,2.0)</code>), <code>1.+</code>, <code>LATEST</code>, <code>RELEASE</code> and <code>latest.*</code> are errors.
+A <code>-SNAPSHOT</code> version is accepted.</li>
+<li><strong>The libraries that a library needs</strong> come along, when compiling and when running.</li>
+<li><strong>A library that cannot be found</strong> fails the build, with a message that names it.</li>
+</ul>
+<p>A single script writes <code>//&gt; using dep "group:artifact:version"</code> at its top instead: see
+<a href="../script-runner/">Script Runner</a>.</p>
 <h3 id="test-dependencies"><code>[test-dependencies]</code><a class="anchor" href="#test-dependencies" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Libraries that only the tests use, written as in <code>[dependencies]</code>:</p>
 <div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[test-dependencies]</span>
@@ -754,38 +735,26 @@ to your own <code>[dependencies]</code>; your entry wins. It can also be a <code
 fetched, and symbolic links are not followed.</li>
 </ul>
 <h3 id="repositories"><code>[[repositories]]</code><a class="anchor" href="#repositories" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Extra Maven repositories, searched <strong>before</strong> Maven Central and in the order written:</p>
+<p>More Maven repositories. They are searched in the order written, <strong>before</strong> Maven Central:</p>
 <div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[[repositories]</span>]
 url = <span class="s">"https://nexus.example.com/repository/maven-public"</span>
 </code></pre></div>
-<p>Maven Central stays available; these are added to it rather than replacing it. Only
-absolute <code>http</code>, <code>https</code> and <code>file</code> URLs are accepted — a relative or misspelled entry is
-rejected here rather than surfacing later as a resolution failure blamed on a dependency.</p>
-<p>This is an array of tables rather than a plain <code>repositories = [...]</code> array on purpose. A
-bare key-value pair belongs to whatever table header precedes it, so written after
-<code>[package]</code> it would quietly become <code>package.repositories</code>; a table header can go anywhere
-in the file.</p>
-<h3 id="not-yet-supported">Not yet supported<a class="anchor" href="#not-yet-supported" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>If the recorded classpath cannot be reused, Onion resolves the dependencies with
-Apache Ivy. It searches the declared repositories in order, then Maven Central.
-Downloaded artifacts are cached under <code>ivy/</code> in Onion's cache directory
-(set with <code>-Donion.cache.dir</code> or <code>ONION_CACHE_DIR</code>), separately for each repository
-order. Local file repositories supply jars in place.</p>
+<p>The URL is absolute and starts with <code>http</code>, <code>https</code> or <code>file</code>. Write one <code>[[repositories]]</code> for each.</p>
+<h3 id="where-libraries-are-kept">Where libraries are kept<a class="anchor" href="#where-libraries-are-kept" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Downloaded libraries are kept in <code>ivy/</code> under Onion's cache directory, and every project uses them.
+<code>ONION_CACHE_DIR</code> moves that directory. A library from a <code>file</code> repository is used where it is.</p>
 <h3 id="onionlock"><code>onion.lock</code><a class="anchor" href="#onionlock" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>A build writes <code>onion.lock</code> next to <code>onion.toml</code>, and later builds resolve from it.
-<strong>Commit it.</strong></p>
-<p><code>[dependencies]</code> names direct dependencies at a version each, which is not enough to
-reproduce a build: a transitive dependency's version is chosen at resolution time, so two
-builds of a byte-identical <code>onion.toml</code> can compile against different jars the moment a
-transitive publishes a release. That failure appears on one machine, cannot be reproduced on
-another, and nothing in the project changed.</p>
-<p>The lock records the whole transitive coordinate set, and a later build resolves
-<code>[dependencies]</code> with every one of <em>those</em> versions forced, rather than re-deriving them. They
-are forced onto the manifest's own graph, not resolved as a flat list of roots: flattening
-takes a transitive out from under the POM that manages its version (<code>&lt;dependencyManagement&gt;</code>,
-a parent BOM) and can pick a different one. The lock also records a SHA-256 for each
-artifact, compared before anything is compiled. Different bytes for a version that was
-already published stops the build:</p>
+<p>A build writes <code>onion.lock</code> next to <code>onion.toml</code>. <strong>Commit it</strong>, and everyone builds with the same libraries.</p>
+<ul>
+<li><strong>It records</strong> the version and the SHA-256 of every library, including those that your libraries need.</li>
+<li><strong>It is rewritten</strong> when you change a version in <code>[dependencies]</code> or a repository. Changing the order
+of the lines does not count.</li>
+<li><strong>For a <a href="#a-project-from-git">git dependency</a></strong> it holds the commit that the tag stood for.</li>
+<li><strong><code>onion clean</code> leaves it alone.</strong></li>
+<li><strong>The network is not needed</strong> once a build has found the libraries, until the lock changes, a library
+file is missing, or you run <code>onion clean</code>.</li>
+</ul>
+<p>The build stops when a file's content is not what the lock says:</p>
 <div class="code"><pre tabindex="0"><code class="language-text">error: Resolved dependencies do not match onion.lock:
 different bytes for the same file:
   postgresql-42.7.3.jar
@@ -794,8 +763,7 @@ different bytes for the same file:
 A published version's bytes should never change. Check the repository, or delete onion.lock
 to accept what it is serving now.
 </code></pre></div>
-<p>A different <em>set</em> of artifacts is a resolution difference rather than changed bytes, and the
-error says so, listing the versions that moved instead of blaming the repository:</p>
+<p>It also stops when the versions differ:</p>
 <div class="code"><pre tabindex="0"><code class="language-text">error: Resolved dependencies do not match onion.lock:
 not in the lock: lib-2.0.0.jar
 missing: lib-1.0.0.jar
@@ -804,73 +772,37 @@ resolved versions differ from the lock:
 The artifacts resolved differently from the ones the lock records; no file's bytes changed.
 Delete onion.lock to resolve again and record the new answer.
 </code></pre></div>
-<p>Once a build has resolved and verified a lock, it records the resulting classpath in
-<code>target/.onion/dependency-classpath.json</code>, keyed by the lock's contents. The next
-<code>build</code>/<code>run</code>/<code>test</code> with the same lock takes that classpath without asking Ivy at all,
-provided every recorded jar still exists and its SHA-256 still matches the lock (a jar is
-re-hashed when its size or modification time has changed). Anything else — a different lock,
-a missing or changed jar, no record — falls back to resolving. The record holds absolute
-paths into this machine's cache, which is why it lives under <code>target/</code> and is not committed;
-<code>onion clean</code> removes it. The language server reads the same record, read-only.</p>
-<p>Change a version in <code>onion.toml</code>, or add a repository, and the lock no longer describes what
-you are asking for -- it is discarded and rewritten rather than enforced against a different
-question. Reordering <code>[dependencies]</code> is not a change and does not discard it. <code>onion clean</code>
-does not remove it: it is an input to the next build, not an output of this one.</p>
-<p>For a <a href="#a-project-from-git">git dependency</a> the lock holds the commit its tag stood for.</p>
-<p>The lock pins versions and checks jar contents. Resolution may still access the
-network when the recorded classpath cannot be reused.</p>
 <h2 id="source-layout">Source Layout<a class="anchor" href="#source-layout" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>Production sources are every <code>.on</code> file under <code>src/</code>, and the database's:
-<code>db/migrate/</code>, <code>db/schema.on</code> and <code>db/seeds.on</code>; tests are every
-<code>_test.on</code> file under <code>tests/</code>. Both are discovered recursively, sorted by
-their project-relative path, and never follow symbolic links. An empty
-production source set is a build error; a missing or empty <code>tests/</code>
-directory is a successful test run with a zero-test summary.</p>
+<div class="table" role="region" aria-label="Files / Are" tabindex="0"><table>
+<thead><tr><th>Files</th><th>Are</th></tr>
+</thead>
+<tbody>
+<tr><td><code>src/**/*.on</code></td><td>The program. At least one is needed</td></tr>
+<tr><td><code>db/migrate/</code>, <code>db/schema.on</code>, <code>db/seeds.on</code></td><td>Part of the program too: <a href="../../guide/database/">the database</a></td></tr>
+<tr><td><code>tests/**/*_test.on</code></td><td>The tests. None is fine</td></tr>
+</tbody></table></div>
+<p>Symbolic links are not followed.</p>
 <h2 id="build-cache">Build Cache<a class="anchor" href="#build-cache" aria-hidden="true" tabindex="-1">#</a></h2>
-<p><code>build</code> compiles once and caches the result under <code>target/</code>. A second <code>build</code>
-(or the build that <code>run</code> and <code>test</code> perform first) reuses that output when a
-SHA-256 fingerprint over the compiler's identity, the Java version, the exact
-manifest bytes, and every source path and its bytes still matches:</p>
+<p><code>onion build</code> compiles the project once and keeps the result in <code>target/</code>. <code>run</code> and <code>test</code> use it too:</p>
 <div class="code"><pre tabindex="0"><code class="language-text">$ onion build
 Built hello (1 classes)
 $ onion build
 Built hello (cached)
 </code></pre></div>
-<p>Any source addition, removal, rename, or content change invalidates the
-cache and triggers a full rebuild.</p>
-<p>The compiler's identity is its version plus a digest of the jar (or class
-directory) it was loaded from, so a new compiler rebuilds the project even when
-it reports the same version: an upgraded or locally rebuilt <code>onion.jar</code>, or a
-changed compiler resource such as the effect table. New diagnostics and effect
-checks then run on the next <code>build</code>, with no <code>onion clean</code> needed. Hashing the
-jar is not repeated on every build: its digest is cached under the user cache
-directory (<code>-Donion.cache.dir</code>, <code>$ONION_CACHE_DIR</code>, or the platform default),
-keyed by the jar's path, size and modification time.</p>
-<p>A failed rebuild never destroys the
-previous successful <code>target/classes</code> or build-state file — the new output is
-staged and only promoted after every artifact is written successfully.</p>
+<ul>
+<li><strong>Everything is compiled again</strong> when a source, <code>onion.toml</code>, a library, the Java version or Onion
+itself changes. You never need <code>onion clean</code> for that.</li>
+<li><strong>A build that fails</strong> keeps the classes of the last one that worked.</li>
+</ul>
 <h2 id="entrypoint-convention">Entrypoint Convention<a class="anchor" href="#entrypoint-convention" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>Because the compiler always emits a JVM <code>main</code> for every top-level source, a
-class file alone can't tell a real entry point from a helper source. Project
-builds instead look at the parsed source:</p>
+<p><code>onion run</code> starts the one file of <code>src/</code> that is a program:</p>
 <ol>
-<li><code>src/main.on</code> is a candidate whenever it has at least one top-level
-statement (including a bare expression or variable declaration).</li>
-<li>Any production source that declares a top-level function named <code>main</code> is
-a candidate.</li>
-<li>Any production source that declares a top-level <code>tool</code>, and has neither a
-<code>main</code> nor a top-level statement, is a candidate. That is exactly when the
-compiler synthesizes the source's tool CLI <code>main</code>, the same one a script
-gets, so <code>run</code> dispatches through it: <code>--help</code>, <code>--contract</code> and <code>--plan</code>
-all work.</li>
-<li>Every other compiler-generated <code>main</code> is ignored.</li>
+<li><code>src/main.on</code>, when it has a statement at the top level, such as <code>println("hi")</code> or <code>val n = 1</code>.</li>
+<li>A file that declares a top-level function <code>main</code>.</li>
+<li>A file that declares a top-level <code>tool</code>, and has neither a <code>main</code> nor a statement at the top level.</li>
 </ol>
-<p><code>run</code> requires exactly one candidate. Zero candidates fail with a hint to add
-executable code to <code>src/main.on</code>, define a top-level <code>main</code>, or declare a
-top-level <code>tool</code>; more than one candidate fails and lists every candidate's
-source and location so the ambiguity can be resolved.</p>
-<p>Arguments after <code>--</code> go to the program, so a tool project is driven like the
-script it would otherwise be:</p>
+<p>With no such file, or with more than one, it stops and says what it found.</p>
+<p>Arguments after <code>--</code> go to the program. A <a href="../../guide/tools/">tool</a> then answers as it does in a script:</p>
 <div class="code"><pre tabindex="0"><code class="language-text">$ onion run -- --help
 usage: meeting-summary &lt;notes&gt; &lt;out&gt;
   ...
@@ -880,8 +812,7 @@ plan: `summarize` would
   write   derived from out = out.json
   ...
 </code></pre></div>
-<p>The usage line names the project's package (<code>[package].name</code>) where a script's
-names its file.</p>
+<p>The usage line shows the project's name.</p>
 <h2 id="testing">Testing<a class="anchor" href="#testing" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="named-tests-in-onion">Named tests in Onion<a class="anchor" href="#named-tests-in-onion" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Save this as <code>tests/math_test.on</code> and run <code>onion test</code>. The standard library
@@ -913,6 +844,9 @@ output capture, shown once on failure or with <code>--verbose</code>.</p>
 <ul>
 <li><code>assert(condition)</code> accepts an optional message. <code>fail(message)</code> fails immediately.</li>
 <li><code>assertEquals(actual, expected)</code> and <code>assertNotEquals(actual, expected)</code> compare values, including arrays.</li>
+<li><code>skip("reason")</code> ends a test without a failure. The summary, and <code>--report-xml</code>, count it as skipped.</li>
+<li><code>assertSnapshot("name", text)</code> compares with <code>snapshots/name.txt</code> beside the test file. <code>--update-snapshots</code> writes it.</li>
+<li><code>assertClose(actual, expected, within)</code> is for numbers, <code>timeout(millis) { ... }</code> for work that may hang.</li>
 <li><code>intercept(ExceptionType::class) { ... }</code> returns the matching exception. A different exception or no exception fails the test.</li>
 <li>Override <code>beforeAll()</code>, <code>beforeEach()</code>, <code>afterEach()</code> or <code>afterAll()</code> for setup and cleanup. Cleanup runs even on failure.</li>
 <li><code>evaluate()</code> returns individual outcomes without printing. Use <code>run()</code> for the CLI.</li>
@@ -920,20 +854,14 @@ output capture, shown once on failure or with <code>--verbose</code>.</p>
 <li>A failure shows its message and the line in your source. Pass <code>--stacktrace</code> to <code>onion</code> for the full JVM trace.</li>
 </ul>
 <h3 id="file-based-tests">File-based tests<a class="anchor" href="#file-based-tests" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>test</code> builds production sources once, then compiles and runs each discovered
-test file in sorted order, sequentially:</p>
-<div class="code"><pre tabindex="0"><code class="language-text">$ onion test
-test tests/main_test.on / MainSuite / addition ... ok
-
-1 tests, 1 passed, 0 failed
-</code></pre></div>
-<p>A test calls the project's classes and top-level functions by name:</p>
+<p>A test file does not need a suite. It passes when it runs to its end:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// src/main.on</span>
 <span class="k">def</span> <span class="f">twice</span>(n: <span class="t">Int</span>): <span class="t">Int</span> = n * <span class="n">2</span>
 
 <span class="c">// tests/main_test.on</span>
 <span class="t">Assert</span>::<span class="f">equals</span>(<span class="n">42</span>, <span class="f">twice</span>(<span class="n">21</span>))
 </code></pre></div>
+<p>A test calls the project's classes and top-level functions by name:</p>
 <ul>
 <li>A function the test file declares wins over the project's.</li>
 <li>When two project files declare a function that fits, the call is E0005.</li>
@@ -942,14 +870,8 @@ reads a top-level <code>var</code> therefore finds <code>0</code>, <code>false</
 <code>val</code>, unless its value is a constant such as <code>val limit = 10</code>.</li>
 <li>A test does not see another test file's functions.</li>
 </ul>
-<p>A test's own <code>stdout</code>/<code>stderr</code> are shown only when it fails, unless
-<code>--verbose</code> is given. One test's compile failure, assertion failure, runtime
-exception, or nonzero numeric result is reported against that test alone —
-every remaining test still runs, and a project with no tests at all succeeds
-with a <code>0 tests, 0 passed, 0 failed</code> summary.</p>
-<p>A failed assertion or runtime exception is reported at the line that raised it
-— for an <code>Assert::</code> call, the line of that call, in the test or in a project
-source it reached — followed by that line:</p>
+<p>The files run one after another, in the order of their names. One that fails does not stop the others.
+What a test prints is shown when it fails, or with <code>--verbose</code>. A failure names the line:</p>
 <div class="code"><pre tabindex="0"><code class="language-text">$ onion test
 test tests/summary_test.on ... FAILED
 
@@ -957,29 +879,24 @@ test tests/summary_test.on ... FAILED
 error: tests/summary_test.on:4: AssertionError: Expected true but was false
   4 | Assert::isTrue(words.size == 4)
 </code></pre></div>
-<p><code>onion script.on</code> reports a failed assertion the same way.</p>
 <h2 id="clean">Clean<a class="anchor" href="#clean" aria-hidden="true" tabindex="-1">#</a></h2>
-<p><code>clean</code> removes exactly the project's canonical <code>target/</code> directory:</p>
+<p><code>onion clean</code> deletes the project's <code>target/</code> directory and nothing else:</p>
 <div class="code"><pre tabindex="0"><code class="language-text">$ onion clean
 Cleaned target
 </code></pre></div>
-<p>It requires a valid, located project first, succeeds (printing the same
-message) whether <code>target/</code> exists or not, and refuses to touch a <code>target</code>
-that is itself a symbolic link rather than following it.</p>
+<p>It refuses when <code>target</code> is a symbolic link.</p>
 <h2 id="script-and-repl-compatibility">Script and REPL Compatibility<a class="anchor" href="#script-and-repl-compatibility" aria-hidden="true" tabindex="-1">#</a></h2>
-<p><code>new</code>, <code>init</code>, <code>build</code>, <code>run</code>, <code>test</code>, <code>search</code>, <code>add</code>, <code>remove</code>, <code>outdated</code>, <code>update</code>, <code>generate</code>, the <code>db:</code> commands, <code>package</code>, <code>publish</code>, and <code>clean</code> are reserved only as the exact
-first argument. Anything else — including a file that happens to be named
-<code>build.on</code>, or <code>--</code> prefixed options — is passed through unchanged to the
-existing script runner, and <code>onion repl [options...]</code> still starts the
-interactive shell.</p>
+<p>A command's name counts only as the first argument, written exactly. <code>onion build.on</code> runs the script
+<code>build.on</code>, and <code>onion repl</code> starts the <a href="../repl/">REPL</a>.</p>
 <h2 id="deferred">Deferred<a class="anchor" href="#deferred" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>The following are intentionally out of scope for this first version, to keep
-<code>onion.toml</code> from becoming another large build language before real usage
-justifies it: offline resolution, multiple modules
-or workspaces, configurable source/test/output/entrypoint paths, incremental
-(per-file) or parallel compilation, a project watch mode, test annotations or
-a new test framework, linter integration, lifecycle
-hooks or manifest scripts, and terminal color.</p>
+<p>A project cannot do these yet:</p>
+<ul>
+<li>several modules or a workspace in one project; use <a href="#another-project-by-path">a path</a> instead</li>
+<li>other directories than <code>src/</code> and <code>tests/</code></li>
+<li>compiling only the files that changed</li>
+<li>running again whenever a file changes; a script can, with <code>onion --watch</code></li>
+<li>scripts or hooks in <code>onion.toml</code></li>
+</ul>
 <h2 id="next-steps">Next Steps<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../script-runner/">Script Runner (onion)</a> - Run a single Onion file directly</li>
@@ -1018,13 +935,14 @@ hooks or manifest scripts, and terminal color.</p>
 <li class="sub"><a href="#onion-fmt">onion fmt</a></li>
 <li class="sub"><a href="#onion-migrate">onion migrate</a></li>
 <li class="sub"><a href="#onion-doc">onion doc</a></li>
+<li class="sub"><a href="#where-commands-work-and-exit-codes">Where commands work, and exit codes</a></li>
 <li><a href="#manifest">Manifest</a></li>
 <li class="sub"><a href="#dependencies">[dependencies]</a></li>
 <li class="sub"><a href="#test-dependencies">[test-dependencies]</a></li>
 <li class="sub"><a href="#another-project-by-path">Another project by path</a></li>
 <li class="sub"><a href="#a-project-from-git">A project from git</a></li>
 <li class="sub"><a href="#repositories">[[repositories]]</a></li>
-<li class="sub"><a href="#not-yet-supported">Not yet supported</a></li>
+<li class="sub"><a href="#where-libraries-are-kept">Where libraries are kept</a></li>
 <li class="sub"><a href="#onionlock">onion.lock</a></li>
 <li><a href="#source-layout">Source Layout</a></li>
 <li><a href="#build-cache">Build Cache</a></li>

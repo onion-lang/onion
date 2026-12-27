@@ -4,22 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>코딩 스타일 - Onion Programming Language</title>
-<meta name="description" content="다른 사람이 바로 읽을 수 있는 Onion 코드를 쓰는 방법입니다. 공백은 onion fmt가 맡고, 나머지는 여기에 있습니다.">
+<meta name="description" content="How to write Onion that other people can read at once. onion fmt takes care of the indentation and the spacing. The rest is here.">
 <meta name="author" content="Onion Language Team">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Onion Programming Language">
 <meta property="og:title" content="코딩 스타일 - Onion Programming Language">
-<meta property="og:description" content="다른 사람이 바로 읽을 수 있는 Onion 코드를 쓰는 방법입니다. 공백은 onion fmt가 맡고, 나머지는 여기에 있습니다.">
+<meta property="og:description" content="How to write Onion that other people can read at once. onion fmt takes care of the indentation and the spacing. The rest is here.">
 <link rel="canonical" href="https://onion-lang.org/ko/guide/style/">
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/style/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/style/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/style/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/style/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/style/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/style/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/style/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/style/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/style/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/style/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/style/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/style/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/style/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/style/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/style/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/style/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/style/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/style/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/style/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/style/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/style/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/style/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/style/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/style/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/style/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/style/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/style/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="../overview/">언어 가이드</a></li>
 <li><a href="../testing/" class="open">실무에서 쓰기</a></li>
 <li><a href="../../examples/overview/">예제</a></li>
-<li><a href="../../../tools/compiler/">도구</a></li>
-<li><a href="../../../batteries/llm/">배터리</a></li>
-<li><a href="../../../reference/specification/">레퍼런스</a></li>
-<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../tools/compiler/">도구</a></li>
+<li><a href="../../batteries/llm/">배터리</a></li>
+<li><a href="../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../contributing/development/">기여하기</a></li>
 <li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
 </ul></nav>
 </header>
@@ -73,14 +83,15 @@
 <li><a href="./" aria-current="page">코딩 스타일</a></li>
 </ul></li>
 <li><a class="tab" href="../../examples/overview/">예제</a></li>
-<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
-<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
-<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
-<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../contributing/development/">기여하기</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
-<h1 id="style-guide">코딩 스타일<a class="anchor" href="#style-guide" aria-hidden="true" tabindex="-1">#</a></h1>
+<div class="english" lang="en">
+<h1 id="style-guide">Style Guide<a class="anchor" href="#style-guide" aria-hidden="true" tabindex="-1">#</a></h1>
 <details class="contents-small"><summary>이 페이지의 내용</summary><ul>
 <li><a href="#names">이름</a></li>
 <li><a href="#layout">레이아웃</a></li>
@@ -88,10 +99,13 @@
 <li><a href="#missing-values-and-errors">없는 값과 오류</a></li>
 <li><a href="#projects">프로젝트</a></li>
 <li><a href="#comments">주석</a></li>
-<li><a href="#let-the-tools-check">도구에 검사 맡기기</a></li>
+<li><a href="#let-the-tools-check">Let the tools check</a></li>
 <li><a href="#next-steps">다음 단계</a></li>
 </ul></details>
-<p>다른 사람이 바로 읽을 수 있는 Onion 코드를 쓰는 방법입니다. 공백은 <code>onion fmt</code>가 맡고, 나머지는 여기에 있습니다.</p>
+<p class="partly">영어로 된 부분은 새로 생겼거나 번역한 뒤에 바뀐 내용입니다.</p>
+<p>How to write Onion that other people can read at once. <code>onion fmt</code> takes care of the indentation
+and the spacing. The rest is here.</p>
+</div>
 <h2 id="names">이름<a class="anchor" href="#names" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="table" role="region" aria-label="대상 / 쓰는 법 / 예" tabindex="0"><table>
 <thead><tr><th>대상</th><th>쓰는 법</th><th>예</th></tr>
@@ -203,12 +217,14 @@ out of range: 99999
 <li>무엇이 아니라 왜를 쓰세요. 무엇은 코드가 말해 줍니다.</li>
 <li>공개 클래스나 함수 앞의 <code>/** ... */</code>는 그 문서입니다. <code>onion doc</code>과 편집기가 보여 줍니다. 첫 문장은 그것만으로 뜻이 통해야 합니다.</li>
 </ul>
-<h2 id="let-the-tools-check">도구에 검사 맡기기<a class="anchor" href="#let-the-tools-check" aria-hidden="true" tabindex="-1">#</a></h2>
-<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt                         <span class="c"># tidy the spacing of src/ and tests/</span>
+<div class="english" lang="en">
+<h2 id="let-the-tools-check">Let the tools check<a class="anchor" href="#let-the-tools-check" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt                         <span class="c"># indent and tidy src/ and tests/</span>
 onion fmt --check                 <span class="c"># in CI: fail if something is not tidy</span>
 onion check --deny-warnings       <span class="c"># treat every warning as an error</span>
 </code></pre></div>
-<p>경고는 숨기지 말고 고치세요. 경고가 틀린 곳에서는 <code>--Wno</code>에 그 코드를 적어 그 종류만 끄세요.</p>
+<p>Fix a warning rather than hide it. Where it is wrong, turn off that one kind with <code>--Wno</code>, by its code.</p>
+</div>
 <h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../testing/">테스트</a></li>
@@ -230,7 +246,7 @@ onion check --deny-warnings       <span class="c"># treat every warning as an er
 <li><a href="#missing-values-and-errors">없는 값과 오류</a></li>
 <li><a href="#projects">프로젝트</a></li>
 <li><a href="#comments">주석</a></li>
-<li><a href="#let-the-tools-check">도구에 검사 맡기기</a></li>
+<li><a href="#let-the-tools-check">Let the tools check</a></li>
 <li><a href="#next-steps">다음 단계</a></li>
 </ul></nav>
 </div>

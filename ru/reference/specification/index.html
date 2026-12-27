@@ -1,0 +1,1076 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Спецификация языка - Onion Programming Language</title>
+<meta name="description" content="Эта страница кратко описывает синтаксис и семантику Onion в том виде, в каком их реализует текущий компилятор. Окончательный источник по синтаксису — парсер…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Спецификация языка - Onion Programming Language">
+<meta property="og:description" content="Эта страница кратко описывает синтаксис и семантику Onion в том виде, в каком их реализует текущий компилятор. Окончательный источник по синтаксису — парсер…">
+<link rel="canonical" href="https://onion-lang.org/ru/reference/specification/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/reference/specification/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/reference/specification/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/reference/specification/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/reference/specification/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/reference/specification/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/reference/specification/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/reference/specification/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/reference/specification/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/reference/specification/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/reference/specification/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/reference/specification/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/reference/specification/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/reference/specification/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/reference/specification/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Копировать" data-copied="Скопировано" data-none="Ничего не найдено" data-results="результатов" data-failed="Не удалось загрузить поисковый индекс" data-prefix="ru/">
+<a class="skip" href="#site-main">Перейти к содержанию</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Меню" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Поиск</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Язык: Русский"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Русский</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../reference/specification/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/reference/specification/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/reference/specification/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/reference/specification/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/reference/specification/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/reference/specification/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/reference/specification/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/reference/specification/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/reference/specification/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" aria-current="true" href="./">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/reference/specification/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/reference/specification/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/reference/specification/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/reference/specification/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Переключить светлую и тёмную тему"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Разделы"><ul>
+<li><a href="../../">Главная</a></li>
+<li><a href="../../getting-started/installation/">Начало работы</a></li>
+<li><a href="../../guide/overview/">Руководство по языку</a></li>
+<li><a href="../../guide/testing/">Работа с Onion</a></li>
+<li><a href="../../examples/overview/">Примеры</a></li>
+<li><a href="../../tools/compiler/">Инструменты</a></li>
+<li><a href="../../batteries/llm/">Батарейки</a></li>
+<li><a href="./" class="open">Справочник</a></li>
+<li><a href="../../contributing/development/">Участие в проекте</a></li>
+<li><a href="../../../design/typed-boundaries/">Заметки о дизайне</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Меню"><ul>
+<li><a class="tab" href="../../">Главная</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Начало работы</a></li>
+<li><a class="tab" href="../../guide/overview/">Руководство по языку</a></li>
+<li><a class="tab" href="../../guide/testing/">Работа с Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Примеры</a></li>
+<li><a class="tab" href="../../tools/compiler/">Инструменты</a></li>
+<li><a class="tab" href="../../batteries/llm/">Батарейки</a></li>
+<li class="open"><a class="tab" href="./">Справочник</a><ul>
+<li><a href="./" aria-current="page">Спецификация языка</a></li>
+<li><a href="../stdlib/">Стандартная библиотека</a></li>
+<li><a href="../effects/">Эффекты</a></li>
+<li><a href="../../../api/index.html">Документация API (oniondoc)</a></li>
+<li><a href="../compiler-architecture/">Архитектура компилятора</a></li>
+<li><a href="../error-codes/">Коды ошибок</a></li>
+<li><a href="../../migration/pre-1.0/">Переход на 1.0</a></li>
+<li><span class="group">Compiler Internals</span><ul>
+<li><a href="../../../compiler/tail-call-optimization/">Tail Call Optimization&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+</ul></li>
+<li><a class="tab" href="../../contributing/development/">Участие в проекте</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Заметки о дизайне</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="language-specification">Спецификация языка<a class="anchor" href="#language-specification" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>На этой странице</summary><ul>
+<li><a href="#lexical-structure">Лексическая структура</a></li>
+<li class="sub"><a href="#keywords">Ключевые слова</a></li>
+<li class="sub"><a href="#identifiers">Идентификаторы</a></li>
+<li class="sub"><a href="#literals">Literals</a></li>
+<li><a href="#type-system">Система типов</a></li>
+<li class="sub"><a href="#primitive-types">Примитивные типы</a></li>
+<li class="sub"><a href="#reference-types">Ссылочные типы</a></li>
+<li class="sub"><a href="#nullable-types-and-null-safety">Nullable Types and Null Safety</a></li>
+<li class="sub"><a href="#generics">Generics</a></li>
+<li class="sub"><a href="#type-conversions">Преобразования типов</a></li>
+<li><a href="#declarations">Объявления</a></li>
+<li class="sub"><a href="#variables">Variables</a></li>
+<li class="sub"><a href="#functions">Functions</a></li>
+<li class="sub"><a href="#classes">Классы</a></li>
+<li class="sub"><a href="#interfaces">Интерфейсы</a></li>
+<li class="sub"><a href="#annotation-types">Annotation Types</a></li>
+<li class="sub"><a href="#using-annotations">Using Annotations</a></li>
+<li class="sub"><a href="#nested-types">Вложенные типы</a></li>
+<li class="sub"><a href="#records">Records</a></li>
+<li class="sub"><a href="#enums">Enum</a></li>
+<li class="sub"><a href="#extensions">Extensions</a></li>
+<li class="sub"><a href="#syntax-definitions">Определения синтаксиса</a></li>
+<li class="sub"><a href="#type-aliases">Псевдонимы типов</a></li>
+<li class="sub"><a href="#top-level-functions-and-values-of-a-library">Top-Level Functions and Values of a Library</a></li>
+<li class="sub"><a href="#delegation">Делегирование</a></li>
+<li><a href="#statements-and-expressions">Statements and Expressions</a></li>
+<li class="sub"><a href="#conditionals">Условия</a></li>
+<li class="sub"><a href="#loops">Циклы</a></li>
+<li class="sub"><a href="#match-pattern-matching">Match (Pattern Matching)</a></li>
+<li class="sub"><a href="#exceptions">Исключения</a></li>
+<li class="sub"><a href="#lambdas-and-function-values">Лямбды и функциональные значения</a></li>
+<li class="sub"><a href="#do-notation">Do Notation</a></li>
+<li class="sub"><a href="#scheme-prefixed-literals">Scheme-Prefixed Literals</a></li>
+<li class="sub"><a href="#pipeline-operator">Pipeline Operator</a></li>
+<li class="sub"><a href="#operators">Operators</a></li>
+<li><a href="#imports-and-modules">Импорт и модули</a></li>
+<li><a href="#entry-points">Точки входа</a></li>
+<li class="sub"><a href="#auto-cli">Автоматическая командная строка</a></li>
+<li><a href="#class-files">Файлы классов</a></li>
+<li class="sub"><a href="#parameter-names-and-defaults">Имена параметров и значения по умолчанию</a></li>
+<li class="sub"><a href="#the-onionsignature-attribute">Атрибут OnionSignature</a></li>
+<li><a href="#warnings">Предупреждения</a></li>
+<li><a href="#current-limitations">Current Limitations</a></li>
+<li><a href="#grammar-reference">Справка по грамматике</a></li>
+<li><a href="#next-steps">Что дальше</a></li>
+</ul></details>
+<p class="partly">Части на английском новые или изменились после перевода этой страницы.</p>
+<p>Эта страница кратко описывает синтаксис и семантику Onion в том виде, в каком их реализует текущий компилятор. Окончательный источник по синтаксису — парсер <code>OnionFastParser.on</code>.</p>
+<h2 id="lexical-structure">Лексическая структура<a class="anchor" href="#lexical-structure" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="keywords">Ключевые слова<a class="anchor" href="#keywords" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-text">abstract     and          as           break        case         catch
+class        const        continue     def          do           else
+enum         extends      extension    false        final        finally
+for          foreach      forward      goto         if           import
+instance     interface    internal     is           module       new
+null         or           override     private      protected    public
+record       return       sealed       self         static       super
+synchronized this         throw        throws       trait        true
+try          type         val          var          volatile     while
+yield
+</code></pre></div>
+<p>Ключевое слово можно использовать как идентификатор, если взять его в обратные кавычки: <code>`class`</code>.</p>
+<p>Двум группам обратные кавычки не нужны там, где они не могут быть ключевыми словами:</p>
+<ul>
+<li><code>type</code>, <code>record</code>, <code>instance</code> и <code>forward</code> — это имена, если за ними не следует объявление: <code>val type = 1</code>, <code>record Token(type: Kind)</code>, <code>foreach record in rows { }</code>.</li>
+<li>Любое ключевое слово, кроме <code>class</code>, <code>this</code>, <code>super</code> и <code>new</code>, — это имя после <code>.</code>, <code>?.</code> или <code>::</code>, а также после <code>def</code> с сигнатурой: <code>p.or(q)</code>, <code>token.type()</code>, <code>Thread::yield()</code>, <code>def is(kind: Kind): Boolean</code>.</li>
+</ul>
+<p><code>self</code> зарезервировано, но упразднено: оно даёт ошибку E0117. Для текущего экземпляра пишите <code>this</code>.</p>
+<h3 id="identifiers">Идентификаторы<a class="anchor" href="#identifiers" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li>Начинаются с буквы или подчёркивания, дальше идут буквы, цифры и подчёркивания</li>
+<li>Регистр букв различается</li>
+</ul>
+<div class="english" lang="en">
+<h3 id="literals">Literals<a class="anchor" href="#literals" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>Integer literals</strong> (underscores may group digits in any numeric literal):</p>
+<ul>
+<li>Decimal: <code>42</code>, <code>1_000_000</code></li>
+<li>Hexadecimal: <code>0xFF</code>, <code>0xFF_FF</code></li>
+<li>Binary: <code>0b1010</code>, <code>0b1010_1010</code></li>
+<li>A leading zero changes nothing: <code>077</code> is 77, with warning W0039. For octal write <code>"77".toInt(8)</code></li>
+</ul>
+<p>Suffixes select the type: <code>B</code> (Byte), <code>S</code> (Short), <code>L</code> (Long); unsuffixed
+integers are <code>Int</code>.</p>
+<p><strong>Floating point:</strong> <code>3.14</code>, <code>1.23e10</code>, <code>1_234.5</code> — <code>Double</code> by default,
+<code>f</code>/<code>F</code> for <code>Float</code>, <code>D</code> for explicit <code>Double</code>.</p>
+<p><strong>Strings:</strong> <code>"text"</code> with the usual escapes, <code>\u00e9</code> and <code>\u{1F600}</code> among them; <code>"""..."""</code> for multi-line.
+A triple-quoted string may end with a quote of its own: <code>"""say "hi""""</code>.
+String interpolation embeds expressions with <code>#{expr}</code> (nested string
+literals inside the interpolation are allowed). <code>#{expr,8}</code> pads the value to
+8 columns, right-aligned; <code>#{expr,-8}</code> left-aligns it. <code>#{expr:.2f}</code> formats a
+number and <code>#{day:yyyy-MM-dd}</code> a date: see <a href="../stdlib/#format-module">Format</a>.</p>
+<p><strong>Characters:</strong> <code>'A'</code>, <code>'\n'</code>. <strong>Booleans:</strong> <code>true</code>, <code>false</code>. <strong>Null:</strong> <code>null</code>.</p>
+<p><strong>Collection literals:</strong> <code>[1, 2, 3]</code> builds a <code>List</code>; <code>["a": 1, "b": 2]</code>
+builds an insertion-ordered <code>Map</code>; <code>[:]</code> is the empty map.</p>
+<p><strong>Ranges:</strong> <code>a..b</code> (inclusive) and <code>a..&lt;b</code> (exclusive) — iterable in
+<code>foreach</code> without materializing a collection. Two <code>Int</code>s make an <code>onion.Range</code>; <code>Long</code>, <code>Char</code> and
+<code>LocalDate</code> bounds are iterable too, and bounds of any other ordered type only answer <code>in</code>:
+see <a href="../stdlib/#ranges-of-other-values">ranges of other values</a>.</p>
+</div>
+<h2 id="type-system">Система типов<a class="anchor" href="#type-system" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="primitive-types">Примитивные типы<a class="anchor" href="#primitive-types" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="table" role="region" aria-label="Тип / Размер" tabindex="0"><table>
+<thead><tr><th>Тип</th><th>Размер</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Byte</code> / <code>Short</code> / <code>Int</code> / <code>Long</code></td><td>Целые числа из 8/16/32/64 бит</td></tr>
+<tr><td><code>Float</code> / <code>Double</code></td><td>IEEE 754</td></tr>
+<tr><td><code>Char</code></td><td>16-битный Unicode</td></tr>
+<tr><td><code>Boolean</code></td><td><code>true</code>/<code>false</code></td></tr>
+</tbody></table></div>
+<p>Имена с заглавной буквы обозначают примитивы; классы-обёртки доступны как <code>JByte</code>, <code>JInteger</code>, <code>JDouble</code> и т. д. Там, где нужен <code>Object</code>/<code>Number</code>, упаковка происходит автоматически.</p>
+<h3 id="reference-types">Ссылочные типы<a class="anchor" href="#reference-types" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li><strong>Типы классов и интерфейсов</strong>, включая обобщённые с аргументами: <code>List[String]</code>, <code>Box[T]</code></li>
+<li><strong>Типы массивов</strong>: <code>T[]</code>, <code>T?[]</code> (элементы могут быть null), многомерные <code>T[][]</code></li>
+<li><strong>Функциональные типы</strong>: <code>Int -&gt; Int</code>, <code>(Int, Int) -&gt; String</code></li>
+<li><strong>Nullable-типы</strong>: <code>T?</code>, см. ниже</li>
+<li><strong>Тип null</strong> (тип значения <code>null</code>) и <strong>нижний тип</strong> (выражения без возврата, такие как <code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code>)</li>
+</ul>
+<div class="english" lang="en">
+<h3 id="nullable-types-and-null-safety">Nullable Types and Null Safety<a class="anchor" href="#nullable-types-and-null-safety" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>T</code> cannot hold <code>null</code>; <code>T?</code> can. <code>T → T?</code> widens implicitly; <code>T? → T</code>
+requires unwrapping:</p>
+<ul>
+<li><code>x?.member</code> — safe call, result widened to nullable</li>
+<li><code>xs?[i]</code>, <code>xs?[1..3]</code> — safe indexing</li>
+<li><code>x ?: default</code> — Elvis; when the fallback cannot be null the result type
+loses its nullability. The fallback may be a block, <code>x ?: { ... }</code>,
+whose last expression is the value</li>
+<li><code>x!!</code> — non-null assertion (throws <code>NullPointerException</code> when null)</li>
+<li>Smart casts: <code>if x != null { ... }</code> narrows immutable locals and
+never-assigned parameters; <code>is</code>-checks narrow similarly, and <code>!(cond)</code>
+swaps which branch narrows. After <code>if x is Closeable</code>, an <code>x: Shape</code> may
+still be used as a <code>Shape</code> too, and <code>x is Node</code> on a <code>Tree[Int]</code> gives a
+<code>Node[Int]</code></li>
+<li>A <code>var</code> is narrowed by a null check, by <code>is</code>, or by assigning it a non-null value, until
+something may assign it again. After an <code>if</code>, what holds at the end of every
+branch still holds. What holds before a loop that assigns the variable holds in the
+loop, too, when it holds again on every way back to its top</li>
+<li>The same holds for a path that gives one value each time, such as
+<code>task.due()</code>: record components and <code>val</code> fields, from an immutable local,
+<code>this</code> or a static <code>val</code>. Inside the record <code>due()</code> is <code>this.due()</code>, and is
+narrowed too. <code>a?.b() != null</code> narrows both <code>a</code> and <code>a.b()</code></li>
+<li>Assigning the <code>null</code> literal to a non-nullable type warns (W0012)</li>
+<li><code>Object</code> accepts any nullable value (it is the top type, like Scala's <code>Any</code>)</li>
+</ul>
+</div>
+<div class="english" lang="en">
+<h3 id="generics">Generics<a class="anchor" href="#generics" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Erasure-based generics with <code>[]</code> syntax: <code>class Box[T]</code>, <code>def first[T](xs: List[T]): T</code>,
+<code>record Pair[A, B](first: A, second: B)</code>. Wildcards <code>?</code> (or <code>_</code>), <code>? extends T</code>,
+<code>? super T</code> are accepted in type arguments.</p>
+<p>Type arguments are invariant, with two exceptions. An <code>Option</code>, <code>Result</code>, <code>Outcome</code>, <code>Future</code> or
+<code>Pair</code> is assignable when each argument is a subtype of the one wanted. A function type is
+assignable when its result is a subtype and each parameter a supertype. No number is converted:
+an <code>Option[Int]</code> is not an <code>Option[Long]</code>.</p>
+<p>Primitive types can be used as type arguments. They are boxed internally
+(<code>Int</code> -&gt; <code>Integer</code>), so Onion code can implement Java generic interfaces such as
+<code>Comparator[Int]</code> using primitive parameter types. The compiler generates the
+necessary bridges between the erased boxed contract and the primitive implementation.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">IntComparator</span> <span class="k">conforms</span> <span class="t">Comparator</span>[<span class="t">Int</span>] {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">compare</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> {
+    <span class="k">return</span> a - b
+  }
+}
+
+<span class="k">val</span> nums: <span class="t">List</span>[<span class="t">Int</span>] = [<span class="n">5</span>, <span class="n">1</span>, <span class="n">3</span>]
+<span class="t">Collections</span>::<span class="f">sort</span>(nums, <span class="k">new</span> <span class="t">IntComparator</span>())
+</code></pre></div>
+<p>Type-parameter nullability follows Kotlin:</p>
+<ul>
+<li>Bare <code>[T]</code> accepts nullable type arguments (<code>Box[String?]</code>); values of
+type <code>T</code> inside the generic body cannot be dereferenced directly (E0057)
+until narrowed with <code>?.</code>, <code>?:</code>, <code>!!</code> or a null check</li>
+<li><code>[T extends B]</code> restricts <code>T</code> to non-null types and permits direct
+dereference; <code>[T extends B?]</code> opts back into nullable with bound <code>B</code></li>
+<li>Type variables from Java classes are <em>platform</em>: permissive in both
+directions</li>
+</ul>
+</div>
+<h3 id="type-conversions">Преобразования типов<a class="anchor" href="#type-conversions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Расширение (<code>Byte → Short → Int → Long → Float → Double</code>, <code>Char → Int</code>) происходит автоматически. Для сужения нужен <code>as</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> i: <span class="t">Int</span> = (<span class="n">3.14</span> <span class="k">as</span> <span class="t">Int</span>)
+</code></pre></div>
+<p><code>as</code> служит и для приведения ссылок: <code>(obj as JButton).getText()</code>. <code>expr is Type</code> проверяет тип во время выполнения.</p>
+<h2 id="declarations">Объявления<a class="anchor" href="#declarations" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="english" lang="en">
+<h3 id="variables">Variables<a class="anchor" href="#variables" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> name: <span class="t">Type</span> = expr     <span class="c">// immutable</span>
+<span class="k">var</span> name: <span class="t">Type</span> = expr     <span class="c">// mutable</span>
+<span class="k">val</span> inferred = expr       <span class="c">// local type inference</span>
+<span class="k">val</span> (a, b) = recordValue  <span class="c">// destructuring (records / Map.Entry / a List or array by index)</span>
+<span class="k">val</span> (first, rest...) = xs <span class="c">// the last name takes what is left of a List or an array</span>
+<span class="k">val</span> (a, (b, c)) = nested  <span class="c">// a part taken apart in its turn; also in foreach and a trailing lambda</span>
+</code></pre></div>
+</div>
+<div class="english" lang="en">
+<h3 id="functions">Functions<a class="anchor" href="#functions" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">name</span>(param: <span class="t">Type</span>, opt: <span class="t">Type</span> = default): <span class="t">ReturnType</span> { body }
+<span class="k">def</span> <span class="f">name</span>(param: <span class="t">Type</span>): <span class="t">ReturnType</span> = expression      <span class="c">// expression body</span>
+<span class="k">def</span> <span class="f">vararg</span>(parts: <span class="t">String</span>...): <span class="t">String</span> { ... }        <span class="c">// varargs</span>
+<span class="k">def</span> generic[<span class="t">T</span>](x: <span class="t">T</span>): <span class="t">T</span> { ... }                     <span class="c">// method type params</span>
+</code></pre></div>
+<p>Call sites may pass arguments by name (<code>f(b = 2, a = 1)</code>); omitted
+parameters fill from defaults, also those before a <code>T...</code>. Methods, constructors and records all
+support named arguments and defaults.
+The last argument may be <code>xs...</code>, an <code>Iterable</code> or an array whose elements fill a <code>T...</code> parameter (E0133 where
+there is none).
+Arguments run in the order they are written.</p>
+</div>
+<h3 id="classes">Классы<a class="anchor" href="#classes" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Name</span> [<span class="t">TypeParams</span>] [(primary params)] [<span class="k">extends</span> <span class="t">Super</span>[(args)]] [<span class="k">conforms</span> <span class="t">I1</span>, <span class="t">I2</span>] {
+  sections
+}
+</code></pre></div>
+<p><strong>Первичные конструкторы:</strong> параметры <code>val</code>/<code>var</code> объявляют публичные поля (final или изменяемые), которые присваиваются автоматически, или поля с доступом, указанным перед ними (<code>private val key: String</code>). Обычные параметры существуют только в конструкторе: их читают <code>extends Super(args)</code> и инициализаторы полей экземпляра, но не методы (E0002). Тело класса необязательно.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Point</span>(<span class="k">val</span> x: <span class="t">Int</span>, <span class="k">val</span> y: <span class="t">Int</span>)
+<span class="k">class</span> <span class="t">Dog</span>(name: <span class="t">String</span>, <span class="k">val</span> breed: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Animal</span>(name)
+</code></pre></div>
+<p><strong>Вторичные конструкторы</strong> объявляются через <code>def this</code> и делегируют другому конструктору класса через <code>: this(...)</code>. Если у класса есть первичный конструктор (список параметров, аргументы у <code>extends</code> или и то и другое), каждый вторичный обязан делегировать ему (E0087), кроме единственного <code>def this { ... }</code> без параметров, который при каждом создании выполняется после инициализаторов полей; только первичный вызывает конструктор суперкласса и сохраняет поля параметров <code>val</code>/<code>var</code>. Класс без первичного конструктора может объявлять конструкторы <code>def this</code>, которые неявно вызывают конструктор суперкласса без аргументов.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="k">this</span>(params) : <span class="k">this</span>(args) { body }   <span class="c">// delegate to a sibling constructor</span>
+<span class="k">def</span> <span class="k">this</span>(params) { body }                <span class="c">// only in a class with no primary</span>
+<span class="k">def</span> <span class="k">this</span>(params) <span class="k">throws</span> <span class="t">E1</span>, <span class="t">E2</span> { body }  <span class="c">// `throws` as on a method, after any `: this(args)`</span>
+</code></pre></div>
+<p>Члены по умолчанию приватные; доступ задают секции <code>public:</code> / <code>protected:</code> / <code>private:</code>. На член <code>internal</code> секция не действует: он виден только в своём модуле, а в JVM доступен в пределах пакета, как и тип <code>internal</code>. Член или класс Java без модификатора доступа тоже можно использовать только из модуля, имя которого совпадает с его пакетом. <code>static def</code> объявляет статические методы, <code>static val</code> — константы. Инициализаторы полей выполняются в порядке объявления, после того как первичный конструктор сохранил свои параметры, и только в нём. В аргументах <code>: this(...)</code> и <code>extends B(...)</code> нельзя читать ни <code>this</code>, ни поля (E0090); циклическое делегирование отклоняется (E0088); записи и enum не могут объявлять другой конструктор (E0089). Запись может объявить один <code>def this { ... }</code> без параметров и без <code>return</code>: он выполняется в каноническом конструкторе над компонентами до их сохранения.</p>
+<h3 id="interfaces">Интерфейсы<a class="anchor" href="#interfaces" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Greeter</span> {
+  <span class="k">def</span> <span class="f">name</span>(): <span class="t">String</span>                                  <span class="c">// abstract</span>
+  <span class="k">def</span> <span class="f">greet</span>(): <span class="t">String</span> { <span class="k">return</span> <span class="s">"Hello, "</span> + <span class="k">this</span>.<span class="f">name</span>() }  <span class="c">// default method</span>
+  <span class="k">def</span> <span class="f">shout</span>(): <span class="t">String</span> = <span class="s">"HEY "</span> + <span class="k">this</span>.<span class="f">name</span>()          <span class="c">// expression body</span>
+  <span class="k">static</span> <span class="k">def</span> <span class="f">polite</span>(name: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"Dear "</span> + name  <span class="c">// Greeter::polite("Ann")</span>
+}
+</code></pre></div>
+<p>Методы с телом компилируются в default-методы JVM. <code>sealed interface</code> ограничивает реализации единицей компиляции и включает проверку полноты в <code>match</code>. Файл класса перечисляет подтипы, как в Java. Поэтому <code>match</code> в другом модуле тоже проверяется, а класс или лямбда оттуда не могут реализовать этот интерфейс (E0018).</p>
+<div class="english" lang="en">
+<h3 id="annotation-types">Annotation Types<a class="anchor" href="#annotation-types" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">annotation</span> <span class="t">Route</span>(path: <span class="t">String</span>, method: <span class="t">String</span> = <span class="s">"GET"</span>) <span class="k">on</span> <span class="t">METHOD</span>, <span class="t">TYPE</span> <span class="k">retention</span> <span class="t">RUNTIME</span>
+</code></pre></div>
+<p>This declares an annotation type for Java code and reflection to use.</p>
+<ul>
+<li>A component is a primitive, <code>String</code>, <code>Class</code>, an enum, another annotation, or
+a one-dimensional array of these.</li>
+<li>A default is a constant, or a list of constants for an array. Constants are the
+same as in <a href="#using-annotations">a use of an annotation</a>.</li>
+<li><code>on</code> lists <code>java.lang.annotation.ElementType</code> names. Leave it out to allow
+every declaration.</li>
+<li><code>retention</code> is <code>SOURCE</code>, <code>CLASS</code> or <code>RUNTIME</code> (the default).</li>
+</ul>
+<p>Anything else is E0120.</p>
+</div>
+<div class="english" lang="en">
+<h3 id="using-annotations">Using Annotations<a class="anchor" href="#using-annotations" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>@Name</code> or <code>@Name(...)</code> stands before what it describes. The type may be declared in
+Onion or in Java, and may be written with its package (<code>@jakarta.persistence.Id</code>).</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">annotation</span> <span class="t">Route</span>(path: <span class="t">String</span>, method: <span class="t">String</span> = <span class="s">"GET"</span>) <span class="k">on</span> <span class="t">METHOD</span>
+<span class="k">annotation</span> <span class="t">Param</span>(value: <span class="t">String</span>) <span class="k">on</span> <span class="t">PARAMETER</span>
+
+<span class="k">class</span> <span class="t">Users</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">val</span> <span class="t">BASE</span>: <span class="t">String</span> = <span class="s">"/users"</span>
+
+  <span class="a">@Route</span>(path = <span class="t">BASE</span> + <span class="s">"/find"</span>, method = <span class="s">"POST"</span>)
+  <span class="k">def</span> <span class="f">find</span>(<span class="a">@Param</span>(<span class="s">"id"</span>) id: <span class="t">Long</span>): <span class="t">String</span> = <span class="s">"user </span><span class="i">#{</span>id<span class="i">}</span><span class="s">"</span>
+}
+</code></pre></div>
+<p>It may stand before a class, record, interface, enum, enum constant, method,
+constructor, field, parameter, top-level function or another <code>annotation</code> declaration.
+It goes before the modifiers (<code>@Route("/") static def index()</code>).</p>
+<div class="table" role="region" aria-label="Component / Value" tabindex="0"><table>
+<thead><tr><th>Component</th><th>Value</th></tr>
+</thead>
+<tbody>
+<tr><td>a number, <code>Boolean</code>, <code>Char</code>, <code>String</code></td><td>a literal, or constants joined by <code>+</code>, <code>-</code> or <code>*</code></td></tr>
+<tr><td>any of these</td><td>a <code>static val</code> or a Java constant: <code>Users::BASE</code>, or <code>BASE</code> in its own class</td></tr>
+<tr><td>an enum</td><td><code>RetentionPolicy::RUNTIME</code>, or just <code>RUNTIME</code></td></tr>
+<tr><td><code>Class</code></td><td><code>User::class</code></td></tr>
+<tr><td>another annotation</td><td><code>@Column(name = "id")</code></td></tr>
+<tr><td>an array</td><td>a list, <code>["a", "b"]</code>; one value stands for a list of one</td></tr>
+</tbody></table></div>
+<ul>
+<li>A value without a name is given to <code>value</code>, and may stand beside named ones: <code>@Get("/", codes = 200)</code>.</li>
+<li>A component without a default must be given.</li>
+<li>On a <code>val</code> parameter of a class or a component of a record, the annotation goes on
+each of the parameter, the field, the accessor and the <code>RECORD_COMPONENT</code> that its <code>on</code> allows.</li>
+<li>A <code>@Repeatable</code> annotation may be written more than once.</li>
+<li>An annotation that breaks these rules is E0134. A bare <code>@Name</code> on a method is the
+exception: it is the warning W0043, and has no effect.</li>
+</ul>
+</div>
+<h3 id="nested-types">Вложенные типы<a class="anchor" href="#nested-types" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Тело класса, записи или enum может объявлять типы <code>class</code>, <code>record</code>, <code>interface</code> и <code>enum</code> в любой секции доступа. Тело интерфейса или trait тоже может; его вложенные типы публичны:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Parser</span> {
+<span class="k">public</span>:
+  <span class="k">record</span> <span class="t">Result</span>(n: <span class="t">Int</span>)
+  <span class="k">static</span> <span class="k">def</span> <span class="f">run</span>(): <span class="t">Result</span> = <span class="k">new</span> <span class="t">Result</span>(<span class="n">1</span>)
+}
+<span class="k">val</span> r: <span class="t">Parser</span>.<span class="t">Result</span> = <span class="t">Parser</span>::<span class="f">run</span>()
+</code></pre></div>
+<p>Вложенный тип статический: он не хранит экземпляр внешнего типа и не видит его параметров типа. Внутри внешнего типа (и вложенных в него типов) его простое имя разрешается первым, а снаружи он называется <code>Host.Name</code>. Он компилируется в класс-член <code>Host$Name</code>. Вложенный тип, записанный в секции <code>private:</code> или до первой секции, можно назвать только внутри самого внешнего из охватывающих его типов (E0015). Варианты вложенного <code>case</code>-enum вложены в тот же тип, что и сам enum.</p>
+<div class="english" lang="en">
+<h3 id="records">Records<a class="anchor" href="#records" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>)
+<span class="k">record</span> <span class="t">Pair</span>[<span class="t">A</span>, <span class="t">B</span>](first: <span class="t">A</span>, second: <span class="t">B</span>) <span class="k">conforms</span> <span class="t">SomeInterface</span>
+</code></pre></div>
+<p>Components become private final fields with public accessor <em>methods</em>
+(<code>p.x()</code>); <code>equals</code>/<code>hashCode</code>/<code>toString</code>/<code>copy</code> are generated. <code>copy</code>
+supports full clones, positional and named partial copies
+(<code>p.copy(y = 9)</code>). Records destructure in <code>val (a, b) = p</code> and in <code>match</code>
+patterns.</p>
+<p>A record is a <code>java.lang.Record</code> on the JVM, so Java code and Java libraries
+such as Jackson treat it as one of theirs.</p>
+<p>A record may also carry a <code>{ ... }</code> body of methods — instance
+methods, static factories, private helpers, and operator methods — just like a
+class or enum. A member before the first access section is private, as in a class.
+The methods see the generated component accessors:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Fraction</span>(num: <span class="t">Int</span>, den: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">of</span>(n: <span class="t">Int</span>, d: <span class="t">Int</span>): <span class="t">Fraction</span> { ... }
+  <span class="k">def</span> <span class="f">plus</span>(o: <span class="t">Fraction</span>): <span class="t">Fraction</span> =            <span class="c">// backs the `+` operator</span>
+    <span class="t">Fraction</span>::<span class="f">of</span>(<span class="f">num</span>() * o.<span class="f">den</span>() + o.<span class="f">num</span>() * <span class="f">den</span>(), <span class="f">den</span>() * o.<span class="f">den</span>())
+}
+</code></pre></div>
+<p>The body may declare fields too. A <code>static val</code> is a constant of the record
+type (<code>Fraction::ZERO</code>). An instance field is initialized after the components
+are stored, on every construction, <code>copy</code> included. It is not a component:
+<code>equals</code>, <code>hashCode</code>, <code>toString</code>, <code>copy</code> and patterns ignore it, and a field
+named like a component is E0009.</p>
+</div>
+<h4 id="pattern-attached-records-from-re">Записи с образцом (<code>from re"..."</code>)<a class="anchor" href="#pattern-attached-records-from-re" aria-hidden="true" tabindex="-1">#</a></h4>
+<p>Запись получает типизированный парсер, если сразу после списка компонентов (до супертипов в <code>conforms</code>) поставить литерал регулярного выражения. <code>from</code> — мягкое ключевое слово: оно распознаётся, только когда сразу за ним идёт литерал регулярного выражения, а в остальных случаях остаётся обычным идентификатором:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(time: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>)
+  <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+</code></pre></div>
+<p>Создаются два статических метода:</p>
+<ul>
+<li><code>Access::parse(s: String): Access?</code>: ЗАКРЕПЛЁННОЕ сопоставление со всей строкой. Каждая группа захвата преобразуется в объявленный тип своего компонента; при успехе возвращается запись. Если строка не подошла <strong>или</strong> преобразование не удалось (например, <code>status</code> не число), возвращается <code>null</code>, что хорошо сочетается с умными приведениями и оператором Элвис.</li>
+<li><code>Access::parseAll(text: String): List[Access]</code>: делит <code>text</code> на строки, разбирает каждую, отбрасывает <code>null</code> и возвращает совпадения.</li>
+</ul>
+<p>Поддерживаются компоненты скалярных типов <code>String</code>, <code>Int</code>, <code>Long</code>, <code>Double</code>, <code>Float</code>, <code>Boolean</code>, <code>Short</code>, <code>Byte</code>, enum, значение из <code>java.time</code>, <code>BigDecimal</code>, <code>BigInteger</code>, <code>UUID</code>, <code>URI</code> и <code>T?</code> для любого из них. Число групп захвата должно равняться числу компонентов, а регулярное выражение должно быть правильным. И то и другое проверяется при компиляции (несовпадение числа — <strong>E0060</strong>, неправильное выражение — <strong>E0059</strong>), а неподдерживаемый тип компонента — <strong>E0061</strong>.</p>
+<div class="english" lang="en">
+<h4 id="shape-a-named-boundary-for-a-record"><code>shape</code> — a named boundary for a record<a class="anchor" href="#shape-a-named-boundary-for-a-record" aria-hidden="true" tabindex="-1">#</a></h4>
+<p>A <code>shape name = re"..."</code> clause, written inside a record's brace-enclosed
+body, synthesizes a static method returning a <code>Shape[R]</code> — a first-class,
+potentially bidirectional correspondence between text and the record. <code>shape</code>
+is a soft keyword, recognized only in this position, so it stays usable as an
+ordinary identifier.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(time: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>) {
+  <span class="k">shape</span> v1 = <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+  <span class="k">shape</span> v2 = <span class="f">re</span><span class="s">"(\S+)\t(\w+)\t(\S+)\t(\d+)"</span>
+}
+
+<span class="k">val</span> rows = <span class="t">Access</span>::<span class="f">v1</span>().<span class="f">eachLine</span>(logText)
+</code></pre></div>
+<p>A shape may also read a structured document instead of a line, by naming a
+format rather than a pattern:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Person</span>(name: <span class="t">String</span>, age: <span class="t">Int</span>) {
+  <span class="k">shape</span> doc = json
+  <span class="k">shape</span> cfg = yaml
+}
+</code></pre></div>
+<p>Here the component names are the document keys. A missing key and a value of the wrong type are
+defects, and a malformed document reports the line it failed on. An unknown format name is
+<strong>E0076</strong>.</p>
+<p>A <code>json</code>, <code>yaml</code> or <code>toml</code> shape's components may go beyond the scalars: an enum, a
+<code>java.time</code> value, <code>BigDecimal</code>, <code>BigInteger</code>, <code>UUID</code> or <code>URI</code>, a record
+or <code>case</code> enum that declares such a shape of its own (read through its first json shape, or else its first yaml or toml one),
+<code>List[T]</code>, <code>Set[T]</code> and <code>Map[String, T]</code> of these, and <code>T?</code> of any of these, meaning the key may be absent or <code>null</code>. An absent
+key takes the component's default if it has one, also in <code>config</code>. A defect
+inside a structure carries its path (<code>actions[2].owner</code>), and <code>jsonSchema()</code> describes the
+documents a <code>json</code> shape reads as a JSON Schema. A <code>config</code> or regex shape has no lists, maps or nested
+records (<strong>E0061</strong>, naming the clause).</p>
+<p>A record may carry <strong>several</strong> shapes, of any formats. For a regex shape, the component types, the
+group count (<strong>E0060</strong>) and the regex (<strong>E0059</strong>) are checked as for <code>from</code>.</p>
+<p>What a shape gives that <code>from</code> does not:</p>
+<ul>
+<li><strong>A failure is a value with a position.</strong> <code>parse</code> returns <code>Outcome[R]</code>, and every defect says
+where it came from. When the whole text does not match, the defect's <code>path</code> is empty.
+<code>from</code>'s <code>parse</code> returns <code>null</code> for every failure.</li>
+<li><strong>Every bad field at once.</strong> Reading <code>"abc,def"</code> as two <code>Int</code>s reports two defects.</li>
+<li><strong>No lost lines.</strong> <code>eachLine</code> returns one <code>Outcome</code> per line. <code>Outcome::values</code> gives the rows,
+and <code>Outcome::defects</code> the lines that failed, with their numbers. <code>parseAll</code> drops those lines.</li>
+<li><strong>It says whether it can print.</strong> <code>canPrint()</code> is <code>false</code> when the pattern has no single
+rendering, as with a <code>\s+</code> separator.</li>
+</ul>
+<p>The shape is rebuilt on each call, so bind it to a <code>val</code> when reading many
+inputs. <code>onion.Shapes::regex</code> is the same construction as ordinary API, for a
+shape over a type you did not declare.</p>
+</div>
+<div class="english" lang="en">
+<h4 id="derive-record-serde-derivation"><code>derive!</code> — record serde derivation<a class="anchor" href="#derive-record-serde-derivation" aria-hidden="true" tabindex="-1">#</a></h4>
+<p><code>derive!(Format, ...)</code> after a record's component list makes the compiler write its serialization
+methods. <code>from re"..."</code>, <code>derive!</code> and <code>conforms</code> may stand in any order.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>, age: <span class="t">Int</span>) <span class="k">derive</span>!(<span class="t">Json</span>)
+<span class="k">record</span> <span class="t">Config</span>(host: <span class="t">String</span>, port: <span class="t">Int</span>, debug: <span class="t">Boolean</span>) <span class="k">derive</span>!(<span class="t">Json</span>, <span class="t">Yaml</span>)
+<span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) <span class="k">from</span> <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span> <span class="k">derive</span>!(<span class="t">Json</span>, <span class="t">Yaml</span>)
+  <span class="k">conforms</span> <span class="t">Printable</span>
+</code></pre></div>
+<p>Supported markers are <strong><code>Json</code></strong> and <strong><code>Yaml</code></strong>; an unrecognized marker is
+<strong>E0063</strong>. For each marker the compiler synthesizes two static methods on the
+record:</p>
+<div class="table" role="region" aria-label="Marker / Synthesized method / Synthesized method" tabindex="0"><table>
+<thead><tr><th>Marker</th><th>Synthesized method</th><th>Synthesized method</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Json</code></td><td><code>R::fromJson(s: String): R?</code></td><td><code>R::toJson(v: R): String</code></td></tr>
+<tr><td><code>Yaml</code></td><td><code>R::fromYaml(s: String): R?</code></td><td><code>R::toYaml(v: R): String</code></td></tr>
+</tbody></table></div>
+<p>The derived methods are static. A call on the value, <code>v.toJson()</code>, runs <code>R::toJson(v)</code>, and so for
+<code>toYaml</code> and <code>toMap</code>. A method, a component or an extension of that name comes first. In
+<code>record P(toJson: Int, n: Int) derive!(Json)</code>, <code>p.toJson()</code> is the component's accessor
+and <code>P::toJson(p)</code> is the serializer.</p>
+<p><code>Json</code> also gives <code>R::fromJsonList(s: String): List[R]</code>, and <code>Yaml</code> gives
+<code>R::fromYamlList(s: String): List[R]</code>. Each reads a top-level list. An element that does not fit
+is skipped. Malformed text, or a top level that is not a list, gives an empty list.</p>
+<ul>
+<li><code>fromJson</code> and <code>fromYaml</code> return <code>null</code> when the text does not parse or a value does not
+convert. They never throw.</li>
+<li>For a NaN or infinite component, <code>toYaml</code> throws <code>IllegalArgumentException</code>, because YAML cannot
+read it back. <code>toJson</code> writes <code>null</code> there, and <code>fromJson</code> of the result returns <code>null</code>.</li>
+<li>For finite values, a round trip gives the same value: <code>fromJson(toJson(v)) == v</code>.</li>
+</ul>
+<p>Supported component types are the scalars <code>String</code>, <code>Int</code>, <code>Long</code>, <code>Double</code>, <code>Float</code>,
+<code>Boolean</code>, <code>Short</code>, <code>Byte</code>, an enum, a <code>java.time</code> value, <code>BigDecimal</code>, <code>BigInteger</code>, <code>UUID</code>, <code>URI</code>,
+and <code>T?</code> of any of these. A date or an enum is written as a string, a
+<code>BigDecimal</code> as a number with every digit. A component of any
+other type is <strong>E0062</strong>. <code>derive!</code> may coexist with <code>from re"..."</code> on the
+same record; the two features are independent.</p>
+</div>
+<div class="english" lang="en">
+<h4 id="contract-predicates-compile-time-specification-checks">Contract predicates — compile-time specification checks<a class="anchor" href="#contract-predicates-compile-time-specification-checks" aria-hidden="true" tabindex="-1">#</a></h4>
+<p>A <code>static def</code> that returns <code>Boolean</code> and states <code>ensures result</code> is a <strong>contract predicate</strong>.
+The compiler runs it at build time (after type-checking, with <code>--contracts check</code>, the default).
+A failing predicate is a <strong>compile error</strong>, not a runtime error. At the top level the same
+predicate is a plain <code>def</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) <span class="k">from</span> <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">roundtrip</span>(p: <span class="t">Pt</span>): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="t">Pt</span>::<span class="f">parse</span>(<span class="t">Pt</span>::<span class="f">format</span>(p)) == p
+  <span class="k">static</span> <span class="k">def</span> <span class="f">parsesThreeFour</span>(): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="t">Pt</span>::<span class="f">parse</span>(<span class="s">"3,4"</span>) == <span class="k">new</span> <span class="t">Pt</span>(<span class="n">3</span>, <span class="n">4</span>)
+}
+</code></pre></div>
+<p><strong>Without parameters</strong> — a concrete assertion. The compiler evaluates it and requires <code>true</code>.
+If it is <code>false</code>, or throws, compilation fails with <strong>E0113</strong>.</p>
+<p><strong>With parameters</strong> — a property. The compiler generates a set of sample values for each
+parameter (boundary values, negatives and random cases) and runs the predicate on them. If
+any sample falsifies it, compilation fails with <strong>E0113</strong> and a report that includes the
+counterexample and the <code>--contract-seed</code> / <code>--contract-samples</code> that reproduce it. Parameters
+may be the scalar types supported by <code>derive!</code> (<code>String</code>, <code>Int</code>, <code>Long</code>, <code>Double</code>, <code>Float</code>,
+<code>Boolean</code>, <code>Short</code>, <code>Byte</code>) or the record type itself. A parameter type that cannot be
+sampled is also E0113, never a silent skip.</p>
+<p>Only <code>ensures result</code> itself marks a predicate. A <code>Boolean</code> function with another
+postcondition, such as <code>ensures result == (x &gt; 0)</code>, describes the function and is not run.</p>
+<p>The last expression of a block body is its value, and <code>return</code> gives one earlier; an expression body uses <code>= expr</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">R</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) <span class="k">from</span> <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span> <span class="k">derive</span>!(<span class="t">Json</span>) {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">textRoundtrip</span>(r: <span class="t">R</span>): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="t">R</span>::<span class="f">parse</span>(<span class="t">R</span>::<span class="f">format</span>(r)) == r
+  <span class="k">static</span> <span class="k">def</span> <span class="f">jsonRoundtrip</span>(r: <span class="t">R</span>): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="t">R</span>::<span class="f">fromJson</span>(<span class="t">R</span>::<span class="f">toJson</span>(r)) == r
+}
+</code></pre></div>
+<p>The property is checked on every compile. A change to the pattern that breaks the round trip
+fails the build.</p>
+</div>
+<h3 id="enums">Enum<a class="anchor" href="#enums" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Color</span> { <span class="t">RED</span>, <span class="t">GREEN</span>, <span class="t">BLUE</span> }
+
+<span class="k">enum</span> <span class="t">Planet</span>(mass: <span class="t">Double</span>) {
+  <span class="t">MERCURY</span>(<span class="n">3.3e23</span>),
+  <span class="t">EARTH</span>(<span class="n">5.97e24</span>)
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">heavierThan</span>(other: <span class="t">Planet</span>): <span class="t">Boolean</span> = <span class="k">this</span>.<span class="f">mass</span>() &gt; other.<span class="f">mass</span>()
+}
+</code></pre></div>
+<p>Enum компилируются в enum JVM: работают <code>name()</code>, <code>ordinal()</code>, <code>values()</code> и <code>valueOf(String)</code>. Параметры, записанные как у записи, становятся final-полями с методами доступа. Члены после списка констант объявляют методы и поля; те, что стоят до первой секции доступа, приватные. <code>static val</code> инициализируется после констант, а если его тип — сам enum (<code>static val first: Color = Color::RED</code>), константой он не является: <code>values()</code> и <code>match</code> его не учитывают. У параметра может быть значение по умолчанию (<code>enum Level(code: Int, tag: String = "")</code>); константа без этого аргумента получает его (<code>LOW(1)</code>), как у записи. Аргументы можно именовать, как в <code>new R(...)</code>: <code>HIGH(9, tag = "!")</code>. <code>match</code> по enum проверяет полноту, если нет <code>case _</code>.</p>
+<div class="english" lang="en">
+<h4 id="algebraic-data-types-case-cases">Algebraic data types (<code>case</code> cases)<a class="anchor" href="#algebraic-data-types-case-cases" aria-hidden="true" tabindex="-1">#</a></h4>
+<p>When the cases use the <code>case</code> keyword, each case declares its own fields, so an
+<code>enum</code> becomes a sum-of-products (a Scala 3-style ADT) instead of a homogeneous
+<code>java.lang.Enum</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Shape</span> {
+  <span class="k">case</span> <span class="t">Circle</span>(radius: <span class="t">Double</span>)
+  <span class="k">case</span> <span class="t">Square</span>(side: <span class="t">Double</span>)
+  <span class="k">case</span> <span class="t">Origin</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span> = <span class="k">this</span> <span class="k">match</span> {
+    <span class="k">case</span> c: <span class="t">Circle</span> =&gt; c.<span class="f">radius</span>() * c.<span class="f">radius</span>() * <span class="n">3.14</span>
+    <span class="k">case</span> s: <span class="t">Square</span> =&gt; s.<span class="f">side</span>() * s.<span class="f">side</span>()
+    <span class="k">case</span> o: <span class="t">Origin</span> =&gt; <span class="n">0.0</span>
+  }
+}
+</code></pre></div>
+<p>A <code>case</code>-style enum desugars to a <code>sealed interface</code> with one <code>record</code> per case
+(the enum body methods become interface default methods), so exhaustiveness
+(<code>E0042</code>) and <code>match</code> pattern matching apply. Product cases carry typed fields
+with accessors; a singleton case (<code>case Origin</code>) is a zero-field record used via
+<code>new Origin()</code>. <code>Shape.Circle</code> names the same record as <code>Circle</code>; when another
+type of the module is called <code>Circle</code>, only <code>Shape.Circle</code> does, and its JVM name is <code>Shape$Circle</code>.
+A <code>match</code> on a <code>Shape</code> takes <code>case Circle(r) =&gt;</code> and <code>case Origin =&gt;</code> either way. Such an enum is a sealed hierarchy, not a <code>java.lang.Enum</code>, so it
+has no <code>values()</code>/<code>valueOf()</code>/<code>ordinal()</code>. Mixing enum-level shared parameters
+with <code>case</code> cases is a compile error (E0098), and so is a field or a <code>def this</code>
+in its body (E0121).</p>
+<p>Before its first case, such an enum may declare a JSON shape. The key <code>type</code> holds the name of
+the case, and the case's fields stand beside it:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Event</span> {
+  <span class="k">shape</span> doc = json
+  <span class="k">case</span> <span class="t">Renamed</span>(title: <span class="t">String</span>)
+  <span class="k">case</span> <span class="t">Closed</span>
+}
+
+<span class="t">Event</span>::<span class="f">doc</span>().<span class="f">print</span>(<span class="k">new</span> <span class="t">Renamed</span>(<span class="s">"Plan"</span>))      <span class="c">// {"type":"Renamed","title":"Plan"}</span>
+<span class="t">Event</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">type</span><span class="e">\"</span><span class="s">:</span><span class="e">\"</span><span class="s">Closed</span><span class="e">\"</span><span class="s">}"</span>)    <span class="c">// Ok(value=Closed())</span>
+</code></pre></div>
+<ul>
+<li>Each case follows the rules of a record with a <code>json</code> shape, and gets that shape too.</li>
+<li>A record's <code>json</code> shape may contain the enum, a list of it, or <code>Event?</code>.</li>
+<li>A record that joins the enum from outside its body (<code>conforms Event</code>) is not in the shape:
+<code>printable</code> is <code>false</code> for it, and <code>print</code> throws.</li>
+<li>Other formats, generic enums, enums without cases and a field named <code>type</code> are <strong>E0122</strong>.</li>
+</ul>
+</div>
+<div class="english" lang="en">
+<h3 id="extensions">Extensions<a class="anchor" href="#extensions" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">extension</span> <span class="t">String</span> {
+  <span class="k">def</span> <span class="f">shout</span>(): <span class="t">String</span> { <span class="k">return</span> <span class="k">this</span>.<span class="f">toUpperCase</span>() + <span class="s">"!"</span> }
+}
+</code></pre></div>
+<p>In a method of the block, a bare name that no local, function, value or class takes is a member of the
+receiver: <code>toUpperCase()</code> is <code>this.toUpperCase()</code>, and <code>length</code> is <code>this.length</code>.</p>
+<p>A block may declare type parameters after the keyword; they are in scope for the
+receiver type and every method, and are inferred from the receiver at a call:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">extension</span>[<span class="t">T</span> <span class="k">extends</span> <span class="t">Comparable</span>[<span class="t">T</span>]] <span class="t">List</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">biggest</span>(): <span class="t">T</span> { ... }
+}
+<span class="k">extension</span>[<span class="t">T</span> <span class="k">extends</span> <span class="t">Object</span>] <span class="t">List</span>[<span class="t">T</span>?] {     <span class="c">// a list whose elements may be null</span>
+  <span class="k">def</span> <span class="f">gaps</span>(): <span class="t">Int</span> = <span class="k">this</span>.count { x -&gt; x == <span class="k">null</span> }
+}
+</code></pre></div>
+<p>The receiver may be a type parameter itself: <code>extension[T] T</code> applies to every value its bound
+takes. A receiver written with <code>?</code>, or a type parameter without a bound, also takes a null, so
+<code>x.m()</code> needs no null check when <code>x</code> may be null and only such extensions declare <code>m</code>.</p>
+<p>The files compiled together see each other's extensions. Those of a compiled library reach a file
+that imports its module with a wildcard, or that belongs to the same module:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { geo.text.* }        <span class="c">// every extension of module geo.text</span>
+<span class="f">println</span>(<span class="s">"a"</span>.<span class="f">shout</span>())
+</code></pre></div>
+<ul>
+<li><code>import { geo.text.Point }</code> brings in the class only.</li>
+<li>Files without a module see the extensions of class files without one. So a project's tests see
+those of its <code>src/</code>.</li>
+<li>Your own extension replaces a library's with the same receiver and parameters.</li>
+<li>Two libraries with the same extension make the call ambiguous (E0006).</li>
+</ul>
+</div>
+<h3 id="syntax-definitions">Определения синтаксиса<a class="anchor" href="#syntax-definitions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>syntax(name)</code> на верхнем уровне файла определяет макрос. Его образец даёт каждой части синтаксический тип, и каждое использование проверяется по нему до раскрытия. Правила описаны в разделе <a href="../../guide/macros/">Макросы</a>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(seconds) n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"s"</span> : <span class="t">Duration</span> = <span class="t">Duration</span>::<span class="f">ofSeconds</span>(n <span class="k">as</span> <span class="t">Long</span>)
+<span class="k">syntax</span>(retry)[<span class="t">T</span>] retry!(n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"times"</span>) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = { ... }
+</code></pre></div>
+<ul>
+<li>Другой файл подключает его через <code>import syntax { timing.seconds }</code> или <code>import syntax { timing.* }</code> после своего <code>import { ... }</code>. Использование в том же файле, где он определён, или без импорта — E0124.</li>
+<li>Использование, не подходящее под образец, — E0123 или E0127 с собственным сообщением определения.</li>
+<li><code>import syntax</code> ищет модуль среди компилируемых файлов, рядом с импортирующим файлом и в classpath.</li>
+<li>Шаблон вида <code>x match { case k: Literal[Int] if k.value &lt; 0 =&gt; ...; case _ =&gt; ... }</code> выбирает ветвь во время компиляции. <code>x.text</code> — исходный текст аргумента.</li>
+<li>Определение, которое не может работать, — E0126. Неверный или неоднозначный импорт — E0125.</li>
+</ul>
+<h3 id="type-aliases">Псевдонимы типов<a class="anchor" href="#type-aliases" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">type</span> <span class="t">Names</span> = <span class="t">List</span>[<span class="t">String</span>]
+<span class="k">type</span> <span class="t">Table</span>[<span class="t">K</span>, <span class="t">V</span>] = <span class="t">Map</span>[<span class="t">K</span>, <span class="t">List</span>[<span class="t">V</span>]]
+</code></pre></div>
+<p>Псевдонимы работают и после компиляции. <code>import { geo.* }</code> приносит псевдонимы модуля <code>geo</code>, а <code>import { geo.Names }</code> или <code>import { geo.Names as N }</code> — один из них.</p>
+<div class="english" lang="en">
+<h3 id="top-level-functions-and-values-of-a-library">Top-Level Functions and Values of a Library<a class="anchor" href="#top-level-functions-and-values-of-a-library" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>import { geo.* }</code> also brings in the top-level functions and values of module <code>geo</code>. A file of the
+same module needs no import. An <code>internal def</code> is visible in its module only.</p>
+<p>When several functions have the name of a bare call, the first of these that takes the arguments is meant:</p>
+<ol>
+<li>a function of the file itself</li>
+<li>one of a static import written in the file (<code>import { onion.Csv::parse }</code>)</li>
+<li>one of a file compiled with it</li>
+<li>one of a library</li>
+<li>one that every file imports: those of <code>Math</code>, <code>Strings</code>, <code>Regex</code>, <code>Csv</code> and <code>println</code></li>
+</ol>
+</div>
+<h3 id="delegation">Делегирование<a class="anchor" href="#delegation" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MyClass</span> <span class="k">conforms</span> <span class="t">Interface</span> {
+  <span class="k">forward</span> <span class="k">val</span> member: <span class="t">Interface</span>
+  ...
+}
+</code></pre></div>
+<p><code>forward</code> автоматически делегирует методы интерфейса этому члену.</p>
+<div class="english" lang="en">
+<h2 id="statements-and-expressions">Statements and Expressions<a class="anchor" href="#statements-and-expressions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Control-flow forms are expressions: blocks evaluate to their last
+expression, <code>if</code>/<code>match</code>/<code>try</code> produce values, loops evaluate to <code>void</code>,
+and <code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code> are bottom-typed. So is a call of a method whose
+result type is written <code>Nothing</code>: its body may not reach its end (E0067), and it overrides only a
+method of the same type. No other place takes the type.</p>
+</div>
+<h3 id="conditionals">Условия<a class="anchor" href="#conditionals" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">if</span> cond { ... } <span class="k">else</span> <span class="k">if</span> cond2 { ... } <span class="k">else</span> { ... }
+<span class="k">val</span> label = <span class="k">if</span> ok { <span class="s">"yes"</span> } <span class="k">else</span> { <span class="s">"no"</span> }
+</code></pre></div>
+<p>В условии, взятом в скобки, допустимо присваивание: <code>while (line = reader.readLine()) != null { ... }</code>.</p>
+<h3 id="loops">Циклы<a class="anchor" href="#loops" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">while</span> cond { ... }
+<span class="k">do</span> { ... } <span class="k">while</span> cond                  <span class="c">// body-first</span>
+<span class="k">for</span> <span class="k">var</span> i = <span class="n">0</span>; i &lt; n; i += <span class="n">1</span> { ... }
+<span class="k">foreach</span> x <span class="k">in</span> collection { ... }        <span class="c">// type inferred from the collection</span>
+<span class="k">foreach</span> x: <span class="t">Type</span> <span class="k">in</span> collection { ... }
+<span class="k">foreach</span> i: <span class="t">Int</span> <span class="k">in</span> <span class="n">0</span>..&lt;n { ... }
+<span class="k">foreach</span> (k, v) <span class="k">in</span> map { ... }
+<span class="k">break</span> / <span class="k">continue</span>
+</code></pre></div>
+<div class="english" lang="en">
+<h3 id="match-pattern-matching">Match (Pattern Matching)<a class="anchor" href="#match-pattern-matching" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion">expr <span class="k">match</span> {
+<span class="k">case</span> <span class="n">1</span> | <span class="n">2</span> =&gt; ...                    <span class="c">// value cases (any expressions)</span>
+<span class="k">case</span> <span class="t">Color</span>::<span class="t">RED</span> =&gt; ...               <span class="c">// enum constants (exhaustiveness-checked)</span>
+<span class="k">case</span> s: <span class="t">String</span> =&gt; ...                <span class="c">// type pattern, binds s narrowed</span>
+<span class="k">case</span> <span class="t">Circle</span>(r) <span class="k">if</span> r &gt; <span class="n">9</span> =&gt; ...       <span class="c">// record destructuring + guard</span>
+<span class="k">case</span> <span class="t">Rect</span>(w, _) =&gt; ...               <span class="c">// _ ignores a component</span>
+<span class="k">case</span> [first, rest...] =&gt; ...         <span class="c">// a list or an array by its elements</span>
+<span class="k">case</span> <span class="f">re</span><span class="s">"(\w+)@(\w+)"</span> (u, h) =&gt; ...   <span class="c">// regex pattern: binds capture groups</span>
+<span class="k">case</span> other =&gt; ...                    <span class="c">// a small-letter name binds the value</span>
+<span class="k">case</span> _ =&gt; ...                        <span class="c">// anything else</span>
+}
+</code></pre></div>
+<ul>
+<li><code>match</code> follows the value: <code>value match { ... }</code>. It binds looser than every operator, so
+<code>a + b match { ... }</code> matches on <code>a + b</code>.</li>
+<li><code>|</code> separates alternatives. They all bind the same names, or none (E0100): <code>case Add(l, r) | Sub(l, r) =&gt;</code>.
+A name has the type its values share. One guard applies to all of them. Put a value that itself uses <code>|</code> in parentheses: <code>case (A | B) =&gt;</code>.</li>
+<li><code>name @ pattern</code> binds the value that the pattern takes, anywhere a pattern may stand: <code>case v @ TVar(id) =&gt;</code>.
+The name has the type the pattern tests for. Several choices go in parentheses: <code>op @ ("+" | "-")</code>. The <code>@</code> stands apart from
+the pattern, since <code>@TVar</code> is an annotation.</li>
+<li><code>|</code> also separates choices for one part of a record or list pattern: <code>case Bin("+" | "-", l, r) =&gt;</code>.</li>
+<li>A name that starts with a small letter binds the value. A capitalised name, or one in
+backticks (<code>case `limit` =&gt;</code>), is compared with it. Inside a match over an enum, a constant's
+name is always the constant.</li>
+<li>Inside a record or list pattern a capitalised name is compared when a constant, a value or a case without
+fields has it (<code>case Paint(RED, n) =&gt;</code>); when nothing has it, it binds.</li>
+<li><code>case Cell.Blank =&gt;</code> names a case without fields in full. A value that the path leads to is compared instead.</li>
+<li>A list pattern takes a <code>List</code> or an array: <code>[]</code>, <code>[a, b]</code>, <code>[first, rest...]</code>, <code>[_..., last]</code>. Without <code>...</code> the
+number of elements has to fit. The part before <code>...</code> is a name or <code>_</code>, once per pattern, and becomes a new <code>List</code>.
+Exhaustiveness counts the lengths.</li>
+<li>A regex pattern may stand for an element or a component: <code>case ["get", re"id=(\d+)" (id)] =&gt;</code>. Its groups are named in place.</li>
+<li>A pattern gives a name once; <code>P(a, a)</code> is E0007.</li>
+<li>A case's body runs to the next <code>case</code>; there is no fall-through.</li>
+<li><code>match</code> is a keyword only in this position, so a method or variable may be called <code>match</code>.</li>
+</ul>
+<p>Matches over <code>sealed</code> interfaces and enums are exhaustiveness-checked
+(E0042) when there is no <code>case _</code>; exhaustive matches can be used as
+expressions.</p>
+<p>Regex patterns match a <code>String</code> (or <code>String?</code>: null matches none) subject against an <strong>anchored</strong> regex
+literal (the whole subject must match) and bind its capture groups as
+<code>String</code> locals; guards may use the bound groups. Because the pattern is a
+literal, it is validated at compile time: a malformed regex is E0059 and a
+capture-group / binding count mismatch is E0060.</p>
+</div>
+<h3 id="exceptions">Исключения<a class="anchor" href="#exceptions" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">try</span> { ... }
+<span class="k">catch</span> e: <span class="t">IllegalArgumentException</span> | <span class="t">IllegalStateException</span> { ... }  <span class="c">// multi-catch</span>
+<span class="k">catch</span> e: <span class="t">Exception</span> { ... }
+<span class="k">finally</span> { ... }
+
+<span class="k">try</span> (<span class="k">val</span> r = <span class="f">open</span>(); <span class="k">val</span> w = <span class="f">openOther</span>()) { ... }   <span class="c">// try-with-resources</span>
+<span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalStateException</span>(<span class="s">"message"</span>)
+</code></pre></div>
+<p>Ресурсы закрываются автоматически в порядке, обратном объявлению.</p>
+<h3 id="lambdas-and-function-values">Лямбды и функциональные значения<a class="anchor" href="#lambdas-and-function-values" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> f: <span class="t">Int</span> -&gt; <span class="t">Int</span> = x -&gt; x * <span class="n">2</span>          <span class="c">// bare param, expression body</span>
+<span class="k">val</span> g = (a: <span class="t">Int</span>, b: <span class="t">Int</span>) -&gt; a + b
+list.map { x -&gt; x * <span class="n">2</span> }                 <span class="c">// trailing lambda</span>
+<span class="t">Future</span>::async { <span class="f">compute</span>() }             <span class="c">// no parameters: no arrow needed</span>
+<span class="k">val</span> r: <span class="t">Runnable</span> = () -&gt; <span class="f">println</span>(<span class="s">"hi"</span>)   <span class="c">// SAM conversion</span>
+</code></pre></div>
+<div class="english" lang="en">
+<h3 id="do-notation">Do Notation<a class="anchor" href="#do-notation" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">do</span>[<span class="t">Option</span>] { a &lt;- <span class="f">getA</span>(); b &lt;- <span class="f">getB</span>(); <span class="k">yield</span> a + b }
+<span class="k">do</span>[<span class="t">Future</span>] { x &lt;- <span class="f">fetch</span>(); <span class="k">yield</span> x.<span class="f">size</span>() }
+<span class="k">do</span>[<span class="t">List</span>]   { x &lt;- [<span class="n">1</span>, <span class="n">2</span>]; y &lt;- [<span class="s">"a"</span>, <span class="s">"b"</span>]; <span class="k">yield</span> x + y }   <span class="c">// comprehension</span>
+</code></pre></div>
+<p><code>x &lt;- e; rest</code> desugars to <code>e.bind((x) -&gt; rest)</code>; a binding followed
+directly by the final <code>yield e2</code> becomes <code>e.map((x) -&gt; e2)</code>. Any type with
+<code>bind</code>/<code>map</code> (instance or extension methods) is do-able: <code>Option</code>,
+<code>Result</code>, <code>Future</code>, <code>List</code> (comprehension), and user types. A class of your own
+may call <code>bind</code> <code>flatMap</code>. Works at the
+script top level too.</p>
+</div>
+<div class="english" lang="en">
+<h3 id="scheme-prefixed-literals">Scheme-Prefixed Literals<a class="anchor" href="#scheme-prefixed-literals" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> p    = <span class="f">re</span><span class="s">"\d+-\d+"</span>                        <span class="c">// compiled Pattern (RAW: no \\ escaping)</span>
+<span class="k">val</span> text = <span class="f">file</span><span class="s">"notes.txt"</span>.<span class="f">text</span>()             <span class="c">// FileResource: text/lines/csv/csvRows/json/yaml/toml/xml/write/append</span>
+<span class="k">val</span> rows = <span class="f">file</span><span class="s">"data.csv"</span>.<span class="f">csvRows</span>()           <span class="c">// List of Map (header -&gt; value), RFC 4180</span>
+<span class="k">val</span> body = <span class="f">http</span><span class="s">"https://api.example.com"</span>.<span class="f">get</span>() <span class="c">// HttpResource: get/getJson/post/postJson/put/delete</span>
+</code></pre></div>
+<p><code>prefix"raw"</code> means the call <code>prefix("raw")</code>, for <strong>any identifier</strong>. <code>re</code>, <code>file</code>, <code>http</code> and <code>duration</code> are
+functions of <code>onion.Resources</code>, which is imported by default. Define a function to make your own
+prefix: <code>sql"SELECT ..."</code> calls <code>sql("SELECT ...")</code>. For a value that is not a literal, call the
+function: <code>file(path)</code>.</p>
+<ul>
+<li>The body is raw: a backslash stands for itself. <code>\"</code> is a quote, and keeps its backslash.</li>
+<li><code>prefix"""raw"""</code> may span lines and hold quotes: <code>sql"""SELECT "id" FROM t"""</code>. Nothing is interpolated.</li>
+<li>No space may stand between the prefix and the quote.</li>
+<li>A keyword is never a prefix: <code>return"x"</code> means <code>return "x"</code>.</li>
+<li>An undefined prefix is the usual "method not found" error.</li>
+</ul>
+</div>
+<h4 id="reading-a-resource-through-a-shape">Чтение ресурса через shape<a class="anchor" href="#reading-a-resource-through-a-shape" aria-hidden="true" tabindex="-1">#</a></h4>
+<p>У <code>file"…"</code> есть готовые методы чтения: <code>text</code>, <code>lines</code>, <code>json</code>, <code>yaml</code>, <code>toml</code>, <code>xml</code>, <code>csv</code> и <code>csvRows</code>. У <code>http"…"</code> есть <code>get</code>, <code>getJson</code>, <code>post</code>, <code>postJson</code>, <code>put</code> и <code>delete</code>. Чтобы прочитать ресурс как собственный тип, передайте shape в <code>read</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) {
+  <span class="k">shape</span> doc = json
+  <span class="k">shape</span> line = <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span>
+}
+
+<span class="k">val</span> one  = <span class="f">file</span><span class="s">"point.json"</span>.<span class="f">read</span>(<span class="t">Pt</span>::<span class="f">doc</span>())        <span class="c">// Outcome[Pt]</span>
+<span class="k">val</span> many = <span class="f">file</span><span class="s">"points.txt"</span>.<span class="f">eachLine</span>(<span class="t">Pt</span>::<span class="f">line</span>())   <span class="c">// List[Outcome[Pt]]</span>
+<span class="k">val</span> api  = <span class="f">http</span><span class="s">"https://example.com/p"</span>.<span class="f">read</span>(<span class="t">Pt</span>::<span class="f">doc</span>())
+</code></pre></div>
+<p>Каждый дефект называет файл или URL. Файл, который не удалось прочитать, и неудавшийся запрос — тоже дефекты, а не исключения.</p>
+<div class="english" lang="en">
+<h3 id="pipeline-operator">Pipeline Operator<a class="anchor" href="#pipeline-operator" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="n">5</span> |&gt; double               <span class="c">// double(5)</span>
+<span class="n">5</span> |&gt; <span class="f">add</span>(<span class="n">3</span>)               <span class="c">// add(5, 3) — first-argument injection</span>
+xs.map { x -&gt; x * <span class="n">2</span> }
+  |&gt; println              <span class="c">// a newline before |&gt; continues the pipeline</span>
+<span class="s">"7"</span> |&gt; { s -&gt; s + <span class="s">"!"</span> }   <span class="c">// a lambda on the spot; `s` takes the value's type</span>
+</code></pre></div>
+<p><code>e |&gt; f(args...)</code> injects <code>e</code> as the first argument; the right-hand side
+may be a bare function name, an unqualified or method/static call, or a
+lambda, which is called with <code>e</code>. After <code>m[key] |&gt;</code> the parameter is a <code>T?</code>. Sits
+between assignment and <code>||</code> in precedence.</p>
+</div>
+<div class="english" lang="en">
+<h3 id="operators">Operators<a class="anchor" href="#operators" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Precedence (highest first):</p>
+<ol>
+<li>Member access / static access / indexing: <code>.</code> <code>?.</code> <code>::</code> <code>[]</code> <code>?[]</code></li>
+<li>Postfix: <code>++</code> <code>--</code> <code>!!</code> / cast <code>as</code></li>
+<li>Unary: <code>!</code> <code>-</code> <code>+</code> <code>~</code></li>
+<li>Multiplicative: <code>*</code> <code>/</code> <code>%</code></li>
+<li>Additive: <code>+</code> <code>-</code></li>
+<li>Shifts: <code>&lt;&lt;</code> <code>&gt;&gt;</code> <code>&gt;&gt;&gt;</code> (<code>&lt;&lt;</code> on collections appends; a lambda may follow it in braces: <code>handlers &lt;&lt; { e -&gt; log(e) }</code>)</li>
+<li>Range: <code>..</code> <code>..&lt;</code></li>
+<li>Relational: <code>&lt;</code> <code>&gt;</code> <code>&lt;=</code> <code>&gt;=</code> <code>is</code> <code>in</code> <code>!in</code></li>
+<li>Equality: <code>==</code> <code>!=</code> (value), <code>===</code> <code>!==</code> (reference)</li>
+<li>Bitwise AND: <code>&amp;</code></li>
+<li>Bitwise XOR: <code>^</code></li>
+<li>Bitwise OR: <code>|</code></li>
+<li>Logical AND: <code>&amp;&amp;</code></li>
+<li>Logical OR / Elvis: <code>||</code> <code>?:</code> (same level, left to right)</li>
+<li>Assignment: <code>=</code> and compound <code>+=</code> <code>-=</code> <code>*=</code> <code>/=</code> <code>%=</code> <code>&amp;=</code> <code>|=</code> <code>^=</code> <code>&lt;&lt;=</code> <code>&gt;&gt;=</code> <code>&gt;&gt;&gt;=</code></li>
+</ol>
+<p>Each row binds tighter than the one below it — <code>6 | 1 &amp; 2</code> is <code>6 | (1 &amp; 2)</code>,
+not <code>(6 | 1) &amp; 2</code>, and <code>a || b &amp;&amp; c</code> is <code>a || (b &amp;&amp; c)</code>, not <code>(a || b) &amp;&amp; c</code>.</p>
+<p><code>==</code> on objects is value equality (<code>equals</code>), and <code>null</code> equals only <code>null</code>; <code>===</code> compares references. Two numbers compare by value whatever their types, also when one may be null: a <code>Long?</code> that holds <code>1L</code> equals <code>1</code>.
+<code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> on a non-null <code>Comparable</code> (String, BigDecimal, LocalDate, a class
+conforming to <code>Comparable</code>) mean <code>a.compareTo(b) &lt; 0</code> etc.
+Beside a <code>BigDecimal</code> or <code>BigInteger</code>, an <code>Int</code> or <code>Long</code> on either side of <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>+</code> <code>-</code> <code>*</code> <code>/</code> <code>%</code> is taken as one.
+<code>x in xs</code> means <code>xs.contains(x)</code>, and <code>x !in xs</code> means <code>!xs.contains(x)</code>; on a map, <code>contains</code> asks for a key.
+<code>+</code> performs string concatenation when either operand is a <code>String</code>.</p>
+</div>
+<h2 id="imports-and-modules">Импорт и модули<a class="anchor" href="#imports-and-modules" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> my.pkg
+
+<span class="k">import</span> {
+  java.util.*
+  java.lang.<span class="t">Long</span> <span class="k">as</span> <span class="t">JLong</span>;
+}
+</code></pre></div>
+<p><code>onion.*</code>, <code>java.lang.*</code>, <code>java.io.*</code> и <code>java.util.*</code> импортируются по умолчанию. Одиночный импорт неизвестного класса — ошибка компиляции.</p>
+<p>Если несколько импортов дают одно простое имя, выбирается первое из этого списка:</p>
+<ol>
+<li>класс из одиночного импорта (<code>import { geo.Server }</code>)</li>
+<li>класс Onion из модуля самого файла или из модуля, импортированного с подстановочным знаком (<code>import { geo.* }</code>)</li>
+<li>импорт по умолчанию, сначала <code>onion.*</code></li>
+<li>любой другой импорт с подстановочным знаком</li>
+</ol>
+<p>Поэтому после <code>import { geo.* }</code> имя <code>Server</code> означает <code>geo.Server</code>. Пакет Java не скрывает импорт по умолчанию: после <code>import { java.nio.file.* }</code> имя <code>Files</code> — по-прежнему <code>onion.Files</code>. Чтобы использовать другой класс, импортируйте <code>java.nio.file.Files as JFiles</code>.</p>
+<h2 id="entry-points">Точки входа<a class="anchor" href="#entry-points" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Точка входа для <code>onion</code>/<code>runScript</code> ищется в таком порядке: явный класс с методом <code>main</code>; метод <code>main</code> верхнего класса; иначе первая инструкция верхнего уровня. Инструкции верхнего уровня, функции <code>def</code> и объявления <code>val</code>/<code>var</code> образуют неявный скрипт; в нём доступен <code>args: String[]</code>.</p>
+<h3 id="auto-cli">Автоматическая командная строка<a class="anchor" href="#auto-cli" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>main</code> верхнего уровня, параметры которого имеют типы, преобразуемые из командной строки (<code>String</code>, <code>Int</code>, <code>Long</code>, <code>Double</code>, <code>Float</code>, <code>Boolean</code>, <code>Short</code>, <code>Byte</code> или enum того же модуля, читаемый по имени константы), вызывается автоматически с аргументами из командной строки:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(name: <span class="t">String</span>, count: <span class="t">Int</span> = <span class="n">3</span>, loud: <span class="t">Boolean</span> = <span class="k">false</span>): <span class="t">void</span> { ... }
+<span class="c">// $ onion greet.on world --count 5 --loud</span>
+</code></pre></div>
+<ul>
+<li>Параметр без значения по умолчанию позиционный. Параметр со значением по умолчанию становится флагом <code>--name</code>, а <code>Boolean</code> — переключателем.</li>
+<li>Имя в camelCase работает и в kebab-case: <code>makeSample</code> откликается на <code>--make-sample</code> и <code>--makeSample</code>. Два параметра с одинаковым флагом, например <code>parseURL</code> и <code>parseUrl</code>, — <strong>E0093</strong>.</li>
+<li>Значения преобразуются в объявленные типы. Значение по умолчанию вычисляется, когда флага нет. При ошибке выводится строка с подсказкой по использованию.</li>
+<li>Если <code>main</code> возвращает <code>Int</code>, это код выхода. <code>onion run</code> и упакованный jar завершаются с <code>1</code> при любом ненулевом значении.</li>
+<li>Всё, что стоит в командной строке <code>onion</code> после файла скрипта, передаётся скрипту.</li>
+</ul>
+<p>Ещё две формы принимают массивы:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> { ... }              <span class="c">// raw argv, unparsed</span>
+<span class="k">def</span> <span class="f">main</span>(cmd: <span class="t">String</span>, files: <span class="t">String</span>[]): <span class="t">void</span> { ... } <span class="c">// scalar prefix + rest collector</span>
+</code></pre></div>
+<ul>
+<li>Единственный <code>String[]</code> получает командную строку как есть.</li>
+<li><code>String[]</code> в конце собирает все аргументы после обязательных.</li>
+<li>И то и другое можно записать как <code>List[String]</code>, тогда это список.</li>
+<li>Такой <code>String[]</code> в любом другом месте или со значением по умолчанию — <strong>E0095</strong>.</li>
+</ul>
+<p><code>List[T]</code> из любого преобразуемого типа может стоять и рядом с флагами, как в <code>main</code>, так и в <code>tool</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(files: <span class="t">List</span>[<span class="t">String</span>], tags: <span class="t">List</span>[<span class="t">String</span>] = [], depth: <span class="t">Int</span> = <span class="n">3</span>): <span class="t">void</span> { ... }
+<span class="c">// $ onion index.on a.md b.md --tags x --tags y</span>
+</code></pre></div>
+<ul>
+<li>Без значения по умолчанию он берёт все оставшиеся позиционные аргументы, которых может и не быть. Он должен быть последним параметром без значения по умолчанию, иначе это <strong>E0095</strong> (<code>main</code>) или <strong>E0081</strong> (<code>tool</code>).</li>
+<li>Со значением по умолчанию это флаг, который можно повторять. Указанные значения заменяют значение по умолчанию.</li>
+</ul>
+<h2 id="class-files">Файлы классов<a class="anchor" href="#class-files" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="parameter-names-and-defaults">Имена параметров и значения по умолчанию<a class="anchor" href="#parameter-names-and-defaults" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Скомпилированный класс хранит имена своих параметров и их значения по умолчанию. При вызове можно именовать аргументы и пропускать те, у которых есть значение по умолчанию:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// geo.on, compiled first</span>
+<span class="k">record</span> <span class="t">Endpoint</span>(host: <span class="t">String</span>, port: <span class="t">Int</span> = <span class="n">8080</span>)
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// use.on, run with the class files of geo.on</span>
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Endpoint</span>(<span class="s">"a"</span>))                  <span class="c">// Endpoint(host=a, port=8080)</span>
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Endpoint</span>(<span class="s">"a"</span>).<span class="f">copy</span>(port = <span class="n">9</span>))   <span class="c">// Endpoint(host=a, port=9)</span>
+</code></pre></div>
+<p>Значение по умолчанию вычисляет библиотека. Изменённое значение вступает в силу без перекомпиляции программы, которая его использует.</p>
+<h3 id="the-onionsignature-attribute">Атрибут OnionSignature<a class="anchor" href="#the-onionsignature-attribute" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Скомпилированный класс хранит свои nullable-типы. <code>T?</code> в типе результата, параметре, поле или аргументе типа остаётся <code>T?</code>, когда файл класса читает другая компиляция.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Lib.on, compiled first with `onionc -d out Lib.on`</span>
+<span class="k">class</span> <span class="t">Lib</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">maybe</span>(s: <span class="t">String</span>): <span class="t">String</span>? = <span class="k">if</span> s == <span class="s">""</span> { <span class="k">null</span> } <span class="k">else</span> { s }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// use.on, run with `-classpath out`</span>
+<span class="f">println</span>(<span class="t">Lib</span>::<span class="f">maybe</span>(<span class="s">"a"</span>).<span class="f">length</span>())   <span class="c">// E0070, as in one compilation</span>
+</code></pre></div>
+<p>Ни дескриптор JVM, ни атрибут JVM <code>Signature</code> не могут выразить <code>T?</code>. Поэтому компилятор записывает атрибут файла класса с именем <code>OnionSignature</code>:</p>
+<ul>
+<li><strong>Где:</strong> у метода, конструктора или поля.</li>
+<li><strong>Когда:</strong> только если в типе члена есть <code>?</code>. У остальных членов атрибута нет.</li>
+<li><strong>Содержимое:</strong> текст сигнатуры в UTF-8, занимающий весь атрибут. Индексов пула констант в нём нет.</li>
+</ul>
+<p>Текст состоит из версии, двоеточия и типа члена:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">OnionSignature ::= Version ':' ( MethodType | Type )
+Version        ::= digit+
+MethodType     ::= '(' Type* ')' Type
+Type           ::= '?' NonNull | NonNull
+NonNull        ::= Primitive | 'V' | 'N' | ClassType | TypeVariable | ArrayType
+Primitive      ::= 'Z' | 'B' | 'S' | 'C' | 'I' | 'J' | 'F' | 'D'
+ClassType      ::= 'L' BinaryName ( '&lt;' TypeArgument+ '&gt;' )? ';'
+TypeVariable   ::= '!'? 'T' Name ';'
+ArrayType      ::= '[' Type
+TypeArgument   ::= '*' | '+' Type | '-' Type | Type
+</code></pre></div>
+<div class="table" role="region" aria-label="Текст / Значение" tabindex="0"><table>
+<thead><tr><th>Текст</th><th>Значение</th></tr>
+</thead>
+<tbody>
+<tr><td><code>?</code> перед типом</td><td>допускает null (<code>T?</code>)</td></tr>
+<tr><td><code>Z B S C I J F D</code></td><td><code>Boolean Byte Short Char Int Long Float Double</code></td></tr>
+<tr><td><code>V</code>, <code>N</code></td><td><code>void</code>, <code>Nothing</code></td></tr>
+<tr><td><code>Lpkg/Outer$Inner;</code></td><td>класс, по его внутреннему имени в JVM</td></tr>
+<tr><td><code>&lt;...&gt;</code> после имени класса</td><td>его аргументы типа</td></tr>
+<tr><td><code>TName;</code></td><td>переменная типа; <code>!</code> перед ней означает сужение до типа без null</td></tr>
+<tr><td><code>[</code></td><td>одно измерение массива</td></tr>
+<tr><td><code>*</code>, <code>+T</code>, <code>-T</code></td><td>подстановочные знаки <code>?</code>, <code>? extends T</code>, <code>? super T</code></td></tr>
+</tbody></table></div>
+<p>Кроме <code>?</code>, <code>!</code> и <code>N</code>, это грамматика сигнатуры JVM. <code>?I</code> — это <code>Int?</code>.</p>
+<div class="table" role="region" aria-label="Объявление / Текст атрибута" tabindex="0"><table>
+<thead><tr><th>Объявление</th><th>Текст атрибута</th></tr>
+</thead>
+<tbody>
+<tr><td><code>def maybe(s: String): String?</code></td><td><code>1:(Ljava/lang/String;)?Ljava/lang/String;</code></td></tr>
+<tr><td><code>def f(xs: List[String?], n: Int): Map[String, T?]?</code></td><td><code>1:(Ljava/util/List&lt;?Ljava/lang/String;&gt;;I)?Ljava/util/Map&lt;Ljava/lang/String;?TT;&gt;;</code></td></tr>
+<tr><td><code>var note: String?</code></td><td><code>1:?Ljava/lang/String;</code></td></tr>
+</tbody></table></div>
+<p>Версия — <code>1</code>. Изменение, которое не понял бы более старый читатель, получает новый номер.</p>
+<p><strong>Запасное правило.</strong> Атрибут задаёт типы члена, только если выполнено всё это:</p>
+<ol>
+<li>текст разбирается, и его версия известна;</li>
+<li>каждый класс и каждая переменная типа в нём разрешаются;</li>
+<li>его стирание совпадает с дескриптором члена.</li>
+</ol>
+<p>Иначе член читается из дескриптора и <code>Signature</code>, точно как у класса Java. Плохой атрибут никогда не приводит к ошибке компиляции.</p>
+<p>В файле класса от старого компилятора Onion этого атрибута нет. Его nullable-параметры по-прежнему читаются из аннотации параметра <code>onion.internal.Nullable</code>, которую писал тот компилятор.</p>
+<h2 id="warnings">Предупреждения<a class="anchor" href="#warnings" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>--warn off|on|error</code> задаёт уровень; <code>--Wno codes</code> отключает отдельные предупреждения. Стоит отметить W0006 (неиспользуемый параметр) и W0012 (литерал null для типа, не допускающего null).</p>
+<div class="english" lang="en">
+<h2 id="current-limitations">Current Limitations<a class="anchor" href="#current-limitations" aria-hidden="true" tabindex="-1">#</a></h2>
+<ol>
+<li>Generics are erased: there is no type information at run time. Type arguments are
+invariant, and wildcards stand in for variance. <code>Option</code>, <code>Result</code>, <code>Outcome</code>, <code>Future</code>,
+<code>Pair</code> and function types vary with what they hand out</li>
+<li>Tail-call optimization covers direct and mutual self-recursion; not
+general CPS</li>
+<li>Some diagnostics are still reported later in the pipeline than ideal</li>
+</ol>
+<p>The compiler enforces a no-crash / no-miscompile bar via a mutation fuzzer, a
+crash-reproducer corpus, and codegen-correctness tests.  If you do hit a crash
+or a miscompilation, please file a minimal reproducer.</p>
+</div>
+<h2 id="grammar-reference">Справка по грамматике<a class="anchor" href="#grammar-reference" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Набросок грамматики находится в <code>docs/grammar.txt</code>. Парсер — <code>src/main/onion-late/onion/compiler/parser/OnionFastParser.on</code>.</p>
+<h2 id="next-steps">Что дальше<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../stdlib/">Стандартная библиотека</a> - Встроенные функции и классы</li>
+<li><a href="../compiler-architecture/">Архитектура компилятора</a> - Как работает компилятор</li>
+<li><a href="../../examples/overview/">Примеры</a> - Примеры кода</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ru/reference/specification.md">Редактировать страницу</a></p>
+<nav class="turn" aria-label="Назад / Далее">
+<a class="previous" rel="prev" href="../../batteries/llm/"><span>Назад</span>Батарейка LLM (onion-llm)</a>
+<a class="next" rel="next" href="../stdlib/"><span>Далее</span>Стандартная библиотека</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="На этой странице"><p>На этой странице</p><ul>
+<li><a href="#lexical-structure">Лексическая структура</a></li>
+<li class="sub"><a href="#keywords">Ключевые слова</a></li>
+<li class="sub"><a href="#identifiers">Идентификаторы</a></li>
+<li class="sub"><a href="#literals">Literals</a></li>
+<li><a href="#type-system">Система типов</a></li>
+<li class="sub"><a href="#primitive-types">Примитивные типы</a></li>
+<li class="sub"><a href="#reference-types">Ссылочные типы</a></li>
+<li class="sub"><a href="#nullable-types-and-null-safety">Nullable Types and Null Safety</a></li>
+<li class="sub"><a href="#generics">Generics</a></li>
+<li class="sub"><a href="#type-conversions">Преобразования типов</a></li>
+<li><a href="#declarations">Объявления</a></li>
+<li class="sub"><a href="#variables">Variables</a></li>
+<li class="sub"><a href="#functions">Functions</a></li>
+<li class="sub"><a href="#classes">Классы</a></li>
+<li class="sub"><a href="#interfaces">Интерфейсы</a></li>
+<li class="sub"><a href="#annotation-types">Annotation Types</a></li>
+<li class="sub"><a href="#using-annotations">Using Annotations</a></li>
+<li class="sub"><a href="#nested-types">Вложенные типы</a></li>
+<li class="sub"><a href="#records">Records</a></li>
+<li class="sub"><a href="#enums">Enum</a></li>
+<li class="sub"><a href="#extensions">Extensions</a></li>
+<li class="sub"><a href="#syntax-definitions">Определения синтаксиса</a></li>
+<li class="sub"><a href="#type-aliases">Псевдонимы типов</a></li>
+<li class="sub"><a href="#top-level-functions-and-values-of-a-library">Top-Level Functions and Values of a Library</a></li>
+<li class="sub"><a href="#delegation">Делегирование</a></li>
+<li><a href="#statements-and-expressions">Statements and Expressions</a></li>
+<li class="sub"><a href="#conditionals">Условия</a></li>
+<li class="sub"><a href="#loops">Циклы</a></li>
+<li class="sub"><a href="#match-pattern-matching">Match (Pattern Matching)</a></li>
+<li class="sub"><a href="#exceptions">Исключения</a></li>
+<li class="sub"><a href="#lambdas-and-function-values">Лямбды и функциональные значения</a></li>
+<li class="sub"><a href="#do-notation">Do Notation</a></li>
+<li class="sub"><a href="#scheme-prefixed-literals">Scheme-Prefixed Literals</a></li>
+<li class="sub"><a href="#pipeline-operator">Pipeline Operator</a></li>
+<li class="sub"><a href="#operators">Operators</a></li>
+<li><a href="#imports-and-modules">Импорт и модули</a></li>
+<li><a href="#entry-points">Точки входа</a></li>
+<li class="sub"><a href="#auto-cli">Автоматическая командная строка</a></li>
+<li><a href="#class-files">Файлы классов</a></li>
+<li class="sub"><a href="#parameter-names-and-defaults">Имена параметров и значения по умолчанию</a></li>
+<li class="sub"><a href="#the-onionsignature-attribute">Атрибут OnionSignature</a></li>
+<li><a href="#warnings">Предупреждения</a></li>
+<li><a href="#current-limitations">Current Limitations</a></li>
+<li><a href="#grammar-reference">Справка по грамматике</a></li>
+<li><a href="#next-steps">Что дальше</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Поиск">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Поиск по документации" aria-label="Поиск по документации" aria-controls="site-results"><button type="submit" class="icon" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Makro - Onion Programming Language</title>
+<meta name="description" content="Makro di Onion adalah definisi sintaks. Makro menyatakan seperti apa pemakaiannya, apa tipe setiap bagiannya, dan apa artinya. Anda dapat memakainya tanpa…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Makro - Onion Programming Language">
+<meta property="og:description" content="Makro di Onion adalah definisi sintaks. Makro menyatakan seperti apa pemakaiannya, apa tipe setiap bagiannya, dan apa artinya. Anda dapat memakainya tanpa…">
+<link rel="canonical" href="https://onion-lang.org/id/guide/macros/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/macros/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/macros/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/macros/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/macros/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/macros/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/macros/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/macros/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/macros/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/macros/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/macros/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/macros/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/macros/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/macros/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/macros/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Salin" data-copied="Tersalin" data-none="Tidak ada hasil" data-results="hasil" data-failed="Indeks pencarian tidak dapat dimuat" data-prefix="id/">
+<a class="skip" href="#site-main">Langsung ke isi</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Cari"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Cari</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Bahasa: Bahasa Indonesia"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Bahasa Indonesia</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/macros/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/macros/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/macros/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/macros/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/macros/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/macros/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/macros/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/macros/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/macros/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/macros/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/macros/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/macros/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/macros/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" aria-current="true" href="./">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Ganti terang/gelap"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bagian"><ul>
+<li><a href="../../">Beranda</a></li>
+<li><a href="../../getting-started/installation/">Memulai</a></li>
+<li><a href="../overview/" class="open">Panduan Bahasa</a></li>
+<li><a href="../testing/">Bekerja dengan Onion</a></li>
+<li><a href="../../examples/overview/">Contoh</a></li>
+<li><a href="../../tools/compiler/">Alat</a></li>
+<li><a href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a href="../../reference/specification/">Referensi</a></li>
+<li><a href="../../contributing/development/">Berkontribusi</a></li>
+<li><a href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Beranda</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Memulai</a></li>
+<li class="open"><a class="tab" href="../overview/">Panduan Bahasa</a><ul>
+<li><a href="../overview/">Ikhtisar</a></li>
+<li><a href="../basic-syntax/">Sintaks Dasar</a></li>
+<li><a href="../variables-and-types/">Variabel dan Tipe</a></li>
+<li><a href="../control-flow/">Alur Kendali</a></li>
+<li><a href="../functions/">Fungsi</a></li>
+<li><a href="../classes-and-objects/">Kelas dan Objek</a></li>
+<li><a href="../inheritance/">Pewarisan</a></li>
+<li><a href="../null-safety/">Keamanan Null</a></li>
+<li><a href="../lambda-expressions/">Ekspresi Lambda</a></li>
+<li><a href="../collections/">Koleksi</a></li>
+<li><a href="../type-classes/">Kelas Tipe</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">Tool dan Kapabilitas</a></li>
+<li><a href="./" aria-current="page">Makro</a></li>
+<li><a href="../web-apps/">Aplikasi Web</a></li>
+<li><a href="../../tools/ai-agents/">Agen AI</a></li>
+<li><a href="../scripting/">Penulisan Skrip</a></li>
+<li><a href="../java-interop/">Interoperabilitas Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Bekerja dengan Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Contoh</a></li>
+<li><a class="tab" href="../../tools/compiler/">Alat</a></li>
+<li><a class="tab" href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a class="tab" href="../../reference/specification/">Referensi</a></li>
+<li><a class="tab" href="../../contributing/development/">Berkontribusi</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="macros">Makro<a class="anchor" href="#macros" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Di halaman ini</summary><ul>
+<li><a href="#reading-a-definition">Membaca definisi</a></li>
+<li><a href="#blocks">Blok</a></li>
+<li><a href="#errors">Kesalahan</a></li>
+<li><a href="#looking-at-what-was-written">Melihat apa yang ditulis</a></li>
+<li><a href="#importing">Mengimpor</a></li>
+<li><a href="#rules-for-a-definition">Rules for a definition</a></li>
+<li><a href="#in-the-editor">Di editor</a></li>
+</ul></details>
+<p class="partly">Bagian berbahasa Inggris adalah bagian baru, atau berubah setelah halaman ini diterjemahkan.</p>
+<p>Makro di Onion adalah <strong>definisi sintaks</strong>. Makro menyatakan seperti apa pemakaiannya, apa tipe setiap bagiannya, dan apa artinya. Anda dapat memakainya tanpa mengetahui hasil ekspansinya.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// timing.on</span>
+<span class="k">module</span> timing
+<span class="k">import</span> { java.time.<span class="t">Duration</span> }
+
+<span class="k">syntax</span>(seconds) n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"s"</span> : <span class="t">Duration</span> = <span class="t">Duration</span>::<span class="f">ofSeconds</span>(n <span class="k">as</span> <span class="t">Long</span>)
+
+<span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Expr</span>[<span class="t">Duration</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = {
+  <span class="k">val</span> start = <span class="t">System</span>::<span class="f">nanoTime</span>()
+  <span class="k">val</span> result: <span class="t">T</span> = body
+  <span class="k">if</span> <span class="t">System</span>::<span class="f">nanoTime</span>() - start &gt; limit.<span class="f">toNanos</span>() { <span class="f">println</span>(<span class="s">"too slow"</span>) }
+  result
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// main.on</span>
+<span class="k">import</span> <span class="k">syntax</span> { timing.* }
+
+<span class="k">val</span> t = <span class="n">1</span>s
+within!(t.<span class="f">plus</span>(<span class="n">2</span>s)) { <span class="f">println</span>(<span class="s">"working"</span>) }
+</code></pre></div>
+<p>Jalankan dengan <code>onion main.on</code>: modul <code>timing</code> ditemukan di <code>timing.on</code> di sampingnya.</p>
+<h2 id="reading-a-definition">Membaca definisi<a class="anchor" href="#reading-a-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>syntax(NAME)[T] PATTERN : RESULT = TEMPLATE</code></p>
+<div class="table" role="region" aria-label="Bagian / Arti" tabindex="0"><table>
+<thead><tr><th>Bagian</th><th>Arti</th></tr>
+</thead>
+<tbody>
+<tr><td><code>NAME</code></td><td>memberi nama sintaks, untuk <code>import syntax</code> dan untuk pola lain</td></tr>
+<tr><td><code>[T]</code></td><td>parameter tipe, ditentukan pada setiap pemakaian</td></tr>
+<tr><td><code>PATTERN</code></td><td>bentuk persis sebuah pemakaian</td></tr>
+<tr><td><code>RESULT</code></td><td>tipe sebuah pemakaian</td></tr>
+<tr><td><code>TEMPLATE</code></td><td>ekspresi yang diwakilinya</td></tr>
+</tbody></table></div>
+<p>Dalam pola, <code>name:Kind</code> adalah variabel dan <code>"word"</code> ditulis apa adanya.</p>
+<div class="table" role="region" aria-label="Jenis / Menerima" tabindex="0"><table>
+<thead><tr><th>Jenis</th><th>Menerima</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Expr[T]</code></td><td>ekspresi bertipe <code>T</code>, dievaluasi sekali</td></tr>
+<tr><td><code>Literal[T]</code></td><td>literal bertipe <code>T</code></td></tr>
+<tr><td><code>Type[T]</code></td><td>tipe, sebagai <code>Class[T]</code>: <code>make!(User)</code></td></tr>
+<tr><td><code>Name</code></td><td>nama baru, yang diberikan kepada blok oleh <code>with</code></td></tr>
+<tr><td><code>Block[T]</code></td><td><code>{ ... }</code> dengan nilai bertipe <code>T</code></td></tr>
+<tr><td><code>Loop[T]</code></td><td><code>{ ... }</code> yang dijalankan templat dalam perulangan: <code>break</code> dan <code>continue</code> berlaku pada perulangan itu</td></tr>
+<tr><td>nama sebuah sintaks</td><td>hanya bentuk itu: <code>limit:seconds</code> menerima <code>1s</code>, bukan variabel</td></tr>
+</tbody></table></div>
+<p>Ada dua bentuk pemakaian:</p>
+<ul>
+<li><strong>Sebuah ekspresi dan sebuah kata</strong>, seperti <code>1s</code> atau <code>500ms</code>. Ini ekspresi biasa dan mengikat lebih erat daripada <code>+</code>. Keduanya berada pada satu baris.</li>
+<li><strong><code>name!( ... )</code></strong>, diikuti sebuah blok jika polanya memilikinya.</li>
+</ul>
+<h2 id="blocks">Blok<a class="anchor" href="#blocks" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Tambahkan sintaks kedua ke <code>timing.on</code>. Sintaks ini menjalankan bloknya lagi jika blok itu melempar exception:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(retry)[<span class="t">T</span>] retry!(n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"times"</span>) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = {
+  <span class="k">var</span> result: <span class="t">T</span> = <span class="k">null</span>
+  <span class="k">var</span> done = <span class="k">false</span>
+  <span class="k">var</span> left = n
+  <span class="k">while</span> !done {
+    left -= <span class="n">1</span>
+    <span class="k">try</span> {
+      result = body
+      done = <span class="k">true</span>
+    } <span class="k">catch</span> e: <span class="t">Exception</span> {
+      <span class="k">if</span> left &lt;= <span class="n">0</span> { <span class="k">throw</span> e }
+    }
+  }
+  result
+}
+</code></pre></div>
+<p><code>return</code>, <code>break</code>, dan <code>continue</code> di dalam blok berlaku pada kode <strong>Anda</strong>, bukan pada templat:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> <span class="k">syntax</span> { timing.retry }
+
+<span class="k">def</span> <span class="f">load</span>(path: <span class="t">String</span>): <span class="t">String</span> {
+  retry!(<span class="n">3</span> times) { <span class="k">return</span> <span class="t">Files</span>::<span class="f">readText</span>(path) }
+  <span class="k">return</span> <span class="s">""</span>
+}
+</code></pre></div>
+<p><code>with</code> memberi blok sebuah variabel dengan nama yang dipilih pemakainya:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(eachLine) eachLine!(line:<span class="t">Name</span> <span class="s">"in"</span> text:<span class="t">Expr</span>[<span class="t">String</span>]) body:<span class="t">Loop</span>[<span class="t">void</span>] <span class="k">with</span> line:<span class="t">String</span> : <span class="t">void</span> = {
+  <span class="k">foreach</span> line <span class="k">in</span> text.<span class="f">split</span>(<span class="s">"</span><span class="e">\n</span><span class="s">"</span>) { body }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion">eachLine!(row <span class="k">in</span> <span class="s">"a</span><span class="e">\n</span><span class="s">b"</span>) { <span class="f">println</span>(row) }
+</code></pre></div>
+<p>Nama di dalam templat dan nama di tempat pemakaian tidak pernah bentrok, bahkan jika sama.</p>
+<h2 id="errors">Kesalahan<a class="anchor" href="#errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Pemakaian yang salah adalah kesalahan di tempat Anda menulisnya, sebelum apa pun diekspansi:</p>
+<div class="table" role="region" aria-label="Tertulis / Kesalahan" tabindex="0"><table>
+<thead><tr><th>Tertulis</th><th>Kesalahan</th></tr>
+</thead>
+<tbody>
+<tr><td><code>"3"s</code></td><td>E0123: diharapkan Expr[Int], tetapi ini Literal[String]</td></tr>
+<tr><td><code>retry!(3 time) { }</code></td><td>E0123: diharapkan "times", tetapi ini <code>time</code></td></tr>
+<tr><td><code>println(1s)</code> tanpa impor</td><td>E0124, beserta baris yang perlu ditambahkan</td></tr>
+</tbody></table></div>
+<p>Definisi dapat menambahkan pesannya sendiri. Definisi dengan nama yang sama dicoba dari atas:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Literal</span>[<span class="t">Int</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = <span class="k">error</span>(<span class="s">"Write a unit: 3s or 500ms."</span>)
+<span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Expr</span>[<span class="t">Duration</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = body
+</code></pre></div>
+<p><code>within!(3) { ... }</code> kini menyatakan "Write a unit: 3s or 500ms." (E0127).</p>
+<h2 id="looking-at-what-was-written">Melihat apa yang ditulis<a class="anchor" href="#looking-at-what-was-written" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Templat dapat memilih berdasarkan tipe sintaksis sebuah argumen. Pilihannya dibuat saat kompilasi:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(seconds) n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"s"</span> : <span class="t">Duration</span> = n <span class="k">match</span> {
+  <span class="k">case</span> k: <span class="t">Literal</span>[<span class="t">Int</span>] <span class="k">if</span> k.value &lt; <span class="n">0</span> =&gt; <span class="f">error</span>(<span class="s">"Write 0 or more seconds."</span>)
+  <span class="k">case</span> _ =&gt; <span class="t">Duration</span>::<span class="f">ofSeconds</span>(n <span class="k">as</span> <span class="t">Long</span>)
+}
+</code></pre></div>
+<ul>
+<li>Sebuah case menyebut <code>Literal[T]</code>, <code>Name</code>, atau sebuah sintaks: <code>case t: seconds =&gt;</code>.</li>
+<li>Penjaga <code>if</code> membandingkan nilai literal. Ia tidak dapat memanggil fungsi Anda.</li>
+<li><code>case _</code> wajib ada. Cabang berupa <code>error("...")</code> menolak pemakaian itu (E0127).</li>
+</ul>
+<p><code>x.text</code> adalah teks sumber sebuah argumen:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(expect) expect!(cond:<span class="t">Expr</span>[<span class="t">Boolean</span>]) : <span class="t">void</span> =
+  <span class="k">if</span> !cond { <span class="k">throw</span> <span class="k">new</span> <span class="t">AssertionError</span>(<span class="s">"failed: "</span> + cond.text) }
+</code></pre></div>
+<p><code>expect!(xs.size == 3)</code> gagal dengan "failed: xs.size == 3".</p>
+<h2 id="importing">Mengimpor<a class="anchor" href="#importing" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><code>import syntax { timing.seconds }</code> membawa satu sintaks, dan <code>timing.*</code> membawa semuanya.</li>
+<li>Baris ini ditulis setelah <code>import { ... }</code>.</li>
+<li>Modul <code>a.b</code> dicari di berkas yang Anda kompilasi, lalu di <code>a/b.on</code> atau <code>b.on</code> di samping berkas yang mengimpor, lalu di classpath.</li>
+<li>Modul yang sudah dikompilasi membawa sintaksnya, jadi jar atau dependensi proyek bekerja dengan cara yang sama.</li>
+<li>Sintaks tidak dapat dipakai di berkas yang mendefinisikannya.</li>
+<li>Jika dua modul memberikan bentuk yang sama, pemakaiannya adalah kesalahan (E0125). Impor berdasarkan nama didahulukan daripada <code>.*</code>.</li>
+</ul>
+<div class="english" lang="en">
+<h2 id="rules-for-a-definition">Rules for a definition<a class="anchor" href="#rules-for-a-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The compiler checks a definition even when nobody uses it (E0126, or the usual type errors).</p>
+<ul>
+<li>A word that ends an expression is one identifier. It cannot be a number suffix: <code>3d</code> is a Double.</li>
+<li>A word or a comma stands between two variables. Write the comma bare or quoted: <code>two!(a:Expr[T], b:Expr[T])</code>.</li>
+<li>A template cannot use <code>return</code>, <code>this</code>, <code>super</code> or a loop label.</li>
+<li>A template names its block once. Put it in a loop to run it again.</li>
+<li>A template uses public members only, and no <code>internal</code> class: it runs inside other modules.</li>
+<li>A template cannot read a top-level <code>val</code> or <code>var</code> of its file. Functions are fine.</li>
+<li><code>Name</code> and <code>Type</code> stand only inside <code>name!( ... )</code>.</li>
+</ul>
+</div>
+<h2 id="in-the-editor">Di editor<a class="anchor" href="#in-the-editor" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Language server menampilkan pola saat kursor diarahkan, membawa dari pemakaian ke definisinya, dan melengkapi bentuk yang diimpor beserta kata-katanya. Sintaks itu sendiri tidak dapat diganti namanya di sana.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/id/guide/macros.md">Sunting halaman ini</a></p>
+<nav class="turn" aria-label="Sebelumnya / Berikutnya">
+<a class="previous" rel="prev" href="../tools/"><span>Sebelumnya</span>Tool dan Kapabilitas</a>
+<a class="next" rel="next" href="../web-apps/"><span>Berikutnya</span>Aplikasi Web</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Di halaman ini"><p>Di halaman ini</p><ul>
+<li><a href="#reading-a-definition">Membaca definisi</a></li>
+<li><a href="#blocks">Blok</a></li>
+<li><a href="#errors">Kesalahan</a></li>
+<li><a href="#looking-at-what-was-written">Melihat apa yang ditulis</a></li>
+<li><a href="#importing">Mengimpor</a></li>
+<li><a href="#rules-for-a-definition">Rules for a definition</a></li>
+<li><a href="#in-the-editor">Di editor</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Cari">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Cari di dokumentasi" aria-label="Cari di dokumentasi" aria-controls="site-results"><button type="submit" class="icon" aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

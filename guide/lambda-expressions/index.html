@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/lambda-expressions/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/lambda-expressions/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/lambda-expressions/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/lambda-expressions/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/lambda-expressions/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/lambda-expressions/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/lambda-expressions/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/lambda-expressions/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/lambda-expressions/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/lambda-expressions/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/lambda-expressions/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/lambda-expressions/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/lambda-expressions/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/lambda-expressions/">
 <link rel="icon" href="../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" aria-current="true" href="./">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../ja/guide/lambda-expressions/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/guide/lambda-expressions/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/guide/lambda-expressions/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../es/guide/lambda-expressions/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/guide/lambda-expressions/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../ko/guide/lambda-expressions/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../fr/guide/lambda-expressions/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../de/guide/lambda-expressions/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../ru/guide/lambda-expressions/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/guide/lambda-expressions/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/guide/lambda-expressions/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/guide/lambda-expressions/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/guide/lambda-expressions/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -103,6 +113,7 @@
 <li class="sub"><a href="#void-returning-functions">Void-Returning Functions</a></li>
 <li><a href="#passing-a-function-or-method">Passing a Function or Method</a></li>
 <li><a href="#java-functional-interfaces-sam-conversion">Java Functional Interfaces (SAM Conversion)</a></li>
+<li class="sub"><a href="#a-lambda-in-a-call-that-is-an-argument">A Lambda in a Call That Is an Argument</a></li>
 <li class="sub"><a href="#primitive-type-arguments">Primitive Type Arguments</a></li>
 <li><a href="#closures">Closures</a></li>
 <li class="sub"><a href="#simple-closure">Simple Closure</a></li>
@@ -162,11 +173,13 @@ Parentheses mark the parts, and <code>_</code> ignores one:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> prices = [<span class="s">"tea"</span>, <span class="s">"milk"</span>].<span class="f">zip</span>([<span class="n">300</span>, <span class="n">200</span>])
 <span class="f">println</span>(prices.map { (name, yen) -&gt; <span class="s">"</span><span class="i">#{</span>name<span class="i">}</span><span class="s">: </span><span class="i">#{</span>yen<span class="i">}</span><span class="s">"</span> })       <span class="c">// [tea: 300, milk: 200]</span>
 <span class="f">println</span>(prices.<span class="f">fold</span>(<span class="n">0</span>) { total, (_, yen) -&gt; total + yen })     <span class="c">// 500</span>
+<span class="f">println</span>([<span class="n">1</span>, <span class="n">2</span>].<span class="f">zip</span>(prices).map { (n, (name, _)) -&gt; <span class="s">"</span><span class="i">#{</span>n<span class="i">}</span><span class="s">. </span><span class="i">#{</span>name<span class="i">}</span><span class="s">"</span> })   <span class="c">// [1. tea, 2. milk]</span>
 </code></pre></div>
 <ul>
 <li><code>{ (a, b) -&gt; ... }</code> takes <strong>one</strong> value of two parts. <code>{ a, b -&gt; ... }</code> takes <strong>two</strong> values, as
 a map's own methods give: <code>ages.filter { name, age -&gt; age &gt; 20 }</code>.</li>
 <li>Using one where the other is needed is E0101, with a hint that shows the right form.</li>
+<li><code>_</code> also stands for a whole parameter, as often as you like: <code>pages.map { _, _ -&gt; 1 }</code>.</li>
 </ul>
 <p>In a condition position -- the condition of <code>if</code>, <code>while</code> and <code>do ... while</code>,
 the collection of <code>foreach ... in</code>, the scrutinee of <code>match</code>, the <code>for</code>
@@ -190,6 +203,31 @@ arrow, <code>{ "c" }</code> is a block whose value is <code>"c"</code>, not a la
 <p>When the target function type is known, parameter types can be omitted:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> add: (<span class="t">Int</span>, <span class="t">Int</span>) -&gt; <span class="t">Int</span> = (x, y) -&gt; { <span class="k">return</span> x + y; }
 </code></pre></div>
+<p>A collection's element type counts as the target too, in <code>m[key] = ...</code>, <code>xs[i] = ...</code> and <code>xs &lt;&lt; ...</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> commands: <span class="t">Map</span>[<span class="t">String</span>, (<span class="t">Int</span>) -&gt; <span class="t">Int</span>] = [:]
+commands[<span class="s">"square"</span>] = x -&gt; x * x
+<span class="k">val</span> steps: <span class="t">List</span>[(<span class="t">Int</span>) -&gt; <span class="t">Int</span>] = []
+steps &lt;&lt; (x -&gt; x + <span class="n">1</span>)
+steps &lt;&lt; { x -&gt; x * <span class="n">2</span> }     <span class="c">// the same, in braces</span>
+</code></pre></div>
+<p>So does a list or a map of lambdas in a call, also beside another lambda:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">run</span>(steps: <span class="t">List</span>[(<span class="t">Int</span>) -&gt; <span class="t">Int</span>], last: (<span class="t">Int</span>) -&gt; <span class="t">Int</span>): <span class="t">Int</span> =
+  <span class="f">last</span>(steps.<span class="f">fold</span>(<span class="n">1</span>) { n, step -&gt; <span class="f">step</span>(n) })
+
+<span class="f">run</span>([x -&gt; x + <span class="n">1</span>, x -&gt; x * <span class="n">5</span>], x -&gt; x * <span class="n">2</span>)   <span class="c">// 20</span>
+</code></pre></div>
+<p>A lambda also takes its parameter types from a function value beside it, after <code>?:</code>, in the other branch of an <code>if</code> or a
+<code>match</code>, or in the same literal:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> filters: <span class="t">Map</span>[<span class="t">String</span>, (<span class="t">String</span>) -&gt; <span class="t">String</span>] = [<span class="s">"upper"</span>: s -&gt; s.<span class="f">toUpperCase</span>()]
+<span class="k">val</span> filter = filters[<span class="s">"trim"</span>] ?: s -&gt; s
+<span class="f">println</span>(<span class="f">filter</span>(<span class="s">"ok"</span>))   <span class="c">// ok</span>
+</code></pre></div>
+<p>Two lambdas that give the same type parameter are joined as the branches of an <code>if</code> are:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> r: <span class="t">Result</span>[<span class="t">List</span>[<span class="t">Int</span>], <span class="t">String</span>] = <span class="t">Result</span>::<span class="f">ok</span>([<span class="n">1</span>, <span class="n">2</span>])
+<span class="k">val</span> xs = r.<span class="f">fold</span>(e -&gt; [], xs -&gt; xs)              <span class="c">// List[Int]</span>
+<span class="k">val</span> first = r.<span class="f">fold</span>(e -&gt; <span class="k">null</span>, xs -&gt; xs[<span class="n">0</span>])      <span class="c">// Int?</span>
+<span class="k">val</span> mean = r.<span class="f">fold</span>(e -&gt; <span class="n">0</span>, xs -&gt; xs.<span class="f">sum</span>() / <span class="n">2.0</span>) <span class="c">// Double</span>
+</code></pre></div>
 <p>If the lambda has no explicit function type, the return type is inferred from its body:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> upper = (s: <span class="t">String</span>) -&gt; { <span class="k">return</span> s.<span class="f">toUpperCase</span>(); }
 </code></pre></div>
@@ -209,12 +247,41 @@ arrow, <code>{ "c" }</code> is a block whose value is <code>"c"</code>, not a la
 </code></pre></div>
 <p>Under the hood a function value is an object implementing <code>onion.Function0</code> ..
 <code>onion.Function10</code>, whose single method is <code>call</code>; <code>double(21)</code> compiles to
-<code>double.call(21)</code>. You spell <code>.call</code> yourself in two cases:</p>
-<ul>
-<li>handing a function value to Java code that expects to invoke it by that name</li>
-<li>calling a function that another call returned: <code>adder(1)(2)</code> is a syntax error,
-so write <code>adder(1).call(2)</code>, or bind it first (<code>val add1 = adder(1)</code>, then <code>add1(2)</code>)</li>
-</ul>
+<code>double.call(21)</code>. Java code calls it by that name.</p>
+<p><code>andThen</code> and <code>compose</code> make one function out of two:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> trim: <span class="t">String</span> -&gt; <span class="t">String</span> = s -&gt; s.<span class="f">trim</span>()
+<span class="k">val</span> size: <span class="t">String</span> -&gt; <span class="t">Int</span> = s -&gt; s.<span class="f">length</span>()
+
+<span class="f">println</span>(trim.<span class="f">andThen</span>(size)(<span class="s">"  ab "</span>))   <span class="c">// 2: trim first, then size</span>
+<span class="f">println</span>(size.<span class="f">compose</span>(trim)(<span class="s">"  ab "</span>))   <span class="c">// 2: the same, written the other way round</span>
+</code></pre></div>
+<p>A parameter or local that holds a function comes before a function or method of the same name.
+In a class, <code>this.f()</code> still calls the method.</p>
+<p>Any value that is a function is called the same way, with the <code>(</code> on the same line:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">adder</span>(n: <span class="t">Int</span>): <span class="t">Int</span> -&gt; <span class="t">Int</span> = x -&gt; x + n
+<span class="k">val</span> steps: <span class="t">List</span>[<span class="t">Int</span> -&gt; <span class="t">Int</span>] = [<span class="f">adder</span>(<span class="n">1</span>), <span class="f">adder</span>(<span class="n">10</span>)]
+
+<span class="f">println</span>(<span class="f">adder</span>(<span class="n">1</span>)(<span class="n">2</span>))             <span class="c">// 3</span>
+<span class="f">println</span>(steps[<span class="n">1</span>](<span class="n">5</span>))             <span class="c">// 15</span>
+<span class="f">println</span>(((x: <span class="t">Int</span>) -&gt; x * x)(<span class="n">7</span>))  <span class="c">// 49</span>
+
+<span class="k">val</span> table: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span> -&gt; <span class="t">Int</span>] = [<span class="s">"inc"</span>: <span class="f">adder</span>(<span class="n">1</span>)]
+<span class="k">val</span> name = <span class="s">"inc"</span>
+<span class="f">println</span>(table[name](<span class="n">5</span>))          <span class="c">// 6</span>
+</code></pre></div>
+<p>So is a field that holds a function. A method or an extension method of that name comes first:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Rule</span>(<span class="k">val</span> check: <span class="t">Int</span> -&gt; <span class="t">Boolean</span>) { }
+
+<span class="k">val</span> even = <span class="k">new</span> <span class="t">Rule</span>(n -&gt; n % <span class="n">2</span> == <span class="n">0</span>)
+<span class="f">println</span>(even.<span class="f">check</span>(<span class="n">4</span>))           <span class="c">// true</span>
+</code></pre></div>
+<p>A record's component that is a function is called as <code>task.run(3)</code> too. Use <code>?.</code> on a value that may be null:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Task</span>(name: <span class="t">String</span>, run: <span class="t">Int</span> -&gt; <span class="t">Int</span>)
+
+<span class="k">def</span> <span class="f">ask</span>(task: <span class="t">Task</span>?): <span class="t">Int</span>? = task?.<span class="f">run</span>(<span class="n">3</span>)
+<span class="f">println</span>(<span class="f">ask</span>(<span class="k">new</span> <span class="t">Task</span>(<span class="s">"double"</span>, n -&gt; n * <span class="n">2</span>)))   <span class="c">// 6</span>
+<span class="f">println</span>(<span class="f">ask</span>(<span class="k">null</span>))                             <span class="c">// null</span>
+</code></pre></div>
 <h2 id="function-types">Function Types<a class="anchor" href="#function-types" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Lambdas can be typed using the arrow type syntax <code>(A, B) -&gt; R</code>. For a single parameter, parentheses are optional (<code>A -&gt; R</code>):</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Function with 0 parameters</span>
@@ -263,14 +330,28 @@ class you are in, or a static method that you import. A variable of the same nam
 <p>For a method of another class, write <code>Type::method</code>:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> nums = [<span class="s">"1"</span>, <span class="s">"2"</span>].<span class="f">map</span>(<span class="t">Json</span>::parse)       <span class="c">// s -&gt; Json::parse(s)</span>
 <span class="k">val</span> names = [<span class="s">" a "</span>, <span class="s">"b "</span>].<span class="f">map</span>(<span class="t">String</span>::trim)  <span class="c">// (s: String) -&gt; s.trim()</span>
+<span class="k">val</span> ages = [<span class="s">"31"</span>, <span class="s">"7"</span>].<span class="f">map</span>(<span class="t">String</span>::toInt)    <span class="c">// built-in and your own extension methods too</span>
 [<span class="s">"x"</span>, <span class="s">"y"</span>].<span class="f">forEach</span>(<span class="t">IO</span>::println)
 <span class="k">val</span> larger: (<span class="t">Int</span>, <span class="t">Int</span>) -&gt; <span class="t">Int</span> = <span class="t">Math</span>::max
 </code></pre></div>
+<p>For a method of one object, write the object's name, or <code>this</code>, before <code>::</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> seen: <span class="t">List</span>[<span class="t">Int</span>] = []
+[<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>].<span class="f">forEach</span>(seen::add)                 <span class="c">// n -&gt; seen.add(n)</span>
+
+<span class="k">class</span> <span class="t">Greeter</span>(<span class="k">val</span> greeting: <span class="t">String</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>): <span class="t">String</span> = greeting + <span class="s">", "</span> + name
+  <span class="k">def</span> <span class="f">all</span>(names: <span class="t">List</span>[<span class="t">String</span>]): <span class="t">List</span>[<span class="t">String</span>] = names.<span class="f">map</span>(<span class="k">this</span>::greet)
+}
+</code></pre></div>
 <ul>
-<li>A static method takes the function's arguments. An instance method takes its receiver first.</li>
+<li>A static method takes the function's arguments. An instance or extension method takes its receiver first.</li>
 <li>A static method is chosen when both kinds have the name.</li>
 <li>As a call's argument, the overload with the fewest parameters is used. Write a lambda for another one.</li>
-<li>A static field, or a function that returns a value without arguments, is still that value.</li>
+<li>The object must be in a <code>val</code>, a parameter or a field that never changes. For a <code>var</code>, write a lambda.</li>
+<li>A static field is still its value.</li>
+<li>A function without parameters is called where its value fits, and passed where a function is wanted:
+<code>retry(3, load)</code>, <code>val f: () -&gt; Int = load</code>.</li>
 <li><code>val f = String::trim</code> is E0004 and <code>val f = twice</code> is E0002, because nothing says which function
 type is meant.</li>
 </ul>
@@ -285,6 +366,33 @@ type is meant.</li>
 <span class="c">// Argument position works too</span>
 <span class="t">Collections</span>::<span class="f">sort</span>(xs, (a, b) -&gt; (a <span class="k">as</span> <span class="t">Int</span>) - (b <span class="k">as</span> <span class="t">Int</span>))
 </code></pre></div>
+<p>A variable that holds a function converts too:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> size: <span class="t">String</span> -&gt; <span class="t">Int</span> = s -&gt; s.<span class="f">length</span>()
+<span class="k">val</span> sizes: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [:]
+sizes.<span class="f">computeIfAbsent</span>(<span class="s">"abc"</span>, size)
+<span class="k">val</span> asJava: java.util.function.<span class="t">Function</span>[<span class="t">String</span>, <span class="t">Int</span>] = size
+</code></pre></div>
+<p>The variable must be a <code>val</code>, or a parameter that is never assigned. Write <code>s -&gt; f(s)</code> for a <code>var</code>.</p>
+<h3 id="a-lambda-in-a-call-that-is-an-argument">A Lambda in a Call That Is an Argument<a class="anchor" href="#a-lambda-in-a-call-that-is-an-argument" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A call such as <code>Comparator::comparing(p -&gt; p.age())</code> does not know what <code>p</code> is. The method it is
+passed to does, so no type is needed:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">Comparator</span>; java.util.stream.<span class="t">Collectors</span> }
+
+<span class="k">record</span> <span class="t">Person</span>(name: <span class="t">String</span>, age: <span class="t">Int</span>)
+
+<span class="k">val</span> people = [<span class="k">new</span> <span class="t">Person</span>(<span class="s">"Ann"</span>, <span class="n">41</span>), <span class="k">new</span> <span class="t">Person</span>(<span class="s">"Bob"</span>, <span class="n">29</span>)]
+<span class="k">val</span> oldest = <span class="t">Collections</span>::<span class="f">max</span>(people, <span class="t">Comparator</span>::<span class="f">comparing</span>(p -&gt; p.<span class="f">age</span>()))
+<span class="k">val</span> names = people.<span class="f">stream</span>().<span class="f">collect</span>(
+  <span class="t">Collectors</span>::<span class="f">groupingBy</span>(p -&gt; p.<span class="f">age</span>() / <span class="n">10</span>, <span class="t">Collectors</span>::<span class="f">mapping</span>(p -&gt; p.<span class="f">name</span>(), <span class="t">Collectors</span>::<span class="f">toList</span>())))
+</code></pre></div>
+<p>A call without arguments takes its types from the call around it, too:
+<code>val evens = [1, 2].stream().collect(Collectors::toList())</code> is a <code>List[Int]</code>.</p>
+<p>A function's name says its types itself, so it works anywhere in such a call:
+<code>Collectors::toMap(Person::name, Person::age, (a, b) -&gt; a + b)</code>.</p>
+<p>Java may pass null for a number. Ask for it as usual:
+<code>counts.compute(word, (key, n) -&gt; (n ?: 0) + 1)</code>.</p>
+<p>In a chain nothing follows the first call to say it, so write the type once:
+<code>Comparator::comparing((p: Person) -&gt; p.age()).thenComparing(p -&gt; p.name())</code>.</p>
 <h3 id="primitive-type-arguments">Primitive Type Arguments<a class="anchor" href="#primitive-type-arguments" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Onion boxes primitive type arguments at the generic-interface level, so
 <code>Comparator[Int]</code> is represented as <code>Comparator[Integer]</code> internally. You can
@@ -579,6 +687,7 @@ button.<span class="f">addActionListener</span>(listener)
 <li class="sub"><a href="#void-returning-functions">Void-Returning Functions</a></li>
 <li><a href="#passing-a-function-or-method">Passing a Function or Method</a></li>
 <li><a href="#java-functional-interfaces-sam-conversion">Java Functional Interfaces (SAM Conversion)</a></li>
+<li class="sub"><a href="#a-lambda-in-a-call-that-is-an-argument">A Lambda in a Call That Is an Argument</a></li>
 <li class="sub"><a href="#primitive-type-arguments">Primitive Type Arguments</a></li>
 <li><a href="#closures">Closures</a></li>
 <li class="sub"><a href="#simple-closure">Simple Closure</a></li>

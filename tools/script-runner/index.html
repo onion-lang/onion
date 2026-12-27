@@ -13,6 +13,18 @@
 <link rel="canonical" href="https://onion-lang.org/tools/script-runner/">
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/script-runner/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/script-runner/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/script-runner/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/script-runner/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/script-runner/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/script-runner/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/script-runner/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/script-runner/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/script-runner/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/script-runner/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/script-runner/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/script-runner/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/script-runner/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/script-runner/">
 <link rel="icon" href="../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
@@ -29,13 +41,18 @@
 <details class="languages" id="site-languages"><summary aria-label="Language: English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>English</span></summary><ul>
 <li><a lang="en" hreflang="en" aria-current="true" href="./">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../ja/tools/script-runner/">日本語</a></li>
-<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
-<li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
-<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
-<li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
-<li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
-<li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
-<li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/tools/script-runner/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/tools/script-runner/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../es/tools/script-runner/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/tools/script-runner/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../ko/tools/script-runner/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../fr/tools/script-runner/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../de/tools/script-runner/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../ru/tools/script-runner/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/tools/script-runner/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/tools/script-runner/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/tools/script-runner/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/tools/script-runner/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -122,7 +139,7 @@
 </ul></details>
 <p>The <code>onion</code> command compiles and executes Onion source files directly in memory, without creating <code>.class</code> files.</p>
 <h2 id="usage">Usage<a class="anchor" href="#usage" aria-hidden="true" tabindex="-1">#</a></h2>
-<div class="code"><pre tabindex="0"><code class="language-bash">onion [options] source files... [program arguments]
+<div class="code"><pre tabindex="0"><code class="language-bash">onion [options] source_file [program arguments]
 </code></pre></div>
 <h2 id="options">Options<a class="anchor" href="#options" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="-classpath-classpath"><code>-classpath &lt;classpath&gt;</code><a class="anchor" href="#-classpath-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
@@ -264,7 +281,7 @@ and reused as long as every jar it lists still exists. The cache directory is
 Windows, <code>~/Library/Caches/onion</code> on macOS and <code>$XDG_CACHE_HOME/onion</code> (<code>~/.cache/onion</code>)
 elsewhere. Deleting it is always safe; the next run resolves afresh.</p>
 <h2 id="program-arguments">Program Arguments<a class="anchor" href="#program-arguments" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>Arguments after the source file(s) are passed to your program:</p>
+<p>Arguments after the source file are passed to your program:</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion MyScript.on arg1 arg2 arg3
 </code></pre></div>
 <p>Access them in your code:</p>
@@ -412,27 +429,35 @@ about half the time.</p>
 <li>The script is compiled again when its text, its options, Onion, the JDK, a jar or a class file
 that it uses has changed.</li>
 <li>Warnings are printed on every run, compiled or not.</li>
-<li>An <code>example</code> or a <code>law</code> is checked when the script is compiled, so not on a run that reuses the
-classes.</li>
+<li>A contract, such as a <code>static def</code> that states <code>ensures result</code>, is checked when the script is
+compiled, so not on a run that reuses the classes.</li>
 <li><code>--verbose</code> and the options that print something about the compile always compile.</li>
 <li><code>ONION_SCRIPT_CACHE=off</code> turns this off. Deleting the directory is always safe.</li>
 </ul>
 <h2 id="multiple-source-files">Multiple Source Files<a class="anchor" href="#multiple-source-files" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>Compile and run multiple files:</p>
-<div class="code"><pre tabindex="0"><code class="language-bash">onion Main.on Utils.on Helper.on
+<p><code>onion</code> runs one file; what follows it is passed to the program. Compile the other files first, and
+put their classes on the classpath:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d classes Utils.on Helper.on
+onion -classpath classes Main.on
 </code></pre></div>
-<p>All files are compiled together, and the entry point is determined from the first file.</p>
+<p>For more than a few files, make a <a href="../project-cli/">project</a>: <code>onion run</code> compiles them together.</p>
 <h2 id="error-handling">Error Handling<a class="anchor" href="#error-handling" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="compilation-errors">Compilation Errors<a class="anchor" href="#compilation-errors" aria-hidden="true" tabindex="-1">#</a></h3>
-<div class="code"><pre tabindex="0"><code class="language-bash">$ onion bad_syntax.on
-Error: Type mismatch at bad_syntax.on:5
-Compilation failed
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion bad_syntax.on
+bad_syntax.on:1:14: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  1 | val x: Int = "a"
+    |              ~~~
+1 error to fix.
 </code></pre></div>
 <h3 id="runtime-errors">Runtime Errors<a class="anchor" href="#runtime-errors" aria-hidden="true" tabindex="-1">#</a></h3>
-<div class="code"><pre tabindex="0"><code class="language-bash">$ onion runtime_error.on
-Exception in thread <span class="s">"main"</span> java.lang.ArithmeticException: / by zero
-    at RuntimeError.main(runtime_error.on:10)
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion runtime_error.on
+runtime_error.on:1: error: division by zero
+  1 | def f(n: Int): Int = 10 / n
+  called from runtime_error.on:3
+  (run with --stacktrace for the full JVM trace)
 </code></pre></div>
+<p><a href="../../guide/debugging/"><code>onion debug</code></a> runs the script and shows the variables where it failed.</p>
 <h2 id="debugging-with-breakpoints">Debugging with Breakpoints<a class="anchor" href="#debugging-with-breakpoints" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>An editor can do this for you: see <a href="../language-server/#debugging">Debugging</a>. This section uses <code>jdb</code>.</p>
 <p>Any JVM debugger can stop a script, step through it and show its variables. Start the script so

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>效果 - Onion Programming Language</title>
+<meta name="description" content="效果是呼叫可能對程式以外的世界做的事，例如讀取檔案或使用網路。編譯器會算出每個方法的效果，--effects 則會印出它們：">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="效果 - Onion Programming Language">
+<meta property="og:description" content="效果是呼叫可能對程式以外的世界做的事，例如讀取檔案或使用網路。編譯器會算出每個方法的效果，--effects 則會印出它們：">
+<link rel="canonical" href="https://onion-lang.org/zh-Hant/reference/effects/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/reference/effects/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/reference/effects/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/reference/effects/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/reference/effects/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/reference/effects/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/reference/effects/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/reference/effects/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/reference/effects/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/reference/effects/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/reference/effects/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/reference/effects/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/reference/effects/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/reference/effects/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/reference/effects/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="複製" data-copied="已複製" data-none="找不到結果" data-results="筆結果" data-failed="無法載入搜尋索引" data-prefix="zh-Hant/">
+<a class="skip" href="#site-main">跳到內容</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="選單" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜尋"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜尋</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="語言: 繁體中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>繁體中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../reference/effects/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/reference/effects/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/reference/effects/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" aria-current="true" href="./">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/reference/effects/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/reference/effects/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/reference/effects/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/reference/effects/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/reference/effects/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/reference/effects/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/reference/effects/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/reference/effects/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/reference/effects/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/reference/effects/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切換淺色/深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="章節"><ul>
+<li><a href="../../">首頁</a></li>
+<li><a href="../../getting-started/installation/">開始使用</a></li>
+<li><a href="../../guide/overview/">語言指南</a></li>
+<li><a href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">範例</a></li>
+<li><a href="../../tools/compiler/">工具</a></li>
+<li><a href="../../batteries/llm/">擴充套件</a></li>
+<li><a href="../specification/" class="open">參考資料</a></li>
+<li><a href="../../contributing/development/">參與貢獻</a></li>
+<li><a href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="選單"><ul>
+<li><a class="tab" href="../../">首頁</a></li>
+<li><a class="tab" href="../../getting-started/installation/">開始使用</a></li>
+<li><a class="tab" href="../../guide/overview/">語言指南</a></li>
+<li><a class="tab" href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">範例</a></li>
+<li><a class="tab" href="../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../batteries/llm/">擴充套件</a></li>
+<li class="open"><a class="tab" href="../specification/">參考資料</a><ul>
+<li><a href="../specification/">語言規格</a></li>
+<li><a href="../stdlib/">標準函式庫</a></li>
+<li><a href="./" aria-current="page">效果</a></li>
+<li><a href="../../../api/index.html">API 文件 (oniondoc)</a></li>
+<li><a href="../compiler-architecture/">編譯器架構</a></li>
+<li><a href="../error-codes/">錯誤代碼</a></li>
+<li><a href="../../migration/pre-1.0/">遷移到 1.0</a></li>
+<li><span class="group">Compiler Internals</span><ul>
+<li><a href="../../../compiler/tail-call-optimization/">Tail Call Optimization&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+</ul></li>
+<li><a class="tab" href="../../contributing/development/">參與貢獻</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="effects">效果<a class="anchor" href="#effects" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本頁內容</summary><ul>
+<li><a href="#the-vocabulary">效果的種類</a></li>
+<li><a href="#where-the-facts-come-from">Where the facts come from</a></li>
+<li><a href="#libraries-can-classify-their-own-calls">函式庫可以分類自己的呼叫</a></li>
+<li><a href="#how-a-methods-set-is-computed">如何計算方法的集合</a></li>
+<li><a href="#what-this-does-not-promise">不保證的事</a></li>
+</ul></details>
+<p class="partly">英文部分是新增的內容，或在本頁翻譯之後有所變更。</p>
+<p>效果是呼叫可能對程式以外的世界做的事，例如讀取檔案或使用網路。編譯器會算出每個方法的效果，<code>--effects</code> 則會印出它們：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onionc --effects Report.on
+Report#main(java.lang.String[]): console,read
+Report#readCfg(java.lang.String): read
+Report#&lt;init&gt;(): pure
+</code></pre></div>
+<p><code>onionc --effects</code> 會編譯並印出。<code>onion --effects</code> 會印出，然後執行腳本。</p>
+<p>本頁列出各種效果，說明它們從何而來，以及這項分析保證什麼、不保證什麼。<code>tool</code> 用它們來宣告自己可以做什麼：請參閱<a href="../../guide/tools/">工具指南</a>。</p>
+<h2 id="the-vocabulary">效果的種類<a class="anchor" href="#the-vocabulary" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>方法有一組效果。空的集合會印成 <code>pure</code>。</p>
+<div class="table" role="region" aria-label="效果 / 呼叫可以做什麼" tabindex="0"><table>
+<thead><tr><th>效果</th><th>呼叫可以做什麼</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read</code></td><td>讀取檔案系統</td></tr>
+<tr><td><code>write</code></td><td>寫入檔案系統。<code>Files::copy</code> 同時具有 <code>read</code> 和 <code>write</code></td></tr>
+<tr><td><code>net</code></td><td>使用網路，不論方向</td></tr>
+<tr><td><code>exec</code></td><td>啟動、取代或結束行程：<code>Proc::run</code>，<code>System::exit</code> 也是</td></tr>
+<tr><td><code>env</code></td><td>讀取行程的環境：環境變數、系統屬性、工作目錄、JVM 統計資料</td></tr>
+<tr><td><code>clock</code></td><td>讀取時鐘或等待：<code>DateTime::now</code>、<code>Timing::sleep</code></td></tr>
+<tr><td><code>rand</code></td><td>從亂數來源取值</td></tr>
+<tr><td><code>console</code></td><td>使用 stdin、stdout 或 stderr</td></tr>
+<tr><td><code>unknown</code></td><td>任何事：編譯器對這個呼叫沒有任何資訊</td></tr>
+</tbody></table></div>
+<p>沒有人分類過的 Java 方法是 <code>unknown</code>，不是 <code>pure</code>。做這種呼叫的 <code>tool</code> 必須明確允許 <code>unknown</code>。</p>
+<p>還有一種效果 <code>mutate</code> 是內部使用的。它表示呼叫會寫入比呼叫本身活得更久的記憶體：欄位、陣列元素、集合、<code>StringBuilder</code>。它關乎程式自己的狀態，所以 <code>tool</code> 絕不宣告它（<code>requires { mutate }</code> 是 E0079）。<a href="../specification/">契約</a>的運算式不能有它。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onionc --effects Counter.on
+Counter#set(int): mutate
+Counter#get(): pure
+Counter#&lt;init&gt;(int): pure
+</code></pre></div>
+<p>填入自己 <code>this</code> 的建構子不算改變任何東西，因為還沒有其他人持有那個物件。所以 <code>new Counter(1)</code> 是 <code>pure</code>。</p>
+<div class="english" lang="en">
+<h2 id="where-the-facts-come-from">Where the facts come from<a class="anchor" href="#where-the-facts-come-from" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The compiler ships with a table, <code>onion/effect-table.txt</code>. Each line classifies one method,
+or a whole class with <code>*</code>. A line for one method beats the line for its class:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">onion.DateTime#*=pure
+onion.DateTime#now=clock
+onion.Files#copy=read,write
+onion.Cli#parse=console,exec
+</code></pre></div>
+<p>The table covers:</p>
+<ul>
+<li><strong>The standard library, all of it.</strong> The classes with effects are <code>Files</code>, <code>FileWatcher</code>, <code>FileResource</code>, <code>Csv</code>,
+<code>Proc</code>, <code>Http</code>, <code>HttpResource</code>, <code>Config</code>, <code>IO</code>, <code>Terminal</code>, <code>Cli</code>, <code>DateTime</code>, <code>Timing</code>, <code>Bench</code>, <code>Rand</code>,
+<code>OnionMath</code>, <code>Archive</code>, <code>Db</code>, <code>Migration</code>, <code>Migrations</code>, <code>Schema</code>, <code>Seeds</code>, <code>Net</code>, <code>Server</code>,
+<code>WebApi</code>, <code>Sessions</code>, <code>RateLimit</code>, <code>Hash</code>, <code>Crypt</code>, <code>Jwt</code>, <code>Retry</code>, <code>Cache</code>, <code>Future</code>, <code>Concurrent</code>,
+<code>Cron</code>, <code>Mail</code>, <code>Log</code> and <code>ToolCli</code>. Among the built-in extension methods, <code>getOrPut</code> on a <code>Map</code>
+(<code>onion.prelude.Extension$Map_K_V</code>) is <code>mutate</code>.</li>
+<li><strong>Common JDK values and collections</strong>, and <code>java.time</code>, whose <code>now</code> methods are <code>clock</code>.</li>
+<li><strong>JDK file access</strong>: the file streams and <code>File</code> in <code>java.io</code>, and <code>java.nio.file.Files</code>.
+Wrappers such as <code>BufferedReader</code> stay <code>unknown</code>, because they may wrap a socket or <code>System.in</code>.</li>
+<li><strong>Well-known JDK calls with effects</strong>: <code>System::getenv</code>, <code>System::exit</code>, <code>Runtime::exec</code>,
+<code>Thread::sleep</code>, and <code>PrintStream</code>, the type of <code>System::out</code>.</li>
+</ul>
+<p>For classes that hold changeable state, such as <code>List</code>, <code>Map</code>, <code>Set</code>, <code>StringBuilder</code>,
+<code>Iterator</code>, <code>Matcher</code> and <code>StringJoiner</code>, the default is <code>mutate</code>. Only the methods known to
+leave the object alone are listed as <code>pure</code>, and so are the constructors. A method that a
+later JDK adds is therefore never <code>pure</code> by mistake.</p>
+<p>The table knows types, not objects. A <code>PrintStream</code> counts as <code>console</code> even when it writes
+to a file. When that matters, use <code>Files</code> and <code>IO</code>.</p>
+</div>
+<h2 id="libraries-can-classify-their-own-calls">函式庫可以分類自己的呼叫<a class="anchor" href="#libraries-can-classify-their-own-calls" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>函式庫的 jar 可以附上自己的表，格式相同，位置在：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">META-INF/onion/effect-table.txt
+</code></pre></div>
+<p>編譯器會從編譯類別路徑上的每個 jar 讀取它：<code>-classpath</code>、腳本的 <code>//&gt; using dep</code> 行，以及專案的 <code>[dependencies]</code>。這樣，呼叫函式庫的 <code>tool</code> 就能宣告真正的效果，例如 <code>requires { net, env }</code>，而不是 <code>unknown</code>。</p>
+<p>效果可以指名固定的運算元，寫成 <code>effect:operand</code>：</p>
+<div class="code"><pre tabindex="0"><code class="language-text"># Class#method=effect[:operand][,effect[:operand]...]   or   Class#method=pure
+onion.llm.Claude#ask=net:api.anthropic.com,env:ANTHROPIC_API_KEY
+onion.llm.Llm#claude=pure
+</code></pre></div>
+<ul>
+<li>運算元是從第一個 <code>:</code> 到下一個 <code>,</code> 之間的一切，不含兩側的空白。</li>
+<li>它不能是空的，而且 <code>pure</code> 和 <code>unknown</code> 不接受運算元。</li>
+<li>對那個方法的每次呼叫，<code>--plan</code> 都會顯示它，<code>--contract</code> 也會在 <code>staticOperands</code> 中列出它。它會加到從呼叫本身讀出的運算元之後（請參閱<a href="../../guide/tools/#operands-the-source-spells-out">原始碼中寫明的運算元</a>）。</li>
+</ul>
+<p>編譯器對函式庫的表有這些規則：</p>
+<ul>
+<li><strong>只限自己的類別。</strong>只有類別檔在同一個 jar 中時，那一行才有效。其他行會被忽略，每個 jar 給一個警告 <strong>W0018</strong>。</li>
+<li><strong>對於 <code>onion.*</code> 和 <code>java.*</code>，以內建的表為準。</strong>函式庫仍可以分類內建表沒有涵蓋的 <code>onion.*</code> 類別，例如 <code>onion.llm.Llm</code>。</li>
+<li><strong>類別路徑上的第一個 jar 擁有該類別。</strong>兩個 jar 分類同一個類別時，只有第一個的行有效。</li>
+<li><strong>格式錯誤的表會整張忽略。</strong>警告 <strong>W0017</strong> 會指出 jar 和行號。對那個 jar 的呼叫又會變成 <code>unknown</code>，所以使用它的 <code>tool</code> 會以 E0077 失敗。</li>
+</ul>
+<p>編譯器只對宣告了 <code>tool</code> 的程式，或在使用 <code>--effects</code> 時讀取這些表。它不會查看類別路徑上的目錄。<code>--Wno W0017,W0018</code> 可以抑制這兩個警告。</p>
+<h2 id="how-a-methods-set-is-computed">如何計算方法的集合<a class="anchor" href="#how-a-methods-set-is-computed" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>編譯器會查看主體中的每個呼叫，並合併它們的效果：</p>
+<ul>
+<li>對函式庫的呼叫，從表中取得效果。</li>
+<li>對您程式中的方法或建構子的呼叫，取得為它計算出的效果，不論經過多少層呼叫，也包括遞迴。</li>
+<li>兩者都無法說明的呼叫是 <code>unknown</code>。</li>
+</ul>
+<p>有兩種情況可能會讓您意外：</p>
+<ul>
+<li><strong>lambda</strong> 算在建立它的方法上，而不是呼叫它的方法上。</li>
+<li><strong>預設引數</strong>算在每個省略它的呼叫者上。對於 <code>def f(n: Long = System::currentTimeMillis())</code>，<code>f</code> 是 <code>pure</code>，而 <code>f()</code> 的呼叫者具有 <code>clock</code>。</li>
+</ul>
+<p>結果說的是方法<em>可能</em>做什麼，而不是某次執行時會做什麼。從不執行的分支也算在內。問題是「執行它時，我允許了什麼？」，所以多出一個效果沒有害處，少了一個則不然。</p>
+<h2 id="what-this-does-not-promise">不保證的事<a class="anchor" href="#what-this-does-not-promise" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong>它不是沙箱。</strong>沒有什麼會阻止程式執行。效果的存在，是為了讓您或 <code>tool</code> 能決定它是否應該執行。</li>
+<li><strong>不會追蹤反射、類別載入器和原生程式碼。</strong>接觸到它們的呼叫是 <code>unknown</code>。</li>
+<li><strong>這張表描述的是隨附的標準函式庫。</strong>如果您提供自己的 <code>onion.Files</code> 類別，仍然會以這張表來回答。</li>
+<li><strong>運算元並不完整。</strong><code>--plan</code> 也會顯示能從原始碼讀出的運算元：字面值 URL 的主機、<code>Proc</code> 命令、傳給 <code>System::getenv</code> 的名稱、字面值路徑。不是字面值的運算元會印成 <code>(operand not statically known)</code>，絕不猜測。</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hant/reference/effects.md">編輯此頁</a></p>
+<nav class="turn" aria-label="上一頁 / 下一頁">
+<a class="previous" rel="prev" href="../stdlib/"><span>上一頁</span>標準函式庫</a>
+<a class="next" rel="next" href="../compiler-architecture/"><span>下一頁</span>編譯器架構</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本頁內容"><p>本頁內容</p><ul>
+<li><a href="#the-vocabulary">效果的種類</a></li>
+<li><a href="#where-the-facts-come-from">Where the facts come from</a></li>
+<li><a href="#libraries-can-classify-their-own-calls">函式庫可以分類自己的呼叫</a></li>
+<li><a href="#how-a-methods-set-is-computed">如何計算方法的集合</a></li>
+<li><a href="#what-this-does-not-promise">不保證的事</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜尋">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜尋文件" aria-label="搜尋文件" aria-controls="site-results"><button type="submit" class="icon" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

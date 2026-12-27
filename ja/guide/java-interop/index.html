@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/java-interop/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/java-interop/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/java-interop/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/java-interop/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/java-interop/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/java-interop/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/java-interop/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/java-interop/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/java-interop/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/java-interop/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/java-interop/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/java-interop/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/java-interop/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/java-interop/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -38,12 +43,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/java-interop/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/java-interop/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/java-interop/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/java-interop/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/java-interop/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/java-interop/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/java-interop/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/java-interop/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/java-interop/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/java-interop/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/java-interop/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/java-interop/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/java-interop/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -101,14 +111,17 @@
 <li class="sub"><a href="#_1">クラスリテラル</a></li>
 <li class="sub"><a href="#static">staticメソッドのインポート</a></li>
 <li><a href="#java_3">Javaインターフェースの実装</a></li>
+<li class="sub"><a href="#null">null を返し得る結果</a></li>
+<li><a href="#java-record">Java のライブラリで record を使う</a></li>
+<li><a href="#_2">アノテーション</a></li>
 <li><a href="#java_4">Javaクラスの拡張</a></li>
-<li><a href="#_2">型キャスト</a></li>
+<li><a href="#_3">型キャスト</a></li>
 <li><a href="#java_5">よく使うJavaクラス</a></li>
 <li class="sub"><a href="#string">String</a></li>
-<li class="sub"><a href="#_3">数値ユーティリティ</a></li>
+<li class="sub"><a href="#_4">数値ユーティリティ</a></li>
 <li class="sub"><a href="#math">Math</a></li>
 <li><a href="#io">ファイルI/O</a></li>
-<li><a href="#_4">次のステップ</a></li>
+<li><a href="#_5">次のステップ</a></li>
 </ul></details>
 <p>OnionはJavaとシームレスに連携できます。あらゆるJavaライブラリをOnionから直接使用できます。</p>
 <h2 id="java_1">Javaクラスのインポート<a class="anchor" href="#java_1" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -231,6 +244,57 @@ recent[<span class="s">"b"</span>] = <span class="n">2</span>
 recent[<span class="s">"c"</span>] = <span class="n">3</span>
 <span class="f">println</span>(recent)   <span class="c">// {b=2, c=3}</span>
 </code></pre></div>
+<h3 id="null">null を返し得る結果<a class="anchor" href="#null" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Java のメソッドは、null を返し得るかどうかを型に書いていません。実装する側で書けます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Lookup</span> <span class="k">conforms</span> java.util.concurrent.<span class="t">Callable</span>[<span class="t">String</span>] {
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">call</span>(): <span class="t">String</span>? = <span class="t">System</span>::<span class="f">getenv</span>(<span class="s">"EDITOR"</span>)
+}
+</code></pre></div>
+<h2 id="java-record">Java のライブラリで record を使う<a class="anchor" href="#java-record" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion の record は、Java の record です。<code>isRecord()</code> は true で、<code>java.lang.Record</code> を継承します。
+Jackson のように Java の record を扱えるライブラリは、そのまま読み書きできます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "com.fasterxml.jackson.core:jackson-databind:2.17.2"</span>
+<span class="k">import</span> {
+  com.fasterxml.jackson.annotation.<span class="t">JsonProperty</span>
+  com.fasterxml.jackson.databind.<span class="t">ObjectMapper</span>
+}
+
+<span class="k">record</span> <span class="t">User</span>(id: <span class="t">Int</span>, <span class="a">@JsonProperty</span>(<span class="s">"full_name"</span>) name: <span class="t">String</span>)
+
+<span class="k">val</span> mapper = <span class="k">new</span> <span class="t">ObjectMapper</span>()
+<span class="f">println</span>(mapper.<span class="f">writeValueAsString</span>(<span class="k">new</span> <span class="t">User</span>(<span class="n">1</span>, <span class="s">"Ann"</span>)))   <span class="c">// {"id":1,"full_name":"Ann"}</span>
+<span class="f">println</span>(mapper.<span class="f">readValue</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">id</span><span class="e">\"</span><span class="s">:2,</span><span class="e">\"</span><span class="s">full_name</span><span class="e">\"</span><span class="s">:</span><span class="e">\"</span><span class="s">Bob</span><span class="e">\"</span><span class="s">}"</span>, <span class="t">User</span>::<span class="k">class</span>))   <span class="c">// User(id=2, name=Bob)</span>
+</code></pre></div>
+<p>Onion だけで JSON を扱うなら、<code>derive!(Json)</code> や <code>shape</code> を使えます。ライブラリは要りません。</p>
+<h2 id="_2">アノテーション<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>アノテーションは、Java と同じように対象の前に書きます。次は JUnit 5 のテストクラスです。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.junit.jupiter:junit-jupiter:5.10.2"</span>
+<span class="k">import</span> {
+  org.junit.jupiter.api.*
+  org.junit.jupiter.params.<span class="t">ParameterizedTest</span>
+  org.junit.jupiter.params.provider.<span class="t">CsvSource</span>
+}
+
+<span class="a">@DisplayName</span>(<span class="s">"Strings"</span>)
+<span class="k">class</span> <span class="t">StringTest</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> { }
+
+  <span class="a">@Test</span>
+  <span class="k">def</span> <span class="f">isEmpty</span>(): <span class="t">void</span> { <span class="t">Assertions</span>::<span class="f">assertTrue</span>(<span class="s">""</span>.<span class="f">isEmpty</span>()) }
+
+  <span class="a">@ParameterizedTest</span>
+  <span class="a">@CsvSource</span>([<span class="s">"a, 1"</span>, <span class="s">"bb, 2"</span>])
+  <span class="k">def</span> <span class="f">lengths</span>(s: <span class="t">String</span>, n: <span class="t">Int</span>): <span class="t">void</span> { <span class="t">Assertions</span>::<span class="f">assertEquals</span>(n, s.<span class="f">length</span>()) }
+}
+</code></pre></div>
+<ul>
+<li>配列はリストで書きます：<code>["a, 1", "bb, 2"]</code>。値が1つなら、角括弧を省けます。</li>
+<li>enum の定数は、名前だけで書けます：<code>@Retention(RUNTIME)</code>。</li>
+<li>自分のアノテーションは <code>annotation Route(path: String) on METHOD</code> で宣言します。</li>
+</ul>
+<p>書ける場所と値の一覧は、<a href="../../reference/specification/#using-annotations">アノテーションを付ける</a>にあります。</p>
 <h2 id="java_4">Javaクラスの拡張<a class="anchor" href="#java_4" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>extends</code> でJavaクラスを継承できます：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
@@ -256,7 +320,7 @@ recent[<span class="s">"c"</span>] = <span class="n">3</span>
 
 <span class="k">val</span> window: <span class="t">MyWindow</span> = <span class="k">new</span> <span class="t">MyWindow</span>
 </code></pre></div>
-<h2 id="_2">型キャスト<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_3">型キャスト<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>as</code> 演算子でJavaオブジェクトをキャストします：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> obj: <span class="t">Object</span> = <span class="s">"Hello"</span>
 <span class="k">val</span> str: <span class="t">String</span> = (obj <span class="k">as</span> <span class="t">String</span>)
@@ -277,7 +341,7 @@ list.<span class="f">add</span>(<span class="s">"Item"</span>)
 <span class="k">val</span> sub: <span class="t">String</span> = text.<span class="f">substring</span>(<span class="n">0</span>, <span class="n">5</span>)
 <span class="k">val</span> contains: <span class="t">Boolean</span> = text.<span class="f">contains</span>(<span class="s">"World"</span>)
 </code></pre></div>
-<h3 id="_3">数値ユーティリティ<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h3>
+<h3 id="_4">数値ユーティリティ<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> i: <span class="t">Int</span> = <span class="t">JInteger</span>::<span class="f">parseInt</span>(<span class="s">"42"</span>)
 <span class="k">val</span> l: <span class="t">Long</span> = <span class="t">JLong</span>::<span class="f">parseLong</span>(<span class="s">"1234567890"</span>)
 <span class="k">val</span> max: <span class="t">Int</span> = <span class="t">JInteger</span>::<span class="t">MAX_VALUE</span>
@@ -316,7 +380,7 @@ list.<span class="f">add</span>(<span class="s">"Item"</span>)
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> text: <span class="t">String</span> = <span class="f">file</span><span class="s">"data.txt"</span>.<span class="f">text</span>()
 <span class="k">val</span> lines: <span class="t">List</span>[<span class="t">String</span>] = <span class="f">file</span><span class="s">"data.txt"</span>.<span class="f">lines</span>()
 </code></pre></div>
-<h2 id="_4">次のステップ<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_5">次のステップ<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../inheritance/">継承</a> - Javaクラスの拡張方法</li>
 <li><a href="../classes-and-objects/">クラスとオブジェクト</a> - Onionのクラス設計</li>
@@ -336,14 +400,17 @@ list.<span class="f">add</span>(<span class="s">"Item"</span>)
 <li class="sub"><a href="#_1">クラスリテラル</a></li>
 <li class="sub"><a href="#static">staticメソッドのインポート</a></li>
 <li><a href="#java_3">Javaインターフェースの実装</a></li>
+<li class="sub"><a href="#null">null を返し得る結果</a></li>
+<li><a href="#java-record">Java のライブラリで record を使う</a></li>
+<li><a href="#_2">アノテーション</a></li>
 <li><a href="#java_4">Javaクラスの拡張</a></li>
-<li><a href="#_2">型キャスト</a></li>
+<li><a href="#_3">型キャスト</a></li>
 <li><a href="#java_5">よく使うJavaクラス</a></li>
 <li class="sub"><a href="#string">String</a></li>
-<li class="sub"><a href="#_3">数値ユーティリティ</a></li>
+<li class="sub"><a href="#_4">数値ユーティリティ</a></li>
 <li class="sub"><a href="#math">Math</a></li>
 <li><a href="#io">ファイルI/O</a></li>
-<li><a href="#_4">次のステップ</a></li>
+<li><a href="#_5">次のステップ</a></li>
 </ul></nav>
 </div>
 <dialog id="site-search" aria-label="検索">

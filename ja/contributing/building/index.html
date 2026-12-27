@@ -13,6 +13,18 @@
 <link rel="canonical" href="https://onion-lang.org/ja/contributing/building/">
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/contributing/building/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/contributing/building/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/contributing/building/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/contributing/building/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/contributing/building/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/contributing/building/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/contributing/building/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/contributing/building/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/contributing/building/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/contributing/building/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/contributing/building/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/contributing/building/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/contributing/building/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/contributing/building/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -30,13 +42,18 @@
 <details class="languages" id="site-languages"><summary aria-label="言語: 日本語"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>日本語</span></summary><ul>
 <li><a lang="en" hreflang="en" href="../../../contributing/building/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
-<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/">简体中文</a></li>
-<li><a lang="es" hreflang="es" href="../../../es/">Español</a></li>
-<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/">Português (Brasil)</a></li>
-<li><a lang="ko" hreflang="ko" href="../../../ko/">한국어</a></li>
-<li><a lang="fr" hreflang="fr" href="../../../fr/">Français</a></li>
-<li><a lang="de" hreflang="de" href="../../../de/">Deutsch</a></li>
-<li><a lang="ru" hreflang="ru" href="../../../ru/">Русский</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/contributing/building/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/contributing/building/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/contributing/building/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/contributing/building/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/contributing/building/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/contributing/building/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/contributing/building/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/contributing/building/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/contributing/building/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/contributing/building/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/contributing/building/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/contributing/building/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -77,12 +94,12 @@
 <h1 id="_1">ソースからビルド<a class="anchor" href="#_1" aria-hidden="true" tabindex="-1">#</a></h1>
 <details class="contents-small"><summary>このページの内容</summary><ul>
 <li><a href="#_2">タスク</a></li>
-<li><a href="#_3">ビルドの仕組み</a></li>
-<li><a href="#_4">ビルド結果を使う</a></li>
+<li><a href="#how-the-build-works">ビルドの仕組み</a></li>
+<li><a href="#_3">ビルド結果を使う</a></li>
 <li><a href="#one-suite">テストスイートを1つだけ実行する</a></li>
-<li><a href="#_5">ベンチマーク</a></li>
-<li><a href="#_6">トラブルシューティング</a></li>
-<li><a href="#_7">次のステップ</a></li>
+<li><a href="#_4">ベンチマーク</a></li>
+<li><a href="#_5">トラブルシューティング</a></li>
+<li><a href="#_6">次のステップ</a></li>
 </ul></details>
 <p>必要なのは Git と JDK 17 以降だけです。ほかにインストールするものはありません。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">git clone https://github.com/onion-lang/onion.git
@@ -125,16 +142,16 @@ target\standalone\dist\bin\onion.bat run\Hello.on
 </tbody></table></div>
 <p>最初のビルドで、依存ライブラリを Maven Central からダウンロードします。それぞれの内容は <code>project/dependencies.lock</code> のチェックサムで固定しています。</p>
 <p>ビルドは毎回ソースから始まるので、クリーンは不要です。<code>target</code> を削除すると、ダウンロードした依存ライブラリも含めて出力がすべて消えます。</p>
-<h2 id="_3">ビルドの仕組み<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="how-the-build-works">ビルドの仕組み<a class="anchor" href="#how-the-build-works" aria-hidden="true" tabindex="-1">#</a></h2>
 <ol>
 <li>シードが <code>src/main/onion</code> をコンパイルします。</li>
 <li>シードがこれらのクラスを参照して <code>src/main/onion-late</code> をコンパイルします。</li>
-<li>新しいコンパイラが <code>src/main/onion</code> をもう一度コンパイルします。</li>
+<li>新しいコンパイラが両方のツリーをもう一度コンパイルします。ビルド結果に入るのは、このクラスだけです。</li>
 </ol>
 <p>どちらの Onion ツリーでも、シードが理解できる構文だけを使えます。順序の理由は
 <a href="https://github.com/onion-lang/onion/blob/main/src/main/onion/README.md"><code>src/main/onion/README.md</code></a>
 で説明しています。</p>
-<h2 id="_4">ビルド結果を使う<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_3">ビルド結果を使う<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>target/standalone/dist</code> はそのまま使えるインストール一式です。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash"><span class="k">export</span> PATH=<span class="s">"$PWD/target/standalone/dist/bin:$PATH"</span>
 onion run/Hello.on           <span class="c"># スクリプトを実行</span>
@@ -161,7 +178,7 @@ $bin/onion -classpath ../../../target/test-helpers tests/HelloWorld_test.on
 <li><code>Db_test.on</code> には H2 データベースのドライバも必要です。<code>./build.on test-onion</code> が
 <code>target/standalone/dependencies</code> にダウンロードする <code>h2-*.jar</code> を <code>CLASSPATH</code> に設定します。</li>
 </ul>
-<h2 id="_5">ベンチマーク<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_4">ベンチマーク<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="code"><pre tabindex="0"><code class="language-bash">java -cp target/standalone/dist/onion.jar onion.tools.BenchmarkRunner
 </code></pre></div>
 <p>結果は <code>target/readiness/benchmark-v3.json</code> に書き出します。ベンチマークが動くことだけを手早く確かめるには、最小の設定で実行します。</p>
@@ -198,7 +215,7 @@ Temurin JDK 21、プロセッサ2個、メモリ 4 GiB、最大ヒープ 2 GiB�
 <p>Webサーバーには専用のスクリプトがあります。nginxとの速さの比較と、数時間の連続運転です。
 <a href="https://github.com/onion-lang/onion/blob/main/benchmarks/server/README.md">benchmarks/server</a> を参照してください。</p>
 <p><a href="https://github.com/onion-lang/onion/blob/main/benchmarks/languages/README.md">benchmarks/languages</a> は、小さなプログラムを Go と Rust の同じものと比べます。</p>
-<h2 id="_6">トラブルシューティング<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_5">トラブルシューティング<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="table" role="region" aria-label="メッセージ / 対処" tabindex="0"><table>
 <thead><tr><th>メッセージ</th><th>対処</th></tr>
 </thead>
@@ -209,7 +226,7 @@ Temurin JDK 21、プロセッサ2個、メモリ 4 GiB、最大ヒープ 2 GiB�
 <tr><td><code>Unexpected contents: ...</code></td><td>表示されたファイルを削除してビルドし直します</td></tr>
 <tr><td><code>UnsupportedClassVersionError</code></td><td><code>java -version</code> の JDK が17より古い状態です。macOS では <code>export JAVA_HOME=$(/usr/libexec/java_home -v 17)</code> を実行します</td></tr>
 </tbody></table></div>
-<h2 id="_7">次のステップ<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_6">次のステップ<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../development/">開発ガイド</a> - Onion への貢献</li>
 <li><a href="../../reference/compiler-architecture/">コンパイラアーキテクチャ</a> - 内部構造</li>
@@ -225,12 +242,12 @@ Temurin JDK 21、プロセッサ2個、メモリ 4 GiB、最大ヒープ 2 GiB�
 </main>
 <nav class="contents" aria-label="このページの内容"><p>このページの内容</p><ul>
 <li><a href="#_2">タスク</a></li>
-<li><a href="#_3">ビルドの仕組み</a></li>
-<li><a href="#_4">ビルド結果を使う</a></li>
+<li><a href="#how-the-build-works">ビルドの仕組み</a></li>
+<li><a href="#_3">ビルド結果を使う</a></li>
 <li><a href="#one-suite">テストスイートを1つだけ実行する</a></li>
-<li><a href="#_5">ベンチマーク</a></li>
-<li><a href="#_6">トラブルシューティング</a></li>
-<li><a href="#_7">次のステップ</a></li>
+<li><a href="#_4">ベンチマーク</a></li>
+<li><a href="#_5">トラブルシューティング</a></li>
+<li><a href="#_6">次のステップ</a></li>
 </ul></nav>
 </div>
 <dialog id="site-search" aria-label="検索">

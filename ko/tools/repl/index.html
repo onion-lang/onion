@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REPL - Onion Programming Language</title>
+<meta name="description" content="Onion REPL은 onion.tools.Repl로 구현되어 있으며, 이 언어의 주된 대화형 셸입니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="REPL - Onion Programming Language">
+<meta property="og:description" content="Onion REPL은 onion.tools.Repl로 구현되어 있으며, 이 언어의 주된 대화형 셸입니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/tools/repl/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/repl/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/repl/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/repl/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/repl/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/repl/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/repl/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/repl/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/repl/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/repl/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/repl/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/repl/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/repl/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/repl/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/repl/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/repl/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/tools/repl/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/repl/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/tools/repl/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/repl/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/repl/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/repl/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/repl/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/repl/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/tools/repl/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/tools/repl/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/tools/repl/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/tools/repl/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../../guide/overview/">언어 가이드</a></li>
+<li><a href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../compiler/" class="open">도구</a></li>
+<li><a href="../../batteries/llm/">배터리</a></li>
+<li><a href="../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li><a class="tab" href="../../guide/overview/">언어 가이드</a></li>
+<li><a class="tab" href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li class="open"><a class="tab" href="../compiler/">도구</a><ul>
+<li><a href="../compiler/">컴파일러(onionc)</a></li>
+<li><a href="../script-runner/">스크립트 실행기(onion)</a></li>
+<li><a href="../project-cli/">프로젝트 CLI</a></li>
+<li><a href="./" aria-current="page">REPL</a></li>
+<li><a href="../github-actions/">지속적 통합</a></li>
+<li><a href="../language-server/">언어 서버</a></li>
+</ul></li>
+<li><a class="tab" href="../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="repl">REPL<a class="anchor" href="#repl" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#starting-the-repl">REPL 시작하기</a></li>
+<li><a href="#core-features">주요 기능</a></li>
+<li><a href="#commands">명령</a></li>
+<li><a href="#examples">예제</a></li>
+<li class="sub"><a href="#results-and-resn">결과와 resN</a></li>
+<li class="sub"><a href="#multi-line-definitions">여러 줄 정의</a></li>
+<li class="sub"><a href="#inspecting-types-and-bytecode">타입과 바이트코드 살펴보기</a></li>
+<li class="sub"><a href="#loading-files">파일 불러오기</a></li>
+<li><a href="#notes">참고</a></li>
+</ul></details>
+<p>Onion REPL은 <code>onion.tools.Repl</code>로 구현되어 있으며, 이 언어의 주된 대화형 셸입니다.</p>
+<h2 id="starting-the-repl">REPL 시작하기<a class="anchor" href="#starting-the-repl" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>다음 중 어느 방법으로든 시작할 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion repl
+onion-repl
+
+<span class="c"># From a source checkout, after ./build.on build</span>
+target/standalone/dist/bin/onion repl
+</code></pre></div>
+<h2 id="core-features">주요 기능<a class="anchor" href="#core-features" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>이어 쓰기 프롬프트가 있는 여러 줄 입력</li>
+<li>세션 범위의 <code>module</code>, <code>import</code>, <code>val</code>, <code>var</code>, <code>def</code>, 클래스 선언</li>
+<li>평가한 식에 남는 <code>resN</code> 바인딩</li>
+<li>JLine 3을 통한 기록과 구문 강조</li>
+<li>같은 소스 스냅샷을 되풀이해 살펴볼 때의 세션 컴파일 캐시</li>
+</ul>
+<h2 id="commands">명령<a class="anchor" href="#commands" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-text">:help                 Show help
+:quit / :exit / :q    Exit the REPL
+:clear                Clear the terminal
+:history              Show input history
+:imports              Show current module/imports
+:type &lt;expr&gt;          Show the inferred type of an expression
+:ast &lt;expr&gt;           Dump the parsed AST for an expression
+:typed &lt;expr&gt;         Dump the typed AST summary for an expression
+:bytecode &lt;expr&gt;      Dump generated JVM bytecode for an expression
+:load &lt;file&gt;          Load a file into the current session
+:time [on|off]        Toggle compile/eval timing
+:classpath            Show the active classpath
+:reset                Reset the session
+:paste                Enter paste mode
+</code></pre></div>
+<h2 id="examples">예제<a class="anchor" href="#examples" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="results-and-resn">결과와 <code>resN</code><a class="anchor" href="#results-and-resn" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-text">onion&gt; 2 + 2
+res0: Int = 4
+
+onion&gt; res0 * 10
+res1: Int = 40
+</code></pre></div>
+<h3 id="multi-line-definitions">여러 줄 정의<a class="anchor" href="#multi-line-definitions" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-text">onion&gt; def factorial(n: Int): Int {
+     |   if n &lt;= 1 {
+     |     return 1;
+     |   } else {
+     |     return n * factorial(n - 1);
+     |   }
+     | }
+</code></pre></div>
+<h3 id="inspecting-types-and-bytecode">타입과 바이트코드 살펴보기<a class="anchor" href="#inspecting-types-and-bytecode" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-text">onion&gt; :type Math::max(1, 2)
+Math::max(1, 2): Int
+
+onion&gt; :bytecode 1 + 2
+== &lt;generated class&gt; ==
+...
+</code></pre></div>
+<h3 id="loading-files">파일 불러오기<a class="anchor" href="#loading-files" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-text">onion&gt; :load run/Hello.on
+Hello
+</code></pre></div>
+<h2 id="notes">참고<a class="anchor" href="#notes" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><code>onion repl</code>과 <code>onion-repl</code>은 같은 구현을 시작합니다.</li>
+<li><code>:time</code>은 컴파일러 성능 작업을 하면서 REPL의 컴파일·평가 지연 시간을 비교할 때 유용합니다.</li>
+<li><code>:bytecode</code>는 ASM 추적으로 클래스 출력을 보여 주므로, 주로 생성된 클래스와 함께 보조 클래스나 클로저 클래스가 나올 수 있습니다.</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/tools/repl.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../project-cli/"><span>이전</span>프로젝트 CLI</a>
+<a class="next" rel="next" href="../github-actions/"><span>다음</span>지속적 통합</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#starting-the-repl">REPL 시작하기</a></li>
+<li><a href="#core-features">주요 기능</a></li>
+<li><a href="#commands">명령</a></li>
+<li><a href="#examples">예제</a></li>
+<li class="sub"><a href="#results-and-resn">결과와 resN</a></li>
+<li class="sub"><a href="#multi-line-definitions">여러 줄 정의</a></li>
+<li class="sub"><a href="#inspecting-types-and-bytecode">타입과 바이트코드 살펴보기</a></li>
+<li class="sub"><a href="#loading-files">파일 불러오기</a></li>
+<li><a href="#notes">참고</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

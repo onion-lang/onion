@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/macros/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/macros/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/macros/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/macros/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/macros/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/macros/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/macros/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/macros/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/macros/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/macros/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/macros/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/macros/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/macros/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/macros/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -38,12 +43,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/macros/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/macros/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/macros/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/macros/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/macros/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/macros/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/macros/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/macros/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/macros/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/macros/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/macros/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/macros/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/macros/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -234,7 +244,7 @@ within!(t.<span class="f">plus</span>(<span class="n">2</span>s)) { <span class=
 <p>コンパイラは、誰も使っていない定義も検査します（E0126、または通常の型エラー）。</p>
 <ul>
 <li>式の後ろの単語は識別子 1 つです。数値の接尾辞は使えません。<code>3d</code> は Double です。</li>
-<li>2 つの変数の間には、単語か記号を置きます。</li>
+<li>2 つの変数の間には、単語か記号を置きます。コンマは引用符なしでも書けます: <code>two!(a:Expr[T], b:Expr[T])</code>。</li>
 <li>雛形では <code>return</code>、<code>this</code>、<code>super</code>、ループのラベルを使えません。</li>
 <li>雛形にブロックの名前を書けるのは 1 回です。繰り返すにはループに入れます。</li>
 <li>雛形が使えるのは public なメンバーだけです。<code>internal</code> なクラスも使えません。雛形はほかのモジュールの中で動くためです。</li>

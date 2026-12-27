@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/from-kotlin/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/from-kotlin/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/from-kotlin/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/from-kotlin/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/from-kotlin/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/from-kotlin/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/from-kotlin/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/from-kotlin/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/from-kotlin/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/from-kotlin/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/from-kotlin/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/from-kotlin/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/from-kotlin/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/from-kotlin/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -38,12 +43,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/from-kotlin/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/from-kotlin/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/from-kotlin/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/from-kotlin/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/from-kotlin/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/from-kotlin/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/from-kotlin/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/from-kotlin/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/from-kotlin/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/from-kotlin/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/from-kotlin/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/from-kotlin/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/from-kotlin/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -130,6 +140,7 @@ bob left: no reason
 <tr><td><code>0..9</code>, <code>0 until 10</code></td><td><code>0..9</code>, <code>0..&lt;10</code></td></tr>
 <tr><td><code>listOf(1, 2)</code>, <code>mapOf("a" to 1)</code></td><td><code>[1, 2]</code>、<code>["a": 1]</code>。どちらも変更できます</td></tr>
 <tr><td><code>xs.map { it * 2 }</code></td><td><code>xs.map { x -&gt; x * 2 }</code></td></tr>
+<tr><td><code>xs.asSequence().map { f(it) }</code>, <code>generateSequence(1) { it * 2 }</code></td><td><code>xs.lazy.map { x -&gt; f(x) }</code>, <code>Lazy::iterate(1) { n -&gt; n * 2 }</code></td></tr>
 <tr><td><code>pairs.map { (a, b) -&gt; a + b }</code></td><td>同じ。マップでは括弧なしで <code>m.map { k, v -&gt; ... }</code> と書きます</td></tr>
 <tr><td><code>val (a, b) = pair</code></td><td>同じ。レコード、リスト、マップの要素に使えます</td></tr>
 <tr><td><code>a?.b()</code>、<code>a ?: b</code>、<code>a!!</code></td><td>同じ</td></tr>
@@ -138,6 +149,8 @@ bob left: no reason
 <tr><td><code>object Registry { ... }</code></td><td><code>static</code> メンバを持つクラスか、トップレベルの関数</td></tr>
 <tr><td>値としての <code>throw</code>、<code>try</code>、<code>if</code></td><td>同じ</td></tr>
 <tr><td><code>x.let { f(it) }</code></td><td><code>x |&gt; f</code></td></tr>
+<tr><td><code>x.let { it.a + it.b }</code></td><td><code>x |&gt; { v -&gt; v.a + v.b }</code></td></tr>
+<tr><td><code>x?.let { f(it) }</code></td><td><code>x?.let(f)</code> または <code>x?.let { v -&gt; f(v) }</code></td></tr>
 <tr><td><code>import a.b.C as D</code></td><td><code>import { a.b.C as D }</code></td></tr>
 </tbody></table></div>
 <h2 id="_3">拡張<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -183,10 +196,10 @@ a.<span class="f">deposit</span>(<span class="n">30</span>)
 <thead><tr><th>Kotlin</th><th>代わりに</th></tr>
 </thead>
 <tbody>
-<tr><td>関数名を値にする <code>::describe</code></td><td><code>describe</code>。クラスのメソッドは <code>String::trim</code></td></tr>
+<tr><td>関数名を値にする <code>::describe</code></td><td><code>describe</code>。クラスのメソッドは <code>String::trim</code>、オブジェクトのメソッドは <code>log::add</code> や <code>this::add</code></td></tr>
 <tr><td>コルーチン、<code>suspend</code></td><td><code>Future</code>、<code>Concurrent::pool</code>、または Java の executor</td></tr>
 <tr><td><code>it</code></td><td>引数に名前を付けます</td></tr>
-<tr><td><code>out T</code>、<code>in T</code></td><td>ジェネリクスは不変です。<code>List[Dog]</code> は <code>List[Animal]</code> ではありません</td></tr>
+<tr><td><code>out T</code>、<code>in T</code></td><td>ジェネリクスは不変です。<code>List[Dog]</code> は <code>List[Animal]</code> ではありません。<code>Option</code>、<code>Result</code>、<code>Outcome</code>、<code>Future</code>、<code>Pair</code>、関数は例外で、<code>Option[Dog]</code> は <code>Option[Animal]</code> です</td></tr>
 <tr><td><code>by lazy</code>、委譲</td><td>最初に使うときに値を入れるフィールド</td></tr>
 <tr><td><code>inline</code>、<code>reified</code></td><td><code>db.queryAs(User::class, ...)</code> のように <code>Class[T]</code> を渡します</td></tr>
 <tr><td>マルチプラットフォーム</td><td>JVM のみ</td></tr>

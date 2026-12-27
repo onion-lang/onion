@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/overview/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/overview/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/overview/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/overview/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/overview/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/overview/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/overview/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/overview/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/overview/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/overview/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/overview/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/overview/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/overview/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/overview/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/overview/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/overview/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/overview/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/overview/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/overview/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/overview/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/overview/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/overview/">Français</a></li>
 <li><a lang="de" hreflang="de" aria-current="true" href="./">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/overview/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/overview/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/overview/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/overview/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/overview/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Zwischen Hell und Dunkel wechseln"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="./" class="open">Sprachführer</a></li>
 <li><a href="../testing/">Arbeiten mit Onion</a></li>
 <li><a href="../../examples/overview/">Beispiele</a></li>
-<li><a href="../../../tools/compiler/">Werkzeuge</a></li>
-<li><a href="../../../batteries/llm/">Batterien</a></li>
-<li><a href="../../../reference/specification/">Referenz</a></li>
-<li><a href="../../../contributing/development/">Mitwirken</a></li>
+<li><a href="../../tools/compiler/">Werkzeuge</a></li>
+<li><a href="../../batteries/llm/">Batterien</a></li>
+<li><a href="../../reference/specification/">Referenz</a></li>
+<li><a href="../../contributing/development/">Mitwirken</a></li>
 <li><a href="../../../design/typed-boundaries/">Designnotizen</a></li>
 </ul></nav>
 </header>
@@ -86,10 +96,10 @@
 </ul></li>
 <li><a class="tab" href="../testing/">Arbeiten mit Onion</a></li>
 <li><a class="tab" href="../../examples/overview/">Beispiele</a></li>
-<li><a class="tab" href="../../../tools/compiler/">Werkzeuge</a></li>
-<li><a class="tab" href="../../../batteries/llm/">Batterien</a></li>
-<li><a class="tab" href="../../../reference/specification/">Referenz</a></li>
-<li><a class="tab" href="../../../contributing/development/">Mitwirken</a></li>
+<li><a class="tab" href="../../tools/compiler/">Werkzeuge</a></li>
+<li><a class="tab" href="../../batteries/llm/">Batterien</a></li>
+<li><a class="tab" href="../../reference/specification/">Referenz</a></li>
+<li><a class="tab" href="../../contributing/development/">Mitwirken</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">Designnotizen</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
@@ -113,9 +123,10 @@
 <li class="sub"><a href="#type-casting-with-as">Typumwandlung mit as</a></li>
 <li class="sub"><a href="#pattern-matching-with-match">Pattern Matching mit match</a></li>
 <li><a href="#whats-different-from-java">Was ist anders als in Java?</a></li>
-<li><a href="#current-limitations">Aktuelle Einschränkungen</a></li>
+<li><a href="#current-limitations">Current Limitations</a></li>
 <li><a href="#next-steps">Nächste Schritte</a></li>
 </ul></details>
+<p class="partly">Die englischen Teile sind neu oder haben sich seit der Übersetzung dieser Seite geändert.</p>
 <p><strong>Skripte, die zu Programmen heranwachsen.</strong> Onion ist eine statisch typisierte Sprache, die auf der JVM läuft und Java direkt aufruft.</p>
 <p>Wer schon Java, Kotlin oder Scala geschrieben hat, wird das meiste auf dieser Seite wiedererkennen: Klassen, Interfaces, Generics und Lambdas funktionieren wie erwartet. Diese Seite geht das zügig durch, damit Sie schnell zu dem kommen, was anders ist.</p>
 <h2 id="what-onion-is-for">Wofür Onion gedacht ist<a class="anchor" href="#what-onion-is-for" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -128,7 +139,7 @@
 <tr><td>Projekt</td><td><code>onion init</code>, <code>onion test</code>, <code>onion add</code></td><td>Mehrere Dateien, Tests, Maven-Bibliotheken</td></tr>
 <tr><td>Veröffentlichung</td><td><code>onion package</code></td><td>Ein jar, das allein mit Java läuft</td></tr>
 </tbody></table></div>
-<p>Zur ersten Stufe siehe <a href="../scripting/">Skripte</a>, zu den beiden anderen die <a href="../../../tools/project-cli/">Projekt-CLI</a>.</p>
+<p>Zur ersten Stufe siehe <a href="../scripting/">Skripte</a>, zu den beiden anderen die <a href="../../tools/project-cli/">Projekt-CLI</a>.</p>
 <h2 id="reading-external-data">Externe Daten lesen<a class="anchor" href="#reading-external-data" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Skripte wie Dienste lesen Text von außen. Die meisten Sprachen geben Ihnen an der Grenze einen <code>String</code> (eine Logzeile, einen JSON-Body, ein Kommandozeilenargument) und überlassen Ihnen den Rest. Bei Onion beschreiben Sie diese Grenze einmal. Aus dieser einen Beschreibung entstehen das Lesen, das Schreiben, die Fehlermeldungen und die CLI.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>) {
@@ -323,14 +334,16 @@
 <tr><td>Pattern Matching</td><td><code>switch</code> (Java 14+)</td><td><code>match</code></td></tr>
 <tr><td>An eine Liste anhängen</td><td><code>list.add(x)</code></td><td><code>list &lt;&lt; x</code></td></tr>
 </tbody></table></div>
-<h2 id="current-limitations">Aktuelle Einschränkungen<a class="anchor" href="#current-limitations" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="english" lang="en">
+<h2 id="current-limitations">Current Limitations<a class="anchor" href="#current-limitations" aria-hidden="true" tabindex="-1">#</a></h2>
 <ol>
-<li><strong>Robustheit</strong> - Der Compiler soll weder abstürzen noch falsch übersetzen. Dafür sorgen ein Mutations-Fuzzer, eine Sammlung nachgestellter Abstürze und Tests zur Korrektheit der Codeerzeugung. Falls Sie doch auf einen Absturz oder eine falsche Übersetzung stoßen, melden Sie bitte ein minimales Beispiel</li>
-<li><strong>Generics mit Type Erasure</strong> - Keine Typinformationen zur Laufzeit; Typargumente sind invariant (keine Varianz, keine Wildcards)</li>
-<li><strong>Optimierung von Endaufrufen</strong> - Deckt direkte und wechselseitige Selbstrekursion ab, nicht den allgemeinen Continuation-Passing-Stil</li>
-<li><strong>Fehlermeldungen</strong> - Manche Fehler werden in einer späteren Phase gemeldet als ideal</li>
+<li><strong>Robustness</strong> - The compiler enforces a no-crash / no-miscompile bar via a mutation fuzzer, a crash-reproducer corpus, and codegen-correctness tests; if you do hit a crash or miscompilation, please file a minimal repro</li>
+<li><strong>Erasure generics</strong> - No reified type info; type arguments are invariant, except in <code>Option</code>, <code>Result</code>, <code>Outcome</code>, <code>Future</code>, <code>Pair</code> and functions</li>
+<li><strong>Tail-call optimization</strong> - Covers direct and mutual self-recursion, not general continuation-passing style</li>
+<li><strong>Diagnostics</strong> - Some errors are reported later in the pipeline than ideal</li>
 </ol>
-<p>Die Beispiele im Verzeichnis <code>run/</code> sind geprüft: Sie lassen sich kompilieren und laufen korrekt.</p>
+<p>The examples in the <code>run/</code> directory are verified to compile and execute correctly.</p>
+</div>
 <h2 id="next-steps">Nächste Schritte<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../basic-syntax/">Grundlegende Syntax</a> - Die Grundlagen lernen</li>
@@ -364,7 +377,7 @@
 <li class="sub"><a href="#type-casting-with-as">Typumwandlung mit as</a></li>
 <li class="sub"><a href="#pattern-matching-with-match">Pattern Matching mit match</a></li>
 <li><a href="#whats-different-from-java">Was ist anders als in Java?</a></li>
-<li><a href="#current-limitations">Aktuelle Einschränkungen</a></li>
+<li><a href="#current-limitations">Current Limitations</a></li>
 <li><a href="#next-steps">Nächste Schritte</a></li>
 </ul></nav>
 </div>

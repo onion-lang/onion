@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/ai-agents/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/ai-agents/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/ai-agents/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/ai-agents/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/ai-agents/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/ai-agents/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/ai-agents/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/ai-agents/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/ai-agents/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/ai-agents/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/ai-agents/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/ai-agents/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/ai-agents/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/ai-agents/">
 <link rel="icon" href="../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" aria-current="true" href="./">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../ja/tools/ai-agents/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/tools/ai-agents/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/tools/ai-agents/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../es/tools/ai-agents/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/tools/ai-agents/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../ko/tools/ai-agents/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../fr/tools/ai-agents/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../de/tools/ai-agents/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../ru/tools/ai-agents/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/tools/ai-agents/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/tools/ai-agents/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/tools/ai-agents/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/tools/ai-agents/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -215,11 +225,11 @@ notes the variables where it is told to, and goes on.</p>
 <span class="k">foreach</span> (person, age) <span class="k">in</span> ages { <span class="f">println</span>(person + <span class="s">" "</span> + age) }
 <span class="k">val</span> table = <span class="k">new</span> <span class="t">Table</span>[<span class="t">String</span>, <span class="t">Int</span>]()
 
-<span class="c">// Functions. The last expression is returned only from an expression body and a lambda.</span>
+<span class="c">// Functions. The last expression of a body is its value; `return` gives one earlier.</span>
 <span class="k">def</span> <span class="f">add</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span> = <span class="n">1</span>): <span class="t">Int</span> = a + b
 <span class="k">def</span> <span class="f">sign</span>(n: <span class="t">Int</span>): <span class="t">String</span> {
   <span class="k">if</span> n &lt; <span class="n">0</span> { <span class="k">return</span> <span class="s">"-"</span> }
-  <span class="k">return</span> <span class="s">"+"</span>
+  <span class="s">"+"</span>
 }
 <span class="k">val</span> twice: <span class="t">Int</span> -&gt; <span class="t">Int</span> = x -&gt; x * <span class="n">2</span>
 <span class="f">println</span>(<span class="f">add</span>(b = <span class="n">5</span>, a = <span class="f">twice</span>(<span class="n">2</span>)) + <span class="f">sign</span>(-<span class="n">1</span>))

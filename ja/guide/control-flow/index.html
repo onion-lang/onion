@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/control-flow/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/control-flow/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/control-flow/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/control-flow/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/control-flow/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/control-flow/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/control-flow/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/control-flow/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/control-flow/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/control-flow/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/control-flow/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/control-flow/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/control-flow/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/control-flow/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -38,12 +43,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/control-flow/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/control-flow/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/control-flow/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/control-flow/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/control-flow/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/control-flow/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/control-flow/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/control-flow/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/control-flow/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/control-flow/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/control-flow/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/control-flow/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/control-flow/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -100,20 +110,23 @@
 <li><a href="#_3">ループ</a></li>
 <li><a href="#match">パターンマッチング（match）</a></li>
 <li class="sub"><a href="#_4">範囲</a></li>
+<li class="sub"><a href="#null">null になり得る値</a></li>
 <li class="sub"><a href="#_5">型と分解</a></li>
 <li class="sub"><a href="#java">Java のネストした型にマッチする</a></li>
+<li class="sub"><a href="#_6">リストパターン</a></li>
 <li><a href="#break-continue">break / continue</a></li>
-<li><a href="#_6">例外処理</a></li>
+<li><a href="#_7">例外処理</a></li>
 <li><a href="#do">Do記法（モナド合成）</a></li>
-<li class="sub"><a href="#_7">エラーの早期終了（ショートサーキット）</a></li>
-<li class="sub"><a href="#_8">途中の値と副作用</a></li>
-<li><a href="#_9">次のステップ</a></li>
+<li class="sub"><a href="#_8">エラーの早期終了（ショートサーキット）</a></li>
+<li class="sub"><a href="#_9">途中の値と副作用</a></li>
+<li><a href="#_10">次のステップ</a></li>
 </ul></details>
 <h2 id="_2">条件分岐<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>if</code> / <code>else</code> は条件を括弧で囲みません。式としても使えます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">if</span> condition { <span class="f">doThis</span>() } <span class="k">else</span> { <span class="f">doThat</span>() }
 
 <span class="k">val</span> max = <span class="k">if</span> a &gt; b { a } <span class="k">else</span> { b }      <span class="c">// if は式</span>
+<span class="k">val</span> fare = <span class="n">100</span> + <span class="k">if</span> adult { <span class="n">50</span> } <span class="k">else</span> { <span class="n">0</span> }   <span class="c">// 演算の途中にも書ける。条件の中ではかっこで囲む</span>
 </code></pre></div>
 <p><code>else if</code> のチェーンも書けます。条件内での代入は括弧で囲みます（<code>while (x = read()) != null</code>）。</p>
 <h2 id="_3">ループ<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -127,10 +140,17 @@
 <span class="k">foreach</span> (k, v) <span class="k">in</span> map { ... }            <span class="c">// Map のエントリ分解</span>
 <span class="k">foreach</span> (x, y, z) <span class="k">in</span> points { ... }      <span class="c">// レコードなどの要素の分解</span>
 </code></pre></div>
+<p>日付、<code>Long</code>、文字にも範囲があります。値が範囲に入っているかは <code>in</code> で調べます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> from = java.time.<span class="t">LocalDate</span>::<span class="f">of</span>(<span class="n">2026</span>, <span class="n">1</span>, <span class="n">30</span>)
+<span class="k">foreach</span> day <span class="k">in</span> from..from.<span class="f">plusDays</span>(<span class="n">2</span>) { <span class="f">println</span>(day) }   <span class="c">// 2026-01-30, 2026-01-31, 2026-02-01</span>
+<span class="k">foreach</span> c <span class="k">in</span> <span class="s">'a'</span>..<span class="s">'e'</span> { <span class="f">print</span>(c) }                       <span class="c">// abcde</span>
+<span class="f">println</span>(<span class="n">0.5</span> <span class="k">in</span> <span class="n">0.0</span>..&lt;<span class="n">1.0</span>)                                <span class="c">// true</span>
+</code></pre></div>
 <p>要素がレコード、エントリ、リスト、配列なら、要素をその場で分解できます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>, z: <span class="t">Int</span>)
 <span class="k">foreach</span> (x, y, z) <span class="k">in</span> [<span class="k">new</span> <span class="t">Point</span>(<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>)] { <span class="f">println</span>(x + y + z) }   <span class="c">// 6</span>
 <span class="k">foreach</span> (key, value) <span class="k">in</span> [<span class="s">"a=1"</span>, <span class="s">"b=2"</span>].map { s -&gt; s.<span class="f">split</span>(<span class="s">"="</span>) } { <span class="f">println</span>(key) }
+<span class="k">foreach</span> (i, (key, value)) <span class="k">in</span> [<span class="s">"a"</span>: <span class="n">1</span>, <span class="s">"b"</span>: <span class="n">2</span>].toList.withIndex { <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>i<span class="i">}</span><span class="s"> </span><span class="i">#{</span>key<span class="i">}</span><span class="s">"</span>) }
 </code></pre></div>
 <h2 id="match">パターンマッチング（match）<a class="anchor" href="#match" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>switch</code> ではなく <code>match</code> を使います。</p>
@@ -163,6 +183,28 @@
 <li><code>null</code> はどの範囲にも入りません。</li>
 <li>範囲は型のすべての値を網羅しません。値として使う <code>match</code> には <code>case _ =&gt;</code> が必要です。</li>
 </ul>
+<h3 id="null">null になり得る値<a class="anchor" href="#null" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>T?</code> の null は <code>case null =&gt;</code> で受け取ります。残りの case は、<code>T</code> のときと同じく残りの値をすべて扱います。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">label</span>(n: <span class="t">Int</span>?): <span class="t">String</span> = n <span class="k">match</span> {
+  <span class="k">case</span> <span class="k">null</span> =&gt; <span class="s">"none"</span>
+  <span class="k">case</span> <span class="n">0</span> =&gt; <span class="s">"zero"</span>
+  <span class="k">case</span> k =&gt; <span class="s">"</span><span class="i">#{</span>k + <span class="n">1</span><span class="i">}</span><span class="s">"</span>      <span class="c">// ここでの k は Int? ではなく Int</span>
+}
+
+<span class="k">def</span> <span class="f">show</span>(p: <span class="t">Pair</span>[<span class="t">Int</span>, <span class="t">String</span>]?): <span class="t">String</span> = p <span class="k">match</span> {
+  <span class="k">case</span> <span class="k">null</span> =&gt; <span class="s">"none"</span>
+  <span class="k">case</span> <span class="t">Pair</span>(id, name) =&gt; <span class="s">"</span><span class="i">#{</span>id<span class="i">}</span><span class="s">: </span><span class="i">#{</span>name.<span class="f">trim</span>()<span class="i">}</span><span class="s">"</span>
+}
+</code></pre></div>
+<p>レコードの中でも同じです。ガードのない前の case が null を受け取った要素は、null でない型になります。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">order</span>(p: <span class="t">Pair</span>[<span class="t">String</span>?, <span class="t">String</span>?]): <span class="t">Int</span> = p <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Pair</span>(<span class="k">null</span>, <span class="k">null</span>) =&gt; <span class="n">0</span>
+  <span class="k">case</span> <span class="t">Pair</span>(<span class="k">null</span>, _) =&gt; -<span class="n">1</span>
+  <span class="k">case</span> <span class="t">Pair</span>(_, <span class="k">null</span>) =&gt; <span class="n">1</span>
+  <span class="k">case</span> <span class="t">Pair</span>(a, b) =&gt; a.<span class="f">compareTo</span>(b)      <span class="c">// どちらも String? ではなく String</span>
+}
+</code></pre></div>
+<p><code>case null =&gt;</code> も <code>case _ =&gt;</code> もない <code>T?</code> の <code>match</code> は E0070 です。</p>
 <h3 id="_5">型と分解<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>パターンは入れ子にできます。型パターンも同様で、成分をその場で絞り込んで絞り込んだ型のまま使えます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">E</span> {}
@@ -183,6 +225,15 @@ w <span class="k">match</span> {
   <span class="k">case</span> <span class="t">Wrap</span>(o) =&gt; <span class="f">println</span>(<span class="s">"not a string"</span>)
 }
 </code></pre></div>
+<p>プリミティブ型も同じように書けます。読む人のために、成分の型を書いておくこともできます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Line</span>(name: <span class="t">String</span>, count: <span class="t">Int</span>)
+
+<span class="k">def</span> <span class="f">show</span>(line: <span class="t">Line</span>): <span class="t">String</span> = line <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Line</span>(_, <span class="n">0</span>) =&gt; <span class="s">"none"</span>
+  <span class="k">case</span> <span class="t">Line</span>(name: <span class="t">String</span>, n: <span class="t">Int</span>) =&gt; name + <span class="s">" x"</span> + n
+}
+</code></pre></div>
+<p><code>Int</code> の成分に <code>n: Long</code> と書くように、決して合わない型は E0000 です。</p>
 <p>成分には値も書けます。<code>==</code> で比較します。リテラル、<code>null</code>、<code>Color::RED</code>、
 <code>limit + 1</code> のような式が使えます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Expr</span> {}
@@ -199,9 +250,23 @@ w <span class="k">match</span> {
 <ul>
 <li>値を書いた case は、そのレコードのすべてを扱ったことになりません。最後の <code>case</code> がなければ、この <code>match</code> は E0042 です。</li>
 <li>複数の case で1つのレコードを網羅することもできます。<code>F(true, _)</code>、<code>F(false, true)</code>、<code>F(false, false)</code> があれば、<code>case _</code> は不要です。</li>
-<li>名前だけを書くと、必ず束縛になります。定数は <code>Color::RED</code> のように修飾して書いてください。</li>
+<li>パターンに合った値の全体に名前を付けるには <code>@</code> を使います。<code>case all @ Bin(_, l, _) =&gt;</code> と書くと、<code>all</code> の型は <code>Bin</code> になります。選択肢はかっこで囲みます: <code>case Bin(op @ ("+" | "-"), l, r) =&gt;</code>。</li>
+<li>1つの場所に複数の値を書くには <code>|</code> を使います。<code>case Bin("+" | "-", l, r) =&gt;</code> のように書き、選択肢の中では名前を束縛できません。</li>
+<li>同じ名前を束縛するパターンは、丸ごと <code>|</code> で並べられます：<code>case Add(l, r) | Sub(l, r) =&gt; [l, r]</code>。</li>
+<li>大文字で始まる名前は、その名前の定数、値、ケースがあれば比較になります（<code>case Paint(RED, n) =&gt;</code>）。小文字で始まる名前と、どこにもない名前は、新しい変数です。</li>
 </ul>
 <p>sealed な階層に対しては網羅性が検査されます（漏れは E0042）。</p>
+<p>それでも、キーのない Map や Java のメソッドからは <code>null</code> が来ることがあります。値を使う <code>match</code> は、そのとき
+<code>NullPointerException</code> を投げます。値がないかもしれない場所では <code>case null =&gt;</code> を書きます:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> { <span class="k">record</span> <span class="t">Circle</span>(r: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>; <span class="k">record</span> <span class="t">Square</span>(s: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span> }
+<span class="k">val</span> shapes: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Shape</span>] = [<span class="s">"a"</span>: <span class="k">new</span> <span class="t">Shape</span>.<span class="t">Circle</span>(<span class="n">1</span>)]
+
+<span class="k">def</span> <span class="f">width</span>(name: <span class="t">String</span>): <span class="t">Int</span> = shapes[name] <span class="k">match</span> {
+  <span class="k">case</span> <span class="k">null</span> =&gt; <span class="n">0</span>
+  <span class="k">case</span> <span class="t">Circle</span>(r) =&gt; r * <span class="n">2</span>
+  <span class="k">case</span> <span class="t">Square</span>(s) =&gt; s
+}
+</code></pre></div>
 <h3 id="java">Java のネストした型にマッチする<a class="anchor" href="#java" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>型パターンには、Java のソースと同じくドット区切りでネストした Java クラスを書けます（<code>Result.Ok</code>、<code>onion.Result.Ok</code>、<code>Map.Entry</code>）。標準ライブラリの直和型
 <code>onion.Result</code>（<code>Ok</code>/<code>Err</code>）、<code>onion.Outcome</code>（<code>Ok</code>/<code>Bad</code>）、<code>onion.Option</code>（<code>Some</code>/<code>None</code>）も、これでケースごとにマッチできます。</p>
@@ -222,6 +287,44 @@ Java クラスの <code>permits</code> も読みます。上の例から <code>R
 <p>ドット区切りの名前は Java と同じ規則で解釈します。トップレベルクラスを指す最も長い接頭辞を優先し、残りをその中のメンバークラスとみなします。つまり <code>a.b.C.D</code> は、クラス <code>a.b</code> の中の
 <code>C.D</code> より先に、クラス <code>a.b.C</code> の中の <code>D</code> として解決されます。存在しないメンバー（<code>Result.Okk</code>）は E0003 で、外側クラスのメンバーから候補を示します（<code>did you mean: Result.Ok</code>）。</p>
 <p>分解パターンはどのレコードにも使えます。コンパイル済みライブラリのレコードは、ドット区切りの名前で書きます（<code>case Result.Ok(v) =&gt; v</code>）。</p>
+<p><code>match</code> では、調べる値の型からどの <code>Ok</code> かが決まります。そのため、その型のケースは修飾なしで書けます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">show</span>(r: <span class="t">Result</span>[<span class="t">Option</span>[<span class="t">Int</span>], <span class="t">String</span>]): <span class="t">String</span> = r <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Ok</span>(<span class="t">Some</span>(n)) =&gt; <span class="s">"found "</span> + n
+  <span class="k">case</span> <span class="t">Ok</span>(<span class="t">None</span>) =&gt; <span class="s">"nothing"</span>
+  <span class="k">case</span> <span class="t">Err</span>(message) =&gt; message
+}
+</code></pre></div>
+<ul>
+<li>調べる型の中に入れ子になった型と、レコードパターンのフィールドで使えます。</li>
+<li>同じ名前の型がスコープにあり、それが調べる型のケースなら、そちらを使います。</li>
+<li>フィールドのないケースは、名前だけで書けます。レコードパターンの中でも同じです（<code>case None =&gt;</code>、<code>case Ok(None) =&gt;</code>）。型の名前を付けて <code>case Option.None =&gt;</code> とも書けます。</li>
+</ul>
+<h3 id="_6">リストパターン<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>[...]</code> は、リストや配列を要素に分けます。<code>rest...</code> には、残りの要素が新しいリストとして入ります。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">run</span>(words: <span class="t">List</span>[<span class="t">String</span>]): <span class="t">String</span> = words <span class="k">match</span> {
+  <span class="k">case</span> [] =&gt; <span class="s">"nothing to do"</span>
+  <span class="k">case</span> [<span class="s">"add"</span>, name] =&gt; <span class="s">"adding "</span> + name
+  <span class="k">case</span> [<span class="s">"remove"</span>, names...] =&gt; <span class="s">"removing "</span> + names.size
+  <span class="k">case</span> [command, _...] =&gt; <span class="s">"unknown command: "</span> + command
+}
+
+<span class="f">println</span>(<span class="f">run</span>(<span class="s">"add milk"</span>.<span class="f">split</span>(<span class="s">" "</span>).toList))  <span class="c">// adding milk</span>
+
+<span class="k">def</span> <span class="f">sum</span>(xs: <span class="t">List</span>[<span class="t">Int</span>]): <span class="t">Int</span> = xs <span class="k">match</span> {
+  <span class="k">case</span> [] =&gt; <span class="n">0</span>
+  <span class="k">case</span> [first, rest...] =&gt; first + <span class="f">sum</span>(rest)
+}
+</code></pre></div>
+<ul>
+<li><code>...</code> がなければ、要素の数が一致するときだけ合います。</li>
+<li><code>...</code> は1回だけ、どの位置にも書けます（<code>case [first, middle..., last] =&gt;</code>）。使わない要素は <code>_...</code> と書きます。</li>
+<li>要素にはどのパターンも書けます。値、<code>_</code>、<code>n: Int</code>、レコード、正規表現、別のリストなどです。小文字の名前は新しい変数で、
+<code>`limit`</code> と書くと比較になります。</li>
+<li>正規表現のグループには、ここでも名前を付けられます（<code>case ["get", re"id=(\d+)" (id)] =&gt;</code>）。</li>
+<li>扱っていない長さがあれば、コンパイラが知らせます。<code>[]</code> と <code>[_, _...]</code> がそろえば、<code>case _</code> は不要です。</li>
+<li>2つの値を同時に調べるには、リストにします（<code>[a, b] match { case [true, _] =&gt; ...; case [_, _] =&gt; ... }</code>）。調べる長さは、書いた要素の数だけです。型が違うときは、<code>new Pair(a, b)</code> と <code>case Pair(x, y) =&gt;</code> を使います。</li>
+<li><code>Object</code> の値では、その値がリストか配列のときに合います。</li>
+</ul>
 <h2 id="break-continue">break / continue<a class="anchor" href="#break-continue" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">while</span> <span class="k">true</span> {
   <span class="k">if</span> done { <span class="k">break</span> }
@@ -242,7 +345,7 @@ Java クラスの <code>permits</code> も読みます。上の例から <code>R
 <p>ラベル付き <code>break</code>/<code>continue</code> は、それとラベルの付いたループの間にある
 <code>synchronized</code> ブロックや <code>try</code>（try-with-resources を含む）も正しく巻き戻します
 — モニタは解放され、リソースは通常どおり制御を抜けた場合と同じようにクローズされます。</p>
-<h2 id="_6">例外処理<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_7">例外処理<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">try</span> {
   <span class="f">riskyOperation</span>()
 } <span class="k">catch</span> e: <span class="t">Exception</span> {
@@ -257,7 +360,7 @@ Java クラスの <code>permits</code> も読みます。上の例から <code>R
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">do</span>[<span class="t">Option</span>] { a &lt;- <span class="f">getA</span>(); b &lt;- <span class="f">getB</span>(); <span class="k">yield</span> a + b }
 <span class="k">do</span>[<span class="t">List</span>]   { x &lt;- [<span class="n">1</span>, <span class="n">2</span>]; y &lt;- [<span class="s">"a"</span>, <span class="s">"b"</span>]; <span class="k">yield</span> x + y }   <span class="c">// 内包表記</span>
 </code></pre></div>
-<h3 id="_7">エラーの早期終了（ショートサーキット）<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h3>
+<h3 id="_8">エラーの早期終了（ショートサーキット）<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>途中のどれか一つが失敗すると、do ブロック全体がそこで打ち切られ、以降のバインドは実行されません：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> result: <span class="t">Option</span>[<span class="t">Int</span>] = <span class="k">do</span>[<span class="t">Option</span>] {
   x &lt;- <span class="t">Option</span>::<span class="f">some</span>(<span class="n">10</span>)    <span class="c">// 成功</span>
@@ -270,7 +373,7 @@ Java クラスの <code>permits</code> も読みます。上の例から <code>R
 <p>Output:</p>
 <div class="code"><pre tabindex="0"><code class="language-text">true
 </code></pre></div>
-<h3 id="_8">途中の値と副作用<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h3>
+<h3 id="_9">途中の値と副作用<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>do ブロックに書けるのは <code>x &lt;- expr</code> のバインドと、最後の <code>yield</code> だけです。<code>val</code>/<code>var</code> や、単独の文は書けません。</p>
 <ul>
 <li>途中の値に名前を付けるときは、バインドします：<code>doubled &lt;- Option::some(x * 2)</code>。</li>
@@ -295,7 +398,7 @@ Java クラスの <code>permits</code> も読みます。上の例から <code>R
 <div class="code"><pre tabindex="0"><code class="language-text">Valid: 42
 42
 </code></pre></div>
-<h2 id="_9">次のステップ<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_10">次のステップ<a class="anchor" href="#_10" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../functions/">関数</a> - 関数定義とラムダ</li>
 <li><a href="../null-safety/">Null安全</a> - nullable型とスマートキャスト</li>
@@ -313,14 +416,16 @@ Java クラスの <code>permits</code> も読みます。上の例から <code>R
 <li><a href="#_3">ループ</a></li>
 <li><a href="#match">パターンマッチング（match）</a></li>
 <li class="sub"><a href="#_4">範囲</a></li>
+<li class="sub"><a href="#null">null になり得る値</a></li>
 <li class="sub"><a href="#_5">型と分解</a></li>
 <li class="sub"><a href="#java">Java のネストした型にマッチする</a></li>
+<li class="sub"><a href="#_6">リストパターン</a></li>
 <li><a href="#break-continue">break / continue</a></li>
-<li><a href="#_6">例外処理</a></li>
+<li><a href="#_7">例外処理</a></li>
 <li><a href="#do">Do記法（モナド合成）</a></li>
-<li class="sub"><a href="#_7">エラーの早期終了（ショートサーキット）</a></li>
-<li class="sub"><a href="#_8">途中の値と副作用</a></li>
-<li><a href="#_9">次のステップ</a></li>
+<li class="sub"><a href="#_8">エラーの早期終了（ショートサーキット）</a></li>
+<li class="sub"><a href="#_9">途中の値と副作用</a></li>
+<li><a href="#_10">次のステップ</a></li>
 </ul></nav>
 </div>
 <dialog id="site-search" aria-label="検索">

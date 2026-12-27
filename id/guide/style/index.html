@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panduan Gaya - Onion Programming Language</title>
+<meta name="description" content="How to write Onion that other people can read at once. onion fmt takes care of the indentation and the spacing. The rest is here.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Panduan Gaya - Onion Programming Language">
+<meta property="og:description" content="How to write Onion that other people can read at once. onion fmt takes care of the indentation and the spacing. The rest is here.">
+<link rel="canonical" href="https://onion-lang.org/id/guide/style/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/style/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/style/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/style/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/style/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/style/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/style/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/style/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/style/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/style/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/style/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/style/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/style/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/style/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/style/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Salin" data-copied="Tersalin" data-none="Tidak ada hasil" data-results="hasil" data-failed="Indeks pencarian tidak dapat dimuat" data-prefix="id/">
+<a class="skip" href="#site-main">Langsung ke isi</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Cari"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Cari</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Bahasa: Bahasa Indonesia"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Bahasa Indonesia</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/style/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/style/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/style/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/style/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/style/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/style/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/style/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/style/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/style/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/style/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/style/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/style/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/style/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" aria-current="true" href="./">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Ganti terang/gelap"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bagian"><ul>
+<li><a href="../../">Beranda</a></li>
+<li><a href="../../getting-started/installation/">Memulai</a></li>
+<li><a href="../overview/">Panduan Bahasa</a></li>
+<li><a href="../testing/" class="open">Bekerja dengan Onion</a></li>
+<li><a href="../../examples/overview/">Contoh</a></li>
+<li><a href="../../tools/compiler/">Alat</a></li>
+<li><a href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a href="../../reference/specification/">Referensi</a></li>
+<li><a href="../../contributing/development/">Berkontribusi</a></li>
+<li><a href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Beranda</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Memulai</a></li>
+<li><a class="tab" href="../overview/">Panduan Bahasa</a></li>
+<li class="open"><a class="tab" href="../testing/">Bekerja dengan Onion</a><ul>
+<li><a href="../testing/">Pengujian</a></li>
+<li><a href="../debugging/">Debugging</a></li>
+<li><a href="../database/">Basis Data</a></li>
+<li><a href="../production/">Berjalan di Produksi</a></li>
+<li><a href="./" aria-current="page">Panduan Gaya</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/overview/">Contoh</a></li>
+<li><a class="tab" href="../../tools/compiler/">Alat</a></li>
+<li><a class="tab" href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a class="tab" href="../../reference/specification/">Referensi</a></li>
+<li><a class="tab" href="../../contributing/development/">Berkontribusi</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<div class="english" lang="en">
+<h1 id="style-guide">Style Guide<a class="anchor" href="#style-guide" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Di halaman ini</summary><ul>
+<li><a href="#names">Nama</a></li>
+<li><a href="#layout">Tata letak</a></li>
+<li><a href="#choose-the-simple-form">Pilih bentuk yang sederhana</a></li>
+<li><a href="#missing-values-and-errors">Nilai yang tidak ada dan kesalahan</a></li>
+<li><a href="#projects">Proyek</a></li>
+<li><a href="#comments">Komentar</a></li>
+<li><a href="#let-the-tools-check">Let the tools check</a></li>
+<li><a href="#next-steps">Langkah Berikutnya</a></li>
+</ul></details>
+<p class="partly">Bagian berbahasa Inggris adalah bagian baru, atau berubah setelah halaman ini diterjemahkan.</p>
+<p>How to write Onion that other people can read at once. <code>onion fmt</code> takes care of the indentation
+and the spacing. The rest is here.</p>
+</div>
+<h2 id="names">Nama<a class="anchor" href="#names" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Apa / Bagaimana / Contoh" tabindex="0"><table>
+<thead><tr><th>Apa</th><th>Bagaimana</th><th>Contoh</th></tr>
+</thead>
+<tbody>
+<tr><td>Kelas, record, antarmuka, enum, trait</td><td><code>UpperCamelCase</code>, kata benda</td><td><code>OrderStore</code></td></tr>
+<tr><td>Fungsi, metode, variabel, parameter</td><td><code>lowerCamelCase</code></td><td><code>findOrder</code>, <code>lineCount</code></td></tr>
+<tr><td>Konstanta (<code>static val</code>), konstanta enum</td><td><code>UPPER_CASE</code></td><td><code>MAX_RETRIES</code></td></tr>
+<tr><td>Parameter tipe</td><td>satu huruf kapital</td><td><code>T</code>, <code>K</code>, <code>V</code></td></tr>
+<tr><td>Modul</td><td>huruf kecil, dengan titik</td><td><code>shop.orders</code></td></tr>
+<tr><td>Berkas</td><td>huruf kecil; sesuai isinya, bukan satu berkas per kelas</td><td><code>orders.on</code></td></tr>
+<tr><td>Berkas pengujian</td><td>nama yang sama dengan <code>_test</code></td><td><code>orders_test.on</code></td></tr>
+</tbody></table></div>
+<ul>
+<li>Fungsi yang menjawab ya atau tidak terbaca seperti pertanyaan: <code>isEmpty</code>, <code>hasNext</code>.</li>
+<li>Dalam pola, huruf kecil membuat nama baru dan huruf kapital membandingkan. Jadi patuhi aturan ini, atau <code>case limit =&gt;</code> tidak akan melakukan apa yang tampak darinya.</li>
+</ul>
+<h2 id="layout">Tata letak<a class="anchor" href="#layout" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>Indentasi 2 spasi. Batasi baris sampai 120 karakter.</li>
+<li>Hilangkan titik koma.</li>
+<li>Letakkan <code>public:</code> dan <code>private:</code> sejajar dengan kelasnya. Anggota sebelum bagian pertama bersifat privat.</li>
+<li>Tulis satu ekspresi pendek setelah <code>=</code>. Gunakan kurung kurawal untuk yang lebih panjang.</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> shop.orders
+
+<span class="k">record</span> <span class="t">Line</span>(product: <span class="t">String</span>, price: <span class="t">Int</span>, count: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">total</span>(): <span class="t">Int</span> = price * count
+}
+
+<span class="c">/** The orders of one day. */</span>
+<span class="k">class</span> <span class="t">Orders</span> {
+  <span class="k">val</span> lines: <span class="t">List</span>[<span class="t">Line</span>] = []
+
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">add</span>(line: <span class="t">Line</span>): <span class="t">void</span> { lines &lt;&lt; line }
+
+  <span class="c">/** The sum over all lines, before tax. */</span>
+  <span class="k">def</span> <span class="f">total</span>(): <span class="t">Int</span> = lines.map { l -&gt; l.<span class="f">total</span>() }.<span class="f">fold</span>(<span class="n">0</span>) { sum, n -&gt; sum + n }
+
+  <span class="k">def</span> <span class="f">largest</span>(): <span class="t">Line</span>? {
+    <span class="k">var</span> best: <span class="t">Line</span>? = <span class="k">null</span>
+    <span class="k">foreach</span> line <span class="k">in</span> lines {
+      <span class="k">if</span> best == <span class="k">null</span> || line.<span class="f">total</span>() &gt; best.<span class="f">total</span>() { best = line }
+    }
+    <span class="k">return</span> best
+  }
+}
+</code></pre></div>
+<h2 id="choose-the-simple-form">Pilih bentuk yang sederhana<a class="anchor" href="#choose-the-simple-form" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Situasi / Tulis" tabindex="0"><table>
+<thead><tr><th>Situasi</th><th>Tulis</th></tr>
+</thead>
+<tbody>
+<tr><td>Nilai yang tidak berubah</td><td><code>val</code>. Gunakan <code>var</code> hanya jika Anda mengisinya lagi</td></tr>
+<tr><td>Tipenya jelas dari sisi kanan</td><td><code>val name = "ann"</code>, tanpa tipe</td></tr>
+<tr><td>Fungsi publik</td><td>Tipe parameter dan tipe kembaliannya, selalu</td></tr>
+<tr><td>Data</td><td><code>record</code>, bukan kelas dengan field</td></tr>
+<tr><td>Salah satu dari beberapa jenis</td><td><code>sealed interface</code> atau <code>enum</code> dengan <code>case</code>, dan <code>match</code></td></tr>
+<tr><td>Mengubah list menjadi list lain</td><td><code>map</code>, <code>filter</code>, <code>fold</code></td></tr>
+<tr><td>Melakukan sesuatu untuk setiap elemen</td><td><code>foreach</code></td></tr>
+<tr><td>Pembantu yang tidak memerlukan keadaan</td><td>Fungsi tingkat atas, bukan kelas berisi metode <code>static</code></td></tr>
+<tr><td>Teks yang memuat nilai</td><td><code>"#{name}: #{count}"</code>, bukan <code>+</code></td></tr>
+</tbody></table></div>
+<h2 id="missing-values-and-errors">Nilai yang tidak ada dan kesalahan<a class="anchor" href="#missing-values-and-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Situasi / Tulis" tabindex="0"><table>
+<thead><tr><th>Situasi</th><th>Tulis</th></tr>
+</thead>
+<tbody>
+<tr><td>Nilai mungkin tidak ada, dan pemanggil tahu sebabnya</td><td>Kembalikan <code>T?</code></td></tr>
+<tr><td>Pemanggil harus tahu apa yang salah</td><td>Kembalikan <code>Result[T, E]</code></td></tr>
+<tr><td>Membaca sesuatu dari luar</td><td>Shape, yang mengembalikan <code>Outcome</code> dengan semua alasannya</td></tr>
+<tr><td>Programnya sendiri salah, atau tidak dapat dilanjutkan</td><td><code>throw</code></td></tr>
+</tbody></table></div>
+<ul>
+<li>Gunakan <code>!!</code> hanya jika Anda dapat menjelaskan mengapa nilainya ada. Biasanya <code>?:</code>, <code>?.</code>, atau <code>if x != null</code> lebih baik.</li>
+<li>Tangkap exception yang dapat Anda tangani. <code>catch e: Exception</code> tempatnya di tepi program, di mana exception itu dicatat ke log.</li>
+<li>Jangan pernah membiarkan <code>catch</code> kosong.</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">parsePort</span>(text: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] {
+  <span class="k">val</span> port = text.<span class="f">toIntOrNull</span>()
+  <span class="k">if</span> port == <span class="k">null</span> { <span class="k">return</span> <span class="t">Result</span>::<span class="f">err</span>(<span class="s">"not a number: "</span> + text) }
+  <span class="k">if</span> port &lt; <span class="n">1</span> || port &gt; <span class="n">65535</span> { <span class="k">return</span> <span class="t">Result</span>::<span class="f">err</span>(<span class="s">"out of range: "</span> + port) }
+  <span class="k">return</span> <span class="t">Result</span>::<span class="f">ok</span>(port)
+}
+
+<span class="k">foreach</span> text <span class="k">in</span> [<span class="s">"8080"</span>, <span class="s">"http"</span>, <span class="s">"99999"</span>] {
+  <span class="f">parsePort</span>(text) <span class="k">match</span> {
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Ok</span>(port) =&gt; <span class="f">println</span>(<span class="s">"port "</span> + port)
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Err</span>(why) =&gt; <span class="f">println</span>(why)
+  }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">port 8080
+not a number: http
+out of range: 99999
+</code></pre></div>
+<h2 id="projects">Proyek<a class="anchor" href="#projects" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong>Awali setiap berkas dengan <code>module</code></strong> begitu proyek memiliki lebih dari beberapa berkas. Dengan begitu dua berkas dengan kelas bernama sama tidak bertabrakan.</li>
+<li><strong>Bagi menurut pokok bahasan:</strong> <code>shop.orders</code>, <code>shop.billing</code>. Bukan menurut jenis, seperti <code>models</code> dan <code>utils</code>.</li>
+<li><strong>Berikan apa yang diperlukan kelas</strong> ke konstruktornya: basis data, jam. Pengujian lalu dapat <a href="../testing/#replace-what-a-test-cannot-use">menggantinya</a>.</li>
+<li><strong>Jaga <code>src/main.on</code> tetap pendek.</strong> Ia membaca pengaturan, merangkai bagian-bagiannya, dan menjalankannya.</li>
+<li><strong><code>internal</code></strong> menyembunyikan anggota atau kelas dari modul lain.</li>
+</ul>
+<h2 id="comments">Komentar<a class="anchor" href="#comments" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>Katakan mengapa, bukan apa. Kodenya sudah mengatakan apa.</li>
+<li><code>/** ... */</code> di depan kelas atau fungsi publik adalah dokumentasinya. <code>onion doc</code> dan editor menampilkannya. Kalimat pertamanya harus dapat berdiri sendiri.</li>
+</ul>
+<div class="english" lang="en">
+<h2 id="let-the-tools-check">Let the tools check<a class="anchor" href="#let-the-tools-check" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt                         <span class="c"># indent and tidy src/ and tests/</span>
+onion fmt --check                 <span class="c"># in CI: fail if something is not tidy</span>
+onion check --deny-warnings       <span class="c"># treat every warning as an error</span>
+</code></pre></div>
+<p>Fix a warning rather than hide it. Where it is wrong, turn off that one kind with <code>--Wno</code>, by its code.</p>
+</div>
+<h2 id="next-steps">Langkah Berikutnya<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../testing/">Pengujian</a></li>
+<li><a href="../null-safety/">Keamanan Null</a></li>
+<li><a href="../classes-and-objects/">Kelas dan Objek</a></li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/id/guide/style.md">Sunting halaman ini</a></p>
+<nav class="turn" aria-label="Sebelumnya / Berikutnya">
+<a class="previous" rel="prev" href="../production/"><span>Sebelumnya</span>Berjalan di Produksi</a>
+<a class="next" rel="next" href="../../examples/overview/"><span>Berikutnya</span>Ikhtisar</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Di halaman ini"><p>Di halaman ini</p><ul>
+<li><a href="#names">Nama</a></li>
+<li><a href="#layout">Tata letak</a></li>
+<li><a href="#choose-the-simple-form">Pilih bentuk yang sederhana</a></li>
+<li><a href="#missing-values-and-errors">Nilai yang tidak ada dan kesalahan</a></li>
+<li><a href="#projects">Proyek</a></li>
+<li><a href="#comments">Komentar</a></li>
+<li><a href="#let-the-tools-check">Let the tools check</a></li>
+<li><a href="#next-steps">Langkah Berikutnya</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Cari">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Cari di dokumentasi" aria-label="Cari di dokumentasi" aria-controls="site-results"><button type="submit" class="icon" aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

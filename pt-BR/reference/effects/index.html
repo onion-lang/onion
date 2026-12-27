@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Efeitos - Onion Programming Language</title>
+<meta name="description" content="Um efeito é algo que uma chamada pode fazer no mundo fora do programa, como ler um arquivo ou usar a rede. O compilador calcula os efeitos de cada método, e…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Efeitos - Onion Programming Language">
+<meta property="og:description" content="Um efeito é algo que uma chamada pode fazer no mundo fora do programa, como ler um arquivo ou usar a rede. O compilador calcula os efeitos de cada método, e…">
+<link rel="canonical" href="https://onion-lang.org/pt-BR/reference/effects/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/reference/effects/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/reference/effects/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/reference/effects/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/reference/effects/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/reference/effects/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/reference/effects/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/reference/effects/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/reference/effects/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/reference/effects/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/reference/effects/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/reference/effects/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/reference/effects/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/reference/effects/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/reference/effects/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="Nada encontrado" data-results="resultados" data-failed="Não foi possível carregar o índice de busca" data-prefix="pt-BR/">
+<a class="skip" href="#site-main">Ir para o conteúdo</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Português (Brasil)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Português (Brasil)</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../reference/effects/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/reference/effects/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/reference/effects/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/reference/effects/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/reference/effects/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" aria-current="true" href="./">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/reference/effects/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/reference/effects/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/reference/effects/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/reference/effects/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/reference/effects/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/reference/effects/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/reference/effects/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/reference/effects/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Alternar entre claro e escuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Seções"><ul>
+<li><a href="../../">Início</a></li>
+<li><a href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a href="../../guide/overview/">Guia da linguagem</a></li>
+<li><a href="../../guide/testing/">Trabalhando com Onion</a></li>
+<li><a href="../../examples/overview/">Exemplos</a></li>
+<li><a href="../../tools/compiler/">Ferramentas</a></li>
+<li><a href="../../batteries/llm/">Baterias</a></li>
+<li><a href="../specification/" class="open">Referência</a></li>
+<li><a href="../../contributing/development/">Como contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Início</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a class="tab" href="../../guide/overview/">Guia da linguagem</a></li>
+<li><a class="tab" href="../../guide/testing/">Trabalhando com Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Exemplos</a></li>
+<li><a class="tab" href="../../tools/compiler/">Ferramentas</a></li>
+<li><a class="tab" href="../../batteries/llm/">Baterias</a></li>
+<li class="open"><a class="tab" href="../specification/">Referência</a><ul>
+<li><a href="../specification/">Especificação da linguagem</a></li>
+<li><a href="../stdlib/">Biblioteca padrão</a></li>
+<li><a href="./" aria-current="page">Efeitos</a></li>
+<li><a href="../../../api/index.html">Documentação da API (oniondoc)</a></li>
+<li><a href="../compiler-architecture/">Arquitetura do compilador</a></li>
+<li><a href="../error-codes/">Códigos de erro</a></li>
+<li><a href="../../migration/pre-1.0/">Migrar para a 1.0</a></li>
+<li><span class="group">Compiler Internals</span><ul>
+<li><a href="../../../compiler/tail-call-optimization/">Tail Call Optimization&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+</ul></li>
+<li><a class="tab" href="../../contributing/development/">Como contribuir</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="effects">Efeitos<a class="anchor" href="#effects" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Nesta página</summary><ul>
+<li><a href="#the-vocabulary">O vocabulário</a></li>
+<li><a href="#where-the-facts-come-from">Where the facts come from</a></li>
+<li><a href="#libraries-can-classify-their-own-calls">Bibliotecas podem classificar suas próprias chamadas</a></li>
+<li><a href="#how-a-methods-set-is-computed">Como o conjunto de um método é calculado</a></li>
+<li><a href="#what-this-does-not-promise">O que isto não promete</a></li>
+</ul></details>
+<p class="partly">As partes em inglês são novas ou mudaram depois que esta página foi traduzida.</p>
+<p>Um efeito é algo que uma chamada pode fazer no mundo fora do programa, como ler um arquivo ou usar a rede. O compilador calcula os efeitos de cada método, e <code>--effects</code> os imprime:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onionc --effects Report.on
+Report#main(java.lang.String[]): console,read
+Report#readCfg(java.lang.String): read
+Report#&lt;init&gt;(): pure
+</code></pre></div>
+<p><code>onionc --effects</code> compila e imprime. <code>onion --effects</code> imprime e depois executa o script.</p>
+<p>Esta página lista os efeitos, explica de onde eles vêm e diz o que a análise promete e o que não promete. Um <code>tool</code> os usa para declarar o que pode fazer: veja o <a href="../../guide/tools/">guia de tools</a>.</p>
+<h2 id="the-vocabulary">O vocabulário<a class="anchor" href="#the-vocabulary" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Um método tem um conjunto de efeitos. O conjunto vazio é impresso como <code>pure</code>.</p>
+<div class="table" role="region" aria-label="Efeito / O que a chamada pode fazer" tabindex="0"><table>
+<thead><tr><th>Efeito</th><th>O que a chamada pode fazer</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read</code></td><td>Ler o sistema de arquivos</td></tr>
+<tr><td><code>write</code></td><td>Escrever no sistema de arquivos. <code>Files::copy</code> tem <code>read</code> e <code>write</code></td></tr>
+<tr><td><code>net</code></td><td>Usar a rede, em qualquer direção</td></tr>
+<tr><td><code>exec</code></td><td>Iniciar, substituir ou encerrar um processo: <code>Proc::run</code>, e também <code>System::exit</code></td></tr>
+<tr><td><code>env</code></td><td>Ler o ambiente do processo: variáveis de ambiente, propriedades do sistema, o diretório de trabalho, estatísticas da JVM</td></tr>
+<tr><td><code>clock</code></td><td>Ler o relógio ou esperar por ele: <code>DateTime::now</code>, <code>Timing::sleep</code></td></tr>
+<tr><td><code>rand</code></td><td>Obter um valor de uma fonte aleatória</td></tr>
+<tr><td><code>console</code></td><td>Usar a entrada padrão, a saída padrão ou a saída de erros</td></tr>
+<tr><td><code>unknown</code></td><td>Qualquer coisa: o compilador não tem informações sobre esta chamada</td></tr>
+</tbody></table></div>
+<p>Um método Java que ninguém classificou é <code>unknown</code>, não <code>pure</code>. Um <code>tool</code> que faz uma chamada dessas precisa permitir <code>unknown</code> explicitamente.</p>
+<p>Há mais um efeito, <code>mutate</code>, que é interno. Ele significa que a chamada escreve em memória que continua existindo depois dela: um campo, um elemento de array, uma coleção, um <code>StringBuilder</code>. Ele diz respeito ao estado do próprio programa, então um <code>tool</code> nunca o declara (<code>requires { mutate }</code> é E0079). Uma expressão de <a href="../specification/">contrato</a> não pode tê-lo.</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onionc --effects Counter.on
+Counter#set(int): mutate
+Counter#get(): pure
+Counter#&lt;init&gt;(int): pure
+</code></pre></div>
+<p>Um construtor que preenche o próprio <code>this</code> não modifica nada, porque ninguém mais tem o objeto ainda. Por isso <code>new Counter(1)</code> é <code>pure</code>.</p>
+<div class="english" lang="en">
+<h2 id="where-the-facts-come-from">Where the facts come from<a class="anchor" href="#where-the-facts-come-from" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The compiler ships with a table, <code>onion/effect-table.txt</code>. Each line classifies one method,
+or a whole class with <code>*</code>. A line for one method beats the line for its class:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">onion.DateTime#*=pure
+onion.DateTime#now=clock
+onion.Files#copy=read,write
+onion.Cli#parse=console,exec
+</code></pre></div>
+<p>The table covers:</p>
+<ul>
+<li><strong>The standard library, all of it.</strong> The classes with effects are <code>Files</code>, <code>FileWatcher</code>, <code>FileResource</code>, <code>Csv</code>,
+<code>Proc</code>, <code>Http</code>, <code>HttpResource</code>, <code>Config</code>, <code>IO</code>, <code>Terminal</code>, <code>Cli</code>, <code>DateTime</code>, <code>Timing</code>, <code>Bench</code>, <code>Rand</code>,
+<code>OnionMath</code>, <code>Archive</code>, <code>Db</code>, <code>Migration</code>, <code>Migrations</code>, <code>Schema</code>, <code>Seeds</code>, <code>Net</code>, <code>Server</code>,
+<code>WebApi</code>, <code>Sessions</code>, <code>RateLimit</code>, <code>Hash</code>, <code>Crypt</code>, <code>Jwt</code>, <code>Retry</code>, <code>Cache</code>, <code>Future</code>, <code>Concurrent</code>,
+<code>Cron</code>, <code>Mail</code>, <code>Log</code> and <code>ToolCli</code>. Among the built-in extension methods, <code>getOrPut</code> on a <code>Map</code>
+(<code>onion.prelude.Extension$Map_K_V</code>) is <code>mutate</code>.</li>
+<li><strong>Common JDK values and collections</strong>, and <code>java.time</code>, whose <code>now</code> methods are <code>clock</code>.</li>
+<li><strong>JDK file access</strong>: the file streams and <code>File</code> in <code>java.io</code>, and <code>java.nio.file.Files</code>.
+Wrappers such as <code>BufferedReader</code> stay <code>unknown</code>, because they may wrap a socket or <code>System.in</code>.</li>
+<li><strong>Well-known JDK calls with effects</strong>: <code>System::getenv</code>, <code>System::exit</code>, <code>Runtime::exec</code>,
+<code>Thread::sleep</code>, and <code>PrintStream</code>, the type of <code>System::out</code>.</li>
+</ul>
+<p>For classes that hold changeable state, such as <code>List</code>, <code>Map</code>, <code>Set</code>, <code>StringBuilder</code>,
+<code>Iterator</code>, <code>Matcher</code> and <code>StringJoiner</code>, the default is <code>mutate</code>. Only the methods known to
+leave the object alone are listed as <code>pure</code>, and so are the constructors. A method that a
+later JDK adds is therefore never <code>pure</code> by mistake.</p>
+<p>The table knows types, not objects. A <code>PrintStream</code> counts as <code>console</code> even when it writes
+to a file. When that matters, use <code>Files</code> and <code>IO</code>.</p>
+</div>
+<h2 id="libraries-can-classify-their-own-calls">Bibliotecas podem classificar suas próprias chamadas<a class="anchor" href="#libraries-can-classify-their-own-calls" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>O jar de uma biblioteca pode levar sua própria tabela, no mesmo formato, em:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">META-INF/onion/effect-table.txt
+</code></pre></div>
+<p>O compilador a lê de cada jar do classpath de compilação: <code>-classpath</code>, as linhas <code>//&gt; using dep</code> de um script e as <code>[dependencies]</code> de um projeto. Um <code>tool</code> que chama a biblioteca declara então os efeitos reais, como <code>requires { net, env }</code>, em vez de <code>unknown</code>.</p>
+<p>Um efeito pode indicar um operando fixo, <code>effect:operand</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text"># Class#method=effect[:operand][,effect[:operand]...]   or   Class#method=pure
+onion.llm.Claude#ask=net:api.anthropic.com,env:ANTHROPIC_API_KEY
+onion.llm.Llm#claude=pure
+</code></pre></div>
+<ul>
+<li>O operando é tudo o que vai do primeiro <code>:</code> até a próxima <code>,</code>, sem os espaços em volta.</li>
+<li>Ele não pode ser vazio, e <code>pure</code> e <code>unknown</code> não aceitam nenhum.</li>
+<li><code>--plan</code> o mostra, e <code>--contract</code> o lista em <code>staticOperands</code>, para cada chamada desse método. Ele se soma aos operandos lidos da própria chamada (veja <a href="../../guide/tools/#operands-the-source-spells-out">Operandos que o código-fonte deixa escritos</a>).</li>
+</ul>
+<p>O compilador aplica estas regras à tabela de uma biblioteca:</p>
+<ul>
+<li><strong>Só as próprias classes.</strong> Uma linha só vale se o arquivo da classe estiver no mesmo jar. As outras são ignoradas, com um aviso por jar, <strong>W0018</strong>.</li>
+<li><strong>A tabela embutida tem prioridade para <code>onion.*</code> e <code>java.*</code>.</strong> Uma biblioteca ainda pode classificar uma classe <code>onion.*</code> que a tabela embutida não cobre, como <code>onion.llm.Llm</code>.</li>
+<li><strong>O primeiro jar do classpath é o dono da classe.</strong> Quando dois jars classificam a mesma classe, só valem as linhas do primeiro.</li>
+<li><strong>Uma tabela malformada é ignorada por inteiro.</strong> O aviso <strong>W0017</strong> indica o jar e a linha. As chamadas ao jar voltam a ser <code>unknown</code>, então um <code>tool</code> que o usa falha com E0077.</li>
+</ul>
+<p>O compilador só lê essas tabelas para um programa que declara um <code>tool</code>, ou com <code>--effects</code>. Ele não olha em diretórios do classpath. <code>--Wno W0017,W0018</code> silencia os dois avisos.</p>
+<h2 id="how-a-methods-set-is-computed">Como o conjunto de um método é calculado<a class="anchor" href="#how-a-methods-set-is-computed" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>O compilador examina cada chamada do corpo e junta os efeitos:</p>
+<ul>
+<li>Uma chamada a uma biblioteca recebe os efeitos da tabela.</li>
+<li>Uma chamada a um método ou construtor do seu programa recebe os efeitos calculados para ele, por qualquer número de chamadas, inclusive com recursão.</li>
+<li>Uma chamada que nenhum dos dois explica é <code>unknown</code>.</li>
+</ul>
+<p>Dois casos podem surpreender você:</p>
+<ul>
+<li><strong>Uma lambda</strong> conta para o método que a cria, não para o que a chama.</li>
+<li><strong>Um argumento padrão</strong> conta para cada chamador que o omite. Com <code>def f(n: Long = System::currentTimeMillis())</code>, <code>f</code> é <code>pure</code> e quem chama <code>f()</code> tem <code>clock</code>.</li>
+</ul>
+<p>O resultado diz o que um método <em>pode</em> fazer, não o que ele fará em uma execução. Um ramo que nunca é executado também conta. A pergunta é "o que eu permito quando executo isto?", então um efeito a mais não faz mal, e um a menos faz.</p>
+<h2 id="what-this-does-not-promise">O que isto não promete<a class="anchor" href="#what-this-does-not-promise" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong>Não é uma sandbox.</strong> Nada impede um programa de rodar. Os efeitos existem para que você, ou um <code>tool</code>, possa decidir se ele deveria rodar.</li>
+<li><strong>Reflexão, carregadores de classes e código nativo não são seguidos.</strong> A chamada que chega até eles é <code>unknown</code>.</li>
+<li><strong>A tabela descreve a biblioteca padrão como ela é distribuída.</strong> Se você fornecer uma classe própria chamada <code>onion.Files</code>, a tabela ainda responde por ela.</li>
+<li><strong>Os operandos são incompletos.</strong> <code>--plan</code> também mostra os operandos que consegue ler no código-fonte: o servidor de uma URL literal, um comando de <code>Proc</code>, o nome passado a <code>System::getenv</code>, um caminho literal. Um operando que não é um literal é impresso como <code>(operand not statically known)</code> e nunca é adivinhado.</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/pt-BR/reference/effects.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Próxima">
+<a class="previous" rel="prev" href="../stdlib/"><span>Anterior</span>Biblioteca padrão</a>
+<a class="next" rel="next" href="../compiler-architecture/"><span>Próxima</span>Arquitetura do compilador</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Nesta página"><p>Nesta página</p><ul>
+<li><a href="#the-vocabulary">O vocabulário</a></li>
+<li><a href="#where-the-facts-come-from">Where the facts come from</a></li>
+<li><a href="#libraries-can-classify-their-own-calls">Bibliotecas podem classificar suas próprias chamadas</a></li>
+<li><a href="#how-a-methods-set-is-computed">Como o conjunto de um método é calculado</a></li>
+<li><a href="#what-this-does-not-promise">O que isto não promete</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar na documentação" aria-label="Buscar na documentação" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

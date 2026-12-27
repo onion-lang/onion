@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Derleyici (onionc) - Onion Programming Language</title>
+<meta name="description" content="onionc komutu Onion kaynak dosyalarını JVM sınıf dosyalarına derler.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Derleyici (onionc) - Onion Programming Language">
+<meta property="og:description" content="onionc komutu Onion kaynak dosyalarını JVM sınıf dosyalarına derler.">
+<link rel="canonical" href="https://onion-lang.org/tr/tools/compiler/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/compiler/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/compiler/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/compiler/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/compiler/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/compiler/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/compiler/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/compiler/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/compiler/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/compiler/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/compiler/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/compiler/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/compiler/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/compiler/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/compiler/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopyala" data-copied="Kopyalandı" data-none="Hiçbir şey bulunamadı" data-results="sonuç" data-failed="Arama dizini yüklenemedi" data-prefix="tr/">
+<a class="skip" href="#site-main">İçeriğe geç</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Ara"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Ara</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Dil: Türkçe"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Türkçe</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/compiler/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/tools/compiler/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/compiler/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/tools/compiler/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/compiler/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/compiler/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/tools/compiler/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/compiler/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/compiler/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/compiler/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/tools/compiler/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" aria-current="true" href="./">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/tools/compiler/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/tools/compiler/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Açık/koyu görünüm"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bölümler"><ul>
+<li><a href="../../">Ana Sayfa</a></li>
+<li><a href="../../getting-started/installation/">Başlarken</a></li>
+<li><a href="../../guide/overview/">Dil Kılavuzu</a></li>
+<li><a href="../../guide/testing/">Onion ile Çalışmak</a></li>
+<li><a href="../../examples/overview/">Örnekler</a></li>
+<li><a href="./" class="open">Araçlar</a></li>
+<li><a href="../../batteries/llm/">Ek Kütüphaneler</a></li>
+<li><a href="../../reference/specification/">Başvuru</a></li>
+<li><a href="../../contributing/development/">Katkıda Bulunma</a></li>
+<li><a href="../../../design/typed-boundaries/">Tasarım Notları</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Ana Sayfa</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Başlarken</a></li>
+<li><a class="tab" href="../../guide/overview/">Dil Kılavuzu</a></li>
+<li><a class="tab" href="../../guide/testing/">Onion ile Çalışmak</a></li>
+<li><a class="tab" href="../../examples/overview/">Örnekler</a></li>
+<li class="open"><a class="tab" href="./">Araçlar</a><ul>
+<li><a href="./" aria-current="page">Derleyici (onionc)</a></li>
+<li><a href="../script-runner/">Betik Çalıştırıcı (onion)</a></li>
+<li><a href="../project-cli/">Proje Komutları</a></li>
+<li><a href="../repl/">REPL</a></li>
+<li><a href="../github-actions/">Sürekli Entegrasyon</a></li>
+<li><a href="../language-server/">Dil Sunucusu</a></li>
+</ul></li>
+<li><a class="tab" href="../../batteries/llm/">Ek Kütüphaneler</a></li>
+<li><a class="tab" href="../../reference/specification/">Başvuru</a></li>
+<li><a class="tab" href="../../contributing/development/">Katkıda Bulunma</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Tasarım Notları</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="compiler-onionc">Derleyici (onionc)<a class="anchor" href="#compiler-onionc" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Bu sayfada</summary><ul>
+<li><a href="#usage">Kullanım</a></li>
+<li><a href="#options">Seçenekler</a></li>
+<li class="sub"><a href="#-classpath-classpath">-classpath &lt;classpath&gt;</a></li>
+<li class="sub"><a href="#-encoding-encoding">-encoding &lt;encoding&gt;</a></li>
+<li class="sub"><a href="#-d-output-directory">-d &lt;output directory&gt;</a></li>
+<li class="sub"><a href="#-maxerrorreport-count">-maxErrorReport &lt;count&gt;</a></li>
+<li class="sub"><a href="#-super-super-class">-super &lt;super class&gt;</a></li>
+<li class="sub"><a href="#-verbose">--verbose</a></li>
+<li class="sub"><a href="#-dump-ast">--dump-ast</a></li>
+<li class="sub"><a href="#-dump-typed-ast">--dump-typed-ast</a></li>
+<li class="sub"><a href="#-profile-compile">--profile-compile</a></li>
+<li class="sub"><a href="#-profile-format-textjson">--profile-format &lt;text|json&gt;</a></li>
+<li class="sub"><a href="#-profile-output-target">--profile-output &lt;target&gt;</a></li>
+<li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
+<li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
+<li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-effects">--effects</a></li>
+<li class="sub"><a href="#-gnone">-g:none</a></li>
+<li class="sub"><a href="#-print-classpath">--print-classpath</a></li>
+<li><a href="#dependencies-using-dep">Bağımlılıklar (//&gt; using dep)</a></li>
+<li><a href="#examples">Örnekler</a></li>
+<li class="sub"><a href="#basic-compilation">Temel Derleme</a></li>
+<li class="sub"><a href="#multiple-files">Birden Çok Dosya</a></li>
+<li class="sub"><a href="#with-output-directory">Çıktı Diziniyle</a></li>
+<li class="sub"><a href="#with-classpath">Sınıf Yoluyla</a></li>
+<li class="sub"><a href="#complete-example">Eksiksiz Örnek</a></li>
+<li><a href="#running-compiled-programs">Derlenmiş Programları Çalıştırma</a></li>
+<li><a href="#module-organization">Modül Düzeni</a></li>
+<li><a href="#compilation-errors">Derleme Hataları</a></li>
+<li><a href="#incremental-compilation">Artımlı Derleme</a></li>
+<li><a href="#build-integration">Derleme Araçlarıyla Bütünleştirme</a></li>
+<li class="sub"><a href="#makefile-example">Makefile Örneği</a></li>
+<li class="sub"><a href="#shell-script-example">Kabuk Betiği Örneği</a></li>
+<li><a href="#compiler-output">Derleyici Çıktısı</a></li>
+<li class="sub"><a href="#successful-compilation">Başarılı Derleme</a></li>
+<li class="sub"><a href="#compilation-errors_1">Derleme Hataları</a></li>
+<li><a href="#separate-compilation-and-linking">Ayrı Derleme ve Bağlama</a></li>
+<li><a href="#next-steps">Sonraki Adımlar</a></li>
+</ul></details>
+<p class="partly">İngilizce bölümler yenidir veya bu sayfa çevrildikten sonra değişmiştir.</p>
+<p><code>onionc</code> komutu Onion kaynak dosyalarını JVM sınıf dosyalarına derler.</p>
+<h2 id="usage">Kullanım<a class="anchor" href="#usage" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc [options] source files...
+</code></pre></div>
+<h2 id="options">Seçenekler<a class="anchor" href="#options" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="-classpath-classpath"><code>-classpath &lt;classpath&gt;</code><a class="anchor" href="#-classpath-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Derleme için sınıf yolunu belirler. Kodunuz dış Java kütüphanelerine veya derlenmiş başka Onion sınıflarına başvurduğunda kullanılır.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -classpath lib/mylib.jar:lib/other.jar MyProgram.on
+</code></pre></div>
+<h3 id="-encoding-encoding"><code>-encoding &lt;encoding&gt;</code><a class="anchor" href="#-encoding-encoding" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Kaynak dosyaların karakter kodlamasını belirtir. Her platformda ve JDK'da varsayılan UTF-8'dir (Japonca Windows yerel ayarında platform varsayılanı MS932 olan JDK 17'de de).</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -encoding UTF-8 MyProgram.on
+</code></pre></div>
+<h3 id="-d-output-directory"><code>-d &lt;output directory&gt;</code><a class="anchor" href="#-d-output-directory" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Üretilen sınıf dosyaları için çıktı dizinini belirler. Belirtilmezse sınıflar bulunulan dizine yazılır.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d build/classes MyProgram.on
+</code></pre></div>
+<p>Sınıf dosyaları modül adına göre düzenlenir:</p>
+<ul>
+<li>Unix benzeri: <code>org/onion_lang/MyClass.class</code></li>
+<li>Windows: <code>org\onion_lang\MyClass.class</code></li>
+</ul>
+<h3 id="-maxerrorreport-count"><code>-maxErrorReport &lt;count&gt;</code><a class="anchor" href="#-maxerrorreport-count" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Bildirilen derleme hatalarının sayısını sınırlar. Çok sayıda hatası olan büyük projelerde yararlıdır.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -maxErrorReport 10 MyProgram.on
+</code></pre></div>
+<h3 id="-super-super-class"><code>-super &lt;super class&gt;</code><a class="anchor" href="#-super-super-class" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Üst düzey bir betik için üretilen sınıfın genişleteceği sınıfı belirtir. Yalnızca kaynakta açık bir sınıf bildirimi yoksa anlamlıdır.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -super java.lang.Object MyScript.on
+</code></pre></div>
+<h3 id="-verbose"><code>--verbose</code><a class="anchor" href="#-verbose" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Her derleme aşamasının (ayrıştırma, yeniden yazma, tip denetimi, kod üretimi) süresini çalışırken gösterir.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --verbose MyProgram.on
+</code></pre></div>
+<h3 id="-dump-ast"><code>--dump-ast</code><a class="anchor" href="#-dump-ast" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Ayrıştırılmış AST'yi stderr'e yazdırır. Söz dizimi ve ayrıştırma hatalarını ayıklarken yararlıdır.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --dump-ast MyProgram.on
+</code></pre></div>
+<h3 id="-dump-typed-ast"><code>--dump-typed-ast</code><a class="anchor" href="#-dump-typed-ast" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tipli AST'nin özetini (sınıflar, alanlar, metotlar) stderr'e yazdırır.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --dump-typed-ast MyProgram.on
+</code></pre></div>
+<h3 id="-profile-compile"><code>--profile-compile</code><a class="anchor" href="#-profile-compile" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Aşama süreleri, kaynak sayısı, sınıf yolu büyüklüğü ve üretilen sınıf sayısını içeren bir derleme profili çıkarır.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --profile-compile MyProgram.on
+</code></pre></div>
+<h3 id="-profile-format-textjson"><code>--profile-format &lt;text|json&gt;</code><a class="anchor" href="#-profile-format-textjson" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Derleme profilinin hangi biçimde gösterileceğini seçer.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --profile-compile --profile-format json MyProgram.on
+</code></pre></div>
+<h3 id="-profile-output-target"><code>--profile-output &lt;target&gt;</code><a class="anchor" href="#-profile-output-target" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Derleme profilini <code>stderr</code>, <code>stdout</code> veya bir dosya yoluna yazar.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --profile-compile --profile-format json \
+       --profile-output target/profile.json \
+       MyProgram.on
+</code></pre></div>
+<h3 id="-warn-offonerror"><code>--warn &lt;off|on|error&gt;</code><a class="anchor" href="#-warn-offonerror" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Uyarıların bildirilmesini denetler. <code>error</code> uyarıları derleme hatası sayar.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --warn error MyProgram.on
+</code></pre></div>
+<div class="english" lang="en">
+<h3 id="-wno-codes"><code>--Wno &lt;codes&gt;</code><a class="anchor" href="#-wno-codes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Suppress specific warning categories by code or name.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --Wno W0001,unused-parameter MyProgram.on
+</code></pre></div>
+<p>Every code accepts either its <code>W####</code> form or the <code>--Wno</code> name shown below. A
+description marked <strong>(reserved)</strong> names a code the compiler accepts here but never
+actually reports -- there is no pass yet that detects it, so suppressing it is a no-op.</p>
+<div class="table" role="region" aria-label="Code / Name / Description" tabindex="0"><table>
+<thead><tr><th>Code</th><th>Name</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>W0001</code></td><td><code>unused-variable</code></td><td>Unused variable</td></tr>
+<tr><td><code>W0002</code></td><td><code>unused-import</code></td><td>Unused import (reserved)</td></tr>
+<tr><td><code>W0003</code></td><td><code>unreachable-code</code></td><td>Unreachable code</td></tr>
+<tr><td><code>W0004</code></td><td><code>deprecated</code>, <code>deprecated-feature</code></td><td>Deprecated feature (reserved)</td></tr>
+<tr><td><code>W0005</code></td><td><code>shadowed-variable</code></td><td>Shadowed variable</td></tr>
+<tr><td><code>W0006</code></td><td><code>unused-parameter</code></td><td>Unused parameter (not in an empty method that a subclass can override)</td></tr>
+<tr><td><code>W0007</code></td><td><code>empty-block</code></td><td>Empty block (reserved)</td></tr>
+<tr><td><code>W0008</code></td><td><code>redundant-cast</code></td><td>Redundant cast (reserved)</td></tr>
+<tr><td><code>W0009</code></td><td><code>possible-null-deref</code>, <code>null-deref</code></td><td>Possible null dereference (reserved)</td></tr>
+<tr><td><code>W0010</code></td><td><code>unnecessary-conversion</code></td><td>Unnecessary type conversion (reserved)</td></tr>
+<tr><td><code>W0011</code></td><td><code>unchecked-cast</code></td><td>Unchecked cast: a cast whose type arguments the run-time check cannot test</td></tr>
+<tr><td><code>W0012</code></td><td><code>null-to-non-nullable</code></td><td>Null assigned to non-nullable type</td></tr>
+<tr><td><code>W0013</code></td><td><code>suspicious-interpolation</code></td><td>Suspicious string interpolation syntax</td></tr>
+<tr><td><code>W0014</code></td><td><code>discarded-toplevel</code></td><td>Top-level statements ignored because a main is defined</td></tr>
+<tr><td><code>W0015</code></td><td><code>platform-unboxing</code></td><td>Boxed platform value implicitly unboxed to a non-null primitive</td></tr>
+<tr><td><code>W0016</code></td><td><code>ineffective-tail-recursive</code></td><td><code>@TailRecursive</code> annotation present but the method or its mutual-recursion group could not be optimized</td></tr>
+<tr><td><code>W0017</code></td><td><code>malformed-effect-table</code></td><td>A library jar's effect table is malformed and was ignored</td></tr>
+<tr><td><code>W0018</code></td><td><code>foreign-effect-entry</code></td><td>A library jar's effect table names classes outside the jar; those entries were ignored</td></tr>
+<tr><td><code>W0019</code></td><td><code>discarded-builder-result</code></td><td>The result of an immutable builder method, or a changed copy such as <code>xs.sort()</code> or <code>s.trim()</code>, is discarded, so the call has no effect</td></tr>
+<tr><td><code>W0020</code></td><td><code>extension-method-shadowed</code></td><td>An extension method's name and arity exactly match an existing member, so the extension is never called</td></tr>
+<tr><td><code>W0021</code></td><td><code>history-not-proved</code></td><td>A method can break a history; the solver found a counterexample</td></tr>
+<tr><td><code>W0022</code></td><td><code>shape-not-sampled</code></td><td>The contract of a Shape was not checked: its value type cannot be sampled</td></tr>
+<tr><td><code>W0023</code></td><td><code>predicate-not-run</code></td><td>The build did not run a contract predicate or a Shape's round-trip check: it reaches the outside world, or it did not finish in time</td></tr>
+<tr><td><code>W0024</code></td><td><code>history-not-checked</code></td><td>A method writes a field that a history names, and no check settled whether the history still holds</td></tr>
+<tr><td><code>W0025</code></td><td><code>override-breaks-contract</code></td><td>An override can break the contract it inherits; the solver found a counterexample</td></tr>
+<tr><td><code>W0026</code></td><td><code>contract-not-enforced</code></td><td>A contract clause is not enforced at run time by <code>--contracts runtime</code></td></tr>
+<tr><td><code>W0028</code></td><td><code>ensures-not-proved</code></td><td>A method can break its <code>ensures</code>; the solver found a counterexample</td></tr>
+<tr><td><code>W0030</code></td><td><code>unmarked-nullable-overload</code></td><td>A method without <code>override</code> differs from an inherited one only by <code>?</code> or boxing, so it is an overload, not an override</td></tr>
+<tr><td><code>W0031</code></td><td><code>unknown-import-package</code></td><td>A wildcard import names a package that holds no class</td></tr>
+<tr><td><code>W0032</code></td><td><code>top-level-val-other-entry</code></td><td>No longer reported: a class that reads a top-level <code>val</code> finds it set</td></tr>
+<tr><td><code>W0033</code></td><td><code>function-type-spelling</code></td><td>A function type is written <code>Function1[A, B]</code>; write <code>A -&gt; B</code> (<code>onion migrate</code> rewrites it)</td></tr>
+<tr><td><code>W0034</code></td><td><code>split-by-pattern</code></td><td><code>split(".")</code> reads <code>.</code> as a regular expression; write <code>split(re"\.")</code></td></tr>
+<tr><td><code>W0035</code></td><td><code>mismatched-lookup</code></td><td><code>longs.contains(1)</code> never finds an <code>Int</code> in a <code>List[Long]</code>; write <code>contains(1L)</code></td></tr>
+<tr><td><code>W0036</code></td><td><code>empty-map-read</code></td><td><code>counts[w] += 1</code> on a map that is still empty throws; write <code>counts[w] = (counts[w] ?: 0) + 1</code></td></tr>
+<tr><td><code>W0037</code></td><td><code>written-twice</code></td><td>The same map key, <code>case</code>, <code>else if</code> condition or parameter name is written twice; only one of the two counts</td></tr>
+<tr><td><code>W0038</code></td><td><code>idle-statement</code></td><td>The statement does nothing: <code>x == 5</code> where <code>x = 5</code> was meant, or a line that starts with <code>-</code></td></tr>
+<tr><td><code>W0039</code></td><td><code>leading-zero</code></td><td><code>0755</code> is the decimal number 755; write <code>"755".toInt(8)</code> for an octal one</td></tr>
+<tr><td><code>W0040</code></td><td><code>throws-when-empty</code></td><td><code>xs.max ?: 0</code>: <code>max</code> throws for an empty list; write <code>xs.maxOrNull() ?: 0</code></td></tr>
+<tr><td><code>W0041</code></td><td><code>negative-index</code></td><td><code>xs[-1]</code> throws; write <code>xs[xs.size - 1]</code> or <code>xs.last</code></td></tr>
+<tr><td><code>W0042</code></td><td><code>shared-element</code></td><td><code>[[0] * 3] * 2</code> holds one row twice; write <code>(0..&lt;2).map { _ -&gt; [0] * 3 }</code></td></tr>
+<tr><td><code>W0043</code></td><td><code>idle-annotation</code></td><td>A bare <code>@Name</code> on a method has no effect; import the annotation or remove it</td></tr>
+<tr><td><code>W0044</code></td><td><code>hidden-override</code></td><td>A method marked <code>override</code> is private, so it overrides nothing; move it under <code>public:</code></td></tr>
+<tr><td><code>W0045</code></td><td><code>unreached-tool</code></td><td>A script declares a <code>tool</code>, but a statement at its top level runs instead; move the statement into a tool, or write a <code>main</code></td></tr>
+<tr><td><code>W0046</code></td><td><code>unwaited-server</code></td><td>A program starts a server and ends at once, because nothing waits; call <code>await()</code> on the server last</td></tr>
+<tr><td><code>W0047</code></td><td><code>list-becomes-text</code></td><td><code>names + name</code> with a text gives a text, not a longer list; write <code>names + [name]</code></td></tr>
+<tr><td><code>W0027</code></td><td><code>contract-trusted</code></td><td>A contract is relied on without being verified (<code>@Trusted</code>)</td></tr>
+</tbody></table></div>
+</div>
+<h3 id="-contract-seed-n-contract-samples-n"><code>--contract-seed &lt;n&gt;</code> / <code>--contract-samples &lt;n&gt;</code><a class="anchor" href="#-contract-seed-n-contract-samples-n" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Parametreli bir yüklemin (<code>ensures result</code> belirten bir <code>static def</code>) nasıl örnekleneceğini denetler. Başarısız bir örnek, onu üreten ayarları bildirir; böylece çalıştırma tam olarak yinelenebilir. Örnek sayısını artırmak aramayı genişletir.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --contract-samples 500 MyProgram.on
+onionc --contract-seed 7 MyProgram.on
+</code></pre></div>
+<h3 id="-contracts-offcheckruntime"><code>--contracts &lt;off|check|runtime&gt;</code><a class="anchor" href="#-contracts-offcheckruntime" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Sözleşme yan tümcelerini (bir metotta <code>requires</code> ve <code>ensures</code>, bir sınıfta <code>invariant</code> ve <code>history</code>) kabul eder ve statik olarak denetler. Bu bir önizleme özelliğidir (RFC #2557). Varsayılan <code>check</code> değeridir. <code>--contracts off</code> ile bir yan tümce, bu bayrağın adını veren bir hatadır; böylece bir sözleşme asla sessizce yok sayılmaz.</p>
+<p><code>check</code> yan tümcelerin tiplerini denetler ve statik denetimleri çalıştırır. <strong>Program çalışırken hiçbir şey zorunlu kılınmaz.</strong> <code>runtime</code> aynısını yapar ve her <code>requires</code> yan tümcesi için bir koruma da bırakır: biri yanlış olduğunda metot, gövdesi çalışmadan önce, iletisinde yan tümceyi ve metodu belirten <code>onion.ContractViolation</code> (bir <code>AssertionError</code>) fırlatır. <code>ensures</code>, <code>invariant</code> ve <code>history</code> için korumalar henüz yoktur. <code>verify</code> (ispatlar) ayrılmış bir addır: komut satırı, bir şey denetleyene kadar onu reddeder.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --contracts check MyProgram.on
+</code></pre></div>
+<h3 id="-effects"><code>--effects</code><a class="anchor" href="#-effects" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Derlenen her metodun çıkarılan etki kümesini (<code>read write net exec env clock rand console unknown</code>; boş olması saf demektir) stderr'e yazdırır.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --effects MyProgram.on
+</code></pre></div>
+<h3 id="-gnone"><code>-g:none</code><a class="anchor" href="#-gnone" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Sınıf dosyalarını küçültmek için yerel değişkenlerin adlarını dışarıda bırakır. Bir hata ayıklayıcı yine de kaynakta adım adım ilerleyebilir, ama değişkenleri göstermez.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -g:none MyProgram.on
+</code></pre></div>
+<h3 id="-print-classpath"><code>--print-classpath</code><a class="anchor" href="#-print-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Derlenmiş sınıfları çalıştırmak için gereken sınıf yolunu yazdırır ve hiçbir şey derlemeden çıkar. Satır stdout'a gider, platformun yol ayırıcısıyla (<code>:</code>, Windows'ta <code>;</code>) ayrılır ve her giriş bir kez olmak üzere sırasıyla şunları içerir:</p>
+<ol>
+<li>çıktı dizini: <code>-d</code> değeri, yoksa <code>.</code>; çünkü <code>onionc</code> sınıfları oraya yazar;</li>
+<li><code>-classpath</code> verildiyse onun girişleri;</li>
+<li>verilen dosyaların <code>//&gt; using dep</code> yönergelerinin, dolaylı olanlar dahil, çözümlendiği jar'lar (aşağıdaki Bağımlılıklar bölümüne bakın).</li>
+</ol>
+<p>Yönergeler tam olarak bir derlemedeki gibi ve aynı önbellekle çözümlenir; bu yüzden önceden sormak sonradan ek süreye mal olmaz. İndirme ilerlemesi ve hatalar stderr'e gider; bozuk bir yönerge veya okunamayan bir dosya, sınıf yolu yazdırılmadan sıfırdan farklı bir kodla çıkar.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out Main.on
+java -cp <span class="s">"$(onionc --print-classpath -d out Main.on)"</span> Main
+</code></pre></div>
+<h2 id="dependencies-using-dep">Bağımlılıklar (<code>//&gt; using dep</code>)<a class="anchor" href="#dependencies-using-dep" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onionc</code>, derlediği dosyaların <code>//&gt; using dep</code> ve <code>//&gt; using repository</code> yönergelerini tam olarak <a href="../script-runner/">betik çalıştırıcı</a> gibi okur: aynı ayrıştırıcı, aynı kesin sürüm kuralı, aynı çözümleyici ve aynı sınıf yolu önbelleği. Çözümlenen jar'lar, dolaylı olanlar dahil, varsa <code>-classpath</code> girişlerinden sonra derleme sınıf yoluna eklenir.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "com.google.code.gson:gson:2.11.0"</span>
+
+<span class="k">import</span> { com.google.gson.<span class="t">Gson</span> }
+
+<span class="k">class</span> <span class="t">ToJson</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">of</span>(value: <span class="t">Object</span>): <span class="t">String</span> { <span class="k">return</span> <span class="k">new</span> <span class="t">Gson</span>().<span class="f">toJson</span>(value) }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out ToJson.on
+</code></pre></div>
+<p>Birden çok dosya birlikte derlendiğinde yönergeleri <strong>birleştirilir</strong>: herhangi birinin bildirdiği bir kütüphane hepsi için sınıf yolundadır ve depolar, dosyaların ve satırlarının onları adlandırdığı sırayla aranır. Aynı modülün iki sürümü, iki bildirim ister bir dosyada ister iki dosyada olsun, hatadır ve hata iki dosyayı da belirtir. Bir yönerge hatası <code>onionc</code> komutunu herhangi bir şey derlenmeden durdurur.</p>
+<p><code>onionc</code> yalnızca derler: sınıfları çalıştırmak için aynı jar'lar <code>java</code> sınıf yolunda olmalıdır. <a href="#-print-classpath"><code>--print-classpath</code></a> o sınıf yolunu yazdırır; bir <a href="../project-cli/">proje</a> (<code>onion run</code>) veya betik çalıştırıcı onu sizin yerinize ekler.</p>
+<h2 id="examples">Örnekler<a class="anchor" href="#examples" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="basic-compilation">Temel Derleme<a class="anchor" href="#basic-compilation" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tek bir dosyayı derleyin:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc Hello.on
+</code></pre></div>
+<p>Bu, sınıf dosyasını bulunulan dizine yazar. <code>class Hello</code> bildiren bir dosya <code>Hello.class</code> verir. Kendi deyimleri olan bir dosya <code>HelloMain.class</code> verir.</p>
+<h3 id="multiple-files">Birden Çok Dosya<a class="anchor" href="#multiple-files" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Birden çok kaynak dosyayı derleyin:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc Person.on Employee.on Manager.on
+</code></pre></div>
+<h3 id="with-output-directory">Çıktı Diziniyle<a class="anchor" href="#with-output-directory" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Çıktıyı düzenleyin:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out/classes src/Main.on src/Utils.on
+</code></pre></div>
+<p>Sınıf dosyaları <code>out/classes/</code> içinde oluşur.</p>
+<h3 id="with-classpath">Sınıf Yoluyla<a class="anchor" href="#with-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Dış kütüphanelere başvurun:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -classpath lib/gson-2.8.jar:lib/commons-lang.jar \
+       src/JsonParser.on
+</code></pre></div>
+<h3 id="complete-example">Eksiksiz Örnek<a class="anchor" href="#complete-example" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc \
+  -d build/classes \
+  -classpath lib/external.jar \
+  -encoding UTF-8 \
+  -maxErrorReport 20 \
+  src/*.on
+</code></pre></div>
+<h2 id="running-compiled-programs">Derlenmiş Programları Çalıştırma<a class="anchor" href="#running-compiled-programs" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Derledikten sonra Java ile çalıştırın. Program, Onion'un kurulu olduğu dizindeki <code>onion.jar</code> dosyasına ihtiyaç duyar. Windows'ta <code>:</code> yerine <code>;</code> yazın.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c"># Compile</span>
+onionc -d build Main.on
+
+<span class="c"># Run with Java</span>
+java -cp <span class="s">"/path/to/onion.jar:build"</span> Main
+</code></pre></div>
+<p><code>java -jar</code> ile çalışan tek bir JAR dağıtmak için bir <a href="../project-cli/">proje</a> oluşturup <code>onion package</code> kullanın. Kütüphaneleri ve Onion çalışma zamanını JAR'a koyar.</p>
+<h2 id="module-organization">Modül Düzeni<a class="anchor" href="#module-organization" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion, Java'dakine benzer modül adları (paketler) kullanır:</p>
+<p><strong>MyClass.on:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> com.example.myapp
+
+<span class="k">class</span> <span class="t">MyClass</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Hello"</span>)
+    }
+}
+</code></pre></div>
+<p>Derleyin:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d build MyClass.on
+</code></pre></div>
+<p>Çıktı:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">build/com/example/myapp/MyClass.class
+</code></pre></div>
+<p>Çalıştırın:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp <span class="s">"/path/to/onion.jar:build"</span> com.example.myapp.MyClass
+</code></pre></div>
+<h2 id="compilation-errors">Derleme Hataları<a class="anchor" href="#compilation-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Her hata; dosyayı, satırı ve sütunu, kodunu ve kaynak satırını belirtir. Çoğu zaman bir ipucu da vardır:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onionc BadProgram.on
+BadProgram.on:5:18: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  5 |     val n: Int = "a"
+    |                  ~~~
+BadProgram.on:6:13: [E0002] local variable count is not found.
+  hint: `count` is a function. Call it with its arguments, or use it where a function type is written: `val f: A -&gt; B = count`, `xs.map(count)`.
+  6 |     println(count)
+    |             ~~~~~
+BadProgram.on:7:13: [E0005] a method applicable for P.getValue() is not found. Check spelling and argument types.
+  7 |     new P().getValue()
+    |             ~~~~~~~~~~
+3 errors. Start with the first one.
+</code></pre></div>
+<p><code>onion explain E0000</code> bir kodu örnekle açıklar. Ayrıca <a href="../../reference/error-codes/">hata kodlarına</a> bakın.</p>
+<h2 id="incremental-compilation">Artımlı Derleme<a class="anchor" href="#incremental-compilation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onionc</code> her seferinde belirtilen bütün dosyaları derler. Büyük projeler için şunları düşünün:</p>
+<ol>
+<li>Onu bir <a href="../project-cli/">proje</a> yapın: <code>onion build</code> kaynakları ve kütüphaneleri kendisi bulur</li>
+<li>Parçaları <a href="#separate-compilation-and-linking">aşağıda anlatıldığı</a> gibi ayrı ayrı derleyin</li>
+</ol>
+<h2 id="build-integration">Derleme Araçlarıyla Bütünleştirme<a class="anchor" href="#build-integration" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="makefile-example">Makefile Örneği<a class="anchor" href="#makefile-example" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-makefile">SRC_DIR = src
+OUT_DIR = build/classes
+SOURCES = $(wildcard $(SRC_DIR)/*.on)
+
+all: compile
+
+compile:
+    mkdir -p $(OUT_DIR)
+    onionc -d $(OUT_DIR) $(SOURCES)
+
+clean:
+    rm -rf $(OUT_DIR)
+
+run: compile
+    java -cp <span class="s">"/path/to/onion.jar:$(OUT_DIR)"</span> Main
+</code></pre></div>
+<h3 id="shell-script-example">Kabuk Betiği Örneği<a class="anchor" href="#shell-script-example" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c">#!/bin/bash</span>
+
+SRC_DIR=<span class="s">"src"</span>
+OUT_DIR=<span class="s">"build/classes"</span>
+LIBRARY=<span class="s">"lib/gson-2.11.0.jar"</span>
+ONION_JAR=<span class="s">"/path/to/onion.jar"</span>
+
+mkdir -p <span class="s">"$OUT_DIR"</span>
+
+echo <span class="s">"Compiling Onion sources..."</span>
+onionc -d <span class="s">"$OUT_DIR"</span> -classpath <span class="s">"$LIBRARY"</span> <span class="s">"$SRC_DIR"</span>/*.on
+
+<span class="k">if</span> [ $? -eq 0 ]; <span class="k">then</span>
+    echo <span class="s">"Compilation successful"</span>
+    echo <span class="s">"Running program..."</span>
+    java -cp <span class="s">"$ONION_JAR:$OUT_DIR:$LIBRARY"</span> Main
+<span class="k">else</span>
+    echo <span class="s">"Compilation failed"</span>
+    exit 1
+<span class="k">fi</span>
+</code></pre></div>
+<h2 id="compiler-output">Derleyici Çıktısı<a class="anchor" href="#compiler-output" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="successful-compilation">Başarılı Derleme<a class="anchor" href="#successful-compilation" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Çıktı olmaması genellikle başarı demektir:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onionc Hello.on
+$ ls
+HelloMain.class  Hello.on
+</code></pre></div>
+<h3 id="compilation-errors_1">Derleme Hataları<a class="anchor" href="#compilation-errors_1" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Hatalar ve uyarılar standart hataya yazılır ve çıkış kodu 0 olmaz. Hata varsa hiçbir sınıf dosyası yazılmaz.</p>
+<h2 id="separate-compilation-and-linking">Ayrı Derleme ve Bağlama<a class="anchor" href="#separate-compilation-and-linking" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion birimleri bağımsız olarak derlenip yükleme sırasında sınıf yolu üzerinden bağlanabilir; bütün kaynaklar tek bir <code>onionc</code> çağrısında gerekmez. Bir kütüphaneyi derleyin, sonra istemcileri üretilen <code>.class</code> dosyalarına göre derleyin.</p>
+<p>Önce kütüphaneyi derleyin:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// greeter/Greeter.on</span>
+<span class="k">class</span> <span class="t">Greeter</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"Hello, "</span> + name
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out/lib greeter/Greeter.on
+</code></pre></div>
+<p>Sonra kütüphanenin çıktısını sınıf yoluna koyarak onu kullanan bir istemci derleyin:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// app/Main.on</span>
+<span class="k">class</span> <span class="t">Main</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+    <span class="t">IO</span>::<span class="f">println</span>((<span class="k">new</span> <span class="t">Greeter</span>()).<span class="f">greet</span>(<span class="s">"Onion"</span>))
+  }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out/app -classpath out/lib app/Main.on
+</code></pre></div>
+<p>Bağlama JVM'nin işidir: her çıktı dizini (ve çalışma zamanı için <code>onion.jar</code>) sınıf yolunda olacak şekilde çalıştırın:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp onion.jar:out/lib:out/app Main   <span class="c"># prints: Hello, Onion</span>
+</code></pre></div>
+<p>Sınıflar, arayüzler, record'lar, enum'lar, kalıtım, statik üyeler <strong>ve genel tipler</strong> birim sınırlarını aşar. Genel bir tip, tip parametrelerini korur; çünkü <code>onionc</code>, JVM genel tip imzalarını <code>.class</code> dosyasına yazar:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out/lib Container.on            <span class="c"># class Container[T]</span>
+onionc -d out/app -classpath out/lib App.on   <span class="c"># new Container[String](x) resolves</span>
+</code></pre></div>
+<p>Birimleri bağımlılık sırasına göre derleyin (bir birim, başvurduğu birimlerden sonra derlenmelidir). Artımlı derleme önbelleği yoktur; bir birimin genel API'si değiştiğinde ona bağımlı olanları yeniden derleyin.</p>
+<h2 id="next-steps">Sonraki Adımlar<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../script-runner/">Betik Çalıştırıcı</a> - Onion betiklerini doğrudan çalıştırma</li>
+<li><a href="../repl/">REPL Kabuğu</a> - Etkileşimli programlama</li>
+<li><a href="../../contributing/building/">Kaynaktan Derleme</a> - Derleyiciyi derleme</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/tr/tools/compiler.md">Bu sayfayı düzenle</a></p>
+<nav class="turn" aria-label="Önceki / Sonraki">
+<a class="previous" rel="prev" href="../../examples/error-handling/"><span>Önceki</span>Hata Yönetimi</a>
+<a class="next" rel="next" href="../script-runner/"><span>Sonraki</span>Betik Çalıştırıcı (onion)</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Bu sayfada"><p>Bu sayfada</p><ul>
+<li><a href="#usage">Kullanım</a></li>
+<li><a href="#options">Seçenekler</a></li>
+<li class="sub"><a href="#-classpath-classpath">-classpath &lt;classpath&gt;</a></li>
+<li class="sub"><a href="#-encoding-encoding">-encoding &lt;encoding&gt;</a></li>
+<li class="sub"><a href="#-d-output-directory">-d &lt;output directory&gt;</a></li>
+<li class="sub"><a href="#-maxerrorreport-count">-maxErrorReport &lt;count&gt;</a></li>
+<li class="sub"><a href="#-super-super-class">-super &lt;super class&gt;</a></li>
+<li class="sub"><a href="#-verbose">--verbose</a></li>
+<li class="sub"><a href="#-dump-ast">--dump-ast</a></li>
+<li class="sub"><a href="#-dump-typed-ast">--dump-typed-ast</a></li>
+<li class="sub"><a href="#-profile-compile">--profile-compile</a></li>
+<li class="sub"><a href="#-profile-format-textjson">--profile-format &lt;text|json&gt;</a></li>
+<li class="sub"><a href="#-profile-output-target">--profile-output &lt;target&gt;</a></li>
+<li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
+<li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
+<li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-effects">--effects</a></li>
+<li class="sub"><a href="#-gnone">-g:none</a></li>
+<li class="sub"><a href="#-print-classpath">--print-classpath</a></li>
+<li><a href="#dependencies-using-dep">Bağımlılıklar (//&gt; using dep)</a></li>
+<li><a href="#examples">Örnekler</a></li>
+<li class="sub"><a href="#basic-compilation">Temel Derleme</a></li>
+<li class="sub"><a href="#multiple-files">Birden Çok Dosya</a></li>
+<li class="sub"><a href="#with-output-directory">Çıktı Diziniyle</a></li>
+<li class="sub"><a href="#with-classpath">Sınıf Yoluyla</a></li>
+<li class="sub"><a href="#complete-example">Eksiksiz Örnek</a></li>
+<li><a href="#running-compiled-programs">Derlenmiş Programları Çalıştırma</a></li>
+<li><a href="#module-organization">Modül Düzeni</a></li>
+<li><a href="#compilation-errors">Derleme Hataları</a></li>
+<li><a href="#incremental-compilation">Artımlı Derleme</a></li>
+<li><a href="#build-integration">Derleme Araçlarıyla Bütünleştirme</a></li>
+<li class="sub"><a href="#makefile-example">Makefile Örneği</a></li>
+<li class="sub"><a href="#shell-script-example">Kabuk Betiği Örneği</a></li>
+<li><a href="#compiler-output">Derleyici Çıktısı</a></li>
+<li class="sub"><a href="#successful-compilation">Başarılı Derleme</a></li>
+<li class="sub"><a href="#compilation-errors_1">Derleme Hataları</a></li>
+<li><a href="#separate-compilation-and-linking">Ayrı Derleme ve Bağlama</a></li>
+<li><a href="#next-steps">Sonraki Adımlar</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Ara">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Belgelerde ara" aria-label="Belgelerde ara" aria-controls="site-results"><button type="submit" class="icon" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

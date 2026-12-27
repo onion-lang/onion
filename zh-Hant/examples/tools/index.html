@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工具 - Onion Programming Language</title>
+<meta name="description" content="tool 是具有受檢查能力邊界的函式。一個宣告就能產生 CLI、--help、機器可讀的契約，以及 --plan 試執行。編譯器會證明主體不可能超出宣告（若嘗試超出，會在該呼叫處得到 E0077；若宣告過多，則是 E0078）。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="工具 - Onion Programming Language">
+<meta property="og:description" content="tool 是具有受檢查能力邊界的函式。一個宣告就能產生 CLI、--help、機器可讀的契約，以及 --plan 試執行。編譯器會證明主體不可能超出宣告（若嘗試超出，會在該呼叫處得到 E0077；若宣告過多，則是 E0078）。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hant/examples/tools/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/examples/tools/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/examples/tools/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/examples/tools/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/examples/tools/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/examples/tools/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/examples/tools/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/examples/tools/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/examples/tools/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/examples/tools/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/examples/tools/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/examples/tools/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/examples/tools/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/examples/tools/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/examples/tools/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="複製" data-copied="已複製" data-none="找不到結果" data-results="筆結果" data-failed="無法載入搜尋索引" data-prefix="zh-Hant/">
+<a class="skip" href="#site-main">跳到內容</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="選單" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜尋"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜尋</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="語言: 繁體中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>繁體中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../examples/tools/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/examples/tools/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/examples/tools/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" aria-current="true" href="./">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/examples/tools/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/examples/tools/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/examples/tools/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/examples/tools/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/examples/tools/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/examples/tools/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/examples/tools/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/examples/tools/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/examples/tools/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/examples/tools/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切換淺色/深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="章節"><ul>
+<li><a href="../../">首頁</a></li>
+<li><a href="../../getting-started/installation/">開始使用</a></li>
+<li><a href="../../guide/overview/">語言指南</a></li>
+<li><a href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a href="../overview/" class="open">範例</a></li>
+<li><a href="../../tools/compiler/">工具</a></li>
+<li><a href="../../batteries/llm/">擴充套件</a></li>
+<li><a href="../../reference/specification/">參考資料</a></li>
+<li><a href="../../contributing/development/">參與貢獻</a></li>
+<li><a href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="選單"><ul>
+<li><a class="tab" href="../../">首頁</a></li>
+<li><a class="tab" href="../../getting-started/installation/">開始使用</a></li>
+<li><a class="tab" href="../../guide/overview/">語言指南</a></li>
+<li><a class="tab" href="../../guide/testing/">用 Onion 工作</a></li>
+<li class="open"><a class="tab" href="../overview/">範例</a><ul>
+<li><a href="../overview/">總覽</a></li>
+<li><a href="../basic/">基本程式</a></li>
+<li><a href="../oop/">物件導向範例</a></li>
+<li><a href="./" aria-current="page">工具</a></li>
+<li><a href="../functional/">函數式程式設計</a></li>
+<li><a href="../scripting/">腳本與命令列</a></li>
+<li><a href="../json-http/">JSON 與 HTTP</a></li>
+<li><a href="../async/">非同步與並行</a></li>
+<li><a href="../error-handling/">錯誤處理</a></li>
+</ul></li>
+<li><a class="tab" href="../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../batteries/llm/">擴充套件</a></li>
+<li><a class="tab" href="../../reference/specification/">參考資料</a></li>
+<li><a class="tab" href="../../contributing/development/">參與貢獻</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="tools">工具<a class="anchor" href="#tools" aria-hidden="true" tabindex="-1">#</a></h1>
+<p><code>tool</code> 是具有受檢查能力邊界的函式。一個宣告就能產生 CLI、<code>--help</code>、機器可讀的契約，以及 <code>--plan</code> 試執行。編譯器會證明主體不可能超出宣告（若嘗試超出，會在該呼叫處得到 <code>E0077</code>；若宣告過多，則是 <code>E0078</code>）。</p>
+<p>代理程式依循的三個命令：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion Snapshot.on --contract
+[{<span class="s">"tool"</span>:<span class="s">"snapshot"</span>,<span class="s">"params"</span>:[{<span class="s">"name"</span>:<span class="s">"src"</span>,<span class="s">"type"</span>:<span class="s">"String"</span>,<span class="s">"role"</span>:<span class="s">"positional"</span>},
+  {<span class="s">"name"</span>:<span class="s">"dst"</span>,<span class="s">"type"</span>:<span class="s">"String"</span>,<span class="s">"role"</span>:<span class="s">"positional"</span>},
+  {<span class="s">"name"</span>:<span class="s">"tag"</span>,<span class="s">"type"</span>:<span class="s">"String"</span>,<span class="s">"role"</span>:<span class="s">"flag"</span>,<span class="s">"default"</span>:<span class="s">"latest"</span>}],
+  <span class="s">"returns"</span>:<span class="s">"Int"</span>,<span class="s">"capabilities"</span>:[<span class="s">"read(src)"</span>,<span class="s">"write(dst)"</span>,<span class="s">"console"</span>]}]
+
+$ onion Snapshot.on notes.txt backup.txt --plan
+plan: `snapshot` would
+  read    src = notes.txt
+  write   dst = backup.txt
+  console
+(nothing was executed)
+
+$ onion Snapshot.on notes.txt backup.txt --tag nightly
+snapshot [nightly]: 1 file copied
+</code></pre></div>
+<p><strong>Snapshot.on</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">snapshot</span>(src: <span class="t">String</span>, dst: <span class="t">String</span>, tag: <span class="t">String</span> = <span class="s">"latest"</span>): <span class="t">Int</span>
+  <span class="k">requires</span> { <span class="f">read</span>(src), <span class="f">write</span>(dst), console }
+{
+  <span class="k">val</span> data = <span class="t">Files</span>::<span class="f">readText</span>(src)
+  <span class="t">Files</span>::<span class="f">writeText</span>(dst, data)
+  <span class="t">IO</span>::<span class="f">println</span>(<span class="s">"snapshot ["</span> + tag + <span class="s">"]: 1 file copied"</span>)
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<p>必要參數成為位置參數；有預設值的參數成為 <code>--name</code> 旗標；預設值為 <code>Boolean</code> 的成為開關。未給旗標時，其預設值會以原本的運算式在語言中求值。</p>
+<p>完整的示範是儲存庫中的 <code>run/ToolDemo.on</code>：這個日誌摘要工具以 <code>shape</code> 邊界處理雜亂的輸入，以能力邊界處理效果。指南的章節會逐一說明各個部分：<a href="../../guide/tools/">工具與能力</a>。</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hant/examples/tools.md">編輯此頁</a></p>
+<nav class="turn" aria-label="上一頁 / 下一頁">
+<a class="previous" rel="prev" href="../oop/"><span>上一頁</span>物件導向範例</a>
+<a class="next" rel="next" href="../functional/"><span>下一頁</span>函數式程式設計</a>
+</nav>
+</footer>
+</main>
+</div>
+<dialog id="site-search" aria-label="搜尋">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜尋文件" aria-label="搜尋文件" aria-controls="site-results"><button type="submit" class="icon" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

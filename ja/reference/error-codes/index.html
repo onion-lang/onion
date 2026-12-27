@@ -13,6 +13,18 @@
 <link rel="canonical" href="https://onion-lang.org/ja/reference/error-codes/">
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/reference/error-codes/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/reference/error-codes/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/reference/error-codes/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/reference/error-codes/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/reference/error-codes/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/reference/error-codes/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/reference/error-codes/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/reference/error-codes/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/reference/error-codes/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/reference/error-codes/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/reference/error-codes/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/reference/error-codes/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/reference/error-codes/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/reference/error-codes/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -30,13 +42,18 @@
 <details class="languages" id="site-languages"><summary aria-label="言語: 日本語"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>日本語</span></summary><ul>
 <li><a lang="en" hreflang="en" href="../../../reference/error-codes/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
-<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/">简体中文</a></li>
-<li><a lang="es" hreflang="es" href="../../../es/">Español</a></li>
-<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/">Português (Brasil)</a></li>
-<li><a lang="ko" hreflang="ko" href="../../../ko/">한국어</a></li>
-<li><a lang="fr" hreflang="fr" href="../../../fr/">Français</a></li>
-<li><a lang="de" hreflang="de" href="../../../de/">Deutsch</a></li>
-<li><a lang="ru" hreflang="ru" href="../../../ru/">Русский</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/reference/error-codes/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/reference/error-codes/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/reference/error-codes/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/reference/error-codes/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/reference/error-codes/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/reference/error-codes/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/reference/error-codes/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/reference/error-codes/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/reference/error-codes/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/reference/error-codes/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/reference/error-codes/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/reference/error-codes/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -83,7 +100,9 @@
 <details class="contents-small"><summary>このページの内容</summary><ul>
 <li><a href="#_1">内部エラー</a></li>
 <li class="sub"><a href="#i0000">I0000 — 内部コンパイラエラー</a></li>
-<li><a href="#_2">型エラー</a></li>
+<li><a href="#_2">大きさの上限</a></li>
+<li class="sub"><a href="#e0132">E0132 — 大きすぎてコンパイルできない</a></li>
+<li><a href="#_3">型エラー</a></li>
 <li class="sub"><a href="#e0000">E0000 — 互換性のない型</a></li>
 <li class="sub"><a href="#e0001">E0001 — 互換性のない被演算子の型</a></li>
 <li class="sub"><a href="#e0066-raw">E0066 — raw なジェネリック型は使用できない</a></li>
@@ -97,7 +116,7 @@
 <li class="sub"><a href="#e0033">E0033 — メソッドはジェネリックではない</a></li>
 <li class="sub"><a href="#e0034">E0034 — メソッド型引数の個数が一致しない</a></li>
 <li class="sub"><a href="#e0035-erasure-jvm">E0035 — erasure 後の JVM シグネチャが衝突している</a></li>
-<li><a href="#_3">名前解決エラー</a></li>
+<li><a href="#_4">名前解決エラー</a></li>
 <li class="sub"><a href="#e0002">E0002 — 変数が見つからない</a></li>
 <li class="sub"><a href="#e0003">E0003 — クラスが見つからない</a></li>
 <li class="sub"><a href="#e0004">E0004 — フィールドが見つからない</a></li>
@@ -142,7 +161,7 @@
 <li class="sub"><a href="#e0082-tool">E0082 — tool 名の重複</a></li>
 <li class="sub"><a href="#e0093-2">E0093 — 2つのパラメータが同じコマンドラインフラグに対応する</a></li>
 <li class="sub"><a href="#e0094-main">E0094 — main のパラメータの型をコマンドラインから読み取れない</a></li>
-<li class="sub"><a href="#e0095-main-string-liststring">E0095 — main の String[] / List[String] パラメータが未対応の位置にある</a></li>
+<li class="sub"><a href="#e0095-main-string-list">E0095 — main の String[] / List パラメータが未対応の位置にある</a></li>
 <li><a href="#trycatch">try/catch エラー</a></li>
 <li class="sub"><a href="#e0083-catch">E0083 — 到達不能な catch 節</a></li>
 <li><a href="#extension">extension メソッドエラー</a></li>
@@ -162,7 +181,7 @@
 <li class="sub"><a href="#e0114-shape">E0114 — 往復しない Shape</a></li>
 <li class="sub"><a href="#e0115-abstract-super">E0115 — abstract メソッドへの super 呼び出し</a></li>
 <li class="sub"><a href="#e0116">E0116 — 一つのメソッドに無関係なインターフェースの既定実装が複数ある</a></li>
-<li><a href="#_4">宣言エラー</a></li>
+<li><a href="#_5">宣言エラー</a></li>
 <li class="sub"><a href="#e0007">E0007 — ローカル変数の重複</a></li>
 <li class="sub"><a href="#e0008">E0008 — クラスの重複</a></li>
 <li class="sub"><a href="#e0009">E0009 — フィールドの重複</a></li>
@@ -191,15 +210,15 @@
 <li class="sub"><a href="#e0129-match-case">E0129 — 値として使う match に既定の case がない</a></li>
 <li class="sub"><a href="#e0130">E0130 — フィールドに値が入らない</a></li>
 <li class="sub"><a href="#e0099-enum">E0099 — 型パラメータを持つ通常の enum</a></li>
-<li class="sub"><a href="#e0100-1-case">E0100 — 1つの case に名前を束縛する選択肢を並べている</a></li>
+<li class="sub"><a href="#e0100-1-case">E0100 — 1つの case に、違う名前を束縛する選択肢を並べている</a></li>
 <li class="sub"><a href="#e0101">E0101 — ラムダの引数の数が合わない</a></li>
 <li class="sub"><a href="#e0069-val">E0069 — ローカル val に初期化子が必要</a></li>
-<li><a href="#_5">コンストラクタエラー</a></li>
+<li><a href="#_6">コンストラクタエラー</a></li>
 <li class="sub"><a href="#e0087">E0087 — セカンダリコンストラクタはプライマリに委譲する必要がある</a></li>
 <li class="sub"><a href="#e0088">E0088 — コンストラクタ委譲の循環</a></li>
 <li class="sub"><a href="#e0089-record-enum">E0089 — record / enum 本体のコンストラクタ</a></li>
 <li class="sub"><a href="#e0090-this">E0090 — コンストラクタ委譲より前の this</a></li>
-<li><a href="#_6">制御フローエラー</a></li>
+<li><a href="#_7">制御フローエラー</a></li>
 <li class="sub"><a href="#e0048-break">E0048 — ループの外での break</a></li>
 <li class="sub"><a href="#e0049-continue">E0049 — ループの外での continue</a></li>
 <li class="sub"><a href="#e0050-static">E0050 — static コンテキストで現在のインスタンスが利用できない</a></li>
@@ -207,7 +226,7 @@
 <li class="sub"><a href="#e0118-do">E0118 — do ブロックの段がモナドの値ではない</a></li>
 <li class="sub"><a href="#e0119-sum-numeric">E0119 — sum に要素型の Numeric インスタンスが必要</a></li>
 <li class="sub"><a href="#e0058">E0058 — ラベルが見つからない</a></li>
-<li><a href="#_7">パターンマッチングエラー</a></li>
+<li><a href="#_8">パターンマッチングエラー</a></li>
 <li class="sub"><a href="#e0042">E0042 — 網羅性のないパターンマッチング</a></li>
 <li class="sub"><a href="#e0043">E0043 — 未知の名前付き引数</a></li>
 <li class="sub"><a href="#e0044">E0044 — 引数の重複</a></li>
@@ -215,51 +234,66 @@
 <li class="sub"><a href="#e0046">E0046 — 分割宣言パターンの束縛数が一致しない</a></li>
 <li class="sub"><a href="#e0047-record">E0047 — record 型ではない</a></li>
 <li class="sub"><a href="#e0059">E0059 — 不正な正規表現リテラル</a></li>
+<li class="sub"><a href="#e0131">E0131 — 不正な時間リテラル</a></li>
+<li class="sub"><a href="#e0133-t-xs">E0133 — T... の引数がない xs...</a></li>
+<li class="sub"><a href="#e0134">E0134 — 不正なアノテーション</a></li>
+<li class="sub"><a href="#e0135">E0135 — フィールドの型が必要</a></li>
 <li class="sub"><a href="#e0060">E0060 — 正規表現のキャプチャグループ数とバインディング数の不一致</a></li>
-<li><a href="#_8">パーサーエラー</a></li>
-<li><a href="#_9">警告</a></li>
-<li><a href="#_10">診断コード一覧</a></li>
-<li><a href="#_11">関連項目</a></li>
+<li><a href="#_9">パーサーエラー</a></li>
+<li><a href="#_10">警告</a></li>
+<li><a href="#_11">診断コード一覧</a></li>
+<li><a href="#_12">関連項目</a></li>
 </ul></details>
 <p>Onion は、安定したコードを持つコンパイルエラーを報告します。このページでは最も一般的なコードを説明し、修正方法を提案します。</p>
 <h2 id="_1">内部エラー<a class="anchor" href="#_1" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="i0000"><code>I0000</code> — 内部コンパイラエラー<a class="anchor" href="#i0000" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>コンパイラフェーズから予期しない例外が発生しました。これはコンパイラのバグであり、プログラムのバグではありません。ソースを最小限の再現例に減らして、イシューを報告してください。</p>
-<h2 id="_2">型エラー<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_2">大きさの上限<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="e0132"><code>E0132</code> — 大きすぎてコンパイルできない<a class="anchor" href="#e0132" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>プログラムが、JVMのクラスファイルに入る大きさを超えています。エラーは、大きすぎる宣言の場所を示します。</p>
+<div class="table" role="region" aria-label="対象 / 上限 / 直し方" tabindex="0"><table>
+<thead><tr><th>対象</th><th>上限</th><th>直し方</th></tr>
+</thead>
+<tbody>
+<tr><td>1つのメソッド、またはスクリプトのトップレベルのコード</td><td>64KB</td><td>いくつかの関数に分ける</td></tr>
+<tr><td>メソッドやレコードが受け取る値</td><td>255個（<code>Long</code> と <code>Double</code> は2個と数える）</td><td>一部をレコードにまとめる</td></tr>
+<tr><td>1つのクラスの名前と定数</td><td>65,535個</td><td>クラスを分ける</td></tr>
+<tr><td>入れ子</td><td>とても深いとき（コンパイラの上限）</td><td>一部を変数に入れる</td></tr>
+</tbody></table></div>
+<p>よくある原因は、要素が数千個あるリストリテラルです。そのようなデータは、ファイルから読んでください。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> rows = <span class="f">file</span><span class="s">"rows.csv"</span>.<span class="f">csvRows</span>()
+</code></pre></div>
+<p>長い文字列には、この上限はありません。コンパイラが、いくつかの部分に分けて組み立てます。</p>
+<h2 id="_3">型エラー<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="e0000"><code>E0000</code> — 互換性のない型<a class="anchor" href="#e0000" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>ある型の値が、別の型が期待される場所で使われました。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> x: <span class="t">Int</span> = <span class="s">"hello"</span>   <span class="c">// E0000: Int が期待される場所で String</span>
 </code></pre></div>
-<p>よくある修正方法:</p>
-<ul>
-<li>期待される型を確認し、値を明示的に変換します（例: <code>Int::parseInt(s)</code>）。</li>
-<li>nullable から non-null への不一致の場合、コンパイラは <code>!!</code>、<code>?:</code>、または null チェックを提案するヒントを追加します。</li>
-</ul>
-<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> name: <span class="t">String</span>? = <span class="f">lookup</span>()
-<span class="k">val</span> sure: <span class="t">String</span> = name     <span class="c">// E0000 + nullable ヒント</span>
-<span class="k">val</span> fixed: <span class="t">String</span> = name ?: <span class="s">""</span>
-</code></pre></div>
+<p>対処: <code>Integer::parseInt(s)</code> などで値を明示的に変換してください。<code>T</code> が期待される場所で nullable な値（<code>T?</code>）を使った場合は <a href="#e0070-null-nullable"><code>E0070</code></a> です。</p>
 <h3 id="e0001"><code>E0001</code> — 互換性のない被演算子の型<a class="anchor" href="#e0001" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>演算子がサポートしていない型に適用されました。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> b = <span class="k">true</span> + <span class="n">1</span>   <span class="c">// E0001</span>
 </code></pre></div>
 <h3 id="e0066-raw"><code>E0066</code> — raw なジェネリック型は使用できない<a class="anchor" href="#e0066-raw" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>ジェネリック型が型引数なしで使われました。Onion は raw なジェネリック型を禁止しています。型引数を明示的に指定してください。</p>
+<p>ジェネリック型が型引数なしで使われました。Onion は raw なジェネリック型を禁止しています。型引数を明示的に指定してください。<code>new</code> では、期待される型か引数から決まるときは省けます。例: <code>new ArrayList(xs)</code>、<code>val m: Map[String, Int] = new TreeMap()</code>。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> xs: <span class="t">List</span> = [<span class="n">1</span>]        <span class="c">// E0066: raw な List</span>
 <span class="k">val</span> ok: <span class="t">List</span>[<span class="t">Int</span>] = [<span class="n">1</span>]   <span class="c">// 修正版</span>
 </code></pre></div>
 <h3 id="e0067-return"><code>E0067</code> — return の欠落<a class="anchor" href="#e0067-return" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>値を返すメソッドのブロック本体が、値を返さずに末尾へ到達する可能性があります。すべてのパスで値を返すか、式本体を使ってください。</p>
+<p>値を返すメソッドのブロック本体が、値を返さずに末尾へ到達する可能性があります。本体の最後の式が戻り値になります。すべてのパスを、値か <code>return</code> か <code>throw</code> で終えてください。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">C</span> {
 <span class="k">public</span>:
-  <span class="k">static</span> <span class="k">def</span> <span class="f">f</span>(): <span class="t">Int</span> { <span class="n">5</span> + <span class="n">10</span> }   <span class="c">// E0067: 値が返されない</span>
+  <span class="k">static</span> <span class="k">def</span> <span class="f">f</span>(n: <span class="t">Int</span>): <span class="t">Int</span> {
+    <span class="k">if</span> n &gt; <span class="n">0</span> { n * <span class="n">2</span> }              <span class="c">// E0067: n が 0 のときの値がない</span>
+  }
 }
 </code></pre></div>
 <p>修正方法:</p>
 <ul>
-<li>明示的な <code>return</code> を追加: <code>{ return 5 + 10 }</code>。</li>
-<li>式本体を使う: <code>def f(): Int = 5 + 10</code>。</li>
+<li>もう一方のパスにも値を書く: <code>if n &gt; 0 { n * 2 } else { 0 }</code>。</li>
+<li>または最後に値を置く: <code>if n &gt; 0 { return n * 2 }; 0</code>。</li>
 </ul>
+<p>型が <code>Nothing</code> のメソッドは戻りません。本体のすべてのパスで throw するか、終わらないループにしてください。</p>
 <h3 id="e0027-boxing"><code>E0027</code> — boxing できない型<a class="anchor" href="#e0027-boxing" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>void</code> 型の式（<code>void</code> メソッドの呼び出し結果）が、値が必要な場所（文字列連結の被演算子など）で使われました。<code>void</code> には box 化した形が存在しないため、box する対象がありません。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
@@ -319,9 +353,8 @@
 </code></pre></div>
 <p>このエラーは、<code>val b: Box[String, String]? = null</code> のように nullable な型注釈の中に個数不一致が書かれた場合にも発生します。</p>
 <h3 id="e0032"><code>E0032</code> — 型引数は参照型でなければならない<a class="anchor" href="#e0032" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>型パラメータに <code>void</code> を代入することを防ぐチェックです。型チェッカ内には実際に報告箇所がありますが、現時点の Onion の正しい構文からは到達できません。文法上、型引数や型エイリアスの代入先など <code>type()</code> が使われる位置は <code>void_type()</code> を経由せず（メソッドの <code>return_type()</code> だけが経由します）、そのため <code>void</code>/<code>Unit</code> を型引数として書くこと自体ができません。<code>new Box[void]()</code>・<code>Box[void]</code>・
-<code>type T = void</code> はいずれも E0032 ではなく構文エラーになります。この状態をあえて実例で無理に到達させず未到達のままにしている理由は <code>SemanticErrorCodeCoverageSpec</code>
-を参照してください。</p>
+<p><code>void</code> は型引数になれません。現在の構文では <code>void</code> を型引数として書けません。<code>new Box[void]()</code> や
+<code>type T = void</code> は構文エラーになるため、このコードを目にすることはないはずです。</p>
 <h3 id="e0033"><code>E0033</code> — メソッドはジェネリックではない<a class="anchor" href="#e0033" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>型引数を取らないメソッドの呼び出しに型引数が渡されました。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
@@ -341,9 +374,8 @@
 }
 </code></pre></div>
 <h3 id="e0035-erasure-jvm"><code>E0035</code> — erasure 後の JVM シグネチャが衝突している<a class="anchor" href="#e0035-erasure-jvm" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Onion の型システムでは異なる2つのオーバーロードが、同じ JVM メソッド記述子に
-erasure されてしまう場合があります（ジェネリクスは erasure ベースであり、
-<code>List[String]</code> と <code>List[Integer]</code> はバイトコードレベルでは区別できません）。その結果、クラスファイルは両方を保持できません。</p>
+<p>Onion では引数の型が異なる2つのオーバーロードが、JVM では同じ型になります。ジェネリクスは消去されるため、
+<code>List[String]</code> と <code>List[Integer]</code> は JVM では同じ型です。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">C</span> {
 <span class="k">public</span>:
   <span class="k">def</span> <span class="k">this</span> {}
@@ -351,8 +383,8 @@ erasure されてしまう場合があります（ジェネリクスは erasure 
   <span class="k">def</span> <span class="f">f</span>(x: java.util.<span class="t">List</span>[<span class="t">Integer</span>]): <span class="t">Int</span> = <span class="n">2</span>   <span class="c">// E0035: どちらも f(List)I に erasure される</span>
 }
 </code></pre></div>
-<p>修正方法: オーバーロードの erasure 後シグネチャを変える（引数の個数を変える、同じクラスに erasure されない引数型にするなど）か、内部で分岐する1つのメソッドに統合してください。</p>
-<h2 id="_3">名前解決エラー<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>対処: 一方の引数の個数やクラスを変えるか、1つのメソッドにまとめてください。</p>
+<h2 id="_4">名前解決エラー<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="e0002"><code>E0002</code> — 変数が見つからない<a class="anchor" href="#e0002" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>参照されたローカル変数がスコープ内に存在しません。可能な場合、コンパイラは類似した名前を提案します。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> userName = <span class="s">"ok"</span>
@@ -383,8 +415,8 @@ erasure されてしまう場合があります（ジェネリクスは erasure 
 }
 </code></pre></div>
 <h3 id="e0005"><code>E0005</code> — メソッドが見つからない<a class="anchor" href="#e0005" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>呼び出しに一致するメソッドがありません。同じ名前のメソッドが存在するが引数の型が異なる場合、コンパイラは利用可能なシグネチャを一覧表示します。</p>
-<p>トップレベル関数は関数名だけで示されます（<code>helper(Int, Int)</code> のように）。ファイルの合成コンテナクラスの名前は出ません。「did you mean」の候補は、その呼び出しから届くメンバー（ライブラリクラスの private メンバーではなく、その個数の引数を受け取れるもの）に限られ、引数の型も受け取れる候補が優先されます。そうした候補に名前の近いものがなければ、引数の個数が合わないメンバーのうち最も名前の近いものにフォールバックします（<code>Strings::trimm(s, 1)</code> には <code>trim</code> を提案）。この場合もライブラリクラスの private メンバーは候補になりません。</p>
+<p>呼び出しに一致するメソッドがありません。同じ名前で引数の型が異なるメソッドがあれば、メッセージは利用できるシグネチャを一覧にします。その呼び出しから届くメソッドに名前の近いものがあれば、それを提案します。</p>
+<p>候補が1つに絞れるときは、型の合わない引数、足りない引数、または引数が多すぎることをヒントで示します。コンストラクタの <code>E0021</code> も同じです。</p>
 <h3 id="e0006"><code>E0006</code> — メソッド呼び出しが曖昧<a class="anchor" href="#e0006" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>2つのオーバーロードが呼び出しに対して同等に適用可能で、どちらがより特定的かを決められません。しばしば、引数の静的型（<code>null</code> や共通のスーパータイプなど）が複数の無関係なパラメータ型に同時に一致することが原因です。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {}
@@ -401,9 +433,7 @@ erasure されてしまう場合があります（ジェネリクスは erasure 
 </code></pre></div>
 <p>対処: 引数をキャストしてオーバーロードを確定させるか（<code>foo(null as A)</code>）、どちらか一方しか一致しないようにオーバーロードをリネーム・統合してください。</p>
 <h3 id="e0011"><code>E0011</code> — トップレベルのグローバル変数定義の重複<a class="anchor" href="#e0011" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>同じ名前のトップレベル <code>var</code>/<code>val</code> が2回宣言されています。修飾子付き（<code>static var x = ...</code>
-を2回）でも、修飾子なし（ベアなトップレベル <code>var</code>/<code>val</code> はスクリプトの合成クラスの
-<code>public static</code> フィールドに昇格されるため、修飾子付きの形と同様にグローバルです）でも該当します。</p>
+<p>同じ名前のトップレベルの <code>var</code>/<code>val</code> が2つ宣言されています。<code>static</code> などの修飾子の有無は関係ありません。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">static</span> <span class="k">var</span> x: <span class="t">Int</span> = <span class="n">1</span>
 <span class="k">static</span> <span class="k">var</span> x: <span class="t">Int</span> = <span class="n">2</span>   <span class="c">// E0011: x は既に定義されている</span>
 </code></pre></div>
@@ -502,28 +532,21 @@ Java/Kotlin の癖でインスタンスに <code>::</code> を使ってしまう
   }
 }
 </code></pre></div>
-<p>対処: インスタンスメソッドの呼び出しには <code>.</code> を使ってください（<code>s.length()</code>）。
-<code>::</code> は型の静的メンバー専用です。ローカル変数と同名の実在する型に対しては正しく解決されます — このエラーは <code>::</code> が変数に対して使われた場合にのみ発生します。</p>
+<p>対処: インスタンスメソッドの呼び出しには <code>.</code> を使ってください（<code>s.length()</code>）。かっこのない <code>s::length</code> は、関数が期待される場所で <code>s</code> が <code>var</code> でなければ関数になります（<code>xs.map(s::concat)</code>）。ローカル変数と同名の実在する型に対しては正しく解決されます — このエラーは <code>::</code> が変数に対して使われた場合にのみ発生します。</p>
 <h3 id="e0091"><code>E0091</code> — 値として使われたクラス<a class="anchor" href="#e0091" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>E0071</code> の鏡像です。ローカル変数でもフィールドでもない、実在するクラスに解決される大文字始まりのベアな名前が、値が期待される位置（典型的には
-<code>.member</code> の対象）で使われました。汎用的な「ローカル変数が見つからない」エラーではなく、<code>::</code> を直接示します。</p>
+<p>値が必要な場所でクラス名が使われました。多くは <code>.</code> の前です。<code>E0071</code> の逆の間違いです。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
   <span class="t">IO</span>::<span class="f">println</span>(<span class="t">System</span>.<span class="f">currentTimeMillis</span>())   <span class="c">// E0091: System は変数ではなくクラス</span>
 }
 </code></pre></div>
-<p>対処: 静的メンバーには <code>::</code> を使ってください（<code>System::currentTimeMillis()</code>）。
-<code>.</code> はインスタンスのメンバー専用です。クラスと同名の実在するローカル変数に対しては正しく解決されます — このエラーは名前が変数にもフィールドにも解決されない場合にのみ発生します。</p>
+<p>対処: 静的メンバーには <code>::</code> を使ってください（<code>System::currentTimeMillis()</code>）。<code>.</code> はインスタンスのメンバーに使います。</p>
 <h3 id="e0092"><code>E0092</code> — プリミティブ型はインスタンス化できない<a class="anchor" href="#e0092" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>new</code> が Onion の大文字始まりのプリミティブ型名（<code>Int</code>、<code>Long</code>、<code>Double</code>、
-<code>Boolean</code>、<code>Byte</code>、<code>Short</code>、<code>Char</code>、<code>Float</code>）に対して使われました —
-<code>new Integer(...)</code>／<code>new Double(...)</code> で boxing する Java/Kotlin の癖です。これらの名前はクラスではなくプリミティブな <code>BasicType</code> に解決されるため、このチェックがなければ汎用的な <code>E0000</code>「type Object is expected, but type
-Double is used」として表面化し、修正方法を何も示しませんでした。</p>
+<p>プリミティブ型（<code>Int</code>、<code>Long</code>、<code>Double</code>、<code>Boolean</code>、<code>Byte</code>、<code>Short</code>、<code>Char</code>、<code>Float</code>）に <code>new</code> を使いました。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
   <span class="k">val</span> d = <span class="k">new</span> <span class="t">Double</span>(<span class="n">1.5</span>)   <span class="c">// E0092: Double はプリミティブ型でありクラスではない</span>
 }
 </code></pre></div>
-<p>対処: プリミティブ値の生成にコンストラクタは不要です — リテラルをそのまま書いてください（<code>val d = 1.5</code>）。boxing された <code>java.lang.Object</code> が本当に必要な場合は、代わりにラッパークラス（<code>JByte</code>、<code>JShort</code>、<code>JCharacter</code>、
-<code>JInteger</code>、<code>JLong</code>、<code>JFloat</code>、<code>JDouble</code>、<code>JBoolean</code>）を構築してください。</p>
+<p>対処: リテラルをそのまま書いてください（<code>val d = 1.5</code>）。オブジェクトが必要な場所では自動でボックス化されます。ラッパークラスは <code>JByte</code>、<code>JShort</code>、<code>JCharacter</code>、<code>JInteger</code>、<code>JLong</code>、<code>JFloat</code>、<code>JDouble</code>、<code>JBoolean</code> です。</p>
 <h3 id="e0020"><code>E0020</code> — 値を返すことができない<a class="anchor" href="#e0020" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>宣言された戻り値の型が <code>void</code> ではないメソッド内でベアな <code>return;</code> が使われているか、値が必要な位置で <code>return</code> が <code>void</code> 型の式を返しています。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
@@ -534,6 +557,7 @@ Double is used」として表面化し、修正方法を何も示しませんで
 </code></pre></div>
 <p>対処: 宣言された型の値を返す（<code>return 0</code>）か、メソッドの戻り値の型を <code>void</code>
 に変更してください。</p>
+<p><code>extends Base(...)</code> や <code>: this(...)</code> の引数の中の <code>return</code> も E0020 です。オブジェクトはまだ作られていません。<code>throw</code> を使うか、値を関数で計算してください。</p>
 <h3 id="e0021"><code>E0021</code> — コンストラクタが見つからない<a class="anchor" href="#e0021" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>引数に一致するコンストラクタがありません。コンパイラは利用可能なコンストラクタを一覧表示します。</p>
 <h3 id="e0022"><code>E0022</code> — コンストラクタ呼び出しが曖昧<a class="anchor" href="#e0022" aria-hidden="true" tabindex="-1">#</a></h3>
@@ -650,36 +674,36 @@ Double is used」として表面化し、修正方法を何も示しませんで
 <p>対処: まず <code>null</code> を除外してください（<code>if b != null { ... }</code>、<code>b ?: default</code>、
 <code>b?.method()</code> / <code>b?[...]</code> など）。レシーバーが確定した非 null 型を持つようにします。</p>
 <h3 id="e0061-from-re-shape"><code>E0061</code> — <code>from re"..."</code> や <code>shape</code> 句がサポートしないレコード成分型<a class="anchor" href="#e0061-from-re-shape" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>record ... from re"..."</code> 句は、各正規表現キャプチャグループをレコード成分の型に変換することで <code>parse</code>/<code>parseAll</code> を導出します。この方法で生成できるのは
-<code>String</code>、<code>Int</code>、<code>Long</code>、<code>Double</code>、<code>Float</code>、<code>Boolean</code>、<code>Short</code>、<code>Byte</code> の成分だけです。</p>
+<p>テキストをレコードに読み込む句が、読めない型の成分に出会いました。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Inner</span>(x: <span class="t">Int</span>)
 <span class="k">record</span> <span class="t">R</span>(a: <span class="t">String</span>, b: <span class="t">Inner</span>) <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\S+)"</span>   <span class="c">// E0061: Inner はサポートされていない成分型</span>
 </code></pre></div>
-<p><code>shape name = ...</code> 句（正規表現、<code>config</code>）も同じ方法で成分を読むため、同じ制限がかかります。メッセージには成分を作れなかった句（<code>shape line = re"..."</code>、<code>from re"..."</code>）が表示されます。</p>
-<p><code>from re"..."</code> と正規表現/<code>config</code> の shape は、これらスカラーの <code>T?</code> も受け付けます
-—— キャプチャグループ（またはキー）が欠けていてもよく、その場合は成分が非 null の代替値（<code>String</code> なら <code>""</code>）ではなく <code>null</code> になります。<code>T?</code> が受け付けられるのは内側の型 <code>T</code> 自体がサポートされるスカラーの場合だけで、サポートされない <code>Inner</code> に対する <code>Inner?</code> は依然 E0061
-です。<code>derive!(Json, Yaml)</code> も同じ「欠けていれば null」という意味論で <code>T?</code> を受け付けます
-—— 詳細は E0062 を参照してください。</p>
-<p><code>shape name = json</code>、<code>yaml</code>、<code>toml</code> の句はそれより多くを読みます。スカラーに加えて、スカラーの <code>List[S]</code>、自身も json か yaml か toml の shape を宣言したレコード <code>R</code>、<code>List[R]</code>、およびこれらすべての <code>T?</code> です。それ以外は json 句でも E0061 のままです —— <code>Map</code>、配列、<code>List[List[S]]</code>、<code>List[S?]</code>、
-json shape を持たないレコード、受け付ける型を指す型エイリアスなど。</p>
+<div class="table" role="region" aria-label="句 / 読める成分の型" tabindex="0"><table>
+<thead><tr><th>句</th><th>読める成分の型</th></tr>
+</thead>
+<tbody>
+<tr><td><code>from re"..."</code>、<code>shape name = re"..."</code>、<code>shape name = config</code></td><td><code>String</code>、<code>Int</code>、<code>Long</code>、<code>Double</code>、<code>Float</code>、<code>Boolean</code>、<code>Short</code>、<code>Byte</code>。enum。<code>java.time</code> の値。<code>BigDecimal</code>、<code>BigInteger</code>、<code>UUID</code>、<code>URI</code>。これらすべての <code>T?</code></td></tr>
+<tr><td><code>shape name = json</code>、<code>yaml</code>、<code>toml</code></td><td>上と同じ型。自身もこうした shape を持つレコード。これらの <code>List[T]</code>、<code>Set[T]</code>、<code>Map[String, T]</code>。これらすべての <code>T?</code></td></tr>
+</tbody></table></div>
+<p><code>T?</code> の成分は、値がなければ <code>null</code> になります。次のものはどの句でも E0061 です。キーが文字列でない <code>Map</code>、配列、
+<code>List[List[S]]</code>、<code>List[S?]</code>、shape を持たないレコード。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Inner</span>(x: <span class="t">Int</span>)                                   <span class="c">// json shape を持たない</span>
 <span class="k">record</span> <span class="t">R</span>(a: <span class="t">String</span>, b: <span class="t">Inner</span>) { <span class="k">shape</span> doc = json }     <span class="c">// E0061: shape doc = json は Inner を読めない</span>
 </code></pre></div>
-<p>レコードの shape はすべて同じ成分を読むため、json shape が <code>List[String]</code> を読めても、同じレコードが <code>shape line = re"..."</code> も宣言していれば、正規表現の句を名指しする E0061 になります。</p>
-<p>対処: すべての成分をサポートされているスカラー型にとどめる（json shape なら上の拡張された範囲にとどめ、入れ子のレコードにはそれ自身の <code>shape doc = json</code> を与える）か、通常の
-<code>from re"..."</code> マッチのあとで該当フィールドを手動でパースしてください。</p>
+<p>レコードの shape はすべて同じ成分を読みます。そのため <code>List[String]</code> を持つレコードに、正規表現の shape は付けられません。メッセージは失敗した句の名前を示します。</p>
+<p>対処: 表にある型を使うか、入れ子のレコードにそれ自身の <code>shape doc = json</code> を付けてください。</p>
 <h3 id="e0062-derive"><code>E0062</code> — <code>derive!</code> がサポートしないレコード成分型<a class="anchor" href="#e0062-derive" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>derive!(Json)</code> と <code>derive!(Yaml)</code> はどちらも、各成分をスカラー値にマッピングすることで <code>fromX</code>/<code>toX</code> の対を生成します。両者は同じ <code>toMap</code>/<code>fromMap</code> コアを共有しているため、この制約はどちらでも同一です。サポートされる成分型は <code>from re"..."</code> と同じ、<code>String</code>、<code>Int</code>、<code>Long</code>、<code>Double</code>、<code>Float</code>、<code>Boolean</code>、<code>Short</code>、<code>Byte</code>、そしてそれらの <code>T?</code> です（#1969）。</p>
+<p><code>derive!(Json)</code> と <code>derive!(Yaml)</code> が読み書きするのは、値が1つの成分です。<code>String</code>、<code>Int</code>、<code>Long</code>、
+<code>Double</code>、<code>Float</code>、<code>Boolean</code>、<code>Short</code>、<code>Byte</code>、enum、<code>java.time</code> の値、<code>BigDecimal</code>、<code>BigInteger</code>、<code>UUID</code>、<code>URI</code>、そしてこれらすべての <code>T?</code> です。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Inner</span>(z: <span class="t">Int</span>)
 <span class="k">record</span> <span class="t">Bad</span>(a: <span class="t">String</span>, b: <span class="t">Inner</span>) <span class="k">derive</span>!(<span class="t">Json</span>)   <span class="c">// E0062: Inner はシリアライズできない</span>
 </code></pre></div>
-<p>nullable な成分は、キーが欠けている場合や JSON/YAML の <code>null</code> を <code>null</code> として読み、
-<code>null</code> を書き戻すときも（キーを省略せず）実際の JSON/YAML <code>null</code> として書きます。キーが存在していても型が違う場合は、非 nullable な成分が欠けている場合と同様にレコード全体が失敗します —— nullable が意味を持つのは「値が無いこと」だけで、「型が違うこと」には効きません:</p>
+<p><code>T?</code> の成分は、キーがない場合や <code>null</code> を <code>null</code> として読み、<code>null</code> として書き戻します。値の型が違えば、レコード全体が失敗します。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Person</span>(name: <span class="t">String</span>, nickname: <span class="t">String</span>?) <span class="k">derive</span>!(<span class="t">Json</span>)
 <span class="t">Person</span>::<span class="f">fromJson</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">name</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">Ko</span><span class="e">\"</span><span class="s">}"</span>)                 <span class="c">// ok: nickname() は null</span>
 <span class="t">Person</span>::<span class="f">fromJson</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">name</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">Ko</span><span class="e">\"</span><span class="s">, </span><span class="e">\"</span><span class="s">nickname</span><span class="e">\"</span><span class="s">: 5}"</span>) <span class="c">// null: nickname が数値で存在している</span>
 </code></pre></div>
-<p>対処: すべての成分をサポートされているスカラー型（<code>T</code> またはその <code>T?</code>）にとどめてください。</p>
+<p>対処: 上に挙げた型を使ってください。リストや入れ子のレコードには、<code>derive!</code> の代わりに <code>shape doc = json</code> を使います。</p>
 <h3 id="e0063-derive"><code>E0063</code> — 未知の <code>derive!</code> マーカー<a class="anchor" href="#e0063-derive" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>derive!(...)</code> が、コンパイラが実装していないフォーマット名を指定しています。サポートされているマーカーは <code>Json</code> と <code>Yaml</code> で、単独でも
 <code>derive!(Json, Yaml)</code> のように併用してもかまいません。</p>
@@ -687,11 +711,10 @@ json shape を持たないレコード、受け付ける型を指す型エイリ
 </code></pre></div>
 <p>対処: <code>derive!(Json)</code>、<code>derive!(Yaml)</code>、<code>derive!(Json, Yaml)</code> のいずれかを使うか、この句を削除してください。</p>
 <h3 id="e0086"><code>E0086</code> — レコード成分名の重複<a class="anchor" href="#e0086" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>同じレコード内の2つの成分が同じ名前を宣言しています。成分名はそれぞれ private
-フィールドと public アクセサメソッドを1つずつ生成するため、名前が重複するとそれ自身と衝突します。以前はこれを検査しておらず、生成されたクラスが実際にロードされたときに初めて（<code>ClassFormatError</code> が内部エラー I0000 として現れる形で）失敗していました。</p>
+<p>レコードの2つの成分が同じ名前です。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">R</span>(a: <span class="t">Int</span>, a: <span class="t">Int</span>)   <span class="c">// E0086: レコード R の成分 a が重複しています</span>
 </code></pre></div>
-<p>対処: どちらかの成分名を変更してください。</p>
+<p>対処: どちらかの名前を変えてください。</p>
 <h3 id="e0073-map"><code>E0073</code> — Map は直接反復できない<a class="anchor" href="#e0073-map" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>foreach</code> は配列か <code>iterator()</code> を持つ値を走査しますが、<code>Map</code> はそのどちらでもありません。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> m = [<span class="s">"a"</span>: <span class="n">1</span>]
@@ -707,7 +730,8 @@ json shape を持たないレコード、受け付ける型を指す型エイリ
   <span class="k">shape</span> doc = xml      <span class="c">// E0076: サポートしているのは json, yaml, toml, config</span>
 }
 </code></pre></div>
-<p>インラインのパターンを書く場合は <code>shape name = re"..."</code> としてください。</p>
+<p>インラインのパターンを書く場合は <code>shape name = re"..."</code> としてください。CSV を読む場合は、
+<code>shape doc = json</code> と宣言して <code>Csv::parse(text, Pt::doc())</code> を呼びます。</p>
 <h2 id="capability">Capability エラー<a class="anchor" href="#capability" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>tool</code> 宣言は <code>requires { ... }</code> 節で境界を引きます。コンパイラは本体全体の効果を（通常の関数を通じても推移的に）推論し、宣言をそれと突き合わせて検査します。</p>
 <h3 id="e0077-tool"><code>E0077</code> — tool が未宣言の効果を実行している<a class="anchor" href="#e0077-tool" aria-hidden="true" tabindex="-1">#</a></h3>
@@ -755,22 +779,7 @@ json shape を持たないレコード、受け付ける型を指す型エイリ
 <li>非 null 制限を宣言: <code>class Box[T extends Object]</code>。</li>
 </ul>
 <h3 id="e0070-null-nullable"><code>E0070</code> — null チェックなしで nullable な値を使用<a class="anchor" href="#e0070-null-nullable" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>nullable な型（<code>T?</code>）の値が、間に null チェックを挟まないまま、非 null が前提の箇所で使われました。このコードは以下のような複数の形をまとめてカバーしており、対処方法はどれも共通です:</p>
-<ul>
-<li><strong>メンバアクセス</strong> — フィールド（メソッドではない）を nullable な受け手に直接アクセス（<code>x: String?</code> に対する <code>x.length</code>）。</li>
-<li><strong>添字アクセス</strong> — nullable な配列・<code>List</code>・<code>Map</code>（<code>b: List[Int]?</code>）に対する <code>b[i]</code> / <code>b[i] = v</code> / <code>b[i] += v</code>。</li>
-<li><strong>演算子</strong> — 単項（<code>-n</code>、<code>+n</code>、<code>~n</code>、<code>!b</code>）、二項（<code>+ - * / % &lt; &gt; &lt;= &gt;= &amp; | ^</code>）、シフト（<code>&lt;&lt; &gt;&gt; &gt;&gt;&gt;</code>）、後置インクリメント/デクリメント（<code>n++</code> / <code>n--</code>）、複合代入（<code>n += 1</code>、<code>n &lt;&lt;= 1</code> など）の各演算子に対する nullable なオペランド。</li>
-<li><strong>条件式</strong> — <code>if</code> / <code>while</code> / <code>do-while</code> / <code>for</code> の条件や <code>match</code> のガード（<code>case x if ...</code>）に nullable な <code>Boolean?</code> を直接使用。</li>
-<li><strong><code>foreach</code> のコレクション</strong> — <code>foreach x: T in expr</code> で <code>expr</code> が nullable な型を持つ場合。</li>
-<li><strong>分解代入</strong> — <code>val (a, b) = expr</code> で <code>expr</code> が nullable なレコードの場合。</li>
-<li><strong>配列サイズ</strong> — <code>new T[n]</code> で次元 <code>n</code> が nullable な型（<code>n: Int?</code>）を持つ場合。</li>
-<li><strong><code>try</code>-with-resources の初期化子</strong> — <code>try (val r = res) { }</code> で <code>res</code> が nullable な型の場合。</li>
-<li><strong><code>throw</code> のオペランド</strong> — <code>throw expr</code> で <code>expr</code> が nullable な型の場合。</li>
-<li><strong><code>match</code> のスクルーティニー</strong> — <code>match s { ... }</code> で <code>s</code> が nullable な型の場合（<code>case _</code> のような無条件のパターンがない場合に限る。どちらかがあれば <code>null</code> は正しく処理される）。</li>
-<li><strong>範囲の境界値</strong> — <code>a..b</code> / <code>a..&lt;b</code> で <code>a</code> または <code>b</code> が nullable な型の場合（この構文は <code>Range</code> のコンストラクタ呼び出しに脱糖されるため、nullable な境界値は他の直接参照と同様に拒否される）。</li>
-<li><strong>代入・宣言</strong> — 非 null 型が期待される箇所に nullable な値を代入した場合: <code>val</code>/<code>var</code> 宣言の初期化子、<code>return</code> の値、単純な再代入、フィールドの初期化子（代入先自体が null を許容する場合 -- nullable 型で宣言されている、または bare/platform な型パラメータである場合 -- は対象外）。</li>
-<li><strong><code>catch</code> 節の型</strong> — <code>catch e: E?</code> のように、宣言された例外の型が nullable な場合。上記の各形式と異なり、ここには null チェックすべき値そのものが存在しない -- catch される値が null になることはないため、対処は catch 節の宣言型から <code>?</code> を取り除くこと。</li>
-</ul>
+<p>nullable な型（<code>T?</code>）の値が、null チェックなしに、<code>null</code> が許されない場所で使われました。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
 <span class="k">public</span>:
   <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> {
@@ -779,32 +788,50 @@ json shape を持たないレコード、受け付ける型を指す型エイリ
   }
 }
 </code></pre></div>
-<p>対処: 安全にアクセスするには <code>?.</code> / <code>?[</code>、デフォルト値を与えるには <code>?:</code>、非 null を断言するには <code>!!</code>、または先に null チェック（<code>if x != null { ... }</code>）を行ってください。</p>
-<p><strong>特殊ケース — トップレベルスクリプトの <code>var</code>:</strong> トップレベルの <code>val</code> やメソッドローカルの <code>var</code> と異なり、トップレベルスクリプトの <code>var</code> はローカル変数ではなく可変フィールドに昇格されるため、null チェックで絞り込まれません:</p>
+<p>次のどれかで直します。</p>
+<ul>
+<li><code>?.</code> や <code>?[</code> で安全にアクセスする</li>
+<li><code>?:</code> でデフォルト値を与える</li>
+<li><code>!!</code> で null ではないと断言する</li>
+<li>先に調べる: <code>if x != null { ... }</code></li>
+</ul>
+<p>このコードは、nullable な値の次の使い方を対象にします。</p>
+<div class="table" role="region" aria-label="使い方 / 例" tabindex="0"><table>
+<thead><tr><th>使い方</th><th>例</th></tr>
+</thead>
+<tbody>
+<tr><td>メンバーへのアクセス、添字</td><td><code>x.length</code>、<code>b[i]</code>、<code>b[i] = v</code></td></tr>
+<tr><td>演算子の対象</td><td><code>n + 1</code>、<code>-n</code>、<code>n++</code>、<code>n += 1</code></td></tr>
+<tr><td>条件、<code>match</code> のガード</td><td><code>Boolean?</code> での <code>if flag { }</code></td></tr>
+<tr><td><code>foreach</code> の対象、範囲の端、配列の大きさ</td><td><code>foreach x in xs { }</code>、<code>1..n</code>、<code>new Int[n]</code></td></tr>
+<tr><td>分解</td><td><code>val (a, b) = p</code></td></tr>
+<tr><td><code>match</code> の対象（すべてに一致するパターンがない場合）</td><td><code>s match { case "a" =&gt; 1 }</code></td></tr>
+<tr><td><code>throw</code>、<code>try</code> のリソース</td><td><code>throw e</code>、<code>try (val r = res) { }</code></td></tr>
+<tr><td>nullable でない型への代入、初期化、<code>return</code></td><td><code>val s: String = name</code></td></tr>
+</tbody></table></div>
+<p><code>catch e: E?</code> も E0070 です。捕まえた例外が null になることはないので、<code>?</code> を外してください。</p>
+<p><strong>トップレベルの <code>var</code>:</strong> 関数やラムダもその変数に代入する場合、null チェックは効きません。調べたあとで、また <code>null</code> になりうるからです。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> s: <span class="t">String</span>? = <span class="s">"hi"</span>
+<span class="k">def</span> <span class="f">clear</span>(): <span class="t">void</span> { s = <span class="k">null</span> }
 <span class="k">if</span> s != <span class="k">null</span> {
-  <span class="t">IO</span>::<span class="f">println</span>(s.length)   <span class="c">// E0070。直前のチェックがまさにその対処のはずなのに失敗する</span>
+  <span class="t">IO</span>::<span class="f">println</span>(s.length)   <span class="c">// E0070</span>
 }
 </code></pre></div>
-<p>この診断には、実際の回避策 -- 先にローカル変数へコピーする（<code>val t = s</code> として
-<code>t</code> を使う）-- を示すヒントが付きます。このケースも他と同様に絞り込むべきかは未解決の設計上の論点です（#2026, #2031）。今回は診断のみの修正であり、セマンティクスの変更ではありません。</p>
+<p>先に <code>val</code> へコピーし（<code>val t = s</code>）、<code>t</code> を調べてください。</p>
 <h3 id="e0081-tool"><code>E0081</code> — tool のパラメータがコマンドラインから読めない<a class="anchor" href="#e0081-tool" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>CLI は <code>tool</code> のパラメータから導出されるので、パラメータはすべてコマンドライン引数から読める型でなければなりません。</p>
+<p><code>tool</code> のコマンドラインはパラメータから作られます。そのため、どのパラメータも引数から読める型でなければなりません。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">P</span>(x: <span class="t">Int</span>)
 
 <span class="k">tool</span> <span class="f">takeRec</span>(p: <span class="t">P</span>): <span class="t">Int</span> <span class="k">requires</span> { console } { <span class="t">IO</span>::<span class="f">println</span>(<span class="s">""</span> + p.<span class="f">x</span>()); <span class="k">return</span> <span class="n">0</span> }
 <span class="c">// E0081: パラメータ `p` の型 P は引数から読み取れません。</span>
 <span class="c">//        使える型: String, Int, Long, Double, Float, Boolean, Short, Byte、</span>
-<span class="c">//        または同じモジュールの enum。</span>
+<span class="c">//        同じモジュールの enum、またはこれらの List。</span>
 </code></pre></div>
-<p>以前はこれが無言でした。CLI 合成がそのスクリプトを黙って飛ばし、<code>main</code> のない何も実行しないプログラムがコンパイルされていました（issue #424）。</p>
-<p><code>List[String]</code> や <code>String[]</code> のパラメータには専用のメッセージが出ます。<code>tool</code> はまだ引数のリストを受け取れません。代わりにフラグを1つ受け取って分割してください。</p>
-<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">greet</span>(csv: <span class="t">String</span> = <span class="s">""</span>) <span class="k">requires</span> { console } {
-  <span class="k">if</span> csv != <span class="s">""</span> {
-    <span class="k">foreach</span> n: <span class="t">String</span> <span class="k">in</span> <span class="t">Strings</span>::<span class="f">split</span>(csv, <span class="s">","</span>) { <span class="t">IO</span>::<span class="f">println</span>(<span class="s">"Hello, "</span> + n) }
-  }
+<p><code>String[]</code> も E0081 です。<code>List[String]</code> と書いてください。既定値のないリストは残りの引数をすべて受け取ります。そのため、必須のパラメータの最後に置きます。既定値を付けると、繰り返し指定できるフラグになります。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">greet</span>(names: <span class="t">List</span>[<span class="t">String</span>], titles: <span class="t">List</span>[<span class="t">String</span>] = []) <span class="k">requires</span> { console } {
+  <span class="k">foreach</span> n <span class="k">in</span> names { <span class="f">println</span>(<span class="s">"Hello, "</span> + (titles + [n]).<span class="f">join</span>(<span class="s">" "</span>)) }
 }
-<span class="c">// $ onion greet.on --csv ann,bob</span>
+<span class="c">// $ onion greet.on ann bob --titles Dr.</span>
 </code></pre></div>
 <h3 id="e0082-tool"><code>E0082</code> — tool 名の重複<a class="anchor" href="#e0082-tool" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>2つの <code>tool</code> が同じ名前を持っています。関数のオーバーロード自体は正当ですが、コマンドラインは<strong>名前だけ</strong>で tool を選ぶため、2つ目は決して呼び出せず、<code>--contract</code> にも同名で2件並んでどちらも指定できません。</p>
@@ -822,27 +849,32 @@ json shape を持たないレコード、受け付ける型を指す型エイリ
 <p>どちらかを改名してください。位置パラメータ（デフォルト値のないもの）はフラグを持たないので対象外です。</p>
 <h3 id="e0094-main"><code>E0094</code> — <code>main</code> のパラメータの型をコマンドラインから読み取れない<a class="anchor" href="#e0094-main" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>トップレベルの自動 CLI <code>main</code> のパラメータの型が、対応するスカラー型（<code>String</code>、<code>Int</code>、
-<code>Long</code>、<code>Double</code>、<code>Float</code>、<code>Boolean</code>、<code>Short</code>、<code>Byte</code>）でも、同じモジュールの enum でも、最後のパラメータとしての
-<code>String[]</code> か <code>List[String]</code> の rest collector でもありません。</p>
+<code>Long</code>、<code>Double</code>、<code>Float</code>、<code>Boolean</code>、<code>Short</code>、<code>Byte</code>）でも、同じモジュールの enum でも、これらの <code>List</code> でもありません。<code>String[]</code> は、最後のパラメータとしてだけ使えます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(name: <span class="t">String</span>, count: <span class="t">Int</span> = <span class="n">3</span>, opts: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">String</span>] = [:]): <span class="t">Int</span> {
   <span class="k">return</span> <span class="n">0</span>
 }
 <span class="c">// E0094: `main` はコマンドラインを導出できません: パラメータ `opts` の型</span>
 <span class="c">//        Map[String,String] は引数から読み取れません。</span>
 </code></pre></div>
-<p>スカラー型を使ってください。末尾の引数を集めたいなら、最後のパラメータを <code>String[]</code> か
-<code>List[String]</code> にしてください（例: <code>def main(cmd: String, files: List[String])</code>）。</p>
+<p>スカラー型を使ってください。末尾の引数を集めたいなら、<code>List[String]</code> にしてください（例: <code>def main(cmd: String, files: List[String])</code>）。</p>
 <p>可変長引数のパラメータ（<code>files: String...</code>）も E0094 です。<code>files: String[]</code> と書いてください。
 <code>tool</code> では同じ誤りが <code>E0081</code> になります。</p>
-<h3 id="e0095-main-string-liststring"><code>E0095</code> — <code>main</code> の <code>String[]</code> / <code>List[String]</code> パラメータが未対応の位置にある<a class="anchor" href="#e0095-main-string-liststring" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>トップレベルの自動 CLI <code>main</code> に <code>String[]</code> か <code>List[String]</code> のパラメータがありますが、その位置が未対応です（単独の引数でも、最後のパラメータでもありません）。</p>
+<h3 id="e0095-main-string-list"><code>E0095</code> — <code>main</code> の <code>String[]</code> / <code>List</code> パラメータが未対応の位置にある<a class="anchor" href="#e0095-main-string-list" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>String[]</code> と、既定値のない <code>List</code> は、残りの引数をすべて受け取ります。その後に引数の必要なパラメータがあるか、<code>String[]</code> がフラグと並んでいます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[], flag: <span class="t">Boolean</span> = <span class="k">false</span>): <span class="t">void</span> {
   <span class="t">IO</span>::<span class="f">println</span>(<span class="s">"BODY RAN"</span>)
 }
-<span class="c">// E0095: `main` のパラメータ `args` (String[] または List[String]) は未対応の位置にあります。</span>
+<span class="c">// E0095: `main` のパラメータ `args` (String[] または List) は未対応の位置にあります。</span>
 </code></pre></div>
-<p>このパラメータは単独のパラメータ（raw argv）か、デフォルト値のない最後のパラメータ（それより前はすべて必須のスカラー）のいずれかでなければなりません。既定値付きの
-<code>List[String]</code>（<code>tags: List[String] = []</code>）も E0095 です。既定値を外してください。残りの引数がなければ、空のリストになります。</p>
+<div class="table" role="region" aria-label="パラメータ / 置ける位置" tabindex="0"><table>
+<thead><tr><th>パラメータ</th><th>置ける位置</th></tr>
+</thead>
+<tbody>
+<tr><td><code>args: String[]</code></td><td>単独、または必須のパラメータに続く最後</td></tr>
+<tr><td><code>files: List[String]</code></td><td>必須のパラメータの最後。フラグと並べられます</td></tr>
+<tr><td><code>tags: List[String] = []</code></td><td>どこでも。繰り返し指定できるフラグになります</td></tr>
+</tbody></table></div>
+<p>上の例は、<code>args: List[String]</code> と書けば通ります。</p>
 <h2 id="trycatch">try/catch エラー<a class="anchor" href="#trycatch" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="e0083-catch"><code>E0083</code> — 到達不能な catch 節<a class="anchor" href="#e0083-catch" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>後ろにある <code>catch</code> 節の例外型が、手前の節の型のサブタイプ（または同じ型）である場合、その節には決して到達できません。手前の節が先に処理してしまうためです。</p>
@@ -859,24 +891,19 @@ json shape を持たないレコード、受け付ける型を指す型エイリ
 multi-catch 節（<code>catch e: A | B</code>）の候補同士は互いにチェックされません。</p>
 <h2 id="extension">extension メソッドエラー<a class="anchor" href="#extension" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="e0084-extension"><code>E0084</code> — extension メソッドの重複<a class="anchor" href="#e0084-extension" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>同じ <code>extension</code> ブロック内に、同じ名前・同じパラメータ型を持つメソッドが2つ宣言されています。チェックせずに放置すると、生成されるコンテナクラスが同一の JVM シグネチャを持つメソッドを2つ持つことになり、コンパイル時ではなくクラスをロードした瞬間に初めて（<code>ClassFormatError</code> が内部エラー I0000 として現れる形で）失敗します。</p>
+<p>1つの <code>extension</code> ブロックに、名前もパラメータの型も同じメソッドが2つあります。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">extension</span> <span class="t">Double</span> {
   <span class="k">def</span> <span class="f">pct</span>(): <span class="t">String</span> = <span class="s">""</span> + <span class="k">this</span>
   <span class="k">def</span> <span class="f">pct</span>(): <span class="t">String</span> = <span class="s">""</span> + <span class="k">this</span>   <span class="c">// E0084: duplicated extension method pct() on Double</span>
 }
 </code></pre></div>
-<p>対処: 重複を削除するかリネームしてください。名前は同じでもパラメータ型が異なる
-extension メソッド同士は影響を受けません — 通常のオーバーロードです。</p>
+<p>対処: 一方を削除するか、名前を変えてください。パラメータの型が違えば、通常のオーバーロードです。</p>
 <h3 id="e0102-extension"><code>E0102</code> — 同じ受け取り型に対する <code>extension</code> ブロックの重複<a class="anchor" href="#e0102-extension" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>同じ受け取り型に対する <code>extension</code> ブロックが1つのファイル内に2つ存在しています
-— 同じ具体的なインスタンス化を2回書いた場合も、同じ非ジェネリック型を関心ごとに
-2つのブロックへ分けて書いた場合も対象です。いずれも同じ生成コンテナクラスへ下げられるため、このチェックがなければ2番目のブロックは内部的なマングル名（<code>Extension$List_int</code>）を名乗る汎用的な重複クラスエラーとして後から衝突し、
-2番目のブロックが宣言したメソッドはすべて静かに到達不能になり、呼び出し箇所で無関係な「メソッドが見つからない」エラーとして（報告されるとしても）現れていました。</p>
+<p>1つのファイルに、まったく同じ受け取り型の <code>extension</code> ブロックが2つあります。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">extension</span> <span class="t">List</span>[<span class="t">Int</span>] { <span class="k">def</span> <span class="f">foo</span>(): <span class="t">Int</span> = <span class="n">1</span> }
 <span class="k">extension</span> <span class="t">List</span>[<span class="t">Int</span>] { <span class="k">def</span> <span class="f">bar</span>(): <span class="t">Int</span> = <span class="n">2</span> }   <span class="c">// E0102: List[int] 用の extension ブロックは既に定義されている</span>
 </code></pre></div>
-<p>対処: メソッドを最初のブロックにまとめてください。同じジェネリックな受け取り型の異なる具体的インスタンス化は衝突しません（<code>extension List[Int]</code> と
-<code>extension List[String]</code> は共存できます）。</p>
+<p>対処: メソッドを1つのブロックにまとめてください。<code>extension List[Int]</code> と <code>extension List[String]</code> は別の型なので、並べて書けます。</p>
 <h3 id="e0103-foreach-a-b"><code>E0103</code> — 分解できない要素に対する <code>foreach (a, b)</code><a class="anchor" href="#e0103-foreach-a-b" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>foreach (a, b) in xs</code> は <code>Map</code>（または自前の <code>entrySet()</code> を持つクラス）のエントリを回します。それ以外では、<code>val (a, b) = p</code> と同じように要素を1つずつ分解します。分解できるのは、レコード、
 <code>Map.Entry</code>、<code>List</code>、配列です。ほかの型の要素にはこのエラーが出ます。</p>
@@ -888,21 +915,20 @@ extension メソッド同士は影響を受けません — 通常のオーバ�
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">foreach</span> a <span class="k">in</span> [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>] { <span class="f">println</span>(a) }
 </code></pre></div>
 <h3 id="e0104"><code>E0104</code> — オーバーライドでプリミティブの戻り値型が変わる<a class="anchor" href="#e0104" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>メソッド、またはレコードのコンポーネントのアクセサが、継承したメソッドを別の戻り値型でオーバーライドしています。しかも、どちらかの型がプリミティブ型です。
-JVM はオーバーライドを正確なディスクリプタ（引数と戻り値の型の組）で照合します。そのため <code>Int</code> は <code>Double</code> や <code>JInteger</code> をオーバーライドしません。上位型を通した呼び出しでは、継承元のメソッドが実行されてしまいます。</p>
+<p>メソッド、またはレコードの成分のアクセサが、継承したメソッドを別の戻り値型でオーバーライドしています。しかも、どちらかの型がプリミティブ型です。JVM ではこれはオーバーライドになりません。上位型を通した呼び出しでは、継承元のメソッドが実行されてしまいます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Shape</span> { <span class="k">def</span> <span class="f">area</span>(): <span class="t">JInteger</span> }
 <span class="k">record</span> <span class="t">Circle</span>(area: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>   <span class="c">// E0104: area(): Int は Shape.area(): JInteger をオーバーライドできない</span>
 </code></pre></div>
-<p>対処: コンポーネントやメソッドを継承元と同じ型にするか（<code>area: Integer</code>）、名前を変えてください。</p>
+<p>対処: 継承元と同じ型にするか（<code>area: JInteger</code>）、成分やメソッドの名前を変えてください。</p>
 <h3 id="e0105"><code>E0105</code> — 契約が無効なのに契約の節がある<a class="anchor" href="#e0105" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>requires</code>、<code>ensures</code>、<code>invariant</code>、<code>history</code> の節が、<code>--contracts off</code>（既定は <code>check</code>）でコンパイルしたプログラムにあります。契約はプレビュー機能です（RFC #2557）。節は無視されずエラーになります。黙って何もしない契約は、無い方が悪くないからです。</p>
+<p><code>requires</code>、<code>ensures</code>、<code>invariant</code>、<code>history</code> の節があるプログラムを <code>--contracts off</code> でコンパイルしました。契約が黙って無視されると誤解を招くため、エラーになります。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
   <span class="k">var</span> n: <span class="t">Int</span>
 <span class="k">public</span>:
   <span class="k">def</span> <span class="f">get</span>(): <span class="t">Int</span> <span class="k">ensures</span> result == n { <span class="k">return</span> n }   <span class="c">// E0105: 契約が無効</span>
 }
 </code></pre></div>
-<p>直し方: <code>--contracts check</code> を付けてコンパイルするか、節を取り除きます。</p>
+<p>対処: <code>--contracts check</code>（既定）でコンパイルするか、節を取り除いてください。</p>
 <h3 id="e0106"><code>E0106</code> — 純粋でない契約<a class="anchor" href="#e0106" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>契約の式が、I/O をするもの、メモリに書き込むもの、効果推論が保証できないものを呼んでいます。契約は「何が成り立つか」を述べるもので、何も変えてはいけません。プログラム自身のメソッドは、それが純粋なら呼べます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.* }
@@ -936,9 +962,7 @@ JVM はオーバーライドを正確なディスクリプタ（引数と戻り�
 </code></pre></div>
 <p>直し方: <code>x &gt;= old(x)</code>、<code>x &lt;= old(x)</code>、<code>x == old(x)</code> のいずれかを使います。</p>
 <h3 id="e0109-history"><code>E0109</code> — <code>history</code> を壊しうる書き込み<a class="anchor" href="#e0109-history" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>history n &gt;= old(n)</code> は <code>n</code> が減らないという意味です。<code>n</code> を減らすメソッドや、別のメソッドが <code>n</code> を増やすのに
-<code>n</code> へ定数を入れるメソッドは、これを壊しえます。部分型の <code>reset</code> がその例で、事前条件も事後条件も守ったまま
-history を壊します。</p>
+<p><code>history n &gt;= old(n)</code> は <code>n</code> が減らないという意味です。<code>n</code> を減らすメソッドは、これを壊しえます。別のメソッドが <code>n</code> を増やすのに、<code>n</code> へ定数を入れるメソッドも同じです。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
 <span class="k">protected</span>:
   <span class="k">var</span> n: <span class="t">Int</span>
@@ -952,20 +976,22 @@ history を壊します。</p>
   <span class="k">def</span> <span class="f">reset</span>(): <span class="t">void</span> { n = <span class="n">0</span> }   <span class="c">// E0109: inc が n を増やすので、n は 0 より大きくなりえます</span>
 }
 </code></pre></div>
-<p>構文だけで決まるものだけを報告します。直し方: その書き込みをなくすか、history を弱めます。</p>
-<p>書き込みは、メソッドのどこで起きても数えます。メソッドが作るラムダの中も対象です。ラムダの中の書き込みで、構文から決まらないものには、その行に警告 W0024 を出します。別のオブジェクトを通した書き込み (<code>o.n = 0</code>) は、下の E0110 です。</p>
-<p>サブクラスで宣言した history は、サブクラスがオーバーライドせずに継承したメソッドにも及びます。
-<code>class Up extends Base</code> が <code>history n &gt;= old(n)</code> を宣言すると、<code>n</code> を減らす継承メソッド <code>Base.dec</code> は、その書き込みの位置で E0109 になります。直し方: <code>Up</code> で <code>dec</code> をオーバーライドするか、history を <code>Base</code> で宣言して <code>dec</code> がそれを守るようにします。
-private メソッドも対象です。継承メソッドから呼ばれるときに検査され、エラーはその継承メソッドの名前を示します。構文から決まらない継承メソッドの書き込みには W0024 を出します。</p>
+<p>対処: その書き込みをなくすか、history を弱めてください。</p>
+<ul>
+<li>ラムダの中の書き込みも対象です。</li>
+<li>サブクラスの history は、継承したメソッドにも及びます。そのメソッドをオーバーライドするか、history をスーパークラスで宣言してください。</li>
+<li>書き込みが history を守るかどうかを判断できないときは、警告 <code>W0024</code> を出します。</li>
+<li>別のオブジェクトを通した書き込み（<code>o.n = 0</code>）は <code>E0110</code> です。</li>
+</ul>
 <h3 id="e0110-invariant-history"><code>E0110</code> — 可変オブジェクトに対する <code>invariant</code> / <code>history</code>、または別のオブジェクトを通したそのフィールドへの書き込み<a class="anchor" href="#e0110-invariant-history" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>契約が名指しできるのは、基本型・<code>String</code>・enum・record のフィールドだけです。<code>List</code> や別のクラスは、このクラスのコードが動かなくても変わりうるので、一回の呼び出しごとの検査ができません。</p>
+<p>節が名指しできるのは、プリミティブ、<code>String</code>、enum、レコードの型のフィールドだけです。<code>List</code> などのオブジェクトは、このクラスが気づかないうちに変わりえます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
   <span class="k">var</span> items: java.util.<span class="t">List</span>
   <span class="k">invariant</span> items != <span class="k">null</span>   <span class="c">// E0110</span>
 }
 </code></pre></div>
-<p>直し方: 値型のフィールドを使うか、そのオブジェクトを読む純粋なメソッドを使います。</p>
-<p>契約が名指すフィールドには、<code>this</code> を通してだけ書き込めます (<code>n</code>、<code>this.n</code>)。ほかの参照を通した書き込みは、宣言された型にかかわらず E0110 です。一回の呼び出しごとの検査では、その書き込みを追えないからです。</p>
+<p>対処: そうした型のフィールドを使うか、オブジェクトを読む純粋なメソッドを呼んでください。</p>
+<p>節が名指しするフィールドには、<code>this</code> を通してだけ書き込めます（<code>n</code> か <code>this.n</code>）。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
 <span class="k">protected</span>:
   <span class="k">var</span> n: <span class="t">Int</span>
@@ -976,7 +1002,7 @@ private メソッドも対象です。継承メソッドから呼ばれるとき
   <span class="k">static</span> <span class="k">def</span> <span class="f">at</span>(k: <span class="t">Int</span>): <span class="t">Counter</span> { <span class="k">val</span> c = <span class="k">new</span> <span class="t">Counter</span>(); c.n = k; <span class="k">return</span> c }   <span class="c">// E0110</span>
 }
 </code></pre></div>
-<p>直し方: そのオブジェクトのメソッドを呼びます (そのメソッドの書き込みは検査されます)。または、コンストラクタで値を設定します (<code>def this(k: Int) { n = k }</code>)。</p>
+<p>対処: 相手のオブジェクトのメソッドを呼ぶか、コンストラクタで値を設定してください（<code>def this(k: Int) { n = k }</code>）。</p>
 <h3 id="e0111-java-invariant-history"><code>E0111</code> — Java の親クラスを持つクラスの <code>invariant</code> / <code>history</code><a class="anchor" href="#e0111-java-invariant-history" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Java の親クラスは状態を変えるメソッドを持ちえて、コンパイラはそれを証明も監視もできません。継承してよいのは <code>Object</code> か Onion のクラスだけです。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> <span class="k">extends</span> java.util.<span class="t">ArrayList</span>[<span class="t">String</span>] {
@@ -987,23 +1013,13 @@ private メソッドも対象です。継承メソッドから呼ばれるとき
 <p>ソルバーが、メソッドが <code>history</code> を壊す状態を見つけ、コンパイル済みのコードをその状態から実行しても壊れることを確かめました。<code>history n &gt;= old(n)</code> に対する <code>n = n + 1</code> は、<code>n + 1</code> が負の数へ桁あふれする <code>n = 2147483647</code> で壊れます。</p>
 <p>直し方: その状態を除く <code>invariant</code> か <code>requires</code> を足すか、<code>history</code> を弱めます。実行しても壊れなかった反例は、警告 <code>W0021</code> のままです。</p>
 <h3 id="e0113"><code>E0113</code> — 偽になる閉じた述語<a class="anchor" href="#e0113" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>引数がなく、<code>Boolean</code> を返し、<code>ensures</code> を持つ <code>static def</code> は、ビルド時に実行されます。
-<code>true</code> を返さなければなりません。偽の <code>example</code> の置き換えです。</p>
+<p><code>Boolean</code> を返し、<code>ensures result</code> と書かれた <code>static def</code> やトップレベルの <code>def</code> は、ビルド時に実行されます。結果は <code>true</code> でなければなりません。パラメータがあれば、すべての標本値で <code>true</code> になる必要があります。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">sums</span>(): <span class="t">Boolean</span>
   <span class="k">ensures</span> result
   = <span class="n">1</span> + <span class="n">1</span> == <span class="n">3</span>   <span class="c">// E0113: ビルドで実行すると偽です</span>
 </code></pre></div>
-<p>直し方: 式か、検査しているコードを直します。</p>
-<p>ビルドが実行するのは、効果が <code>mutate</code> までの述語だけです。出力する述語、ファイルを読み書きする述語、効果表が保証できないもの（<code>unknown</code>）を呼ぶ述語は実行されません。代わりに警告 <code>W0023</code> が出ます。10 秒以内に終わらない述語も同じです。効果には、実行が届くものすべてを数えます。</p>
-<ul>
-<li>述語と同じ名前、同じ引数の数を持つすべてのオーバーロード</li>
-<li>プログラムが定義したオーバーライドやインターフェースの実装</li>
-<li>ライブラリがプログラムの値に対して呼び返すメソッド。<code>+</code> と <code>#{}</code> からの <code>toString</code>、マップリテラルからの <code>hashCode</code>、<code>==</code> からの <code>equals</code>、投げた例外の <code>getMessage</code> です</li>
-<li>述語が使う各クラスとそのスーパークラスの静的初期化子（static initializer）</li>
-<li>引数がプログラムのクラス（<code>Foo</code> または <code>Foo?</code>）のとき、そのクラスのコンストラクタ、静的初期化子、<code>toString</code>。ビルドは見本の引数を作るときにこれらを動かします。コンストラクタの引数のクラスも同じです</li>
-</ul>
-<p><code>E0112</code> の再現も同じ規則に従います。再現が実行されないとき、または時間内に終わらないときは、そのメソッドの <code>W0021</code> が残ります。<code>W0023</code> が、ビルドが確かめなかった理由を示します。</p>
-<p>効果が述語自身の本体にないときは、<code>W0023</code> がその場所を示します。呼び出し、効果を持つ静的初期化子のクラス、または引数のクラスです。</p>
+<p>対処: 式か、検査しているコードを直してください。</p>
+<p>出力や入出力をする述語、効果のわからないものを呼ぶ述語、10秒以内に終わらない述語は、ビルドでは実行されません。代わりに警告 <code>W0023</code> が出て、その効果がある場所を示します。実行が届くものはすべて対象です。オーバーライド、静的初期化子、ライブラリが呼ぶ <code>toString</code> などのメソッドも含みます。</p>
 <h3 id="e0114-shape"><code>E0114</code> — 往復しない <code>Shape</code><a class="anchor" href="#e0114-shape" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>onion.Shape</code> はどれも契約を持ちます。print できる値 <code>v</code> について、<code>parse(print(v))</code> が <code>v</code> と等しくなければなりません。ビルドは shape の値型からサンプルを作って確かめます。戻ってこない値は
 E0114 になり、その値と、再現用の <code>--contract-seed</code> / <code>--contract-samples</code> を示します。</p>
@@ -1040,7 +1056,7 @@ Java もこのクラスを拒否します。</p>
 }
 </code></pre></div>
 <p>直し方: クラスでメソッドをオーバーライドします（<code>override def g(): Int = 1</code>）。スーパークラスから継承したメソッドがあれば、それでも解決します。他方を継承するインターフェースの既定実装も同じです。</p>
-<h2 id="_4">宣言エラー<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_5">宣言エラー<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="e0007"><code>E0007</code> — ローカル変数の重複<a class="anchor" href="#e0007" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>同じスコープ内で、同じ名前のローカル変数が2回宣言されています。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
@@ -1055,7 +1071,7 @@ Java もこのクラスを拒否します。</p>
 <p>対処: どちらか一方の変数をリネームするか、冗長な宣言を削除してください。</p>
 <h3 id="e0008"><code>E0008</code> — クラスの重複<a class="anchor" href="#e0008" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>トップレベルのクラス（インターフェース・レコード・enum を含む）が同じ名前で
-2つ宣言されています。</p>
+2つ宣言されています。別々の enum の case は、同じ名前でもかまいません（<code>A.Num</code> と <code>B.Num</code>）。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> { <span class="k">public</span>: <span class="k">def</span> <span class="k">this</span> {} }
 <span class="k">class</span> <span class="t">A</span> { <span class="k">public</span>: <span class="k">def</span> <span class="k">this</span> {} }   <span class="c">// E0008: A は既に宣言済み</span>
 </code></pre></div>
@@ -1071,7 +1087,7 @@ Java もこのクラスを拒否します。</p>
 </code></pre></div>
 <p>対処: 重複したフィールドを削除するか、別の名前を付けてください。</p>
 <h3 id="e0010"><code>E0010</code> — メソッドの重複<a class="anchor" href="#e0010" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>同じクラス上で、同じ名前・同じパラメータリストを持つメソッドが2つ宣言されており、どちらも他方の正当なオーバーロードになっていません。</p>
+<p>クラスに、名前もパラメータの型も同じメソッドが2つあります。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
 <span class="k">public</span>:
   <span class="k">def</span> <span class="f">m</span>(): <span class="t">Int</span> = <span class="n">1</span>
@@ -1079,21 +1095,19 @@ Java もこのクラスを拒否します。</p>
   <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">Int</span> { <span class="k">return</span> <span class="n">0</span> }
 }
 </code></pre></div>
-<p>対処: どちらか一方のメソッドをリネームするか、パラメータ型を変えて正当なオーバーロードにしてください。</p>
-<p>レコードの成分（コンポーネント）はアクセサを自動生成します。そのため、レコード本体で同じ名前の引数なしメソッドは定義できません。戻り値の型や修飾子が違っても同じです。</p>
+<p>対処: 一方の名前を変えるか、パラメータの型を変えてください。</p>
+<p>レコードの成分には、すでにアクセサがあります。そのため、同じ名前の引数なしメソッドは定義できません。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">R</span>(a: <span class="t">Int</span>) {
 <span class="k">public</span>:
   <span class="k">def</span> <span class="f">a</span>(): <span class="t">Int</span> = <span class="n">42</span>   <span class="c">// E0010: 成分 a: Int がアクセサ a(): Int を生成済み</span>
 }
 </code></pre></div>
-<p>対処: メソッドか成分の名前を変えてください。引数のあるメソッド <code>a(x: Int)</code> は正当なオーバーロードなので、コンパイルできます。</p>
-<p>レコードは public なインスタンスメソッド <code>equals(Object)</code>・<code>hashCode()</code>・<code>toString()</code> も自動生成します。本体のメソッドがこれと同じシグネチャなら、生成されたメソッドを置き換えます。ただし置き換えられるのは、public か protected のインスタンスメソッドだけです。<code>static</code> のメソッドや private のメソッドは E0010 になります。<code>==</code> や文字列変換から呼べないためです。</p>
+<p>レコードには <code>equals(Object)</code>、<code>hashCode()</code>、<code>toString()</code> もあります。public か protected のインスタンスメソッドなら、自動生成されたものを置き換えます。private や <code>static</code> のメソッドは E0010 です。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">R</span>(name: <span class="t">String</span>) {
 <span class="k">public</span>:
   <span class="k">static</span> <span class="k">def</span> <span class="f">toString</span>(): <span class="t">String</span> = <span class="s">"s"</span>   <span class="c">// E0010: 自動生成される toString() と衝突</span>
 }
 </code></pre></div>
-<p>対処: 生成されたメソッドを置き換えるなら <code>static</code> を外す（または <code>public:</code> の下に移す）か、メソッドの名前を変えてください。</p>
 <h3 id="e0025"><code>E0025</code> — コンストラクタの重複<a class="anchor" href="#e0025" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>同じクラスの2つのコンストラクタがまったく同じパラメータ型を持っており、どちらも他方の正当なオーバーロードになっていません。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
@@ -1104,13 +1118,12 @@ Java もこのクラスを拒否します。</p>
 </code></pre></div>
 <p>対処: 一方のコンストラクタのパラメータ型を変えるか、重複を削除してください。</p>
 <h3 id="e0026"><code>E0026</code> — 生成されたメソッドの重複<a class="anchor" href="#e0026" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>record の <code>law</code>/<code>example</code> 節は、節ごとに検査用メソッドを1つ合成し、その節の名前を付けます。同じ名前・同じパラメータ型を持つ2つの <code>law</code>（または2つの <code>example</code>）は同じメソッドへとマングルされ、コード生成時に衝突します。このチェックがなければ、この衝突は通常の診断ではなく、生の JVM <code>ClassFormatError</code> として後になって表面化していました。</p>
-<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) <span class="k">from</span> <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span> {
-  <span class="k">law</span> <span class="f">roundtrip</span>(p: <span class="t">Point</span>) { <span class="t">Point</span>::<span class="f">parse</span>(<span class="t">Point</span>::<span class="f">format</span>(p)) == p }
-  <span class="k">law</span> <span class="f">roundtrip</span>(p: <span class="t">Point</span>) { <span class="t">Point</span>::<span class="f">parse</span>(<span class="t">Point</span>::<span class="f">format</span>(p)) == p }   <span class="c">// E0026</span>
+<p><code>shape doc = json</code> のような節は、その名前のメソッド（ここでは <code>doc()</code>）を生成します。その名前がすでに使われています。コンポーネントのアクセサか、別の節の名前と同じです。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, doc: <span class="t">String</span>) {
+  <span class="k">shape</span> doc = json   <span class="c">// E0026</span>
 }
 </code></pre></div>
-<p>対処: 一方の節の名前を変更するか、重複を削除してください。</p>
+<p>対処: 節かコンポーネントの名前を変えてください。</p>
 <h3 id="e0029"><code>E0029</code> — 型パラメータの重複<a class="anchor" href="#e0029" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>同じ型パラメータ名が、1つのクラス・インタフェース・メソッドの型パラメータリスト内で
 2回出現しています。</p>
@@ -1122,13 +1135,14 @@ Java もこのクラスを拒否します。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">f</span>(n: <span class="t">Int</span>) = <span class="f">f</span>(n)   <span class="c">// E0051: f には明示的な戻り値の型が必要</span>
 <span class="k">def</span> <span class="f">main</span>(): <span class="t">void</span> { }
 </code></pre></div>
-<p>対処: 関数に明示的な戻り値の型を与えてください（例: <code>def f(n: Int): Int = f(n)</code>）。</p>
+<p>対処: 関数に明示的な戻り値の型を与えてください（例: <code>def f(n: Int): Int = f(n)</code>）。省けるのは、ほかのメソッドを上書きまたは実装するメソッドだけです。</p>
 <h3 id="e0052"><code>E0052</code> — ラムダのパラメータに型指定が必要<a class="anchor" href="#e0052" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>ラムダのパラメータに型注釈がなく、そのラムダが現れている文脈からはコンパイラがパラメータの型を推論するための関数型インタフェースが得られません。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> f = (x) -&gt; x + <span class="n">1</span>   <span class="c">// E0052: x の型をここでは推論できない</span>
 <span class="k">def</span> <span class="f">main</span>(): <span class="t">void</span> { }
 </code></pre></div>
-<p>対処: パラメータに明示的に型を注釈する（<code>(x: Int) -&gt; x + 1</code>）か、目的の型がわかる文脈でラムダを使ってください — 例えば、関数型のパラメータが宣言されたメソッドへ直接引数として渡す、など。</p>
+<p>対処: パラメータに明示的に型を注釈する（<code>(x: Int) -&gt; x + 1</code>）か、目的の型がわかる文脈でラムダを使ってください — 例えば、関数型のパラメータが宣言されたメソッドへ直接引数として渡す、など。すでに引数として渡しているなら、呼び出しを確かめてください。<code>[1].join { x -&gt; x }</code> のように関数だけを受け取る形はなく、
+<code>join(", ") { x -&gt; ... }</code> と書きます。</p>
 <h3 id="e0053"><code>E0053</code> — 循環した型エイリアス<a class="anchor" href="#e0053" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>2つ以上の <code>type</code> エイリアスが互いを参照しており、どれを解決しようとしても無限に再帰してしまいます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">type</span> <span class="t">A</span> = <span class="t">B</span>
@@ -1148,21 +1162,20 @@ Java もこのクラスを拒否します。</p>
 </code></pre></div>
 <p>対処: 関数に本体を与えてください。</p>
 <h3 id="e0085-static"><code>E0085</code> — 本体のない static メソッド<a class="anchor" href="#e0085-static" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>static</code> と宣言されたメソッドに本体（<code>{ ... }</code> も <code>= expr</code> も）がありません。文法上本体のないメソッドは abstract/interface 的な宣言として受理されますが、<code>static</code> と
-abstract は矛盾します — static メソッドはオーバーライドできないため、abstract にもなり得ません。もしクラスファイルを生成すれば <code>ACC_STATIC</code> と <code>ACC_ABSTRACT</code> の両方が必要になり、これは JVM が拒否します。</p>
+<p><code>static</code> メソッドに本体がありません。static メソッドはオーバーライドされないので、abstract にもなれません。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">LineFilter</span> {
 <span class="k">public</span>:
   <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span>
   <span class="c">// E0085: static method main must have a body</span>
 }
 </code></pre></div>
-<p>対処: 本体を追加するか、<code>static</code> を外して通常の abstract インスタンスメソッドとして宣言してください。</p>
+<p>対処: 本体を書くか、<code>static</code> を外して abstract なインスタンスメソッドにしてください。</p>
 <h3 id="e0120"><code>E0120</code> — 不正なアノテーション宣言<a class="anchor" href="#e0120" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>annotation</code> 宣言が、クラスファイルに書けない内容になっています。要素の型が使えない型である、既定値が要素の型のリテラルでない、<code>on</code> や <code>retention</code> の名前が存在しない、のどれかです。</p>
+<p><code>annotation</code> 宣言が、クラスファイルに書けない内容になっています。要素の型が使えない型である、既定値が要素の型の定数でない、<code>on</code> や <code>retention</code> の名前が存在しない、のどれかです。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">annotation</span> <span class="t">Route</span>(path: <span class="t">Object</span>)            <span class="c">// E0120: 要素の型に Object は使えない</span>
 <span class="k">annotation</span> <span class="t">Retry</span>(times: <span class="t">Int</span> = <span class="s">"three"</span>)    <span class="c">// E0120: 既定値が Int ではない</span>
 </code></pre></div>
-<p>対処: 要素の型は、プリミティブ、<code>String</code>、<code>Class</code>、enum、アノテーション、それらの配列にしてください。既定値にはその型のリテラルを書いてください。</p>
+<p>対処: 要素の型は、プリミティブ、<code>String</code>、<code>Class</code>、enum、アノテーション、それらの配列にしてください。既定値にはその型の定数を書いてください。</p>
 <h3 id="e0096-private-abstract"><code>E0096</code> — private な abstract メソッド<a class="anchor" href="#e0096-private-abstract" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>abstract メソッド（本体のない <code>def</code>）が private になっています。<code>public:</code>/<code>protected:</code>
 節より前に宣言されたメンバーや <code>private:</code> 節の下のメンバーは private で、private
@@ -1175,25 +1188,22 @@ abstract は矛盾します — static メソッドはオーバーライドで�
 </code></pre></div>
 <p>対処: <code>public:</code> または <code>protected:</code> の下に宣言してください。</p>
 <h3 id="e0097-trait-type-instance"><code>E0097</code> — 同じ (trait, type) に対する <code>instance</code> の重複<a class="anchor" href="#e0097-trait-type-instance" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>同じトレイト適用（例: <code>Numeric[Integer]</code>）に対する <code>instance</code> 宣言が、1つのコンパイル単位の中に2つ以上あります。(trait, type) の組み合わせごとに
-instance は1つまでです — どちらも同じマングル化されたクラス名に変換されるためです。</p>
+<p>同じ型に対する同じトレイトの <code>instance</code> が2つあります。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] { <span class="k">def</span> <span class="f">zero</span>(): <span class="t">T</span> }
 <span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] { <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Integer</span> = <span class="n">0</span> }
 <span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] { <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Integer</span> = <span class="n">1</span> }
 <span class="c">// E0097: instance Numeric[Integer] is already defined ...</span>
 </code></pre></div>
-<p>対処: 重複を削除するかまとめてください。プリミティブ型とそのボックス型（<code>Int</code> と
-<code>Integer</code> など）は消去後に同じ instance になるため、これらも衝突します。</p>
+<p>対処: 一方を削除するか、まとめてください。プリミティブ型とそのボックス型（<code>Int</code> と <code>Integer</code>）は同じ型として扱われます。</p>
 <h3 id="e0098-adt-enum-case"><code>E0098</code> — ADT enum が共有パラメータと <code>case</code> ケースを混在させている<a class="anchor" href="#e0098-adt-enum-case" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Scala 3 風の ADT enum（<code>case</code> ケースを持つ enum）が、自身の共有コンストラクタパラメータも宣言しています。ADT enum はケースごとに生成されるレコードを通じてケースごとのフィールドのみを持てます。enum レベルの共有パラメータと <code>case</code>
-ケースの混在は別の（未実装の）機能です。</p>
+<p><code>case</code> を持つ enum が、enum 自身のパラメータも宣言しています。こうした enum では、ケースごとにフィールドを宣言します。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Mixed</span>(tag: <span class="t">String</span>) {
   <span class="k">case</span> <span class="t">A</span>(x: <span class="t">Int</span>)
   <span class="k">case</span> <span class="t">B</span>
 }
 <span class="c">// E0098: enum Mixed mixes shared parameters with `case` cases ...</span>
 </code></pre></div>
-<p>対処: 共有データを各ケース自身のフィールドに移すか、<code>case</code> ケースをやめてデータを持つ通常の enum（<code>enum Mixed(tag: String) { A, B }</code>）にしてください。</p>
+<p>対処: 共有のデータを各ケースに移すか、<code>case</code> をやめてください（<code>enum Mixed(tag: String) { A("a"), B("b") }</code>）。</p>
 <h3 id="e0121-case-enum"><code>E0121</code> — <code>case</code> enum の本体にあるフィールドやコンストラクタ<a class="anchor" href="#e0121-case-enum" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>case</code> ケースを持つ enum の本体で <code>val</code>、<code>var</code>、<code>def this</code> を宣言しています。この enum は
 sealed interface になり、interface はメソッドしか持てません。以前はエラーを出さずに捨てていました。</p>
@@ -1307,19 +1317,18 @@ interface + レコード群に展開されるもの）のみです。</p>
 </code></pre></div>
 <p>対処: 型パラメータを外すか、各ケースが本当に自分の型引数を必要とするなら
 ADT（<code>case</code>）enum として再構成してください。</p>
-<h3 id="e0100-1-case"><code>E0100</code> — 1つの <code>case</code> に名前を束縛する選択肢を並べている<a class="anchor" href="#e0100-1-case" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>match</code> の1つの <code>case</code> の <code>|</code> 区切りの選択肢に、型パターン・分解パターン・正規表現パターン・無条件束縛パターンのうち2つ以上が含まれています。生成されるコードはそのうち1つのバインディング/キャストしか使えないため、実際に実行時に一致した側の別の代替パターン ── もう一つの型パターン、あるいは記録されたバインディングの型に関係なく一致する無条件のワイルドカード（<code>_</code>）さえも ── が、その1つの代替パターンの型に誤ってキャストされてしまいます。</p>
+<h3 id="e0100-1-case"><code>E0100</code> — 1つの <code>case</code> に、違う名前を束縛する選択肢を並べている<a class="anchor" href="#e0100-1-case" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>|</code> で区切ったパターンが、同じ名前を束縛していません。どれか1つが一致しても、ほかの選択肢の名前には値がありません。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Shape</span> { <span class="k">case</span> <span class="t">Circle</span>(radius: <span class="t">Double</span>); <span class="k">case</span> <span class="t">Square</span>(side: <span class="t">Double</span>); <span class="k">case</span> <span class="t">Triangle</span>(base: <span class="t">Double</span>, height: <span class="t">Double</span>) }
 <span class="k">def</span> <span class="f">isRound</span>(sh: <span class="t">Shape</span>): <span class="t">Boolean</span> {
   <span class="k">return</span> sh <span class="k">match</span> {
     <span class="k">case</span> c: <span class="t">Circle</span> =&gt; <span class="k">true</span>
-    <span class="k">case</span> s: <span class="t">Square</span> | t: <span class="t">Triangle</span> =&gt; <span class="k">false</span>   <span class="c">// E0100: Triangle側のバインディングしか残らない</span>
+    <span class="k">case</span> s: <span class="t">Square</span> | t: <span class="t">Triangle</span> =&gt; <span class="k">false</span>   <span class="c">// E0100: `s` と `t` のどちら？</span>
     <span class="k">case</span> _ =&gt; <span class="k">false</span>
   }
 }
-<span class="f">isRound</span>(<span class="k">new</span> <span class="t">Square</span>(<span class="n">2.0</span>))   <span class="c">// 本来: class Square cannot be cast to class Triangle で例外になる</span>
 </code></pre></div>
-<p>対処: それぞれの代替パターンを個別の <code>case</code> 節として書いてください:</p>
+<p>対処: <code>case s: Square | s: Triangle =&gt;</code> のように、同じ名前を束縛します（<code>s</code> は <code>Shape</code> です）。名前が要らなければ <code>_</code> にします。別々の <code>case</code> に分けることもできます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">isRound</span>(sh: <span class="t">Shape</span>): <span class="t">Boolean</span> {
   <span class="k">return</span> sh <span class="k">match</span> {
     <span class="k">case</span> c: <span class="t">Circle</span> =&gt; <span class="k">true</span>
@@ -1328,7 +1337,7 @@ ADT（<code>case</code>）enum として再構成してください。</p>
   }
 }
 </code></pre></div>
-<p>値だけを <code>|</code> で並べたケース（<code>case 1 | 2 | 3 =&gt;</code>）は対象外です。型・分解・正規表現・無条件束縛パターンのいずれかが含まれる場合のみ検出されます。</p>
+<p><code>P(1 | 2, n)</code> のようなパターンの内側の選択肢では、名前を束縛できません。</p>
 <h3 id="e0101"><code>E0101</code> — ラムダの引数の数が合わない<a class="anchor" href="#e0101" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>ラムダの引数の数が、そこで期待される関数型の引数の数と違います。メッセージには両方の数と、期待される型が出ます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> m = [<span class="s">"a"</span>: <span class="n">1</span>, <span class="s">"b"</span>: <span class="n">2</span>]
@@ -1351,16 +1360,16 @@ m.filter { e -&gt; e.<span class="f">getValue</span>() &gt; <span class="n">0</s
 </code></pre></div>
 <p>対処: 宣言時に初期化子を与える（<code>val x: String = ...</code>）か、後から代入する必要が本当にあるなら <code>var</code> を使ってください。コンストラクタ内で初期化されるフィールドの
 <code>val</code> はこのエラーの対象外です。</p>
-<h2 id="_5">コンストラクタエラー<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_6">コンストラクタエラー<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="e0087"><code>E0087</code> — セカンダリコンストラクタはプライマリに委譲する必要がある<a class="anchor" href="#e0087" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>プライマリコンストラクタ（クラス名の後ろのパラメータリスト、または <code>extends</code> 節の引数、またはその両方）を持つクラスで、<code>: this(...)</code> で委譲しない <code>def this</code> を宣言しています。親クラスのコンストラクタを呼び、<code>val</code>/<code>var</code> パラメータをフィールドに格納するのはプライマリコンストラクタだけです。それを経由しないコンストラクタは、クラスが書いていない暗黙の <code>super()</code> で親に到達し、フィールドを既定値のまま残します。この検査ができる前は
-<code>class P(val x: Int) { def this { } }</code> がコンパイルでき、<code>new P().x</code> は <code>0</code> でした。</p>
+<p>クラスにプライマリコンストラクタ（パラメータリスト、または <code>extends</code> の引数）があるのに、<code>def this</code> がそれに委譲していません。親クラスを呼び、<code>val</code>/<code>var</code> のパラメータを格納するのは、プライマリコンストラクタだけです。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Point</span>(<span class="k">val</span> x: <span class="t">Int</span>, <span class="k">val</span> y: <span class="t">Int</span>) {
 <span class="k">public</span>:
   <span class="k">def</span> <span class="k">this</span>(x: <span class="t">Int</span>) { }   <span class="c">// E0087: 委譲が必要 — `: this(x, 0)` と書く</span>
 }
 </code></pre></div>
-<p>修正: <code>def this(x: Int) : this(x, 0) { }</code> のように委譲を追加してください。プライマリコンストラクタを持たないクラスは影響を受けません。その <code>def this</code> は今まで通り親クラスの引数なしコンストラクタを呼びます。</p>
+<p>対処: 委譲を書いてください: <code>def this(x: Int) : this(x, 0) { }</code>。</p>
+<p>引数のない <code>def this { ... }</code> は1つだけ書けます。フィールドに値が入った後に動きます。2つ目は E0087 です。</p>
 <h3 id="e0088"><code>E0088</code> — コンストラクタ委譲の循環<a class="anchor" href="#e0088" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>複数のコンストラクタが互いに委譲し合って循環しており、親クラスのコンストラクタを呼ぶコンストラクタにどの経路からも到達しません。<code>new</code> すると <code>StackOverflowError</code> になります。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">C</span> {
@@ -1371,25 +1380,23 @@ m.filter { e -&gt; e.<span class="f">getValue</span>() &gt; <span class="n">0</s
 </code></pre></div>
 <p>修正: 循環の中の 1 つを委譲しないコンストラクタにする（プライマリを持つクラスではプライマリに委譲する）。</p>
 <h3 id="e0089-record-enum"><code>E0089</code> — record / enum 本体のコンストラクタ<a class="anchor" href="#e0089-record-enum" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>record</code> または <code>enum</code> の本体に <code>def this</code> があります。どちらも成分リスト／パラメータリストから正準コンストラクタが生成されるので、2 つ目のコンストラクタに意味を与えられません。以前はこれが診断ではなくコンパイラのクラッシュでした。本体は型付けされず、コード生成が
-record の「パラメータをフィールドに格納する」処理を引数の数が違うコンストラクタに対して行っていました。</p>
+<p>レコードと enum のコンストラクタは、成分やパラメータのリストから作られる1つだけです。本体で別のコンストラクタは宣言できません。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">R</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>) {
 <span class="k">public</span>:
   <span class="k">def</span> <span class="k">this</span>(a: <span class="t">Int</span>) { }   <span class="c">// E0089</span>
 }
 </code></pre></div>
-<p>修正: static なファクトリメソッドを使ってください（<code>static def of(a: Int): R = new R(a, 0)</code>）。成分を検査したいときは、パラメータも <code>return</code> もない <code>def this { ... }</code> を 1 つ書けます（record のみ）。</p>
+<p>対処: static なファクトリメソッドを使ってください（<code>static def of(a: Int): R = new R(a, 0)</code>）。レコードの成分を検査したいときは、パラメータも <code>return</code> もない <code>def this { ... }</code> を1つ書きます。</p>
 <h3 id="e0090-this"><code>E0090</code> — コンストラクタ委譲より前の <code>this</code><a class="anchor" href="#e0090-this" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>: this(...)</code> の委譲や <code>extends B(...)</code> の親呼び出しの引数の中で、<code>this</code> が（明示的に、または裸のフィールド名を通して）使われています。この時点ではオブジェクトがまだ存在しません。
-JVM の検証器は <code>uninitializedThis</code> に対するフィールド読み出しを拒否するため、この検査が無いとプログラムはロードに失敗するクラスにコンパイルされ、内部エラーとして報告されていました。Java の "cannot reference <code>x</code> before supertype constructor has been called" と同じ規則です。</p>
+<p><code>: this(...)</code> や <code>extends B(...)</code> の引数で、<code>this</code> かフィールドが使われています。この時点では、オブジェクトはまだ存在しません。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">F</span>(<span class="k">val</span> x: <span class="t">Int</span>) {
 <span class="k">public</span>:
   <span class="k">var</span> seed: <span class="t">Int</span> = <span class="n">3</span>
   <span class="k">def</span> <span class="k">this</span> : <span class="k">this</span>(seed) { }   <span class="c">// E0090: `seed` はまだ構築されていないオブジェクトのフィールド</span>
 }
 </code></pre></div>
-<p>修正: パラメータか定数を渡してください。クロージャは <code>this</code> を捕捉して後で（オブジェクトが存在してから）実行されるので、この位置に書いても問題ありません。</p>
-<h2 id="_6">制御フローエラー<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>対処: パラメータか定数を渡してください。ラムダはあとで実行されるので、そこで <code>this</code> を使えます。</p>
+<h2 id="_7">制御フローエラー<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="e0048-break"><code>E0048</code> — ループの外での break<a class="anchor" href="#e0048-break" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>break</code>（ラベル付き・なし問わず）が、囲むループのない場所に出現しています。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Test</span> {
@@ -1436,7 +1443,7 @@ JVM の検証器は <code>uninitializedThis</code> に対するフィールド�
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> r = <span class="k">do</span>[<span class="t">Option</span>] { x &lt;- <span class="n">42</span>; <span class="k">yield</span> x }   <span class="c">// E0118: 42 は Int で、Option ではない</span>
 <span class="k">val</span> s = <span class="k">do</span>[<span class="t">Option</span>] { x &lt;- [<span class="n">1</span>, <span class="n">2</span>]; <span class="k">yield</span> x } <span class="c">// E0118: List は別のモナドで、Option ではない</span>
 </code></pre></div>
-<p>別のモナドの値も E0118 です。一つの <code>do</code> ブロックは一つのモナドだけを扱います。</p>
+<p>別のモナドの値も E0118 です。一つの <code>do</code> ブロックは一つのモナドだけを扱います。自作のクラスには、<code>flatMap</code>（または <code>bind</code>）と <code>map</code> が必要です。</p>
 <p>対処: 値を包んでください（<code>x &lt;- Option::some(42)</code>）。普通の値はブロックの外で <code>val</code> に束縛します。副作用は <code>yield</code> ブロックに書いてください: <code>yield { println(".."); x }</code>。</p>
 <h3 id="e0119-sum-numeric"><code>E0119</code> — <code>sum</code> に要素型の <code>Numeric</code> インスタンスが必要<a class="anchor" href="#e0119-sum-numeric" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>sum</code> が使えるのは、要素型に <code>Numeric</code> インスタンスがあるリストです。<code>Int</code>、<code>Long</code>、<code>Double</code>、<code>Float</code>、<code>BigInteger</code>、<code>BigDecimal</code> が該当します。ほかの要素型（<code>Short</code>、<code>Number</code>、自作の型）は E0119 です。以前は <code>instance</code> という名前の型が見つからない、という読めない形で報告していました。</p>
@@ -1456,7 +1463,7 @@ xs.<span class="f">sum</span>()   <span class="c">// E0119: sum には Short の
 }
 </code></pre></div>
 <p>対処: 対象のループにラベルを付ける（<code>outer: foreach ... { break outer }</code>）か、ラベルの綴りを修正してください。</p>
-<h2 id="_7">パターンマッチングエラー<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_8">パターンマッチングエラー<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="e0042"><code>E0042</code> — 網羅性のないパターンマッチング<a class="anchor" href="#e0042" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>sealed 型に対する <code>match</code> がすべてのケースを網羅していません。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> {}
@@ -1524,6 +1531,47 @@ shape <span class="k">match</span> {
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> p = <span class="f">re</span><span class="s">"(unclosed"</span>   <span class="c">// E0059: 不正な正規表現リテラル</span>
 </code></pre></div>
 <p>対処: パターンを修正してください。</p>
+<h3 id="e0131"><code>E0131</code> — 不正な時間リテラル<a class="anchor" href="#e0131" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>duration"..."</code> リテラルの文字列が、時間の長さとして読めません。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> limit = <span class="f">duration</span><span class="s">"5 minutes"</span>   <span class="c">// E0131</span>
+</code></pre></div>
+<p>直し方: 数に単位 <code>w</code>、<code>d</code>、<code>h</code>、<code>m</code>、<code>s</code>、<code>ms</code> を付け、大きい順に書きます。例: <code>duration"5m"</code>、<code>duration"1h30m"</code></p>
+<h3 id="e0133-t-xs"><code>E0133</code> — <code>T...</code> の引数がない <code>xs...</code><a class="anchor" href="#e0133-t-xs" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>f(xs...)</code> は、<code>xs</code> の要素を <code>T...</code> と宣言した引数に渡します。この呼び出しの位置には、その引数がありません。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">area</span>(w: <span class="t">Int</span>, h: <span class="t">Int</span>): <span class="t">Int</span> = w * h
+<span class="k">val</span> size = [<span class="n">3</span>, <span class="n">4</span>]
+<span class="f">area</span>(size...)   <span class="c">// E0133</span>
+</code></pre></div>
+<p>直し方: <code>area(size[0], size[1])</code> のように要素を1つずつ渡すか、引数を <code>T...</code> と宣言します。</p>
+<h3 id="e0134"><code>E0134</code> — 不正なアノテーション<a class="anchor" href="#e0134" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>アノテーションを、書かれたとおりには使えません。理由はメッセージに出ます。</p>
+<ul>
+<li>その名前のアノテーションがない。import するか、完全な名前で書きます</li>
+<li>ここには付けられない。付けられる場所はメッセージに出ます</li>
+<li>要素が存在しない、値が2つある、または既定値のない要素に値がない</li>
+<li>値が、要素の型の定数ではない</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">annotation</span> <span class="t">Route</span>(path: <span class="t">String</span>, method: <span class="t">String</span> = <span class="s">"GET"</span>) <span class="k">on</span> <span class="t">METHOD</span>
+
+<span class="a">@Route</span>(<span class="s">"/"</span>)                       <span class="c">// E0134: 付けられるのは METHOD だけ</span>
+<span class="k">class</span> <span class="t">Users</span> {
+<span class="k">public</span>:
+  <span class="a">@Route</span>(path = <span class="n">1</span>) <span class="k">def</span> <span class="f">a</span>(): <span class="t">void</span> { }    <span class="c">// E0134: `path` には String が必要</span>
+  <span class="a">@Route</span>(method = <span class="s">"GET"</span>) <span class="k">def</span> <span class="f">b</span>(): <span class="t">void</span> { }  <span class="c">// E0134: `path` に値が必要</span>
+}
+</code></pre></div>
+<p>直し方: 要素には、リテラル、<code>static val</code>、enum の定数、<code>T::class</code>、またはそのリストを書いてください（<a href="../specification/#using-annotations">アノテーションを付ける</a>）。</p>
+<h3 id="e0135"><code>E0135</code> — フィールドの型が必要<a class="anchor" href="#e0135" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>型を書かないフィールドは、値から型を決めます。次のときは、値から型が決まりません。</p>
+<ul>
+<li>このプログラムの中のクラスの静的メンバー。まだメンバーの型がわかっていません</li>
+<li>結果の型が引数で変わる呼び出し</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Distance</span> {
+  <span class="k">val</span> step = <span class="t">Math</span>::<span class="f">abs</span>(-<span class="n">3</span>)   <span class="c">// E0135: `abs` の結果は Int、Long、Float、Double のどれか</span>
+}
+</code></pre></div>
+<p>直し方: 型を書きます。<code>val step: Int = Math::abs(-3)</code></p>
 <h3 id="e0060"><code>E0060</code> — 正規表現のキャプチャグループ数とバインディング数の不一致<a class="anchor" href="#e0060" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>case re"..." (b1, b2, ...)</code> パターン（または <code>record ... from re"..."</code> 句）が、パターンのキャプチャグループ数とは異なる数のバインディング／成分を指定しています。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="s">"x"</span> <span class="k">match</span> {
@@ -1532,11 +1580,11 @@ shape <span class="k">match</span> {
 }
 </code></pre></div>
 <p>対処: バインディング（またはレコード成分）の数をパターンのキャプチャグループ数に合わせてください。</p>
-<h2 id="_8">パーサーエラー<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_9">パーサーエラー<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>パーサーエラーには <code>E</code> コードは付きません。出現したトークンと期待されるトークンが報告されます。</p>
 <div class="code"><pre tabindex="0"><code class="language-text">Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 </code></pre></div>
-<h2 id="_9">警告<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_10">警告<a class="anchor" href="#_10" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>E</code> コードと異なり <code>W</code> コードは既定ではコンパイルを失敗させません（<code>--warn error</code> でエラー扱いにできます）。<code>--Wno</code> で個別に抑制することもできます（各コードの <code>--Wno</code> 名は
 <a href="../../tools/compiler/#-wno-codes">コンパイラツール</a> を参照）。</p>
 <p><strong>(予約)</strong> と付いたコードは宣言されており <code>--Wno</code> で名指しできますが、実際に報告するコンパイラのパスがまだ無いため、ビルドログに出現することはありません。</p>
@@ -1556,13 +1604,13 @@ shape <span class="k">match</span> {
 <tr><td><code>W0010</code></td><td>不要な型変換（予約）</td></tr>
 <tr><td><code>W0011</code></td><td>未検査キャスト: 実行時の検査では D の型引数を確かめられない <code>e as D</code>（<code>o as List[String]</code>）、または型変数への <code>o as T</code>。アップキャスト、型引数がすべて <code>Object</code> のもの、型引数が元の型から決まるダウンキャスト（<code>ls as ArrayList[String]</code>）は警告しません</td></tr>
 <tr><td><code>W0012</code></td><td>非 null 型への null 代入</td></tr>
-<tr><td><code>W0013</code></td><td>疑わしい文字列補間構文</td></tr>
+<tr><td><code>W0013</code></td><td>疑わしい文字列補間構文。文字列の中の <code>${x}</code> や、<code>http"#{base}/x"</code> のような raw リテラルの中の <code>#{x}</code> です（<code>http("#{base}/x")</code> と書きます）</td></tr>
 <tr><td><code>W0014</code></td><td>main が定義されているためトップレベル文が無視された</td></tr>
 <tr><td><code>W0015</code></td><td>ボックス化されたプラットフォーム値が非 null プリミティブへ暗黙的にアンボックスされた</td></tr>
 <tr><td><code>W0016</code></td><td><code>@TailRecursive</code> が付与されているが、そのメソッドまたは相互再帰グループを最適化できなかった</td></tr>
 <tr><td><code>W0017</code></td><td>ライブラリ jar の <code>META-INF/onion/effect-table.txt</code> が壊れていて、表全体が無視された（jar と行で報告）</td></tr>
 <tr><td><code>W0018</code></td><td>ライブラリ jar の効果表が jar の外のクラスを名指しており、それらのエントリは無視された</td></tr>
-<tr><td><code>W0019</code></td><td>イミュータブルなビルダーのメソッド（<code>Http.Request.header</code> など）の結果が文として捨てられており、呼び出しが何も行わない</td></tr>
+<tr><td><code>W0019</code></td><td>イミュータブルなビルダーのメソッド（<code>Http.Request.header</code> など）の結果が文として捨てられており、呼び出しが何も行わない。<code>String</code>、<code>List</code>、<code>java.time</code> の値、<code>BigDecimal</code> の変更したコピーを捨てたときも同じ。<code>xs.sort()</code> や <code>s.trim()</code> は、<code>xs</code> や <code>s</code> を変えない</td></tr>
 <tr><td><code>W0020</code></td><td><code>extension</code> メソッドの名前とアリティが既存のメンバー（自身または継承）と完全に一致している。既存のメンバーが常に優先されるため、その extension メソッドは呼び出されない</td></tr>
 <tr><td><code>W0021</code></td><td>メソッドが <code>history</code> を壊しうる。ソルバーが反例を見つけた（整数の桁あふれなど、プログラムが到達しないことがあるので警告）</td></tr>
 <tr><td><code>W0022</code></td><td>the contract of a Shape was not checked: its value type cannot be sampled</td></tr>
@@ -1576,9 +1624,23 @@ shape <span class="k">match</span> {
 <tr><td><code>W0031</code></td><td>ワイルドカード import（<code>import { totally.nonexistent.pkg.* }</code>）の package に、JDK・クラスパス・ソースのどこにもクラスがありません。綴りを確認するか、jar をクラスパスに追加してください。</td></tr>
 <tr><td><code>W0032</code></td><td>現在は報告されません。トップレベルの <code>val</code> を読むクラスは、どのファイルから始まっても、設定済みの値を読みます。</td></tr>
 <tr><td><code>W0033</code></td><td>関数型を型の位置で <code>Function1[A, B]</code>（<code>Function0[R]</code>、<code>Function2[A, B, R]</code> なども）と書いています。<code>A -&gt; B</code>、<code>() -&gt; R</code>、<code>(A, B) -&gt; R</code> と同じ型です。矢印の形で書いてください。<code>onion migrate</code> がすべての箇所を書き換えます。<code>onion.Function1[...]</code> のような修飾名や <code>import</code> では報告しません。</td></tr>
+<tr><td><code>W0034</code></td><td><code>String</code> の <code>split</code> は正規表現を受け取りますが、特別な意味を持つ 1 文字を渡しています。<code>path.split(".")</code> の結果は空になり、<code>split("|")</code> は 1 文字ごとに分けます。文字そのもので分けるには <code>path.split(re"\.")</code> と書きます。結果も <code>List</code> になります。</td></tr>
+<tr><td><code>W0035</code></td><td>コレクションに入り得ない値を探しています。<code>List[Long]</code> の <code>longs.contains(1)</code>、<code>Map[Int, V]</code> の <code>byId.get("7")</code>、<code>"a" in numbers</code> などです。答えはいつも「ない」になります。要素の型の値で探してください（<code>longs.contains(1L)</code>）</td></tr>
+<tr><td><code>W0036</code></td><td>まだ空の Map の値を変更しています。<code>val counts: Map[String, Int] = [:]</code> の直後の <code>counts[w] += 1</code> や <code>groups[k] &lt;&lt; x</code> です。キーがないため例外になります。<code>counts[w] = (counts[w] ?: 0) + 1</code> や <code>groups.getOrPut(k) { [] } &lt;&lt; x</code> と書いてください</td></tr>
+<tr><td><code>W0037</code></td><td>片方しか意味を持たないものが2回書かれています。Map リテラルのキー（<code>["a": 1, "a": 2]</code> は 2 が残ります）、<code>case</code> や <code>else if</code> の条件（2つ目は実行されません）、引数の名前（2つ目は読めません）が対象です。関数の呼び出しのように毎回値が変わり得るものは比べません</td></tr>
+<tr><td><code>W0038</code></td><td>計算した値を使わない文です。<code>x = 5</code> のつもりで書いた <code>x == 5</code> や、単独の行の <code>- 2</code> が当てはまります。<code>+</code> や <code>-</code> で始まる行は、上の行の続きになりません。続けるには、上の行の終わりに記号を書きます</td></tr>
+<tr><td><code>W0039</code></td><td><code>0755</code> のように 0 で始まる数です。Onion では10進数の 755、C や Java では8進数の 493 になります。8 未満は同じ値なので、<code>05</code> には警告しません</td></tr>
+<tr><td><code>W0040</code></td><td>要素がないと例外を投げる呼び出しに、既定値や null の確認を付けています。<code>xs.max ?: 0</code> は <code>xs.maxOrNull() ?: 0</code> と書きます。<code>removeFirst()</code> と <code>removeLast()</code> では、先に <code>isEmpty</code> を確かめます</td></tr>
+<tr><td><code>W0041</code></td><td><code>xs[-1]</code> のような負の添字です。添字は先頭からだけ数えるので、例外になります。<code>xs[xs.size - 1]</code> か、空のリストでは null になる <code>xs.last</code> を使います</td></tr>
+<tr><td><code>W0042</code></td><td><code>[[0] * 3] * 2</code> のように、リストやマップを要素に持つリストを繰り返しています。2つの行は同じリストなので、片方を変えると両方が変わります。<code>(0..&lt;2).map { _ -&gt; [0] * 3 }</code> と書きます</td></tr>
+<tr><td><code>W0043</code></td><td>メソッドに付けた引数なしの <code>@Name</code> に効果がありません。その名前のアノテーションがない、メソッドには付けられない、または値が必要です。import するか、消してください</td></tr>
+<tr><td><code>W0044</code></td><td><code>override</code> を付けたメソッドが private で、何も上書きしません。<code>public:</code> の下に移してください</td></tr>
+<tr><td><code>W0045</code></td><td><code>tool</code> を宣言したスクリプトで、トップレベルの文が代わりに実行されます。文をツールの中に移すか、<code>main</code> を書きます</td></tr>
+<tr><td><code>W0046</code></td><td>サーバーを起動した直後に、プログラムが終わります。最後にサーバーの <code>await()</code> を呼びます</td></tr>
+<tr><td><code>W0047</code></td><td><code>names + name</code> は、文字列を足すと文字列になり、リストは長くなりません。<code>names + [name]</code> と書きます</td></tr>
 </tbody></table></div>
-<h2 id="_10">診断コード一覧<a class="anchor" href="#_10" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>上の各節は遭遇しやすいコードを例つきで説明しています。この表は <code>E</code> と <code>I</code> の全コードの一覧なので、ビルドログで見たコードは必ずここで引けます。<code>W</code> コードは上の<a href="#_9">警告</a>を参照してください。</p>
+<h2 id="_11">診断コード一覧<a class="anchor" href="#_11" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>上の各節は遭遇しやすいコードを例つきで説明しています。この表は <code>E</code> と <code>I</code> の全コードの一覧なので、ビルドログで見たコードは必ずここで引けます。<code>W</code> コードは上の<a href="#_10">警告</a>を参照してください。</p>
 <div class="table" role="region" aria-label="コード / 意味" tabindex="0"><table>
 <thead><tr><th>コード</th><th>意味</th></tr>
 </thead>
@@ -1671,12 +1733,12 @@ shape <span class="k">match</span> {
 <tr><td><code>E0092</code></td><td>cannot instantiate primitive type … with <code>new</code></td></tr>
 <tr><td><code>E0093</code></td><td>parameters <code>…</code> and <code>…</code> of <code>…</code> would both answer to the command-line flag <code>--…</code></td></tr>
 <tr><td><code>E0094</code></td><td><code>main</code> parameter <code>…</code> has type … which cannot be read from an argument</td></tr>
-<tr><td><code>E0095</code></td><td><code>main</code> has a String[] or List[String] parameter, <code>…</code>, that is not in a supported position</td></tr>
+<tr><td><code>E0095</code></td><td><code>main</code> has a String[] or List parameter, <code>…</code>, that is not in a supported position</td></tr>
 <tr><td><code>E0096</code></td><td>abstract method … cannot be private</td></tr>
 <tr><td><code>E0097</code></td><td>instance … is already defined (at most one instance is allowed per (trait, type))</td></tr>
 <tr><td><code>E0098</code></td><td>enum … mixes shared parameters with <code>case</code> cases</td></tr>
 <tr><td><code>E0099</code></td><td>enum … cannot take type parameters</td></tr>
-<tr><td><code>E0100</code></td><td>this <code>case</code> combines more than one type/destructuring/regex/binding pattern with <code>,</code></td></tr>
+<tr><td><code>E0100</code></td><td><code>|</code> で区切った <code>case</code> の選択肢が、違う名前を束縛しています</td></tr>
 <tr><td><code>E0101</code></td><td>this lambda takes … parameter(s), but the expected function type … takes …</td></tr>
 <tr><td><code>E0102</code></td><td>an extension block for … is already defined (combine the methods for the same type into one block)</td></tr>
 <tr><td><code>E0103</code></td><td><code>foreach (a, b) in ...</code> walks the entries of a Map, or takes apart elements that are records, entries, lists or arrays, but this is …</td></tr>
@@ -1707,8 +1769,13 @@ shape <span class="k">match</span> {
 <tr><td><code>E0128</code></td><td>method …(…) in … implements a method of interface …, so it must be public</td></tr>
 <tr><td><code>E0129</code></td><td>この <code>match</code> は値として使われています。<code>case _ =&gt;</code> が必要です</td></tr>
 <tr><td><code>E0130</code></td><td>フィールド … に値が入りません</td></tr>
+<tr><td><code>E0131</code></td><td>"…" は時間の長さとして読めません</td></tr>
+<tr><td><code>E0132</code></td><td>… が大きすぎるか、受け取る値が多すぎるか、入れ子が深すぎます</td></tr>
+<tr><td><code>E0133</code></td><td><code>xs...</code> を受け取る <code>T...</code> の引数がありません</td></tr>
+<tr><td><code>E0134</code></td><td>アノテーションが存在しない、そこには付けられない、または値が正しくありません</td></tr>
+<tr><td><code>E0135</code></td><td>フィールド … には型が必要です</td></tr>
 </tbody></table></div>
-<h2 id="_11">関連項目<a class="anchor" href="#_11" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_12">関連項目<a class="anchor" href="#_12" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../specification/">言語仕様</a></li>
 <li><a href="../stdlib/">標準ライブラリ</a></li>
@@ -1724,7 +1791,9 @@ shape <span class="k">match</span> {
 <nav class="contents" aria-label="このページの内容"><p>このページの内容</p><ul>
 <li><a href="#_1">内部エラー</a></li>
 <li class="sub"><a href="#i0000">I0000 — 内部コンパイラエラー</a></li>
-<li><a href="#_2">型エラー</a></li>
+<li><a href="#_2">大きさの上限</a></li>
+<li class="sub"><a href="#e0132">E0132 — 大きすぎてコンパイルできない</a></li>
+<li><a href="#_3">型エラー</a></li>
 <li class="sub"><a href="#e0000">E0000 — 互換性のない型</a></li>
 <li class="sub"><a href="#e0001">E0001 — 互換性のない被演算子の型</a></li>
 <li class="sub"><a href="#e0066-raw">E0066 — raw なジェネリック型は使用できない</a></li>
@@ -1738,7 +1807,7 @@ shape <span class="k">match</span> {
 <li class="sub"><a href="#e0033">E0033 — メソッドはジェネリックではない</a></li>
 <li class="sub"><a href="#e0034">E0034 — メソッド型引数の個数が一致しない</a></li>
 <li class="sub"><a href="#e0035-erasure-jvm">E0035 — erasure 後の JVM シグネチャが衝突している</a></li>
-<li><a href="#_3">名前解決エラー</a></li>
+<li><a href="#_4">名前解決エラー</a></li>
 <li class="sub"><a href="#e0002">E0002 — 変数が見つからない</a></li>
 <li class="sub"><a href="#e0003">E0003 — クラスが見つからない</a></li>
 <li class="sub"><a href="#e0004">E0004 — フィールドが見つからない</a></li>
@@ -1783,7 +1852,7 @@ shape <span class="k">match</span> {
 <li class="sub"><a href="#e0082-tool">E0082 — tool 名の重複</a></li>
 <li class="sub"><a href="#e0093-2">E0093 — 2つのパラメータが同じコマンドラインフラグに対応する</a></li>
 <li class="sub"><a href="#e0094-main">E0094 — main のパラメータの型をコマンドラインから読み取れない</a></li>
-<li class="sub"><a href="#e0095-main-string-liststring">E0095 — main の String[] / List[String] パラメータが未対応の位置にある</a></li>
+<li class="sub"><a href="#e0095-main-string-list">E0095 — main の String[] / List パラメータが未対応の位置にある</a></li>
 <li><a href="#trycatch">try/catch エラー</a></li>
 <li class="sub"><a href="#e0083-catch">E0083 — 到達不能な catch 節</a></li>
 <li><a href="#extension">extension メソッドエラー</a></li>
@@ -1803,7 +1872,7 @@ shape <span class="k">match</span> {
 <li class="sub"><a href="#e0114-shape">E0114 — 往復しない Shape</a></li>
 <li class="sub"><a href="#e0115-abstract-super">E0115 — abstract メソッドへの super 呼び出し</a></li>
 <li class="sub"><a href="#e0116">E0116 — 一つのメソッドに無関係なインターフェースの既定実装が複数ある</a></li>
-<li><a href="#_4">宣言エラー</a></li>
+<li><a href="#_5">宣言エラー</a></li>
 <li class="sub"><a href="#e0007">E0007 — ローカル変数の重複</a></li>
 <li class="sub"><a href="#e0008">E0008 — クラスの重複</a></li>
 <li class="sub"><a href="#e0009">E0009 — フィールドの重複</a></li>
@@ -1832,15 +1901,15 @@ shape <span class="k">match</span> {
 <li class="sub"><a href="#e0129-match-case">E0129 — 値として使う match に既定の case がない</a></li>
 <li class="sub"><a href="#e0130">E0130 — フィールドに値が入らない</a></li>
 <li class="sub"><a href="#e0099-enum">E0099 — 型パラメータを持つ通常の enum</a></li>
-<li class="sub"><a href="#e0100-1-case">E0100 — 1つの case に名前を束縛する選択肢を並べている</a></li>
+<li class="sub"><a href="#e0100-1-case">E0100 — 1つの case に、違う名前を束縛する選択肢を並べている</a></li>
 <li class="sub"><a href="#e0101">E0101 — ラムダの引数の数が合わない</a></li>
 <li class="sub"><a href="#e0069-val">E0069 — ローカル val に初期化子が必要</a></li>
-<li><a href="#_5">コンストラクタエラー</a></li>
+<li><a href="#_6">コンストラクタエラー</a></li>
 <li class="sub"><a href="#e0087">E0087 — セカンダリコンストラクタはプライマリに委譲する必要がある</a></li>
 <li class="sub"><a href="#e0088">E0088 — コンストラクタ委譲の循環</a></li>
 <li class="sub"><a href="#e0089-record-enum">E0089 — record / enum 本体のコンストラクタ</a></li>
 <li class="sub"><a href="#e0090-this">E0090 — コンストラクタ委譲より前の this</a></li>
-<li><a href="#_6">制御フローエラー</a></li>
+<li><a href="#_7">制御フローエラー</a></li>
 <li class="sub"><a href="#e0048-break">E0048 — ループの外での break</a></li>
 <li class="sub"><a href="#e0049-continue">E0049 — ループの外での continue</a></li>
 <li class="sub"><a href="#e0050-static">E0050 — static コンテキストで現在のインスタンスが利用できない</a></li>
@@ -1848,7 +1917,7 @@ shape <span class="k">match</span> {
 <li class="sub"><a href="#e0118-do">E0118 — do ブロックの段がモナドの値ではない</a></li>
 <li class="sub"><a href="#e0119-sum-numeric">E0119 — sum に要素型の Numeric インスタンスが必要</a></li>
 <li class="sub"><a href="#e0058">E0058 — ラベルが見つからない</a></li>
-<li><a href="#_7">パターンマッチングエラー</a></li>
+<li><a href="#_8">パターンマッチングエラー</a></li>
 <li class="sub"><a href="#e0042">E0042 — 網羅性のないパターンマッチング</a></li>
 <li class="sub"><a href="#e0043">E0043 — 未知の名前付き引数</a></li>
 <li class="sub"><a href="#e0044">E0044 — 引数の重複</a></li>
@@ -1856,11 +1925,15 @@ shape <span class="k">match</span> {
 <li class="sub"><a href="#e0046">E0046 — 分割宣言パターンの束縛数が一致しない</a></li>
 <li class="sub"><a href="#e0047-record">E0047 — record 型ではない</a></li>
 <li class="sub"><a href="#e0059">E0059 — 不正な正規表現リテラル</a></li>
+<li class="sub"><a href="#e0131">E0131 — 不正な時間リテラル</a></li>
+<li class="sub"><a href="#e0133-t-xs">E0133 — T... の引数がない xs...</a></li>
+<li class="sub"><a href="#e0134">E0134 — 不正なアノテーション</a></li>
+<li class="sub"><a href="#e0135">E0135 — フィールドの型が必要</a></li>
 <li class="sub"><a href="#e0060">E0060 — 正規表現のキャプチャグループ数とバインディング数の不一致</a></li>
-<li><a href="#_8">パーサーエラー</a></li>
-<li><a href="#_9">警告</a></li>
-<li><a href="#_10">診断コード一覧</a></li>
-<li><a href="#_11">関連項目</a></li>
+<li><a href="#_9">パーサーエラー</a></li>
+<li><a href="#_10">警告</a></li>
+<li><a href="#_11">診断コード一覧</a></li>
+<li><a href="#_12">関連項目</a></li>
 </ul></nav>
 </div>
 <dialog id="site-search" aria-label="検索">

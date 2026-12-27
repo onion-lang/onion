@@ -29,12 +29,17 @@
 <li><a lang="en" hreflang="en" href="../../">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="../">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -292,51 +297,60 @@
 <p><strong>標準ライブラリ</strong> (<code>src/main/onion/onion/*.on</code>、<code>module onion</code>):</p>
 <ul>
 <li><code>IO</code> - コンソールI/O (println, readLine)</li>
+<li><code>Terminal</code> - <code>Terminal::ask("Port?") { s -&gt; s.toIntOrNull() }</code>、<code>confirm(q, false)</code>、<code>choose(q, xs)</code>、<code>password(q)</code>、色（<code>Terminal::green("ok")</code>。パイプと <code>NO_COLOR</code> では付かない）、<code>Terminal::progress("Copying", files) { f -&gt; ... }</code></li>
 <li><code>Strings</code> - 文字列ユーティリティ</li>
 <li><code>Rand</code> - 乱数生成 (int, long, double, boolean, nextInt, shuffle)</li>
 <li><code>Assert</code> - テストアサーション (assertTrue, assertEquals, assertNotNull, fail)</li>
 <li><code>Timing</code> - 時間計測 (nanos, millis, measure, time, sleep)</li>
+<li><code>Bench</code> - <code>new Bench().measure("split") { line.split(",") }</code>：十分に動かした後の、1回の時間とメモリ。<code>compare()</code> で速い順に並べます</li>
 <li><code>Log</code> - 時刻とレベルつきのログ（標準エラー）。<code>ONION_LOG</code> と <code>ONION_LOG_FORMAT=json</code> で設定</li>
-<li><code>Files</code> - ファイル操作（<code>eachLine</code> は大きなファイルを1行ずつ読む）</li>
+<li><code>Files</code> - ファイル操作（<code>eachLine</code> は大きなファイルを1行ずつ読む。<code>withLines(p) { lines -&gt; }</code> は <code>Lazy</code> を渡す。<code>watch(dir) { changes -&gt; }</code> はファイルが変わると動く）</li>
 <li><code>DateTime</code> - 日付/時刻ユーティリティ</li>
 <li><code>Json</code> - JSONパース/シリアライズ</li>
-<li><code>Http</code> - HTTPクライアント</li>
+<li><code>Http</code> - HTTPクライアント。<code>Http::webSocket(url)</code> は WebSocket を開く（<code>send</code>、<code>receive</code>、<code>eachText</code>）</li>
 <li><code>Regex</code> - 正規表現</li>
 <li><code>Option</code>, <code>Result</code>, <code>Future</code> - 関数型</li>
 <li><code>Db</code> - JDBCアクセス (connect, query, update, トランザクション)</li>
-<li><code>Archive</code> - Zip/gzipの作成と展開</li>
+<li><code>Archive</code> - Zip・tar・gzipの作成と展開</li>
 <li><code>Retry</code> - <code>new Retry(3).run { download(url) }</code>。待ち時間を延ばしながらやり直します。<code>onlyIf { e -&gt; }</code>、<code>runUntil(() -&gt; call()) { r -&gt; r.isOk() }</code></li>
 <li><code>Cache</code> - <code>new Cache[Long, User](1000, 60000L)</code>。<code>get(key) { load }</code> は、複数のスレッドからでも1つのキーを1度だけ読み込みます。<code>find</code>、<code>put</code>、<code>remove</code></li>
-<li><code>Concurrent</code> - スレッドプール、カウンタ、ロック、チャネル</li>
+<li><code>Concurrent</code> - スレッドプール、カウンタ、ロック、チャネル。<code>xs.parallelMap(16) { x -&gt; }</code> は複数の要素を同時に処理します</li>
+<li><code>Cron</code> - <code>Cron::run("30 3 * * *") { backup() }</code>: crontabと同じ書き方の時刻に実行します。<code>Cron::of(line).next(time)</code></li>
+<li><code>Mail</code> - <code>Mail::server(host, 587).login(user, password).send(Mail::message(from, to, subject, text).attach(path))</code>。暗号化できなければ送りません</li>
 <li><code>Net</code> - TCPソケット (connect, listen)</li>
 <li><code>Server</code> - HTTPサーバー (ルーティング、リクエスト/レスポンス、<code>webSocket(path) { socket -&gt; }</code>、<code>req.params(shape)</code>でクエリをrecordとして読む)</li>
 <li><code>WebApi</code> - SPA向けの型付きJSON API（recordからTypeScriptクライアントを生成）</li>
 <li><code>Sessions</code> - Cookieによるログイン状態の管理</li>
 <li><code>RateLimit</code> - キーごとの試行回数の制限</li>
-<li><code>Proc</code> - サブプロセス実行 (run, capture)</li>
+<li><code>Proc</code> - サブプロセス実行 (run, capture。<code>Proc::command(..).eachLine { l -&gt; }</code> は出力が届くたび、<code>.start()</code> は動かし続けるコマンド)</li>
 <li><code>Args</code> - コマンドライン引数のパース</li>
 <li><code>Cli</code> - auto-CLI を支える低レベルランタイム（spec文字列のパース、型変換、usage テキスト生成）</li>
 <li><code>Colls</code> - コレクションのファクトリとパイプライン (map/filter/fold、chunked/windowed、sumBy/maxBy)</li>
 <li><code>Format</code>、<code>Stats</code>、<code>Hash</code>、<code>Text</code>、<code>Assert</code>、<code>OnionMath</code>、<code>Codec</code>、<code>Scalars</code>、<code>Strings</code>、<code>Rand</code>、<code>Timing</code>、<code>Resources</code>、<code>Csv</code>、<code>Regex</code>、<code>Archive</code>、<code>HttpResource</code>、<code>ContractViolation</code>、<code>Residue</code> も Onion で書かれています（<code>src/main/onion/onion/*.on</code>、<code>module onion</code>）。</li>
 <li><code>Iterable</code>、<code>Map</code>、<code>Set</code> のメソッドと、<code>List</code> の <code>sort</code>/<code>groupBy</code>/<code>countBy</code> は Onion で書かれています: <code>src/main/onion/onion/prelude/Prelude.on</code>（<code>Iterables</code>、<code>Maps</code>、<code>Sets</code> の代わりです）</li>
-<li><code>Text</code> - コンソール向けテキストレイアウト (wrap、indent、テーブル整形)</li>
+<li><code>Text</code> - コンソール向けテキストレイアウト (wrap、indent、テーブル整形。<code>Text::tableOf(people)</code> はレコードや <code>db.query</code> の行の表)。<code>Text::diff(before, after)</code> は <code>diff -u</code> と同じ形の差分。<code>Text::closest(word, words)</code> は打ち間違いの候補、<code>Text::slug(title)</code></li>
 <li><code>OnionMath</code> - 双曲線三角関数、安全な丸め/クランプ、範囲付き乱数整数</li>
-<li><code>Stats</code> - 数値集計 (sum、average、median、stddev)</li>
-<li><code>Format</code> - ロケール非依存のフォーマット (桁区切り、バイトサイズ、時間長)</li>
+<li><code>Stats</code> - 数値集計 (sum、average、median、percentile、mode、stddev、correlation)</li>
+<li><code>Format</code> - ロケール非依存のフォーマット (桁区切り、バイトサイズ、時間長、<code>parseDuration("1h30m")</code>)</li>
 <li><code>Yaml</code>, <code>Toml</code>, <code>Csv</code> - YAML 1.2（入れ子、アンカー、<code>parseAll</code>）、TOML 1.0およびRFC 4180 CSVのパース/シリアライズ</li>
 <li><code>Xml</code> - <code>Xml::parse(text)</code> が <code>Xml.Element</code>（<code>child</code>、<code>children</code>、<code>all</code>、<code>attribute</code>、<code>text</code>、<code>textOf</code>）を返す。<code>stringify</code>、<code>pretty</code>。テキストが指すファイルやアドレスは開かない</li>
 <li><code>Config</code> - パース済みJSONに対するドット記法での設定アクセス</li>
+<li><code>SemVer</code> - バージョン番号: <code>SemVer::of("1.10.0") &gt; SemVer::of("1.9.2")</code>、<code>v.satisfies("^1.2")</code>、<code>nextMinor()</code>。<code>SemVer::parse</code> は不正なら null</li>
+<li><code>Url</code> - Webのアドレスを部品で扱う: <code>Url::of(base).child(name).withQuery("page", 2)</code>、<code>query(name)</code>、<code>resolve(link)</code>。<code>Url::parse</code> は不正なら null</li>
 <li><code>Codec</code> - Base64/hex/URLエンコード・デコード</li>
 <li><code>Hash</code> - 暗号学的/チェックサムダイジェスト (md5, sha256, ...)、<code>hmacSha256(key, text)</code>、時間が一定の比較 <code>same(a, b)</code></li>
 <li><code>Crypt</code> - 共有の鍵による暗号化（<code>newKey</code>、<code>encrypt</code>、<code>decrypt</code>。鍵やテキストが違えば null）</li>
+<li><code>Jwt</code> - 署名付きトークン（JWT）。<code>Jwt::secret(key).sign(["sub": "42"], 3600L)</code>、<code>verify(text)</code> は <code>Result</code> を返す。<code>keyPair</code>、<code>publicKey</code>、<code>keySet</code>（JWKS）、<code>.issuer</code>、<code>.audience</code></li>
 <li><code>Outcome</code>, <code>Defect</code> - 外部データの読み取り結果: 値、またはそれが読めなかったすべての理由</li>
 <li><code>Pair</code> - 型を持つ2つの値。<code>record Pair[A, B](first: A, second: B)</code>。<code>xs.zip(ys)</code> が返す</li>
 <li><code>Origin</code> - 値がどこから来たか（読み取り元のテキスト上の位置）</li>
 <li><code>Shape</code>, <code>Shapes</code> - 外部テキストと型付きの値との双方向対応</li>
 <li><code>Scalars</code> - 境界導出のための厳密なスカラー値パース</li>
 <li><code>Range</code> - <code>a..b</code>/<code>a..&lt;b</code> 範囲リテラルの実体型、<code>Iterable[Int]</code></li>
+<li><code>Lazy</code> - <code>xs.lazy.map { slow(x) }.find { ... }</code> は値を1つずつ計算する。<code>Lazy::iterate(1) { n -&gt; n * 2 }</code>、<code>Lazy::generate { nextOrNull() }</code></li>
+<li><code>Interval</code> - ほかの値の <code>a..b</code>: <code>foreach day in from..to</code>（LocalDate）、<code>1L..n</code>、<code>'a'..'z'</code>。<code>x in 0.0..&lt;1.0</code> や任意の <code>Comparable</code> も</li>
 <li><code>FileResource</code>, <code>HttpResource</code> - <code>file"…"</code>/<code>http"…"</code> リテラルの実体: パス/URLと読み書き・リクエスト操作を束ねる</li>
-<li><code>Resources</code> - <code>file"…"</code>/<code>http"…"</code>/<code>re"…"</code> リテラルを支えるデフォルトインポート済みのファクトリ関数（<code>file</code>, <code>http</code>, <code>re</code>）。リテラルと素の関数呼び出しは完全に等価</li>
+<li><code>Resources</code> - <code>file"…"</code>/<code>http"…"</code>/<code>re"…"</code>/<code>duration"1h30m"</code> リテラルを支えるデフォルトインポート済みのファクトリ関数（<code>file</code>, <code>http</code>, <code>re</code>, <code>duration</code>）。リテラルと素の関数呼び出しは完全に等価</li>
 <li><code>Lossless</code>, <code>Residue</code> - ロスレスなshapeパース (<code>parseLossless</code>/<code>printLossless</code>) のための往復変換レンズ</li>
 </ul>
 <p><strong>Batteries</strong> (<code>batteries/&lt;name&gt;/</code>、例: <code>batteries/llm/</code>): <code>onion.jar</code> の中ではなく隣に、独立した Maven アーティファクトとして公開されるオプションライブラリ。スクリプトからは
@@ -535,6 +549,7 @@ list.filter { x -&gt; x &gt; <span class="n">0</span> }
 <span class="c">// `prefix("raw")` に展開されるので、その名前の関数を定義するだけで自作できる（sql"..."、</span>
 <span class="c">// money"... など）。キーワードセーフ: `return"x"`（スペースなし）は `return "x"` のままで、</span>
 <span class="c">// 呼び出しにはならない。</span>
+<span class="c">// `sql"""..."""` は複数行にわたって書け、引用符もそのまま含められる。</span>
 <span class="c">// スペースは不可: 識別子と文字列は1つのトークンとして結合するため、</span>
 <span class="c">// `sql "SELECT 1"`（スペースあり）は `sql("SELECT 1")` にはならず構文エラーになる —</span>
 <span class="c">// `{` の前の空白を許容する末尾ラムダとは異なる。</span>
@@ -551,7 +566,8 @@ request <span class="k">match</span> {
 
 <span class="c">// パターン付きレコード: `from re"..."` はシェイプから型付きパーサーを導出する。</span>
 <span class="c">// `from` はソフトキーワード（正規表現リテラルの直前でのみ特別な意味を持つ）。</span>
-<span class="c">// 成分ごとに1グループ対応。対応する成分型は String/Int/Long/Double/Float/Boolean/Short/Byte</span>
+<span class="c">// 成分ごとに1グループ対応。対応する成分型は String/Int/Long/Double/Float/Boolean/Short/Byte、</span>
+<span class="c">// enum、java.time の値、BigDecimal、BigInteger、UUID、URI と、それらの T?</span>
 <span class="c">// （グループ数の不一致は E0060、不正な正規表現は E0059、非対応の成分型は E0061）。</span>
 <span class="k">record</span> <span class="t">Access</span>(time: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>)
   <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
@@ -610,9 +626,12 @@ future.<span class="f">onFailure</span>((e) -&gt; <span class="t">IO</span>::<sp
 <tr><td><code>case s is String =&gt;</code> / <code>case String s -&gt;</code>（Java）</td><td><code>case s: String =&gt;</code> - Scalaと同じ。<code>_: String</code>は何も束縛しない。sealedの網羅性チェック（E0042）が適用される</td></tr>
 <tr><td><code>case x when x &gt; 0</code></td><td><code>case x if x &gt; 0 =&gt;</code> - ガードは<code>if</code></td></tr>
 <tr><td>変数と比べるつもりの <code>case limit =&gt;</code></td><td><code>case `limit` =&gt;</code> - 小文字で始まる名前は束縛になる。大文字で始まる名前とバッククォート付きの名前は比較になる（enum定数の名前は常にその定数）</td></tr>
+<tr><td><code>case [x, ...rest]</code>（JS）/ <code>case [x, *rest]</code>（Python）</td><td><code>case [x, rest...] =&gt;</code> - <code>List</code> や配列を要素に分ける。<code>[]</code>、<code>[a, b]</code>、<code>[_..., last]</code> も書け、網羅性は長さも数える</td></tr>
+<tr><td><code>case Paint(RED, n) =&gt;</code> の <code>RED</code> は束縛？</td><td>いいえ - レコードやリストのパターンの中でも、大文字で始まる名前はその名前の定数、値、フィールドのないケースとの比較になる（<code>case Ok(None) =&gt;</code>）。どこにもない名前だけが束縛になる</td></tr>
 <tr><td><code>case o: Result.Ok =&gt;</code>（ネストしたJava型）は未対応？</td><td>✓ 正しい - 型パターンにはネストしたJavaクラスをドット区切りで書ける（<code>Result.Ok</code>、<code>onion.Outcome.Bad</code>、<code>Map.Entry</code>、さらに深い<code>a.B.C.D</code>）。束縛はスクルーティニーの型引数を復元し、Javaの<code>sealed ... permits</code>なスクルーティニーにもE0042の網羅性チェックが効く。クラスファイルのレコードも、ドット区切りの名前で分解できる（<code>case Result.Ok(v)</code>）</td></tr>
 <tr><td><code>case Add(l, n: Num) =&gt;</code> のようなネストした型パターン？</td><td>✓ 正しい - 型パターンはデストラクチャリングの中にネストでき、束縛された値は絞り込まれた型として使える。レコードでない要素にも使える（<code>case Wrap(s: String)</code>）</td></tr>
-<tr><td><code>case Circle(r) =&gt;</code> は非サポート？</td><td>✓ 正しい - レコードのデストラクチャリングパターンは動作する。<code>case x if guard =&gt;</code> も使える</td></tr>
+<tr><td><code>case Circle(r) =&gt;</code> は非サポート？</td><td>✓ 正しい - レコードのデストラクチャリングパターンは動作する。<code>case x if guard =&gt;</code> も使え、1つの場所に複数の値も書ける（<code>case Bin("+" | "-", l, r) =&gt;</code>）。同じ名前を束縛するパターンは丸ごと <code>|</code> で並べられる（<code>case Add(l, r) | Sub(l, r) =&gt;</code>）</td></tr>
+<tr><td>値の全体に名前を付ける <code>case Add(l, r) as v</code>（Python）</td><td><code>case v @ Add(l, r) =&gt;</code> - 名前、<code>@</code> と空白、パターンの順。選択肢はかっこで囲む: <code>op @ ("+" | "-")</code></td></tr>
 <tr><td><code>for (int i = 0; ...)</code></td><td><code>for var i: Int = 0; ...</code> - 括弧なし</td></tr>
 <tr><td><code>for i in 0..10</code>（他言語）</td><td><code>foreach i: Int in 0..10</code> - 範囲: <code>a..b</code>は両端含む、<code>a..&lt;b</code>は上端を含まない</td></tr>
 <tr><td><code>i += 1</code>, <code>i -= 1</code>, <code>i++</code></td><td>✓ 正しい - 複合代入と<code>++</code>/<code>--</code>は文として使える</td></tr>
@@ -632,6 +651,7 @@ future.<span class="f">onFailure</span>((e) -&gt; <span class="t">IO</span>::<sp
 <tr><td><code>String name;</code>（フィールド/ローカル）</td><td><code>var name: String</code>（または<code>val</code>）- 型は名前の後、<code>val</code>/<code>var</code>を介して書く</td></tr>
 <tr><td><code>def method(): T { }</code></td><td><code>def method: T { }</code> - 引数なしなら括弧省略可</td></tr>
 <tr><td><code>@Override void method()</code></td><td><code>override def method(): void</code> - アノテーションではなくキーワード</td></tr>
+<tr><td>型のない <code>override def area() = w * h</code> はエラー？</td><td>✓ 正しい - ほかのメソッドを上書きまたは実装するメソッドは、戻り値の型をそこから受け取る。それ以外は型が必要（E0051）</td></tr>
 <tr><td><code>fun String.twice()</code> (Kotlin風)</td><td><code>extension String { def twice() { } }</code> - extensionブロック</td></tr>
 <tr><td><code>extension List[T] { ... }</code> (Tを新しい型パラメータとして使うつもり)</td><td>非サポート - <code>extension</code>は<code>class Box[T]</code>と違い独自の<code>[T]</code>パラメータリストを持たない。<code>T</code>は通常の型参照として解決されるので、これは「新しい型パラメータ」ではなくE0003「型が見つからない」になる。<code>List</code>のすべてのインスタンス化を拡張するには<code>extension List { ... }</code>、1つの具体的な型だけなら<code>extension List[Int] { ... }</code>と書く（<code>extension List[String]</code>を並べて書いても問題ない - 異なるインスタンス化同士は衝突しない）</td></tr>
 <tr><td><code>extension List[Int] { ... }</code>を2回、または<code>extension List { ... }</code>を2つのブロックに分けて書く</td><td>E0102 - 1ファイルにつき、同じ受け取り型に対する<code>extension</code>ブロックは1つまで。メソッドは最初のブロックにまとめること</td></tr>
@@ -667,7 +687,7 @@ future.<span class="f">onFailure</span>((e) -&gt; <span class="t">IO</span>::<sp
 <tr><td>標準ライブラリが配列を返す？</td><td>いいえ - 標準ライブラリは常に<code>List</code>を受け取り、返す。配列は返さない（<code>Strings::split</code>、<code>Regex::findAll</code>、<code>Files::readLines</code>、<code>Rand::shuffle</code>、<code>Http</code>のヘッダー/パラメータ、<code>Future::all</code>）。配列が現れるのはJavaとの境界だけ：<code>main(args: String[])</code>、<code>byte[]</code>によるバイナリI/O、varargs。境界を越えるには<code>args.toList</code>を使う</td></tr>
 <tr><td><code>foreach (x : list)</code></td><td><code>foreach x: Type in list { }</code> - 構文が異なる</td></tr>
 <tr><td><code>for (k, v) in map</code></td><td><code>foreach (k, v) in map { }</code> - マップのエントリをデストラクチャリング</td></tr>
-<tr><td><code>val (a, b) = pair</code> は非サポート？</td><td>✓ 正しい - レコード（と<code>Map.Entry</code>）を位置ベースでデストラクチャリングする。可変にするには<code>var (x, y) = ...</code></td></tr>
+<tr><td><code>val (a, b) = pair</code> は非サポート？</td><td>✓ 正しい - レコード（と<code>Map.Entry</code>）を位置ベースでデストラクチャリングする。リストの残りは<code>val (first, rest...) = xs</code>。可変にするには<code>var (x, y) = ...</code></td></tr>
 </tbody></table></div>
 <h3 id="_23">リテラル<a class="anchor" href="#_23" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="table" role="region" aria-label="誤り / 正しい（Onion）" tabindex="0"><table>
@@ -707,15 +727,15 @@ future.<span class="f">onFailure</span>((e) -&gt; <span class="t">IO</span>::<sp
 <tr><td><code>enum Planet(mass: Double) { MERCURY(3.3) }</code></td><td>✓ 正しい - データを持つenum。<code>mass()</code> アクセサ、<code>values()</code>/<code>valueOf()</code> が使える</td></tr>
 <tr><td>ADT（直和型）のenum？</td><td><code>enum Shape { case Circle(radius: Double); case Square(side: Double); case Origin; public: def area(): Double = this match { case c: Circle =&gt; ...; case o: Origin =&gt; 0.0 } }</code> - <code>case</code> キーワードで宣言する各ケースがそれぞれのフィールドを持つ。sealedインターフェース＋ケースごとのrecordに脱糖され、<code>match</code> の網羅性チェック（E0042）が適用される。フィールドが無いケース（シングルトン）は <code>new Origin()</code> で作るゼロフィールドrecordになる。<code>case</code>-enumは <code>java.lang.Enum</code> ではなくsealed階層（<code>values()</code>/<code>ordinal()</code> は無い）。共有パラメータと <code>case</code> ケースの混在はエラー</td></tr>
 <tr><td>ジェネリックなADT enum？</td><td><code>enum Opt[T] { case Some(value: T); case Nothing }</code> - 型パラメータは生成されるsealedインターフェースと各ケースのrecordに伝播する。型パターンはスクルーティニーの型引数を復元するので、<code>Opt[String]</code> から <code>Some</code> をマッチさせると <code>Some[String]</code> が束縛され、<code>s.value()</code> は <code>String</code> になる。<em>homogeneous</em>（データを持たない）enumは型パラメータを取れない（<code>java.lang.Enum</code>になるため）</td></tr>
-<tr><td><code>case Ping(id: Int) derive!(Json)</code> / <code>case Leaf { def f() ... }</code> / <code>case X(...) from re"..."</code></td><td><code>case</code> には本体も節も付けられない（ヒント付きの構文エラー）。そのケースは enum の外で record として宣言する: <code>record Ping(id: Int) [from re"..."] [derive!(Json)] conforms Msg { public: def ... }</code>（<code>from</code>/<code>derive!</code> は <code>conforms</code> の前。メソッドは <code>public:</code> の下）。ジェネリックな enum では型パラメータを両側に書く: <code>record Some[T](value: T) conforms Opt[T]</code>。sealed集合に加わるので <code>match</code> には引き続き列挙が必要（E0042）</td></tr>
+<tr><td><code>case Ping(id: Int) derive!(Json)</code> / <code>case Leaf { def f() ... }</code> / <code>case X(...) from re"..."</code></td><td><code>case</code> には本体も節も付けられない（ヒント付きの構文エラー）。そのケースは enum の外で record として宣言する: <code>record Ping(id: Int) [from re"..."] [derive!(Json)] conforms Msg { public: def ... }</code>（メソッドは <code>public:</code> の下）。ジェネリックな enum では型パラメータを両側に書く: <code>record Some[T](value: T) conforms Opt[T]</code>。sealed集合に加わるので <code>match</code> には引き続き列挙が必要（E0042）</td></tr>
 <tr><td>レコードの成分を検査する（Javaのコンパクトコンストラクタ）</td><td><code>record Interval(lo: Int, hi: Int) { public: def this { if lo &gt; hi { throw ... } } }</code> - パラメータも<code>return</code>もない<code>def this</code>を1つ書ける。成分が格納される前に実行され、成分に代入すると格納される値が変わる。それ以外の<code>def this</code>はE0089</td></tr>
-<tr><td><code>onion.Result</code>/<code>Option</code>/<code>Outcome</code>をケースでマッチ？</td><td><code>r match { case o: Result.Ok =&gt; o.value(); case e: Result.Err =&gt; e.error() }</code>（<code>Option.Some</code>/<code>Option.None</code>、<code>Outcome.Ok</code>/<code>Outcome.Bad</code>も同様） - sealedなインターフェースにネストしたレコード。型でマッチするか分解でき（<code>case Result.Ok(v) =&gt; v</code>）、スクルーティニーの型引数で束縛され、全ケースをそろえれば網羅的</td></tr>
-<tr><td>レコードから手でパーサーを書く</td><td><code>record R(...) from re"..."</code> - <code>R::parse(s): R?</code>（アンカー一致、非マッチ/変換失敗はnull）と <code>R::parseAll(text): List</code> を合成する。<code>from</code> は <code>conforms</code> より前に書く</td></tr>
+<tr><td><code>onion.Result</code>/<code>Option</code>/<code>Outcome</code>をケースでマッチ？</td><td><code>r match { case o: Result.Ok =&gt; o.value(); case e: Result.Err =&gt; e.error() }</code>（<code>Option.Some</code>/<code>Option.None</code>、<code>Outcome.Ok</code>/<code>Outcome.Bad</code>も同様） - sealedなインターフェースにネストしたレコード。型でマッチするか分解でき（<code>case Result.Ok(v) =&gt; v</code>、単に<code>case Ok(v) =&gt;</code>や<code>case None =&gt;</code>でもよい）、スクルーティニーの型引数で束縛され、全ケースをそろえれば網羅的</td></tr>
+<tr><td>レコードから手でパーサーを書く</td><td><code>record R(...) from re"..."</code> - <code>R::parse(s): R?</code>（アンカー一致、非マッチ/変換失敗はnull）と <code>R::parseAll(text): List</code> を合成する</td></tr>
 <tr><td><code>null</code> ではなく失敗理由すべてが欲しい、あるいはレコード1つに複数の境界を名付けたい？</td><td><code>record R(...) { shape name = re"..." }</code> - <code>R::name(): onion.Shape[R]</code> を合成する。<code>.parse(s)</code> は <code>Outcome[R]</code>（値、またはそれが得られなかった全理由を <code>Defect</code> として保持する）を返し、可逆な場合は <code>.print(v)</code> で書き戻せる。<code>shape</code> 節はレコード1つに複数付けられる（正規表現以外に <code>shape name = json</code>/<code>config</code> という書式指定も可）。<code>from re"..."</code> と共存できる</td></tr>
-<tr><td><code>shape doc = json</code> のレコードにリストや入れ子のオブジェクトを持たせたい？ / LLM の構造化出力用の JSON Schema が欲しい？</td><td><code>record S(tags: List[String], owner: Action, acts: List[Action], note: String?) { shape doc = json }</code> - json か yaml か toml の shape （正規表現/config はスカラーのままで、それ以外は句を名指しする E0061）はスカラーの <code>List[S]</code>、自身もそのような shape を宣言したレコード <code>R</code>（その最初の json shape で読む）、<code>List[R]</code>、<code>T?</code>（キーの欠落または null）も読む。欠陥は <code>acts[2].owner</code> のようなパスを持つ。<code>S::doc().jsonSchema()</code> は JSON Schema のテキストを返し（閉じたオブジェクト、<code>required</code> は null 非許容の成分）、<code>hasJsonSchema()</code> が true になるのは json shape だけ</td></tr>
+<tr><td><code>shape doc = json</code> のレコードにリストや入れ子のオブジェクトを持たせたい？ / LLM の構造化出力用の JSON Schema が欲しい？</td><td><code>record S(tags: List[String], owner: Action, acts: List[Action], note: String?) { shape doc = json }</code> - json か yaml か toml の shape （正規表現/config は読めず、句を名指しする E0061）は、自身もそのような shape を宣言したレコード <code>R</code>（その最初の json shape で読む）、<code>List[T]</code>、<code>Set[T]</code>、<code>Map[String, T]</code>、<code>T?</code>（キーの欠落または null）も読む。欠陥は <code>acts[2].owner</code> のようなパスを持つ。<code>S::doc().jsonSchema()</code> は JSON Schema のテキストを返し（閉じたオブジェクト、<code>required</code> は null 非許容の成分）、<code>hasJsonSchema()</code> が true になるのは json shape だけ</td></tr>
 <tr><td>いくつかのうちの1つであるJSON（タグ付きunion）？</td><td><code>enum Event { shape doc = json; case Renamed(title: String); case Closed }</code> - <code>{"type":"Renamed","title":"..."}</code>。句は最初の<code>case</code>の前に書く。<code>json</code>だけ（それ以外はE0122）で、ジェネリックなenumや<code>case</code>のないenumには書けない。レコードのjson shapeの成分にもなる。<code>api.typescript()</code>はunion、<code>jsonSchema()</code>は<code>anyOf</code>を出す</td></tr>
-<tr><td>レコードを手でシリアライズ（JSON/YAML）</td><td><code>record R(...) derive!(Json, Yaml)</code> - 共通の <code>toMap</code>/<code>fromMap</code> を介して <code>R::fromJson</code>/<code>toJson</code>/<code>fromYaml</code>/<code>toYaml</code> をマクロ生成する。<code>r.toJson()</code> は <code>R::toJson(r)</code> を呼ぶ（<code>toYaml</code> と <code>toMap</code> も同じ）。スカラー型のコンポーネントのみ（それ以外はE0062）、未知のマーカーはE0063。<code>from re"..."</code> と共存できる</td></tr>
-<tr><td>別スイートでレコードをテストする</td><td><code>record R(...) { law name(p: T) { boolExpr } example { boolExpr } }</code> - <code>law</code>/<code>example</code>/<code>shape</code> 節はレコードの波括弧本体の中にメソッドと並べて書く（節の後の <code>;</code> は構文エラー）。コンパイラがビルド時に実行する。偽の <code>example</code> はE0065、反証された <code>law</code> はE0064（反例付き）になる。<code>parse∘format==id</code> のような性質を機械的に検証できる</td></tr>
+<tr><td>レコードを手でシリアライズ（JSON/YAML）</td><td><code>record R(...) derive!(Json, Yaml)</code> - 共通の <code>toMap</code>/<code>fromMap</code> を介して <code>R::fromJson</code>/<code>toJson</code>/<code>fromYaml</code>/<code>toYaml</code> をマクロ生成する。<code>r.toJson()</code> は <code>R::toJson(r)</code> を呼ぶ（<code>toYaml</code> と <code>toMap</code> も同じ）。成分はスカラー、enum、<code>java.time</code> の値、<code>BigDecimal</code>、<code>UUID</code> などとその <code>T?</code>（それ以外はE0062）、未知のマーカーはE0063。<code>from re"..."</code> と共存できる</td></tr>
+<tr><td>別スイートでレコードをテストする / <code>law</code> や <code>example</code> の節（廃止）</td><td>レコードのメソッドと並べて契約の述語を書く: <code>static def roundtrip(p: Pt): Boolean ensures result = Pt::parse(Pt::format(p)) == p</code> - ビルド時に実行される。パラメータがあれば標本の値で試し、なければ1つの主張として調べる。偽ならE0113（反例付き）。ブロックの本体は<code>return</code>か最後の式で終える</td></tr>
 </tbody></table></div>
 <h3 id="_26">ラムダと関数<a class="anchor" href="#_26" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="table" role="region" aria-label="誤り / 正しい（Onion）" tabindex="0"><table>
@@ -725,6 +745,7 @@ future.<span class="f">onFailure</span>((e) -&gt; <span class="t">IO</span>::<sp
 <tr><td><code>x -&gt; x * 2</code></td><td>✓ 正しい（期待される関数型がある場合: <code>val h: Int -&gt; Int = x -&gt; x * 2</code>、呼び出しの引数など）。無ければ型なし引数はE0052。式本体も使える</td></tr>
 <tr><td><code>(x) -&gt; expr</code></td><td>✓ 正しい - 引数の型は期待される関数型から推論される</td></tr>
 <tr><td><code>lambda x: x * 2</code>（Python風）</td><td><code>(x) -&gt; x * 2</code> - <code>lambda</code>キーワードはなく、アロー式ラムダを使う</td></tr>
+<tr><td><code>def f(): Int { 5 + 10 }</code> は <code>return</code> がないとエラー？</td><td>✓ 正しい - メソッド本体の最後の式が値になる（<code>if</code>/<code>else</code>、<code>match</code>、<code>try</code> の中も同じ）。途中で返すには <code>return</code>。値がないまま終わるパスは E0067</td></tr>
 <tr><td><code>func(arg)</code> でラムダ呼び出し</td><td>✓ 正しい - 関数値は直接呼び出せる</td></tr>
 <tr><td><code>Runnable</code>/<code>Comparator</code>としてのラムダ</td><td>✓ 正しい - JavaのSAM（関数型インターフェース）への変換が効く</td></tr>
 <tr><td><code>Int -&gt; Int</code></td><td>✓ 正しい - 単一引数の関数型</td></tr>
@@ -765,8 +786,8 @@ future.<span class="f">onFailure</span>((e) -&gt; <span class="t">IO</span>::<sp
 <tr><td>スクリプトにMavenライブラリを渡すための <code>-classpath</code></td><td>スクリプト先頭のコメントブロック（コードより前）に <code>//&gt; using dep "g:a:v"</code>（必要なら <code>//&gt; using repository "url"</code> も）を書く — プロジェクトの <code>[dependencies]</code> と同じく解決され、ディレクティブの組ごとにキャッシュされる。バージョンは厳密指定のみ。ロックファイルはない（推移的依存を再現可能にするにはプロジェクトを使う）</td></tr>
 <tr><td>tool内の未宣言の副作用</td><td>呼び出し箇所でE0077 — 本体の効果は推移的に推論され、<code>requires { read(src), write(dst), console, unknown }</code>と照合される。過剰申告はE0078、不正なcapabilityはE0079。リストにないJava呼び出しは<code>unknown</code>として明示的に許可する必要がある</td></tr>
 <tr><td>コメントを保持したい場合の<code>shape doc = json</code></td><td><code>shape doc = config</code> — コメント付きの<code>key = value</code>形式ファイル向けのLOSSLESSなshape。<code>parseLossless</code>は<code>Residue</code>（コメント、空白、キー順序、未知キー、値の表記）を保持し、<code>r.edit { v -&gt; v.copy(port = 9090) }.render()</code>は該当する値のスロットだけを書き換える</td></tr>
-<tr><td>その場しのぎのカスタムフォーマット実装</td><td><code>class MyShape conforms Shape[T]</code> — ユーザー定義のshapeはコンビネータとOutcome/Defectを無償で得られるが、そのファイルは法則を主張しなければならない（<code>example l1 { s.parse(s.print(v)).get() == v }</code>）。さもなければそのクラスはE0080になる</td></tr>
-<tr><td>recordの中でしかチェックできない法則</td><td>トップレベルの<code>example [name] { boolExpr }</code> — recordのexampleと同様にビルド時に実行される。偽の主張はE0065</td></tr>
+<tr><td>その場しのぎのカスタムフォーマット実装</td><td><code>class MyShape conforms Shape[T]</code> — ユーザー定義のshapeはコンビネータとOutcome/Defectを無償で得られる。ビルドが<code>parse(print(v)) == v</code>を標本の値で確かめ、元に戻らない値があればE0114（書ける値の範囲は<code>printable</code>をオーバーライドして示す）</td></tr>
+<tr><td>recordの中でしかチェックできない主張</td><td>トップレベルに<code>def addsUp(): Boolean ensures result = f(2) == 4</code> — レコードの中と同じくビルド時に実行される契約の述語。偽ならE0113</td></tr>
 <tr><td>未知の<code>--effects</code></td><td><code>onionc --effects</code> / <code>onion --effects file.on</code>は各メソッドの推論された効果集合を表示する（<code>read write net exec env clock rand console unknown</code>。空なら<code>pure</code>）</td></tr>
 </tbody></table></div>
 <h3 id="_29">その他<a class="anchor" href="#_29" aria-hidden="true" tabindex="-1">#</a></h3>
@@ -784,18 +805,19 @@ future.<span class="f">onFailure</span>((e) -&gt; <span class="t">IO</span>::<sp
 <tr><td><code>operator fun plus</code>（Kotlin風）</td><td><code>def plus(o: T): T</code> - 左オペランドの<code>+ - * / %</code>はそれぞれplus/minus/times/div/remにマップされる</td></tr>
 <tr><td>文字列テンプレート <code>$var</code> や <code>${expr}</code></td><td><code>"text #{expr}"</code> - <code>#{}</code> 構文を使用</td></tr>
 <tr><td><code>self.x</code>（Python/Swift/Rust）</td><td><code>this.x</code> - <code>self</code> は廃止（E0117）。<code>onion migrate</code> が書き換える</td></tr>
-<tr><td>予約語を識別子に</td><td><code>`class`</code> - バッククォートでキーワードをエスケープ</td></tr>
+<tr><td>予約語を識別子に</td><td><code>`class`</code> - バッククォートでキーワードをエスケープ。宣言が続かない <code>type</code>、<code>record</code>、<code>instance</code>、<code>forward</code> と、<code>.</code>、<code>::</code>、<code>def</code> の後（<code>p.or(q)</code>）では不要</td></tr>
 <tr><td><code>println("Hi")</code></td><td>✓ 正しい - トップレベル関数、または<code>IO::println</code></td></tr>
 <tr><td><code>Pattern.compile("\\d+")</code></td><td><code>re"\d+"</code> - 生の正規表現リテラル（二重エスケープ不要）</td></tr>
 <tr><td><code>new File(p).read...</code></td><td><code>file"path".text()</code> / <code>.lines()</code> / <code>.csv()</code> / <code>.json()</code> - リソースリテラル（動的には<code>file(p)</code>）</td></tr>
-<tr><td><code>x.let { f(it) }</code>（Kotlin風）</td><td><code>x |&gt; f</code> - パイプラインが<code>x</code>を<code>f</code>の第一引数として渡す</td></tr>
+<tr><td><code>x not in xs</code>（Python）</td><td><code>x in xs</code>、<code>x !in xs</code> - <code>contains</code> と同じ意味。Mapではキーを調べ、範囲や文字列にも使えます</td></tr>
+<tr><td><code>x.let { f(it) }</code>（Kotlin風）</td><td><code>x |&gt; f</code> - パイプラインが<code>x</code>を<code>f</code>の第一引数として渡す。<code>x |&gt; { v -&gt; v + 1 }</code> はラムダを<code>x</code>で呼ぶ。<code>T?</code> には <code>x?.let(f)</code> や <code>x?.let { v -&gt; ... }</code> を使う（値があるときだけ呼ぶ）</td></tr>
 <tr><td><code>when (s) { matches(...) }</code></td><td><code>case re"(\d+)" (n) =&gt;</code> - 正規表現のmatchパターン。コンパイル時にチェックされる</td></tr>
-<tr><td>main内での手動<code>args</code>解析</td><td><code>def main(name: String, n: Int = 1)</code> - シグネチャからauto-CLIがフラグ/usageを導出する</td></tr>
+<tr><td>main内での手動<code>args</code>解析</td><td><code>def main(name: String, n: Int = 1)</code> - シグネチャからauto-CLIがフラグ/usageを導出する。<code>files: List[String]</code> は残りの引数を、<code>tags: List[String] = []</code> は繰り返し指定できるフラグを受け取る（<code>tool</code> も同じ）</td></tr>
 </tbody></table></div>
 <h2 id="_30">既知の制限<a class="anchor" href="#_30" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li>コンパイラは、変異ファザー・クラッシュ再現コーパス・コード生成正当性テストによって「クラッシュしない／誤コンパイルしない」基準を維持しています。もしクラッシュや誤コンパイルに遭遇したら、最小の再現例を報告してください（<code>run/</code> の例は動作確認済み）</li>
-<li>ジェネリクスは型消去ベース（具象化された型情報なし。型引数は不変で、変性やワイルドカードはなし）；型パラメータの null 性はコンパイル時に追跡される（裸の <code>[T]</code> は nullable、<code>[T extends B]</code> は非 null、Java の型変数は platform）</li>
+<li>ジェネリクスは型消去ベース（具象化された型情報なし。型引数は不変。ただし <code>Option</code>、<code>Result</code>、<code>Outcome</code>、<code>Future</code>、<code>Pair</code> と関数型は、取り出す値の派生関係に従う）；型パラメータの null 性はコンパイル時に追跡される（裸の <code>[T]</code> は nullable、<code>[T extends B]</code> は非 null、Java の型変数は platform）</li>
 <li>診断機能は改善中；一部のエラーは理想よりパイプラインの後半で報告される場合があります</li>
 <li>末尾呼び出し最適化は直接の自己再帰と相互自己再帰をカバー（一般的な継続渡しスタイルは非対応）</li>
 <li>型推論は1つの呼び出しの中で完結する（大域的な単一化は行わない）。呼び出しの引数がまとめて型引数を決め、ラムダはほかの引数を待つ。後の文で型を決めたい場合は、対象に型注釈を付ける</li>

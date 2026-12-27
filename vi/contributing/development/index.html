@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hướng dẫn phát triển - Onion Programming Language</title>
+<meta name="description" content="Cách thay đổi trình biên dịch, thư viện hoặc tài liệu, và cách kiểm tra thay đổi đó.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Hướng dẫn phát triển - Onion Programming Language">
+<meta property="og:description" content="Cách thay đổi trình biên dịch, thư viện hoặc tài liệu, và cách kiểm tra thay đổi đó.">
+<link rel="canonical" href="https://onion-lang.org/vi/contributing/development/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/contributing/development/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/contributing/development/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/contributing/development/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/contributing/development/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/contributing/development/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/contributing/development/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/contributing/development/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/contributing/development/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/contributing/development/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/contributing/development/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/contributing/development/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/contributing/development/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/contributing/development/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/contributing/development/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Sao chép" data-copied="Đã sao chép" data-none="Không tìm thấy gì" data-results="kết quả" data-failed="Không tải được chỉ mục tìm kiếm" data-prefix="vi/">
+<a class="skip" href="#site-main">Đến nội dung</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Tìm kiếm</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Ngôn ngữ: Tiếng Việt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Tiếng Việt</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../contributing/development/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/contributing/development/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/contributing/development/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/contributing/development/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/contributing/development/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/contributing/development/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/contributing/development/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/contributing/development/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/contributing/development/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/contributing/development/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/contributing/development/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/contributing/development/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" aria-current="true" href="./">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/contributing/development/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Chuyển giữa sáng và tối"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Mục"><ul>
+<li><a href="../../">Trang chủ</a></li>
+<li><a href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a href="../../guide/overview/">Hướng dẫn ngôn ngữ</a></li>
+<li><a href="../../guide/testing/">Làm việc với Onion</a></li>
+<li><a href="../../examples/overview/">Ví dụ</a></li>
+<li><a href="../../tools/compiler/">Công cụ</a></li>
+<li><a href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a href="../../reference/specification/">Tham khảo</a></li>
+<li><a href="./" class="open">Đóng góp</a></li>
+<li><a href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Trang chủ</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a class="tab" href="../../guide/overview/">Hướng dẫn ngôn ngữ</a></li>
+<li><a class="tab" href="../../guide/testing/">Làm việc với Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Ví dụ</a></li>
+<li><a class="tab" href="../../tools/compiler/">Công cụ</a></li>
+<li><a class="tab" href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a class="tab" href="../../reference/specification/">Tham khảo</a></li>
+<li class="open"><a class="tab" href="./">Đóng góp</a><ul>
+<li><a href="./" aria-current="page">Hướng dẫn phát triển</a></li>
+<li><a href="../building/">Build từ mã nguồn</a></li>
+<li><a href="../syntax-highlighting/">Tô màu cú pháp</a></li>
+<li><a href="../../../RELEASING/">Releasing&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="development-guide">Hướng dẫn phát triển<a class="anchor" href="#development-guide" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Trên trang này</summary><ul>
+<li><a href="#getting-started">Bắt đầu</a></li>
+<li class="sub"><a href="#prerequisites">Cần chuẩn bị</a></li>
+<li class="sub"><a href="#clone-the-repository">Sao chép kho mã</a></li>
+<li class="sub"><a href="#build-the-project">Build dự án</a></li>
+<li><a href="#project-structure">Cấu trúc dự án</a></li>
+<li><a href="#development-workflow">Quy trình phát triển</a></li>
+<li class="sub"><a href="#1-create-a-feature-branch">1. Tạo nhánh cho tính năng</a></li>
+<li class="sub"><a href="#2-make-changes">2. Thực hiện thay đổi</a></li>
+<li class="sub"><a href="#3-build">3. Build</a></li>
+<li class="sub"><a href="#4-run-tests">4. Chạy kiểm thử</a></li>
+<li class="sub"><a href="#5-test-manually">5. Thử bằng tay</a></li>
+<li class="sub"><a href="#6-match-the-style">6. Giữ đúng phong cách</a></li>
+<li class="sub"><a href="#7-commit-changes">7. Commit thay đổi</a></li>
+<li class="sub"><a href="#8-push-and-create-pr">8. Push và tạo PR</a></li>
+<li><a href="#common-development-tasks">Các việc phát triển thường gặp</a></li>
+<li class="sub"><a href="#modifying-the-parser">Sửa bộ phân tích cú pháp</a></li>
+<li class="sub"><a href="#adding-a-language-feature">Thêm một tính năng ngôn ngữ</a></li>
+<li class="sub"><a href="#adding-a-test">Thêm một kiểm thử</a></li>
+<li class="sub"><a href="#debugging-the-compiler">Gỡ lỗi trình biên dịch</a></li>
+<li><a href="#code-organization">Cách tổ chức mã</a></li>
+<li><a href="#testing-strategy">Chiến lược kiểm thử</a></li>
+<li><a href="#documentation">Tài liệu</a></li>
+<li class="sub"><a href="#code-documentation">Tài liệu trong mã</a></li>
+<li class="sub"><a href="#user-documentation">Tài liệu cho người dùng</a></li>
+<li class="sub"><a href="#translations">Bản dịch</a></li>
+<li><a href="#commits-and-pull-requests">Commit và Pull Request</a></li>
+<li><a href="#release-process">Quy trình phát hành</a></li>
+<li><a href="#next-steps">Bước tiếp theo</a></li>
+</ul></details>
+<p>Cách thay đổi trình biên dịch, thư viện hoặc tài liệu, và cách kiểm tra thay đổi đó.</p>
+<h2 id="getting-started">Bắt đầu<a class="anchor" href="#getting-started" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="prerequisites">Cần chuẩn bị<a class="anchor" href="#prerequisites" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li>JDK 17 trở lên</li>
+<li>Git</li>
+<li>Một trình soạn thảo văn bản. Tiện ích VS Code trong <code>vscode-onion/</code> tô màu các tệp <code>.on</code></li>
+</ul>
+<h3 id="clone-the-repository">Sao chép kho mã<a class="anchor" href="#clone-the-repository" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">git clone https://github.com/onion-lang/onion.git
+cd onion
+</code></pre></div>
+<h3 id="build-the-project">Build dự án<a class="anchor" href="#build-the-project" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on build
+</code></pre></div>
+<p>Lệnh này tải các phần phụ thuộc và build trình biên dịch vào <code>target/standalone/dist</code>. Trên Windows, hãy chạy <code>java -jar bootstrap/seed/onion-seed.jar build.on build</code>. <a href="../building/">Build từ mã nguồn</a> liệt kê mọi tác vụ.</p>
+<h2 id="project-structure">Cấu trúc dự án<a class="anchor" href="#project-structure" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-text">onion/
+├── build.on                 # The build, an Onion script
+├── bootstrap/seed/          # The compiler that starts the build
+├── src/
+│   ├── main/
+│   │   ├── onion/           # Trees, scanner, standard library and other early sources
+│   │   └── onion-late/      # Compiler phases, CLI entry points and other late sources
+│   └── test/
+│       ├── onion/
+│       │   ├── src/         # Shared test helpers
+│       │   └── tests/       # Test suites, *_test.on
+│       └── run/             # Programs the tests use
+├── batteries/               # Optional libraries
+├── tools/site/              # The documentation site generator
+├── run/                     # Example Onion programs
+└── docs/                    # Documentation
+</code></pre></div>
+<h2 id="development-workflow">Quy trình phát triển<a class="anchor" href="#development-workflow" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="1-create-a-feature-branch">1. Tạo nhánh cho tính năng<a class="anchor" href="#1-create-a-feature-branch" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">git checkout -b feature/my-new-feature
+</code></pre></div>
+<h3 id="2-make-changes">2. Thực hiện thay đổi<a class="anchor" href="#2-make-changes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Hãy viết thay đổi của trình biên dịch và kiểm thử bằng Onion. Thêm một kiểm thử sẽ thất bại nếu không có thay đổi của bạn.</p>
+<h3 id="3-build">3. Build<a class="anchor" href="#3-build" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on build
+</code></pre></div>
+<h3 id="4-run-tests">4. Chạy kiểm thử<a class="anchor" href="#4-run-tests" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Trong lúc làm, hãy <a href="../building/#one-suite">chạy các bộ kiểm thử liên quan</a>. Trước khi mở PR, hãy chạy tất cả:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on test
+</code></pre></div>
+<h3 id="5-test-manually">5. Thử bằng tay<a class="anchor" href="#5-test-manually" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c"># Run a script</span>
+target/standalone/dist/bin/onion run/Hello.on
+
+<span class="c"># Or compile it to class files</span>
+target/standalone/dist/bin/onionc -d /tmp run/Hello.on
+</code></pre></div>
+<h3 id="6-match-the-style">6. Giữ đúng phong cách<a class="anchor" href="#6-match-the-style" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Theo mã xung quanh: thụt lề 2 dấu cách, mỗi dòng tối đa 120 ký tự.</p>
+<h3 id="7-commit-changes">7. Commit thay đổi<a class="anchor" href="#7-commit-changes" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">git add .
+git commit -m <span class="s">"fix(server): answer HEAD for a file"</span>
+</code></pre></div>
+<h3 id="8-push-and-create-pr">8. Push và tạo PR<a class="anchor" href="#8-push-and-create-pr" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">git push origin feature/my-new-feature
+</code></pre></div>
+<p>Sau đó tạo một Pull Request trên GitHub.</p>
+<h2 id="common-development-tasks">Các việc phát triển thường gặp<a class="anchor" href="#common-development-tasks" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="modifying-the-parser">Sửa bộ phân tích cú pháp<a class="anchor" href="#modifying-the-parser" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Sửa tệp chứa quy tắc trong <code>src/main/onion-late/onion/compiler/parser/</code>. Sau đó build và chạy <code>FastPathParserParity_test.on</code> cùng <code>ErrorRecoveryParity_test.on</code>.</p>
+<h3 id="adding-a-language-feature">Thêm một tính năng ngôn ngữ<a class="anchor" href="#adding-a-language-feature" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li>Sửa tệp trong <code>parser/</code> chứa quy tắc.</li>
+<li>Sửa <code>AST.on</code> và, nếu cần, <code>TypedAST.on</code>.</li>
+<li>Sửa phần kiểm tra kiểu trong <code>Typing.on</code> và <code>typing/</code>.</li>
+<li>Sửa phần sinh bytecode trong <code>backend/BytecodeGenerationPhase.on</code> và <code>backend/asm/</code>.</li>
+<li>Thêm kiểm thử và chạy <code>./build.on test-bootstrap</code>.</li>
+</ol>
+<p>Trước khi dùng cú pháp mới trong chính trình biên dịch, hãy build một trình biên dịch hỗ trợ nó và làm mới hạt giống bằng <code>./build.on update-seed</code>.</p>
+<h3 id="adding-a-test">Thêm một kiểm thử<a class="anchor" href="#adding-a-test" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tạo <code>src/test/onion/tests/MyFeature_test.on</code>. Bản build chạy mọi tệp <code>*_test.on</code> ở đó.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { regression.<span class="t">ShellSuite</span> }
+
+<span class="k">class</span> <span class="t">MyFeatureSpec</span> <span class="k">extends</span> <span class="t">ShellSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"returns the result of main"</span>) {
+      <span class="k">val</span> source = <span class="s">"""
+class Answer {
+public:
+  static def main(args: String[]): Int = 42
+}
+"""</span>
+      <span class="f">assertSuccess</span>(<span class="n">42</span>, <span class="f">runScript</span>(source, <span class="s">"Answer.on"</span>))
+    }
+
+    <span class="f">test</span>(<span class="s">"rejects a String where an Int is expected"</span>) {
+      <span class="k">val</span> codes = <span class="f">errorCodes</span>(<span class="s">"val x: Int = </span><span class="e">\"</span><span class="s">hello</span><span class="e">\"</span><span class="s">"</span>, <span class="s">"Wrong.on"</span>, <span class="n">10</span>)
+      <span class="f">assert</span>(codes.<span class="f">contains</span>(<span class="s">"E0000"</span>), codes.<span class="f">toString</span>())
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">MyFeatureSpec</span>().<span class="f">run</span>()
+</code></pre></div>
+<p>Build trình biên dịch, rồi chạy kiểm thử:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">cd src/test/onion
+bin=../../../target/standalone/dist/bin
+$bin/onionc -d ../../../target/test-helpers src/*.on
+$bin/onion -classpath ../../../target/test-helpers tests/MyFeature_test.on
+</code></pre></div>
+<h3 id="debugging-the-compiler">Gỡ lỗi trình biên dịch<a class="anchor" href="#debugging-the-compiler" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Xem một pha đã tạo ra gì:</p>
+<div class="table" role="region" aria-label="Lệnh / Nó cho thấy gì" tabindex="0"><table>
+<thead><tr><th>Lệnh</th><th>Nó cho thấy gì</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onionc --dump-ast file.on</code></td><td>Cây sau khi phân tích cú pháp</td></tr>
+<tr><td><code>onionc --dump-typed-ast file.on</code></td><td>Bản tóm tắt cây sau khi kiểm tra kiểu</td></tr>
+<tr><td><code>onionc --profile-compile file.on</code></td><td>Thời gian mỗi pha đã dùng</td></tr>
+<tr><td><code>javap -c -p Name.class</code></td><td>Bytecode</td></tr>
+</tbody></table></div>
+<p>Lỗi có mã <code>I0000</code> là lỗi của chính trình biên dịch. Thông báo của nó nêu tên pha bị hỏng.</p>
+<p>Bạn cũng có thể gắn một trình gỡ lỗi JVM. Lệnh này chờ kết nối ở cổng 5005:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_JAVA_OPTS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5005 \
+  target/standalone/dist/bin/onionc -d /tmp run/Hello.on
+</code></pre></div>
+<h2 id="code-organization">Cách tổ chức mã<a class="anchor" href="#code-organization" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><a href="../../reference/compiler-architecture/">Kiến trúc trình biên dịch</a> đi qua từng pha và nêu tên các tệp của mỗi pha.</p>
+<h2 id="testing-strategy">Chiến lược kiểm thử<a class="anchor" href="#testing-strategy" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Kiểm thử là các lớp Onion dựa trên <code>onion.test.FunSuite</code>. Các lớp hỗ trợ trong <code>src/test/onion/src</code> mở rộng nó:</p>
+<div class="table" role="region" aria-label="Mở rộng lớp / Để kiểm thử" tabindex="0"><table>
+<thead><tr><th>Mở rộng lớp</th><th>Để kiểm thử</th></tr>
+</thead>
+<tbody>
+<tr><td><code>ShellSuite</code></td><td>Thứ mà chương trình trả về (<code>runScript</code>) hoặc in ra (<code>captureScript</code>)</td></tr>
+<tr><td><code>CompilerSuite</code></td><td>Chẩn đoán: <code>errorCodes</code>, <code>errorMessages</code>, <code>errors</code></td></tr>
+<tr><td><code>HintSuite</code></td><td>Một gợi ý trong thông báo tiếng Anh và tiếng Nhật</td></tr>
+<tr><td><code>CliSuite</code></td><td>Một công cụ dòng lệnh</td></tr>
+<tr><td><code>CorpusSuite</code></td><td>Các tệp trong kho mã này, như <code>run/</code> và <code>docs/</code></td></tr>
+</tbody></table></div>
+<p>Thông báo lỗi thay đổi theo ngôn ngữ hệ thống, và CI chạy bộ kiểm thử bằng tiếng Anh và tiếng Nhật. Hãy kiểm tra mã lỗi như <code>E0000</code>, đừng kiểm tra lời văn của thông báo.</p>
+<p>Lần chạy đầy đủ còn biên dịch các chương trình mẫu và các ví dụ trong tài liệu.</p>
+<h2 id="documentation">Tài liệu<a class="anchor" href="#documentation" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="code-documentation">Tài liệu trong mã<a class="anchor" href="#code-documentation" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Hãy dùng chú thích tài liệu cho các API công khai của Onion.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">/** Return generated classes or diagnostics for the given files. */</span>
+<span class="k">def</span> <span class="f">compile</span>(fileNames: <span class="t">String</span>[]): <span class="t">CompilationOutcome</span> = <span class="f">compileDetailed</span>(fileNames).<span class="f">toOutcome</span>()
+</code></pre></div>
+<h3 id="user-documentation">Tài liệu cho người dùng<a class="anchor" href="#user-documentation" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Sửa trang trong <code>docs/</code> và trang tiếng Nhật trong <code>docs/ja/</code> trong cùng một PR. Đưa ví dụ mã ở nơi có ích; các kiểm thử sẽ biên dịch nó.</p>
+<h3 id="translations">Bản dịch<a class="anchor" href="#translations" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Hãy sửa trang tiếng Anh và trang tiếng Nhật, và để yên các ngôn ngữ khác. Chúng đi theo tiếng Anh từng mục một:</p>
+<ul>
+<li>Mỗi mục đã dịch ghi rõ văn bản tiếng Anh mà nó được dịch từ đó: <code>&lt;!-- en: 0123456789 --&gt;</code>.</li>
+<li>Khi mục tiếng Anh thay đổi, trang web hiển thị văn bản tiếng Anh mới ở chỗ đó.</li>
+<li>Vì vậy bản dịch không bao giờ lỗi thời và không bao giờ chặn PR của bạn.</li>
+</ul>
+<p>Biên dịch công cụ của trang web một lần, rồi dùng lệnh <code>translate</code> của nó:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp bootstrap/seed/onion-seed.jar onion.tools.CompilerFrontend -d target/site-tool tools/site/src/*.on
+alias site=<span class="s">'java -cp bootstrap/seed/onion-seed.jar:target/site-tool onion.site.Main'</span>
+site translate                                <span class="c"># what is left to translate, by language</span>
+site translate es                             <span class="c"># put the new English text into the Spanish pages</span>
+site translate es guide/shapes.md             <span class="c"># start a new page</span>
+site build                                    <span class="c"># check and write the site</span>
+</code></pre></div>
+<ol>
+<li><code>translate</code> đánh dấu mỗi mục cần dịch bằng <code>todo</code>: <code>&lt;!-- en: 0123456789 todo --&gt;</code>.</li>
+<li>Dịch văn bản bên dưới dấu, rồi xóa từ <code>todo</code>. Giữ phần còn lại của dấu.</li>
+<li>Giữ nguyên mã, liên kết và cấp tiêu đề. Chú thích trong mã có thể được dịch. <code>site build</code> báo mọi khác biệt khác.</li>
+</ol>
+<p><strong>Một ngôn ngữ mới</strong> cần ba thứ: mã của nó dưới <code>translations</code> trong <code>docs/site.json</code>, một tệp <code>docs/&lt;code&gt;/language.json</code> có tên ngôn ngữ, các từ trong menu và tiêu đề trang, và một tệp <code>docs/&lt;code&gt;/index.md</code>.</p>
+<h2 id="commits-and-pull-requests">Commit và Pull Request<a class="anchor" href="#commits-and-pull-requests" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><a href="https://github.com/onion-lang/onion/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> cho biết cách đặt tên commit, một Pull Request cần gì và điều gì xảy ra với nó. Hãy báo vấn đề bảo mật theo hướng dẫn trong <a href="https://github.com/onion-lang/onion/blob/main/SECURITY.md">SECURITY.md</a>, đừng bao giờ báo trong issue.</p>
+<h2 id="release-process">Quy trình phát hành<a class="anchor" href="#release-process" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><a href="../../../RELEASING/">RELEASING.md</a> liệt kê các bước.</p>
+<h2 id="next-steps">Bước tiếp theo<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../building/">Build từ mã nguồn</a> - Hướng dẫn build chi tiết</li>
+<li><a href="../../reference/compiler-architecture/">Kiến trúc trình biên dịch</a> - Bên trong trình biên dịch</li>
+<li><a href="../../reference/specification/">Đặc tả ngôn ngữ</a> - Chi tiết về ngôn ngữ</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/vi/contributing/development.md">Sửa trang này</a></p>
+<nav class="turn" aria-label="Trước / Tiếp">
+<a class="previous" rel="prev" href="../../migration/pre-1.0/"><span>Trước</span>Chuyển sang 1.0</a>
+<a class="next" rel="next" href="../building/"><span>Tiếp</span>Build từ mã nguồn</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Trên trang này"><p>Trên trang này</p><ul>
+<li><a href="#getting-started">Bắt đầu</a></li>
+<li class="sub"><a href="#prerequisites">Cần chuẩn bị</a></li>
+<li class="sub"><a href="#clone-the-repository">Sao chép kho mã</a></li>
+<li class="sub"><a href="#build-the-project">Build dự án</a></li>
+<li><a href="#project-structure">Cấu trúc dự án</a></li>
+<li><a href="#development-workflow">Quy trình phát triển</a></li>
+<li class="sub"><a href="#1-create-a-feature-branch">1. Tạo nhánh cho tính năng</a></li>
+<li class="sub"><a href="#2-make-changes">2. Thực hiện thay đổi</a></li>
+<li class="sub"><a href="#3-build">3. Build</a></li>
+<li class="sub"><a href="#4-run-tests">4. Chạy kiểm thử</a></li>
+<li class="sub"><a href="#5-test-manually">5. Thử bằng tay</a></li>
+<li class="sub"><a href="#6-match-the-style">6. Giữ đúng phong cách</a></li>
+<li class="sub"><a href="#7-commit-changes">7. Commit thay đổi</a></li>
+<li class="sub"><a href="#8-push-and-create-pr">8. Push và tạo PR</a></li>
+<li><a href="#common-development-tasks">Các việc phát triển thường gặp</a></li>
+<li class="sub"><a href="#modifying-the-parser">Sửa bộ phân tích cú pháp</a></li>
+<li class="sub"><a href="#adding-a-language-feature">Thêm một tính năng ngôn ngữ</a></li>
+<li class="sub"><a href="#adding-a-test">Thêm một kiểm thử</a></li>
+<li class="sub"><a href="#debugging-the-compiler">Gỡ lỗi trình biên dịch</a></li>
+<li><a href="#code-organization">Cách tổ chức mã</a></li>
+<li><a href="#testing-strategy">Chiến lược kiểm thử</a></li>
+<li><a href="#documentation">Tài liệu</a></li>
+<li class="sub"><a href="#code-documentation">Tài liệu trong mã</a></li>
+<li class="sub"><a href="#user-documentation">Tài liệu cho người dùng</a></li>
+<li class="sub"><a href="#translations">Bản dịch</a></li>
+<li><a href="#commits-and-pull-requests">Commit và Pull Request</a></li>
+<li><a href="#release-process">Quy trình phát hành</a></li>
+<li><a href="#next-steps">Bước tiếp theo</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Tìm kiếm">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Tìm trong tài liệu" aria-label="Tìm trong tài liệu" aria-controls="site-results"><button type="submit" class="icon" aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

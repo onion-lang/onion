@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/scripting/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/scripting/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/scripting/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/scripting/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/scripting/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/scripting/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/scripting/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/scripting/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/scripting/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/scripting/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/scripting/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/scripting/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/scripting/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/scripting/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/scripting/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/scripting/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/scripting/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/scripting/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/scripting/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/scripting/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/scripting/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/scripting/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/scripting/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/scripting/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/scripting/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/scripting/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/scripting/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="../overview/" class="open">언어 가이드</a></li>
 <li><a href="../testing/">실무에서 쓰기</a></li>
 <li><a href="../../examples/overview/">예제</a></li>
-<li><a href="../../../tools/compiler/">도구</a></li>
-<li><a href="../../../batteries/llm/">배터리</a></li>
-<li><a href="../../../reference/specification/">레퍼런스</a></li>
-<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../tools/compiler/">도구</a></li>
+<li><a href="../../batteries/llm/">배터리</a></li>
+<li><a href="../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../contributing/development/">기여하기</a></li>
 <li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
 </ul></nav>
 </header>
@@ -86,10 +96,10 @@
 </ul></li>
 <li><a class="tab" href="../testing/">실무에서 쓰기</a></li>
 <li><a class="tab" href="../../examples/overview/">예제</a></li>
-<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
-<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
-<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
-<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../contributing/development/">기여하기</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
@@ -98,16 +108,18 @@
 <li><a href="#running-scripts">스크립트 실행</a></li>
 <li><a href="#command-line-arguments">명령줄 인수</a></li>
 <li><a href="#running-external-commands">외부 명령 실행</a></li>
+<li><a href="#questions-colours-and-progress">질문, 색, 진행 상황</a></li>
 <li><a href="#files-and-globs">파일과 글로브</a></li>
 <li><a href="#json-and-http">JSON과 HTTP</a></li>
-<li><a href="#scheme-prefixed-literals">접두사가 붙은 리터럴</a></li>
+<li><a href="#scheme-prefixed-literals">Scheme-Prefixed Literals</a></li>
 <li><a href="#pattern-attached-records">패턴이 붙은 레코드</a></li>
 <li><a href="#deriving-serialization-with-derive">derive!로 직렬화 파생하기</a></li>
 <li><a href="#checks-the-build-runs">빌드가 실행하는 검사</a></li>
-<li><a href="#pipeline-operator">파이프라인 연산자</a></li>
+<li><a href="#pipeline-operator">Pipeline Operator</a></li>
 <li><a href="#auto-cli">자동 CLI</a></li>
 <li><a href="#putting-it-together">모두 합치기</a></li>
 </ul></details>
+<p class="partly">영어로 된 부분은 새로 생겼거나 번역한 뒤에 바뀐 내용입니다.</p>
 <p>Onion은 bash로 감당하기 어려울 만큼 커진 셸 스크립트를 대신하도록 만들어졌습니다. 이 페이지에서는 스크립트 작성에 쓰는 도구를 처음부터 끝까지 둘러봅니다.</p>
 <h2 id="running-scripts">스크립트 실행<a class="anchor" href="#running-scripts" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion script.on arg1 arg2     <span class="c"># compile in memory and run</span>
@@ -136,7 +148,13 @@ onion repl                    <span class="c"># interactive REPL</span>
 
 <span class="k">val</span> code = <span class="t">Proc</span>::<span class="f">exec</span>(<span class="s">"make"</span>, <span class="s">"build"</span>)                     <span class="c">// inherit console, exit status</span>
 </code></pre></div>
-<p><code>Proc::runIn(dir, ...)</code> 같은 변형은 작업 디렉터리를 받습니다.</p>
+<p><code>Proc::runIn(dir, ...)</code> 같은 변형은 작업 디렉터리를 받습니다. <code>Proc::command("make").eachLine { l -&gt; ... }</code>는 출력이 나오는 대로 넘겨주고, <code>Proc::command("node", "api.js").start()</code>는 명령을 <a href="../../reference/stdlib/#proc-module">스크립트와 나란히</a> 실행합니다.</p>
+<h2 id="questions-colours-and-progress">질문, 색, 진행 상황<a class="anchor" href="#questions-colours-and-progress" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> port = <span class="t">Terminal</span>::<span class="f">ask</span>(<span class="s">"Port?"</span>) { s -&gt; s.<span class="f">toIntOrNull</span>() }
+<span class="k">if</span> <span class="t">Terminal</span>::<span class="f">confirm</span>(<span class="s">"Start on </span><span class="i">#{</span>port<span class="i">}</span><span class="s">?"</span>, <span class="k">true</span>) { <span class="f">println</span>(<span class="t">Terminal</span>::<span class="f">green</span>(<span class="s">"started"</span>)) }
+<span class="t">Terminal</span>::<span class="f">progress</span>(<span class="s">"Copying"</span>, <span class="t">Files</span>::<span class="f">glob</span>(<span class="s">"."</span>, <span class="s">"*.txt"</span>)) { f -&gt; <span class="t">Files</span>::<span class="f">copy</span>(f, f + <span class="s">".bak"</span>) }
+</code></pre></div>
+<p>파이프와 CI에서도 알맞게 동작합니다. 색과 막대가 나오지 않고, 미리 정한 답이 있는 질문은 그 답을 씁니다. <a href="../../reference/stdlib/#terminal-module">Terminal 모듈</a>을 참고하세요.</p>
 <h2 id="files-and-globs">파일과 글로브<a class="anchor" href="#files-and-globs" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> text = <span class="t">Files</span>::<span class="f">readText</span>(<span class="s">"config.txt"</span>)
 <span class="t">Files</span>::<span class="f">writeText</span>(<span class="s">"out.txt"</span>, text.<span class="f">toUpperCase</span>())
@@ -152,22 +170,42 @@ onion repl                    <span class="c"># interactive REPL</span>
 <span class="f">println</span>(v[<span class="s">"name"</span>].<span class="f">asString</span>() + <span class="s">" stars="</span> + v[<span class="s">"stargazers_count"</span>].<span class="f">asInt</span>())
 </code></pre></div>
 <p><code>Json::value</code>는 안으로 찾아 들어갈 수 있는 값을 반환합니다. 객체와 배열을 인덱스로 따라간 뒤 <code>asString</code> / <code>asInt</code> / <code>asDouble</code> / <code>asBoolean</code>으로 변환하세요. 없는 경로는 예외를 던지지 않고 <code>isNull()</code>로 알려 줍니다.</p>
-<h2 id="scheme-prefixed-literals">접두사가 붙은 리터럴<a class="anchor" href="#scheme-prefixed-literals" aria-hidden="true" tabindex="-1">#</a></h2>
-<p><code>re"..."</code> / <code>file"..."</code> / <code>http"..."</code>는 원시 문자열 리터럴입니다. 백슬래시가 그대로 전달되므로 <code>\\d</code>처럼 이스케이프할 필요가 없으며, 각각 <code>re(...)</code>, <code>file(...)</code>, <code>http(...)</code> 호출로 바뀝니다.</p>
+<div class="english" lang="en">
+<h2 id="scheme-prefixed-literals">Scheme-Prefixed Literals<a class="anchor" href="#scheme-prefixed-literals" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>re"..."</code> / <code>file"..."</code> / <code>http"..."</code> are RAW string literals (backslashes
+pass through — no <code>\\d</code> escaping) that desugar to the calls <code>re(...)</code>,
+<code>file(...)</code>, <code>http(...)</code>:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> p    = <span class="f">re</span><span class="s">"\d+-\d+"</span>                        <span class="c">// compiled Pattern</span>
 <span class="k">val</span> rows = <span class="f">file</span><span class="s">"data.csv"</span>.<span class="f">csvRows</span>()           <span class="c">// read + RFC 4180 parse, header-mapped</span>
 <span class="k">val</span> text = <span class="f">file</span><span class="s">"notes.txt"</span>.<span class="f">text</span>()             <span class="c">// also: lines() / json() / write() / append()</span>
 <span class="k">val</span> body = <span class="f">http</span><span class="s">"https://api.example.com"</span>.<span class="f">get</span>() <span class="c">// also: getJson() / post() / postJson()</span>
 </code></pre></div>
-<p>리터럴과 함수 형태는 동등하므로 동적인 값에는 <code>file(path)</code>를 쓰면 됩니다.</p>
-<p>접두사는 <code>re</code>/<code>file</code>/<code>http</code>에 한정되지 않습니다. <strong>어떤 식별자든</strong> 바로 뒤에 원시 문자열이 오면 <code>prefix("...")</code>로 바뀌는 리터럴이 됩니다. 따라서 그 이름의 함수를 정의하기만 하면 별도의 장치 없이 자신만의 리터럴을 만들 수 있습니다.</p>
+<p>The literal and the function form are equivalent, so dynamic values just
+use <code>file(path)</code> or <code>http("#{base}/users")</code>. <code>http"#{base}/users"</code> is W0013, because the text is raw.</p>
+<p>The prefix is not limited to <code>re</code>/<code>file</code>/<code>http</code> — <strong>any identifier</strong> immediately
+followed by a raw string is a scheme literal that desugars to <code>prefix("...")</code>, so
+you can define your own by defining a function of that name (no new machinery):</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">sql</span>(query: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"[SQL] "</span> + query.<span class="f">trim</span>()
 <span class="k">def</span> <span class="f">money</span>(raw: <span class="t">String</span>): <span class="t">Double</span> = <span class="t">Double</span>::<span class="f">parseDouble</span>(raw.<span class="f">substring</span>(<span class="n">1</span>))
 
 <span class="f">sql</span><span class="s">"SELECT * FROM users WHERE id = 5"</span>   <span class="c">// -&gt; sql("SELECT ...")</span>
 <span class="f">money</span><span class="s">"$19.99"</span>                            <span class="c">// -&gt; money("$19.99") -&gt; 19.99</span>
 </code></pre></div>
-<p>식별자는 따옴표에 바로 붙어 있어야 합니다(<code>prefix"..."</code>). 공백이 있으면(<code>prefix "..."</code>) 평범한 식별자 뒤에 문자열이 온 것입니다. 예약어 바로 뒤의 문자열은 영향을 받지 않습니다. <code>return"x"</code>는 호출이 아니라 그대로 <code>return "x"</code>입니다. 정의되지 않은 접두사는 어휘 분석 오류가 아니라 일반적인 “메서드를 찾을 수 없음” 오류입니다.</p>
+<p>With three quotes the text may span lines and hold quotes, still raw:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">sql</span>(query: <span class="t">String</span>): <span class="t">String</span> = query.<span class="f">trimIndent</span>()
+
+<span class="k">val</span> query = <span class="f">sql</span><span class="s">"""
+  SELECT "id", name
+  FROM users
+  """</span>
+<span class="k">val</span> quoted = <span class="f">re</span><span class="s">""""(\w+)""""</span>            <span class="c">// a word between quotes</span>
+</code></pre></div>
+<p>The identifier must be immediately adjacent to the quote (<code>prefix"..."</code>); with a
+space (<code>prefix "..."</code>) it is an ordinary identifier followed by a string. A
+reserved keyword immediately followed by a string is unaffected — <code>return"x"</code>
+stays <code>return "x"</code>, not a scheme call. An undefined prefix is a normal "method
+not found" error, not a lexer error.</p>
+</div>
 <h2 id="pattern-attached-records">패턴이 붙은 레코드<a class="anchor" href="#pattern-attached-records" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>레코드에 정규식을 붙이면 그 형태에서 타입이 있는 파서가 파생되고, 캡처 그룹은 구성 요소의 타입으로 변환됩니다.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(time: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>)
@@ -186,7 +224,7 @@ u.<span class="f">toJson</span>()                   <span class="c">// {"name":"
 u.<span class="f">toYaml</span>()                   <span class="c">// name: ko\nage: 3</span>
 <span class="k">val</span> b = <span class="t">User</span>::<span class="f">fromYaml</span>(s)    <span class="c">// User?</span>
 </code></pre></div>
-<p>모든 형식이 하나의 <code>toMap</code> / <code>fromMap</code> 핵심을 공유합니다. 그래서 형식을 추가하려면 공유하는 <code>Map</code>에 대해 <code>parse</code> / <code>stringify</code>를 갖춘 표준 라이브러리 타입만 있으면 되고, 매크로는 바뀌지 않습니다. 한 레코드에 <code>derive!(...)</code>와 <code>from re"..."</code> 절을 함께 쓸 수 있습니다. 지원하는 구성 요소 타입은 스칼라 String / Int / Long / Double / Float / Boolean / Short / Byte와 그 <code>T?</code>이며, 나머지는 컴파일 오류(E0062)입니다. 알 수 없는 마커는 E0063입니다.</p>
+<p>모든 형식이 하나의 <code>toMap</code> / <code>fromMap</code> 핵심을 공유합니다. 그래서 형식을 추가하려면 공유하는 <code>Map</code>에 대해 <code>parse</code> / <code>stringify</code>를 갖춘 표준 라이브러리 타입만 있으면 되고, 매크로는 바뀌지 않습니다. 한 레코드에 <code>derive!(...)</code>와 <code>from re"..."</code> 절을 함께 쓸 수 있습니다. 지원하는 구성 요소 타입은 스칼라 String / Int / Long / Double / Float / Boolean / Short / Byte, enum, <code>java.time</code> 값, <code>BigDecimal</code>, <code>BigInteger</code>, <code>UUID</code>, <code>URI</code>와 그 <code>T?</code>이며, 리스트나 중첩된 레코드는 컴파일 오류(E0062)입니다. 알 수 없는 마커는 E0063입니다.</p>
 <h2 id="checks-the-build-runs">빌드가 실행하는 검사<a class="anchor" href="#checks-the-build-runs" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>Boolean</code>을 반환하고 <code>ensures result</code>라고 쓴 <code>static def</code>는 스크립트를 빌드할 때마다 컴파일러가 실행합니다. 명세가 별도의 테스트 모음이 아니라 코드 바로 옆에 있게 됩니다.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) <span class="k">from</span> <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span> {
@@ -205,14 +243,23 @@ u.<span class="f">toYaml</span>()                   <span class="c">// name: ko\
 <li><strong>실패한 검사</strong>는 컴파일 오류(E0113)입니다. 메시지에 실패한 값이 표시됩니다.</li>
 <li><strong>표본을 만들 수 없는 매개변수 타입</strong>도 E0113이며, 조용히 건너뛰지 않습니다.</li>
 </ul>
-<h2 id="pipeline-operator">파이프라인 연산자<a class="anchor" href="#pipeline-operator" aria-hidden="true" tabindex="-1">#</a></h2>
-<p><code>e |&gt; f</code>는 <code>f(e)</code>를 호출하고, <code>e |&gt; f(a)</code>는 <code>e</code>를 첫 번째 인수로 넣습니다. <code>|&gt;</code> 앞에서 줄을 바꾸면 파이프라인이 이어집니다.</p>
+<div class="english" lang="en">
+<h2 id="pipeline-operator">Pipeline Operator<a class="anchor" href="#pipeline-operator" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>e |&gt; f</code> calls <code>f(e)</code>; <code>e |&gt; f(a)</code> injects <code>e</code> as the first argument. A
+newline before <code>|&gt;</code> continues the pipeline:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">file</span><span class="s">"access.log"</span>.<span class="f">lines</span>()
   .map { l -&gt; <span class="f">classify</span>(l) }
   .groupBy { c -&gt; c }
   .mapValues { xs -&gt; xs.size }
   |&gt; println
 </code></pre></div>
+<p>A lambda takes the value on the spot, when a step needs it more than once or a name for it:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> initials = <span class="s">"Ada Lovelace"</span>
+  |&gt; { name -&gt; name.<span class="f">split</span>(<span class="s">" "</span>) }
+  |&gt; { parts -&gt; parts[<span class="n">0</span>][<span class="n">0</span>..&lt;<span class="n">1</span>] + parts[<span class="n">1</span>][<span class="n">0</span>..&lt;<span class="n">1</span>] }
+<span class="f">println</span>(initials)   <span class="c">// AL</span>
+</code></pre></div>
+</div>
 <h2 id="auto-cli">자동 CLI<a class="anchor" href="#auto-cli" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>타입이 있는 매개변수를 가진 최상위 <code>main</code>에서 명령줄 인터페이스 전체가 파생됩니다. 필수 매개변수는 위치 인수가 되고, 기본값이 있는 매개변수는 <code>--name</code> 플래그가 되며(<code>Boolean</code> 기본값은 스위치), 오류가 나면 사용법이 자동으로 표시됩니다.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(name: <span class="t">String</span>, count: <span class="t">Int</span> = <span class="n">3</span>, loud: <span class="t">Boolean</span> = <span class="k">false</span>): <span class="t">void</span> {
@@ -232,6 +279,14 @@ error: missing argument: name
 usage: greet.on &lt;name&gt; [--count VALUE] [--loud] [--help]
 </code></pre></div>
 <p>플래그는 <code>--name value</code>와 <code>--name=value</code>를 모두 받습니다. <code>--help</code>(또는 <code>-h</code>)는 생성된 사용법을 출력하고 종료합니다. camelCase 매개변수는 kebab-case 플래그로도 쓸 수 있습니다. <code>def main(makeSample: Boolean = false)</code>는 <code>--make-sample</code>(사용법에 표시되는 형태)과 <code>--makeSample</code>을 모두 받습니다.</p>
+<p><code>List</code>는 여러 값을 받습니다. 기본값이 없으면 남은 인수를 모으고, 있으면 반복할 수 있는 플래그가 됩니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(files: <span class="t">List</span>[<span class="t">String</span>], tags: <span class="t">List</span>[<span class="t">String</span>] = [], depth: <span class="t">Int</span> = <span class="n">3</span>): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>files.size<span class="i">}</span><span class="s"> files, tags </span><span class="i">#{</span>tags<span class="i">}</span><span class="s">, depth </span><span class="i">#{</span>depth<span class="i">}</span><span class="s">"</span>)
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion index.on a.md b.md --tags x --tags y
+2 files, tags [x, y], depth 3
+</code></pre></div>
 <p><code>main</code>이 반환하는 <code>Int</code>는 종료 코드이므로 셸이나 CI 작업이 실패를 알아챌 수 있습니다.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(path: <span class="t">String</span>): <span class="t">Int</span> {
   <span class="k">if</span> !<span class="t">Files</span>::<span class="f">exists</span>(path) {
@@ -267,13 +322,14 @@ usage: greet.on &lt;name&gt; [--count VALUE] [--loud] [--help]
 <li><a href="#running-scripts">스크립트 실행</a></li>
 <li><a href="#command-line-arguments">명령줄 인수</a></li>
 <li><a href="#running-external-commands">외부 명령 실행</a></li>
+<li><a href="#questions-colours-and-progress">질문, 색, 진행 상황</a></li>
 <li><a href="#files-and-globs">파일과 글로브</a></li>
 <li><a href="#json-and-http">JSON과 HTTP</a></li>
-<li><a href="#scheme-prefixed-literals">접두사가 붙은 리터럴</a></li>
+<li><a href="#scheme-prefixed-literals">Scheme-Prefixed Literals</a></li>
 <li><a href="#pattern-attached-records">패턴이 붙은 레코드</a></li>
 <li><a href="#deriving-serialization-with-derive">derive!로 직렬화 파생하기</a></li>
 <li><a href="#checks-the-build-runs">빌드가 실행하는 검사</a></li>
-<li><a href="#pipeline-operator">파이프라인 연산자</a></li>
+<li><a href="#pipeline-operator">Pipeline Operator</a></li>
 <li><a href="#auto-cli">자동 CLI</a></li>
 <li><a href="#putting-it-together">모두 합치기</a></li>
 </ul></nav>

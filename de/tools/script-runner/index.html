@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skriptstarter (onion) - Onion Programming Language</title>
+<meta name="description" content="Der Befehl onion übersetzt Onion-Quelldateien direkt im Speicher und führt sie aus, ohne .class-Dateien anzulegen.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Skriptstarter (onion) - Onion Programming Language">
+<meta property="og:description" content="Der Befehl onion übersetzt Onion-Quelldateien direkt im Speicher und führt sie aus, ohne .class-Dateien anzulegen.">
+<link rel="canonical" href="https://onion-lang.org/de/tools/script-runner/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/script-runner/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/script-runner/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/script-runner/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/script-runner/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/script-runner/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/script-runner/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/script-runner/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/script-runner/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/script-runner/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/script-runner/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/script-runner/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/script-runner/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/script-runner/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/script-runner/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopieren" data-copied="Kopiert" data-none="Nichts gefunden" data-results="Treffer" data-failed="Der Suchindex konnte nicht geladen werden" data-prefix="de/">
+<a class="skip" href="#site-main">Zum Inhalt springen</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Suchen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Suchen</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Sprache: Deutsch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Deutsch</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/script-runner/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/tools/script-runner/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/script-runner/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/tools/script-runner/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/script-runner/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/script-runner/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/tools/script-runner/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/script-runner/">Français</a></li>
+<li><a lang="de" hreflang="de" aria-current="true" href="./">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/script-runner/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/tools/script-runner/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/tools/script-runner/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/tools/script-runner/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/tools/script-runner/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Zwischen Hell und Dunkel wechseln"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bereiche"><ul>
+<li><a href="../../">Startseite</a></li>
+<li><a href="../../getting-started/installation/">Erste Schritte</a></li>
+<li><a href="../../guide/overview/">Sprachführer</a></li>
+<li><a href="../../guide/testing/">Arbeiten mit Onion</a></li>
+<li><a href="../../examples/overview/">Beispiele</a></li>
+<li><a href="../compiler/" class="open">Werkzeuge</a></li>
+<li><a href="../../batteries/llm/">Batterien</a></li>
+<li><a href="../../reference/specification/">Referenz</a></li>
+<li><a href="../../contributing/development/">Mitwirken</a></li>
+<li><a href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Startseite</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Erste Schritte</a></li>
+<li><a class="tab" href="../../guide/overview/">Sprachführer</a></li>
+<li><a class="tab" href="../../guide/testing/">Arbeiten mit Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Beispiele</a></li>
+<li class="open"><a class="tab" href="../compiler/">Werkzeuge</a><ul>
+<li><a href="../compiler/">Compiler (onionc)</a></li>
+<li><a href="./" aria-current="page">Skriptstarter (onion)</a></li>
+<li><a href="../project-cli/">Projekt-CLI</a></li>
+<li><a href="../repl/">REPL</a></li>
+<li><a href="../github-actions/">Continuous Integration</a></li>
+<li><a href="../language-server/">Language Server</a></li>
+</ul></li>
+<li><a class="tab" href="../../batteries/llm/">Batterien</a></li>
+<li><a class="tab" href="../../reference/specification/">Referenz</a></li>
+<li><a class="tab" href="../../contributing/development/">Mitwirken</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="script-runner-onion">Skriptstarter (onion)<a class="anchor" href="#script-runner-onion" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Auf dieser Seite</summary><ul>
+<li><a href="#usage">Verwendung</a></li>
+<li><a href="#options">Optionen</a></li>
+<li class="sub"><a href="#-classpath-classpath">-classpath &lt;classpath&gt;</a></li>
+<li class="sub"><a href="#-encoding-encoding">-encoding &lt;encoding&gt;</a></li>
+<li class="sub"><a href="#-maxerrorreport-count">-maxErrorReport &lt;count&gt;</a></li>
+<li class="sub"><a href="#-super-super-class">-super &lt;super class&gt;</a></li>
+<li class="sub"><a href="#-verbose">--verbose</a></li>
+<li class="sub"><a href="#-dump-ast">--dump-ast</a></li>
+<li class="sub"><a href="#-dump-typed-ast">--dump-typed-ast</a></li>
+<li class="sub"><a href="#-profile-compile">--profile-compile</a></li>
+<li class="sub"><a href="#-profile-format-textjson">--profile-format &lt;text|json&gt;</a></li>
+<li class="sub"><a href="#-profile-output-target">--profile-output &lt;target&gt;</a></li>
+<li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
+<li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
+<li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-effects">--effects</a></li>
+<li class="sub"><a href="#-stacktrace">--stacktrace</a></li>
+<li class="sub"><a href="#-watch">--watch</a></li>
+<li><a href="#dependencies-using-dep">Abhängigkeiten (//&gt; using dep)</a></li>
+<li><a href="#program-arguments">Programmargumente</a></li>
+<li><a href="#entry-point">Einstiegspunkt</a></li>
+<li class="sub"><a href="#1-explicit-main-method">1. Explizite main-Methode</a></li>
+<li class="sub"><a href="#2-first-class-with-main">2. Erste Klasse mit main</a></li>
+<li class="sub"><a href="#3-top-level-declarations-and-expressions">3. Deklarationen und Ausdrücke auf oberster Ebene</a></li>
+<li><a href="#examples">Beispiele</a></li>
+<li class="sub"><a href="#simple-script">Einfaches Skript</a></li>
+<li class="sub"><a href="#with-arguments">Mit Argumenten</a></li>
+<li class="sub"><a href="#quick-calculations">Schnelle Berechnungen</a></li>
+<li class="sub"><a href="#file-processing">Dateien verarbeiten</a></li>
+<li><a href="#in-memory-compilation">Übersetzung im Speicher</a></li>
+<li class="sub"><a href="#the-second-run-does-not-compile">Der zweite Lauf übersetzt nicht</a></li>
+<li><a href="#multiple-source-files">Mehrere Quelldateien</a></li>
+<li><a href="#error-handling">Umgang mit Fehlern</a></li>
+<li class="sub"><a href="#compilation-errors">Übersetzungsfehler</a></li>
+<li class="sub"><a href="#runtime-errors">Runtime Errors</a></li>
+<li><a href="#debugging-with-breakpoints">Mit Haltepunkten debuggen</a></li>
+<li><a href="#comparison-with-onionc">Vergleich mit onionc</a></li>
+<li><a href="#scripting-best-practices">Empfehlungen für Skripte</a></li>
+<li class="sub"><a href="#shebang-line-unix-like-systems">Shebang-Zeile (Unix-artige Systeme)</a></li>
+<li class="sub"><a href="#error-messages">Fehlermeldungen</a></li>
+<li class="sub"><a href="#exit-codes">Exit-Codes</a></li>
+<li><a href="#next-steps">Nächste Schritte</a></li>
+</ul></details>
+<p class="partly">Die englischen Teile sind neu oder haben sich seit der Übersetzung dieser Seite geändert.</p>
+<p>Der Befehl <code>onion</code> übersetzt Onion-Quelldateien direkt im Speicher und führt sie aus, ohne <code>.class</code>-Dateien anzulegen.</p>
+<h2 id="usage">Verwendung<a class="anchor" href="#usage" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion [options] source_file [program arguments]
+</code></pre></div>
+<h2 id="options">Optionen<a class="anchor" href="#options" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="-classpath-classpath"><code>-classpath &lt;classpath&gt;</code><a class="anchor" href="#-classpath-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Legt den Klassenpfad für Übersetzung und Ausführung fest.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion -classpath lib/mylib.jar MyScript.on
+</code></pre></div>
+<h3 id="-encoding-encoding"><code>-encoding &lt;encoding&gt;</code><a class="anchor" href="#-encoding-encoding" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Gibt die Zeichenkodierung der Quelldateien an. Standard ist UTF-8.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion -encoding UTF-8 MyScript.on
+</code></pre></div>
+<h3 id="-maxerrorreport-count"><code>-maxErrorReport &lt;count&gt;</code><a class="anchor" href="#-maxerrorreport-count" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Begrenzt die Zahl der angezeigten Übersetzungsfehler.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion -maxErrorReport 10 MyScript.on
+</code></pre></div>
+<h3 id="-super-super-class"><code>-super &lt;super class&gt;</code><a class="anchor" href="#-super-super-class" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Nennt die Klasse, die die erzeugte Klasse eines Skripts mit Code auf oberster Ebene erweitert. Nur sinnvoll, wenn die Datei keine Klasse deklariert.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion -super java.lang.Object MyScript.on
+</code></pre></div>
+<h3 id="-verbose"><code>--verbose</code><a class="anchor" href="#-verbose" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Zeigt die Dauer jeder Übersetzungsphase (Parsen, Umschreiben, Typprüfung, Codeerzeugung) an, bevor das Skript läuft.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --verbose MyScript.on
+</code></pre></div>
+<h3 id="-dump-ast"><code>--dump-ast</code><a class="anchor" href="#-dump-ast" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Schreibt den geparsten AST nach stderr, bevor das Skript läuft.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --dump-ast MyScript.on
+</code></pre></div>
+<h3 id="-dump-typed-ast"><code>--dump-typed-ast</code><a class="anchor" href="#-dump-typed-ast" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Schreibt eine Zusammenfassung des typisierten AST (Klassen, Felder, Methoden) nach stderr, bevor das Skript läuft.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --dump-typed-ast MyScript.on
+</code></pre></div>
+<h3 id="-profile-compile"><code>--profile-compile</code><a class="anchor" href="#-profile-compile" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Gibt ein Übersetzungsprofil aus, bevor das Skript läuft.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --profile-compile MyScript.on
+</code></pre></div>
+<h3 id="-profile-format-textjson"><code>--profile-format &lt;text|json&gt;</code><a class="anchor" href="#-profile-format-textjson" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Wählt Text oder JSON als Format des Profils.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --profile-compile --profile-format json MyScript.on
+</code></pre></div>
+<h3 id="-profile-output-target"><code>--profile-output &lt;target&gt;</code><a class="anchor" href="#-profile-output-target" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Schreibt das Übersetzungsprofil nach <code>stderr</code>, nach <code>stdout</code> oder in eine Datei.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --profile-compile --profile-format json \
+      --profile-output target/script-profile.json \
+      MyScript.on
+</code></pre></div>
+<h3 id="-warn-offonerror"><code>--warn &lt;off|on|error&gt;</code><a class="anchor" href="#-warn-offonerror" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Steuert Warnungen. <code>error</code> behandelt Warnungen als Übersetzungsfehler.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --warn error MyScript.on
+</code></pre></div>
+<h3 id="-wno-codes"><code>--Wno &lt;codes&gt;</code><a class="anchor" href="#-wno-codes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Schaltet bestimmte Arten von Warnungen nach Code oder Name ab.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --Wno W0001,unused-parameter MyScript.on
+</code></pre></div>
+<h3 id="-contract-seed-n-contract-samples-n"><code>--contract-seed &lt;n&gt;</code> / <code>--contract-samples &lt;n&gt;</code><a class="anchor" href="#-contract-seed-n-contract-samples-n" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Steuert, wie für ein Prädikat mit Parametern (ein <code>static def</code>, das <code>ensures result</code> angibt) Stichproben erzeugt werden. Eine fehlgeschlagene Stichprobe nennt die Einstellungen, die sie erzeugt haben, der Lauf lässt sich also genau wiederholen; mehr Stichproben erweitern die Suche.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --contract-samples 500 MyScript.on
+</code></pre></div>
+<h3 id="-contracts-offcheckruntime"><code>--contracts &lt;off|check|runtime&gt;</code><a class="anchor" href="#-contracts-offcheckruntime" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Nimmt Vertragsklauseln an (<code>requires</code> und <code>ensures</code> an einer Methode, <code>invariant</code> und <code>history</code> in einer Klasse) und prüft sie statisch. Das ist eine Vorschaufunktion (RFC #2557). Standard ist <code>check</code>. Mit <code>--contracts off</code> ist eine Klausel ein Fehler, der diese Option nennt, ein Vertrag wird also nie stillschweigend ignoriert.</p>
+<p><code>check</code> prüft die Typen der Klauseln und führt die statischen Prüfungen aus. <strong>Beim Lauf des Programms wird nichts durchgesetzt.</strong> <code>runtime</code> tut dasselbe und behält zusätzlich für jede <code>requires</code>-Klausel eine Wache: Ist eine falsch, wirft die Methode vor ihrem Rumpf <code>onion.ContractViolation</code> (ein <code>AssertionError</code>) mit Klausel und Methode in der Meldung. Wachen für <code>ensures</code>, <code>invariant</code> und <code>history</code> gibt es noch nicht. <code>verify</code> (Beweise) ist ein reservierter Name: Die Befehlszeile lehnt ihn ab, bis er etwas prüft.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --contracts check MyScript.on
+</code></pre></div>
+<h3 id="-effects"><code>--effects</code><a class="anchor" href="#-effects" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Schreibt für jede übersetzte Methode die abgeleitete Effektmenge nach stderr (<code>read write net exec env clock rand console unknown</code>; leer heißt rein).</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --effects MyScript.on
+</code></pre></div>
+<h3 id="-stacktrace"><code>--stacktrace</code><a class="anchor" href="#-stacktrace" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Gibt bei einem nicht abgefangenen Laufzeitfehler den rohen JVM-Stacktrace statt des Diagnoseberichts aus.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --stacktrace MyScript.on
+</code></pre></div>
+<h3 id="-watch"><code>--watch</code><a class="anchor" href="#-watch" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Führt das Skript aus und danach automatisch erneut, sobald sich seine Datei ändert. Übersetzungsfehler und Ausnahmen werden ausgegeben, ohne die Beobachtung zu beenden; Ctrl-C beendet sie.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --watch MyScript.on
+</code></pre></div>
+<h2 id="dependencies-using-dep">Abhängigkeiten (<code>//&gt; using dep</code>)<a class="anchor" href="#dependencies-using-dep" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Ein Skript deklariert die benötigten Maven-Bibliotheken in seinem eigenen Kopf, in der Syntax von scala-cli, statt sie über <code>-classpath</code> zu bekommen:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.apache.poi:poi-ooxml:5.5.1"</span>
+
+<span class="k">import</span> { org.apache.poi.xssf.usermodel.<span class="t">XSSFWorkbook</span> }
+
+<span class="k">tool</span> <span class="f">book</span>(dst: <span class="t">String</span>): <span class="t">Int</span> <span class="k">requires</span> { <span class="f">write</span>(dst), unknown } {
+  <span class="k">val</span> wb = <span class="k">new</span> <span class="t">XSSFWorkbook</span>()
+  wb.<span class="f">createSheet</span>(<span class="s">"report"</span>).<span class="f">createRow</span>(<span class="n">0</span>).<span class="f">createCell</span>(<span class="n">0</span>).<span class="f">setCellValue</span>(<span class="s">"hello"</span>)
+  <span class="k">val</span> bytes = <span class="k">new</span> java.io.<span class="t">ByteArrayOutputStream</span>()
+  wb.<span class="f">write</span>(bytes)
+  wb.<span class="f">close</span>()
+  <span class="t">Files</span>::<span class="f">writeBytes</span>(dst, bytes.<span class="f">toByteArray</span>())   <span class="c">// the `write(dst)` the tool declares</span>
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion book.on report.xlsx --plan
+</code></pre></div>
+<p>Eine Bibliothek, die nicht auf Maven Central liegt, braucht auch ihr Repository:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using repository "https://nexus.example.com/repository/maven-public"   // optional</span>
+<span class="c">//&gt; using dep "com.example.internal:ledger:2.3.0"</span>
+</code></pre></div>
+<ul>
+<li><code>using dep</code> nimmt eine oder mehrere Koordinaten <code>"group:artifact:version"</code>, <code>using repository</code> eine oder mehrere absolute URLs mit <code>http</code>, <code>https</code> oder <code>file</code>. Werte dürfen mit oder ohne Anführungszeichen stehen, ein <code>// comment</code> am Ende ist erlaubt. Auch die Pluralformen <code>deps</code> und <code>repositories</code> werden angenommen.</li>
+<li>Repositorys werden <strong>vor</strong> Maven Central befragt, in der geschriebenen Reihenfolge, genau wie die <code>[[repositories]]</code> eines Projekts. Die Auflösung verwendet dasselbe Apache Ivy wie ein Projekt.</li>
+<li>Die aufgelösten Jars samt transitiven stehen beim Übersetzen und beim Ausführen im Klassenpfad, auch mit <code>--effects</code>, <code>--plan</code>/<code>--help</code> eines tool, <code>--watch</code> und <code>ONION_DAEMON=1</code> (der Hintergrundprozess übersetzt mit denselben Jars).</li>
+<li>Direktiven werden nur aus dem <strong>einleitenden Kommentarblock</strong> gelesen: einer optionalen <code>#!</code>-Zeile, danach Leerzeilen und Kommentaren, vor jeglichem Code. Eine <code>//&gt;</code>-Zeile dort muss eine wohlgeformte Direktive sein, und eine <code>//&gt; using</code>-Zeile nach Code ist ein Fehler und kein ignorierter Kommentar. Eine fehlerhafte Direktive nennt Skript, Zeile und Spalte und stoppt den Lauf vor dem Übersetzen.</li>
+<li>Versionen müssen exakt sein: Ein Bereich (<code>[1.0,2.0)</code>), <code>latest.*</code>, <code>LATEST</code>, <code>RELEASE</code> oder <code>1.+</code> wird abgelehnt, ebenso dasselbe Modul in zwei Versionen. Das ist die Regel, die <code>[dependencies]</code> in <code>onion.toml</code> durchsetzt, mit demselben Code, ein Skript nimmt also die Koordinaten an, die ein Projekt annimmt. Scalas Form <code>group::artifact</code> wird nicht unterstützt; schreiben Sie den vollen Artefaktnamen.</li>
+<li>Der Downloadfortschritt wird nach stderr geschrieben.</li>
+<li><code>onionc</code> liest dieselben Direktiven aus den Dateien, die es übersetzt, mit demselben Parser und demselben Cache (siehe <a href="../compiler/">den Compiler</a>), und <code>onionc --print-classpath</code> gibt den resultierenden Klassenpfad aus.</li>
+<li>Der Language Server liest sie ebenfalls: Ein eigenständiges Skript wird gegen die Jars geprüft, zu denen seine Direktiven aufgelöst werden (siehe <a href="../language-server/">den Language Server</a>).</li>
+</ul>
+<p><strong>Ein Skript hat keine Lock-Datei.</strong> Die Direktiven legen jede direkte Abhängigkeit fest, die transitiven Versionen wählt aber die Auflösung im jeweiligen Moment, zwei Rechner können dasselbe Skript also mit verschiedenen transitiven Jars ausführen. Wenn das eine Rolle spielt, machen Sie ein <a href="../project-cli/">Projekt</a> daraus: <code>[dependencies]</code> in <code>onion.toml</code> und eine <code>onion.lock</code> in der Versionsverwaltung.</p>
+<p>Damit Abhängigkeiten nicht wiederholt aufgelöst werden, speichert Onion den Klassenpfad je Direktivensatz (ein Hash der sortierten Abhängigkeiten und der Repositorys in ihrer Reihenfolge) in <code>script-deps/</code> unter dem Cache-Verzeichnis von Onion und verwendet ihn wieder, solange jedes aufgeführte Jar noch existiert. Das Cache-Verzeichnis ist <code>$ONION_CACHE_DIR</code> (oder <code>-Donion.cache.dir</code>), falls gesetzt, sonst <code>%LOCALAPPDATA%\onion\cache</code> unter Windows, <code>~/Library/Caches/onion</code> unter macOS und <code>$XDG_CACHE_HOME/onion</code> (<code>~/.cache/onion</code>) anderswo. Sie können es jederzeit gefahrlos löschen; der nächste Lauf löst neu auf.</p>
+<h2 id="program-arguments">Programmargumente<a class="anchor" href="#program-arguments" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Argumente nach der Quelldatei werden an Ihr Programm übergeben:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion MyScript.on arg1 arg2 arg3
+</code></pre></div>
+<p>So greifen Sie im Code darauf zu:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MyScript</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">foreach</span> arg: <span class="t">String</span> <span class="k">in</span> args {
+        <span class="f">println</span>(<span class="s">"Argument: "</span> + arg)
+      }
+    }
+}
+</code></pre></div>
+<h2 id="entry-point">Einstiegspunkt<a class="anchor" href="#entry-point" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Der Skriptstarter bestimmt den Einstiegspunkt automatisch:</p>
+<h3 id="1-explicit-main-method">1. Explizite main-Methode<a class="anchor" href="#1-explicit-main-method" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Hat eine Klasse eine <code>main</code>-Methode, ist sie der Einstiegspunkt:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MyProgram</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Hello from main method"</span>)
+    }
+}
+</code></pre></div>
+<h3 id="2-first-class-with-main">2. Erste Klasse mit main<a class="anchor" href="#2-first-class-with-main" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Haben mehrere Klassen eine <code>main</code>-Methode, wird die erste verwendet:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">First</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"This will run"</span>)
+    }
+}
+
+<span class="k">class</span> <span class="t">Second</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"This won't run"</span>)
+    }
+}
+</code></pre></div>
+<h3 id="3-top-level-declarations-and-expressions">3. Deklarationen und Ausdrücke auf oberster Ebene<a class="anchor" href="#3-top-level-declarations-and-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Ohne explizite <code>main</code>-Methode ist die erste Deklaration oder der erste Ausdruck auf oberster Ebene der Einstiegspunkt:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello, World!"</span>)
+
+<span class="k">val</span> x: <span class="t">Int</span> = <span class="n">10</span>
+<span class="f">println</span>(<span class="s">"x = "</span> + x)
+
+<span class="c">// These block elements execute immediately</span>
+</code></pre></div>
+<h2 id="examples">Beispiele<a class="anchor" href="#examples" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="simple-script">Einfaches Skript<a class="anchor" href="#simple-script" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>hello.on:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello, World!"</span>)
+</code></pre></div>
+<p>Ausführen:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion hello.on
+Hello, World!
+</code></pre></div>
+<h3 id="with-arguments">Mit Argumenten<a class="anchor" href="#with-arguments" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>greet.on:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Greeter</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">if</span> args.length &gt; <span class="n">0</span> {
+        <span class="f">println</span>(<span class="s">"Hello, "</span> + args[<span class="n">0</span>] + <span class="s">"!"</span>)
+      } <span class="k">else</span> {
+        <span class="f">println</span>(<span class="s">"Hello, stranger!"</span>)
+      }
+    }
+}
+</code></pre></div>
+<p>Ausführen:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion greet.on Alice
+Hello, Alice!
+
+$ onion greet.on
+Hello, stranger!
+</code></pre></div>
+<h3 id="quick-calculations">Schnelle Berechnungen<a class="anchor" href="#quick-calculations" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>calc.on:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> a: <span class="t">Int</span> = <span class="n">10</span>
+<span class="k">val</span> b: <span class="t">Int</span> = <span class="n">20</span>
+<span class="f">println</span>(<span class="s">"Sum: "</span> + (a + b))
+<span class="f">println</span>(<span class="s">"Product: "</span> + (a * b))
+</code></pre></div>
+<p>Ausführen:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion calc.on
+Sum: 30
+Product: 200
+</code></pre></div>
+<h3 id="file-processing">Dateien verarbeiten<a class="anchor" href="#file-processing" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>count_lines.on:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">BufferedReader</span>;
+  java.io.<span class="t">FileReader</span>;
+}
+
+<span class="k">class</span> <span class="t">LineCounter</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">if</span> args.length == <span class="n">0</span> {
+        <span class="f">println</span>(<span class="s">"Usage: onion count_lines.on &lt;filename&gt;"</span>)
+        <span class="k">return</span>
+      }
+
+      <span class="k">val</span> filename: <span class="t">String</span> = args[<span class="n">0</span>]
+      <span class="k">val</span> reader: <span class="t">BufferedReader</span> = <span class="k">new</span> <span class="t">BufferedReader</span>(
+        <span class="k">new</span> <span class="t">FileReader</span>(filename)
+      )
+
+      <span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+      <span class="k">var</span> line: <span class="t">String</span>? = <span class="k">null</span>
+      <span class="k">while</span> (line = reader.<span class="f">readLine</span>()) != <span class="k">null</span> {
+        count = count + <span class="n">1</span>
+      }
+
+      reader.<span class="f">close</span>()
+      <span class="f">println</span>(<span class="s">"Lines: "</span> + count)
+    }
+}
+</code></pre></div>
+<p>Ausführen:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion count_lines.on data.txt
+Lines: 42
+</code></pre></div>
+<h2 id="in-memory-compilation">Übersetzung im Speicher<a class="anchor" href="#in-memory-compilation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Der Befehl <code>onion</code>:</p>
+<ol>
+<li>Übersetzt Quelldateien in Bytecode</li>
+<li>Lädt Klassen in den Speicher</li>
+<li>Führt den Einstiegspunkt aus</li>
+<li>Legt keine <code>.class</code>-Dateien an</li>
+</ol>
+<p>Das eignet sich ideal für:</p>
+<ul>
+<li>Schnelle Skripte</li>
+<li>Das Ausprobieren von Codeschnipseln</li>
+<li>Automatisierungsaufgaben</li>
+<li>Einmalprogramme</li>
+</ul>
+<h3 id="the-second-run-does-not-compile">Der zweite Lauf übersetzt nicht<a class="anchor" href="#the-second-run-does-not-compile" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>onion</code> behält die übersetzten Klassen eines Skripts in <code>scripts/</code> unter dem <a href="#dependencies-using-dep">Cache-Verzeichnis von Onion</a>. Ein unverändertes Skript startet von dort, in etwa der halben Zeit.</p>
+<ul>
+<li>Das Skript wird neu übersetzt, wenn sich sein Text, seine Optionen, Onion, das JDK oder ein verwendetes Jar oder eine verwendete Klassendatei ändert.</li>
+<li>Warnungen erscheinen bei jedem Lauf, ob übersetzt wird oder nicht.</li>
+<li>Ein Vertrag, etwa ein <code>static def</code>, das <code>ensures result</code> angibt, wird beim Übersetzen des Skripts geprüft, also nicht bei einem Lauf, der die Klassen wiederverwendet.</li>
+<li><code>--verbose</code> und die Optionen, die etwas über die Übersetzung ausgeben, übersetzen immer.</li>
+<li><code>ONION_SCRIPT_CACHE=off</code> schaltet das ab. Das Verzeichnis können Sie jederzeit gefahrlos löschen.</li>
+</ul>
+<h2 id="multiple-source-files">Mehrere Quelldateien<a class="anchor" href="#multiple-source-files" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion</code> führt eine einzige Datei aus; was danach steht, geht an das Programm. Übersetzen Sie die anderen Dateien vorher und nehmen Sie ihre Klassen in den Klassenpfad auf:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d classes Utils.on Helper.on
+onion -classpath classes Main.on
+</code></pre></div>
+<p>Bei mehr als ein paar Dateien legen Sie ein <a href="../project-cli/">Projekt</a> an: <code>onion run</code> übersetzt sie zusammen.</p>
+<h2 id="error-handling">Umgang mit Fehlern<a class="anchor" href="#error-handling" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="compilation-errors">Übersetzungsfehler<a class="anchor" href="#compilation-errors" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion bad_syntax.on
+bad_syntax.on:1:14: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  1 | val x: Int = "a"
+    |              ~~~
+1 error to fix.
+</code></pre></div>
+<div class="english" lang="en">
+<h3 id="runtime-errors">Runtime Errors<a class="anchor" href="#runtime-errors" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion runtime_error.on
+runtime_error.on:1: error: division by zero
+  1 | def f(n: Int): Int = 10 / n
+  called from runtime_error.on:3
+  (run with --stacktrace for the full JVM trace)
+</code></pre></div>
+<p><a href="../../guide/debugging/"><code>onion debug</code></a> runs the script and shows the variables where it failed.</p>
+</div>
+<h2 id="debugging-with-breakpoints">Mit Haltepunkten debuggen<a class="anchor" href="#debugging-with-breakpoints" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Ein Editor kann das für Sie übernehmen: siehe <a href="../language-server/#debugging">Debuggen</a>. Dieser Abschnitt verwendet <code>jdb</code>.</p>
+<p>Jeder JVM-Debugger kann ein Skript anhalten, schrittweise durchgehen und seine Variablen zeigen. Starten Sie das Skript so, dass es auf Port 5005 auf einen Debugger wartet:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_JAVA_OPTS=<span class="s">"-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:5005"</span> \
+  onion script.on
+</code></pre></div>
+<p>Verbinden Sie sich dann aus einem anderen Terminal. <code>jdb</code> gehört zum JDK:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ jdb -attach 127.0.0.1:5005
+main[1] stop at scriptMain:5
+main[1] run
+Breakpoint hit: "thread=main", scriptMain.total(), line=5 bci=56
+main[1] locals
+xs = instance of java.util.ArrayList(id=1438)
+sum = 0.0
+part = 1.5
+main[1] next
+</code></pre></div>
+<ul>
+<li>Die Klasse ist der Dateiname plus <code>Main</code>: Aus <code>script.on</code> wird <code>scriptMain</code>.</li>
+<li>Der Code einer Lambda steht in einer eigenen Klasse, etwa <code>scriptMain$Closure1</code>.</li>
+<li>Setzen Sie <code>ONION_DAEMON</code> beim Debuggen nicht.</li>
+</ul>
+<h2 id="comparison-with-onionc">Vergleich mit onionc<a class="anchor" href="#comparison-with-onionc" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Funktion / onion / onionc" tabindex="0"><table>
+<thead><tr><th>Funktion</th><th>onion</th><th>onionc</th></tr>
+</thead>
+<tbody>
+<tr><td>Legt .class-Dateien an</td><td>Nein</td><td>Ja</td></tr>
+<tr><td>Ausführung</td><td>Sofort</td><td>Braucht den Befehl <code>java</code></td></tr>
+<tr><td>Einsatz</td><td>Skripte, Ausprobieren</td><td>Produktion, Bibliotheken</td></tr>
+<tr><td>Geschwindigkeit</td><td>Schnell bei kleinen Programmen</td><td>Nach dem ersten Lauf gleich</td></tr>
+<tr><td>Weitergabe</td><td>Braucht den Quellcode</td><td>Kann .class/.jar weitergeben</td></tr>
+</tbody></table></div>
+<h2 id="scripting-best-practices">Empfehlungen für Skripte<a class="anchor" href="#scripting-best-practices" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="shebang-line-unix-like-systems">Shebang-Zeile (Unix-artige Systeme)<a class="anchor" href="#shebang-line-unix-like-systems" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Machen Sie Skripte ausführbar:</p>
+<p><strong>hello.on:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">#!/usr/bin/env onion</span>
+<span class="f">println</span>(<span class="s">"Hello from script!"</span>)
+</code></pre></div>
+<p>Ausführungsrecht setzen:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">chmod +x hello.on
+./hello.on
+</code></pre></div>
+<h3 id="error-messages">Fehlermeldungen<a class="anchor" href="#error-messages" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Geben Sie hilfreiche Fehlermeldungen aus:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Script</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">if</span> args.length &lt; <span class="n">2</span> {
+        <span class="f">println</span>(<span class="s">"Error: Missing arguments"</span>)
+        <span class="f">println</span>(<span class="s">"Usage: onion script.on &lt;input&gt; &lt;output&gt;"</span>)
+        <span class="k">return</span>
+      }
+
+      <span class="c">// Process arguments...</span>
+    }
+}
+</code></pre></div>
+<h3 id="exit-codes">Exit-Codes<a class="anchor" href="#exit-codes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Geben Sie passende Exit-Codes zurück:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Script</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">if</span> args.length == <span class="n">0</span> {
+        <span class="t">System</span>::<span class="f">exit</span>(<span class="n">1</span>)  <span class="c">// Error</span>
+      }
+
+      <span class="c">// Success</span>
+      <span class="t">System</span>::<span class="f">exit</span>(<span class="n">0</span>)
+    }
+}
+</code></pre></div>
+<h2 id="next-steps">Nächste Schritte<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../compiler/">Compiler (onionc)</a> - In Klassendateien übersetzen</li>
+<li><a href="../repl/">REPL</a> - Interaktiv programmieren</li>
+<li><a href="../../examples/basic/">Beispiele</a> - Beispielskripte</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/de/tools/script-runner.md">Diese Seite bearbeiten</a></p>
+<nav class="turn" aria-label="Zurück / Weiter">
+<a class="previous" rel="prev" href="../compiler/"><span>Zurück</span>Compiler (onionc)</a>
+<a class="next" rel="next" href="../project-cli/"><span>Weiter</span>Projekt-CLI</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Auf dieser Seite"><p>Auf dieser Seite</p><ul>
+<li><a href="#usage">Verwendung</a></li>
+<li><a href="#options">Optionen</a></li>
+<li class="sub"><a href="#-classpath-classpath">-classpath &lt;classpath&gt;</a></li>
+<li class="sub"><a href="#-encoding-encoding">-encoding &lt;encoding&gt;</a></li>
+<li class="sub"><a href="#-maxerrorreport-count">-maxErrorReport &lt;count&gt;</a></li>
+<li class="sub"><a href="#-super-super-class">-super &lt;super class&gt;</a></li>
+<li class="sub"><a href="#-verbose">--verbose</a></li>
+<li class="sub"><a href="#-dump-ast">--dump-ast</a></li>
+<li class="sub"><a href="#-dump-typed-ast">--dump-typed-ast</a></li>
+<li class="sub"><a href="#-profile-compile">--profile-compile</a></li>
+<li class="sub"><a href="#-profile-format-textjson">--profile-format &lt;text|json&gt;</a></li>
+<li class="sub"><a href="#-profile-output-target">--profile-output &lt;target&gt;</a></li>
+<li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
+<li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
+<li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-effects">--effects</a></li>
+<li class="sub"><a href="#-stacktrace">--stacktrace</a></li>
+<li class="sub"><a href="#-watch">--watch</a></li>
+<li><a href="#dependencies-using-dep">Abhängigkeiten (//&gt; using dep)</a></li>
+<li><a href="#program-arguments">Programmargumente</a></li>
+<li><a href="#entry-point">Einstiegspunkt</a></li>
+<li class="sub"><a href="#1-explicit-main-method">1. Explizite main-Methode</a></li>
+<li class="sub"><a href="#2-first-class-with-main">2. Erste Klasse mit main</a></li>
+<li class="sub"><a href="#3-top-level-declarations-and-expressions">3. Deklarationen und Ausdrücke auf oberster Ebene</a></li>
+<li><a href="#examples">Beispiele</a></li>
+<li class="sub"><a href="#simple-script">Einfaches Skript</a></li>
+<li class="sub"><a href="#with-arguments">Mit Argumenten</a></li>
+<li class="sub"><a href="#quick-calculations">Schnelle Berechnungen</a></li>
+<li class="sub"><a href="#file-processing">Dateien verarbeiten</a></li>
+<li><a href="#in-memory-compilation">Übersetzung im Speicher</a></li>
+<li class="sub"><a href="#the-second-run-does-not-compile">Der zweite Lauf übersetzt nicht</a></li>
+<li><a href="#multiple-source-files">Mehrere Quelldateien</a></li>
+<li><a href="#error-handling">Umgang mit Fehlern</a></li>
+<li class="sub"><a href="#compilation-errors">Übersetzungsfehler</a></li>
+<li class="sub"><a href="#runtime-errors">Runtime Errors</a></li>
+<li><a href="#debugging-with-breakpoints">Mit Haltepunkten debuggen</a></li>
+<li><a href="#comparison-with-onionc">Vergleich mit onionc</a></li>
+<li><a href="#scripting-best-practices">Empfehlungen für Skripte</a></li>
+<li class="sub"><a href="#shebang-line-unix-like-systems">Shebang-Zeile (Unix-artige Systeme)</a></li>
+<li class="sub"><a href="#error-messages">Fehlermeldungen</a></li>
+<li class="sub"><a href="#exit-codes">Exit-Codes</a></li>
+<li><a href="#next-steps">Nächste Schritte</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Suchen">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Dokumentation durchsuchen" aria-label="Dokumentation durchsuchen" aria-controls="site-results"><button type="submit" class="icon" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

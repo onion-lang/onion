@@ -13,6 +13,18 @@
 <link rel="canonical" href="https://onion-lang.org/ja/tools/compiler/">
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/compiler/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/compiler/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/compiler/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/compiler/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/compiler/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/compiler/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/compiler/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/compiler/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/compiler/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/compiler/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/compiler/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/compiler/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/compiler/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/compiler/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -30,13 +42,18 @@
 <details class="languages" id="site-languages"><summary aria-label="言語: 日本語"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>日本語</span></summary><ul>
 <li><a lang="en" hreflang="en" href="../../../tools/compiler/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
-<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/">简体中文</a></li>
-<li><a lang="es" hreflang="es" href="../../../es/">Español</a></li>
-<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/">Português (Brasil)</a></li>
-<li><a lang="ko" hreflang="ko" href="../../../ko/">한국어</a></li>
-<li><a lang="fr" hreflang="fr" href="../../../fr/">Français</a></li>
-<li><a lang="de" hreflang="de" href="../../../de/">Deutsch</a></li>
-<li><a lang="ru" hreflang="ru" href="../../../ru/">Русский</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/compiler/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/tools/compiler/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/compiler/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/compiler/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/tools/compiler/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/compiler/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/compiler/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/compiler/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/tools/compiler/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/tools/compiler/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/tools/compiler/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/tools/compiler/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -107,16 +124,15 @@
 <li><a href="#_9">コンパイル後の実行</a></li>
 <li><a href="#_10">モジュール構成</a></li>
 <li><a href="#_11">コンパイルエラー</a></li>
-<li class="sub"><a href="#_12">よくあるエラー</a></li>
-<li><a href="#_13">インクリメンタルコンパイル</a></li>
-<li><a href="#_14">ビルドツールとの統合</a></li>
+<li><a href="#_12">インクリメンタルコンパイル</a></li>
+<li><a href="#_13">ビルドツールとの統合</a></li>
 <li class="sub"><a href="#makefile">Makefileの例</a></li>
-<li class="sub"><a href="#_15">シェルスクリプトの例</a></li>
-<li><a href="#_16">コンパイラ出力</a></li>
-<li class="sub"><a href="#_17">成功時のコンパイル</a></li>
-<li class="sub"><a href="#_18">コンパイルエラー</a></li>
-<li><a href="#_19">分割コンパイルとリンク</a></li>
-<li><a href="#_20">次のステップ</a></li>
+<li class="sub"><a href="#_14">シェルスクリプトの例</a></li>
+<li><a href="#_15">コンパイラ出力</a></li>
+<li class="sub"><a href="#_16">成功時のコンパイル</a></li>
+<li class="sub"><a href="#_17">コンパイルエラー</a></li>
+<li><a href="#_18">分割コンパイルとリンク</a></li>
+<li><a href="#_19">次のステップ</a></li>
 </ul></details>
 <p><code>onionc</code> コマンドは、OnionのソースファイルをJVMの <code>.class</code> ファイルにコンパイルします。</p>
 <h2 id="_1">使い方<a class="anchor" href="#_1" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -192,7 +208,7 @@
 <tr><td><code>W0003</code></td><td><code>unreachable-code</code></td><td>到達不能コード</td></tr>
 <tr><td><code>W0004</code></td><td><code>deprecated</code>, <code>deprecated-feature</code></td><td>非推奨の機能（予約）</td></tr>
 <tr><td><code>W0005</code></td><td><code>shadowed-variable</code></td><td>変数のシャドーイング</td></tr>
-<tr><td><code>W0006</code></td><td><code>unused-parameter</code></td><td>未使用の引数</td></tr>
+<tr><td><code>W0006</code></td><td><code>unused-parameter</code></td><td>未使用の引数（サブクラスが上書きできる空のメソッドでは出ません）</td></tr>
 <tr><td><code>W0007</code></td><td><code>empty-block</code></td><td>空のブロック（予約）</td></tr>
 <tr><td><code>W0008</code></td><td><code>redundant-cast</code></td><td>冗長なキャスト（予約）</td></tr>
 <tr><td><code>W0009</code></td><td><code>possible-null-deref</code>, <code>null-deref</code></td><td>null 参照の可能性（予約）</td></tr>
@@ -205,7 +221,7 @@
 <tr><td><code>W0016</code></td><td><code>ineffective-tail-recursive</code></td><td><code>@TailRecursive</code> が付与されているが、そのメソッドまたは相互再帰グループを最適化できなかった</td></tr>
 <tr><td><code>W0017</code></td><td><code>malformed-effect-table</code></td><td>ライブラリ jar の効果表が壊れていて無視された</td></tr>
 <tr><td><code>W0018</code></td><td><code>foreign-effect-entry</code></td><td>ライブラリ jar の効果表が jar の外のクラスを名指しており、それらのエントリは無視された</td></tr>
-<tr><td><code>W0019</code></td><td><code>discarded-builder-result</code></td><td>イミュータブルなビルダーのメソッドの結果が捨てられており、呼び出しが何も行わない</td></tr>
+<tr><td><code>W0019</code></td><td><code>discarded-builder-result</code></td><td>イミュータブルなビルダーのメソッドの結果や、<code>xs.sort()</code>、<code>s.trim()</code> のような変更したコピーが捨てられており、呼び出しが何も行わない</td></tr>
 <tr><td><code>W0020</code></td><td><code>extension-method-shadowed</code></td><td><code>extension</code> メソッドの名前とアリティが既存のメンバーと完全に一致しており、その extension メソッドは呼び出されない</td></tr>
 <tr><td><code>W0021</code></td><td><code>history-not-proved</code></td><td>メソッドが <code>history</code> を壊しうる。ソルバーが反例を見つけた</td></tr>
 <tr><td><code>W0022</code></td><td><code>shape-not-sampled</code></td><td>Shape の契約を確かめられなかった。値型からサンプルを作れない</td></tr>
@@ -217,6 +233,20 @@
 <tr><td><code>W0030</code></td><td><code>unmarked-nullable-overload</code></td><td><code>override</code> のないメソッドが、継承メソッドと <code>?</code> かボックス化だけ違うので、オーバーライドではなくオーバーロードになっている</td></tr>
 <tr><td><code>W0031</code></td><td><code>unknown-import-package</code></td><td>ワイルドカード import の package にクラスがありません</td></tr>
 <tr><td><code>W0033</code></td><td><code>function-type-spelling</code></td><td>関数型を <code>Function1[A, B]</code> と書いています。<code>A -&gt; B</code> と書いてください（<code>onion migrate</code> が書き換えます）</td></tr>
+<tr><td><code>W0034</code></td><td><code>split-by-pattern</code></td><td><code>split(".")</code> は <code>.</code> を正規表現として読みます。<code>split(re"\.")</code> と書いてください</td></tr>
+<tr><td><code>W0035</code></td><td><code>mismatched-lookup</code></td><td><code>longs.contains(1)</code> は <code>List[Long]</code> から <code>Int</code> を見つけられません。<code>contains(1L)</code> と書いてください</td></tr>
+<tr><td><code>W0036</code></td><td><code>empty-map-read</code></td><td>まだ空の Map への <code>counts[w] += 1</code> は例外になります。<code>counts[w] = (counts[w] ?: 0) + 1</code> と書いてください</td></tr>
+<tr><td><code>W0037</code></td><td><code>written-twice</code></td><td>Map のキー、<code>case</code>、<code>else if</code> の条件、引数の名前が2回書かれています。意味を持つのは片方だけです</td></tr>
+<tr><td><code>W0038</code></td><td><code>idle-statement</code></td><td>何もしない文です。<code>x = 5</code> のつもりで書いた <code>x == 5</code> や、<code>-</code> で始まる行です</td></tr>
+<tr><td><code>W0039</code></td><td><code>leading-zero</code></td><td><code>0755</code> は10進数の 755 です。8進数は <code>"755".toInt(8)</code> と書いてください</td></tr>
+<tr><td><code>W0040</code></td><td><code>throws-when-empty</code></td><td><code>xs.max ?: 0</code> の <code>max</code> は、空のリストで例外を投げます。<code>xs.maxOrNull() ?: 0</code> と書いてください</td></tr>
+<tr><td><code>W0041</code></td><td><code>negative-index</code></td><td><code>xs[-1]</code> は例外になります。<code>xs[xs.size - 1]</code> か <code>xs.last</code> と書いてください</td></tr>
+<tr><td><code>W0042</code></td><td><code>shared-element</code></td><td><code>[[0] * 3] * 2</code> は同じ行を2回持ちます。<code>(0..&lt;2).map { _ -&gt; [0] * 3 }</code> と書いてください</td></tr>
+<tr><td><code>W0043</code></td><td><code>idle-annotation</code></td><td>メソッドに付けた引数なしの <code>@Name</code> に効果がありません。import するか、消してください</td></tr>
+<tr><td><code>W0044</code></td><td><code>hidden-override</code></td><td><code>override</code> を付けたメソッドが private で、何も上書きしません。<code>public:</code> の下に移してください</td></tr>
+<tr><td><code>W0045</code></td><td><code>unreached-tool</code></td><td><code>tool</code> を宣言したスクリプトで、トップレベルの文が代わりに実行されます。文をツールの中に移すか、<code>main</code> を書きます</td></tr>
+<tr><td><code>W0046</code></td><td><code>unwaited-server</code></td><td>サーバーを起動した直後に、プログラムが終わります。最後にサーバーの <code>await()</code> を呼びます</td></tr>
+<tr><td><code>W0047</code></td><td><code>list-becomes-text</code></td><td><code>names + name</code> は、文字列を足すと文字列になり、リストは長くなりません。<code>names + [name]</code> と書きます</td></tr>
 <tr><td><code>W0032</code></td><td><code>top-level-val-other-entry</code></td><td>現在は報告されません。トップレベルの <code>val</code> を読むクラスは、設定済みの値を読みます</td></tr>
 <tr><td><code>W0027</code></td><td><code>contract-trusted</code></td><td><code>@Trusted</code> により、検証されない契約を前提にしている</td></tr>
 </tbody></table></div>
@@ -236,12 +266,9 @@ onionc --contract-seed 7 MyProgram.on
 <div class="code"><pre tabindex="0"><code class="language-bash">onionc --effects MyProgram.on
 </code></pre></div>
 <h3 id="-gnone"><code>-g:none</code><a class="anchor" href="#-gnone" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>生成するクラスファイルから LocalVariableTable を省きます。</p>
-<p>これが無くても JVM デバッガは <code>.on</code> のソースをステップ実行できます（行番号は常に出力されます）が、
-<strong>変数の値が一切表示されません</strong>。値を見られないステップ実行はほとんど用をなしません。テーブルは既定で出力され、メソッドあたり数バイトのコストです。クラスファイルを小さくしたい場合の逃げ道がこのオプションです。</p>
+<p>ローカル変数の名前を省いて、クラスファイルを小さくします。デバッガはソースを1行ずつ進められますが、変数の値は表示できません。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onionc -g:none MyProgram.on
 </code></pre></div>
-<p><code>onion</code> でスクリプトを実行する場合は常にテーブルを出力します。スクリプトはメモリ上でコンパイルされ、小さく保つべき成果物が存在しないためです。</p>
 <h3 id="-print-classpath"><code>--print-classpath</code><a class="anchor" href="#-print-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>コンパイルしたクラスを実行するための classpath を表示し、何もコンパイルせずに終了します。標準出力に1行で、プラットフォームのパス区切り文字（<code>:</code>、Windows では <code>;</code>）で区切って出力します。並びは次の順で、同じエントリは1回だけです。</p>
 <ol>
@@ -278,7 +305,8 @@ classpath を表示します。<a href="../project-cli/">プロジェクト</a>�
 <p>1つのファイルをコンパイルします。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onionc Hello.on
 </code></pre></div>
-<p>これにより、カレントディレクトリに <code>Hello.class</code> が作成されます。</p>
+<p>クラスファイルはカレントディレクトリに書き出されます。<code>class Hello</code> を宣言したファイルからは
+<code>Hello.class</code> が、クラスの外に文を書いたファイルからは <code>HelloMain.class</code> ができます。</p>
 <h3 id="_5">複数ファイルのコンパイル<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>複数のソースファイルを同時にコンパイルします。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onionc Person.on Employee.on Manager.on
@@ -302,23 +330,15 @@ classpath を表示します。<a href="../project-cli/">プロジェクト</a>�
   src/*.on
 </code></pre></div>
 <h2 id="_9">コンパイル後の実行<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>コンパイル後は、Javaで実行します。</p>
+<p>コンパイル後は、Javaで実行します。実行には <code>onion.jar</code> が必要です。Onion をインストールしたディレクトリにあります。Windows では <code>:</code> の代わりに <code>;</code> と書きます。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash"><span class="c"># コンパイル</span>
 onionc -d build Main.on
 
 <span class="c"># Javaで実行</span>
-java -cp build Main
+java -cp <span class="s">"/path/to/onion.jar:build"</span> Main
 </code></pre></div>
-<p>またはJARで実行します。</p>
-<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c"># コンパイル</span>
-onionc -d build Main.on Helper.on
-
-<span class="c"># JARの作成</span>
-jar cvfe program.jar Main -C build .
-
-<span class="c"># JARの実行</span>
-java -jar program.jar
-</code></pre></div>
+<p><code>java -jar</code> で動くJARを1つにまとめて配るには、<a href="../project-cli/">プロジェクト</a>にして
+<code>onion package</code> を使います。ライブラリと Onion のランタイムもJARに入ります。</p>
 <h2 id="_10">モジュール構成<a class="anchor" href="#_10" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>OnionはJavaと同様のモジュール名（パッケージ）を使用します。</p>
 <p><strong>MyClass.on:</strong></p>
@@ -338,32 +358,33 @@ java -jar program.jar
 <div class="code"><pre tabindex="0"><code class="language-text">build/com/example/myapp/MyClass.class
 </code></pre></div>
 <p>実行:</p>
-<div class="code"><pre tabindex="0"><code class="language-bash">java -cp build com.example.myapp.MyClass
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp <span class="s">"/path/to/onion.jar:build"</span> com.example.myapp.MyClass
 </code></pre></div>
 <h2 id="_11">コンパイルエラー<a class="anchor" href="#_11" aria-hidden="true" tabindex="-1">#</a></h2>
-<h3 id="_12">よくあるエラー<a class="anchor" href="#_12" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><strong>型の不一致:</strong></p>
-<div class="code"><pre tabindex="0"><code class="language-text">Error: Type mismatch
-  Expected: Int
-  Found: String
-  at MyProgram.on:10
+<p>エラーには、ファイル名、行、列、コードと、ソースのその行が出ます。多くの場合、ヒントも付きます。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onionc BadProgram.on
+BadProgram.on:5:18: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  5 |     val n: Int = "a"
+    |                  ~~~
+BadProgram.on:6:13: [E0002] local variable count is not found.
+  hint: `count` is a function. Call it with its arguments, or use it where a function type is written: `val f: A -&gt; B = count`, `xs.map(count)`.
+  6 |     println(count)
+    |             ~~~~~
+BadProgram.on:7:13: [E0005] a method applicable for P.getValue() is not found. Check spelling and argument types.
+  7 |     new P().getValue()
+    |             ~~~~~~~~~~
+3 errors. Start with the first one.
 </code></pre></div>
-<p><strong>未定義の変数:</strong></p>
-<div class="code"><pre tabindex="0"><code class="language-text">Error: Undefined variable 'count'
-  at MyProgram.on:15
-</code></pre></div>
-<p><strong>メソッドが見つからない:</strong></p>
-<div class="code"><pre tabindex="0"><code class="language-text">Error: Method 'getValue()' not found in class Person
-  at MyProgram.on:23
-</code></pre></div>
-<h2 id="_13">インクリメンタルコンパイル<a class="anchor" href="#_13" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion explain E0000</code> は、そのコードを例とともに説明します。
+<a href="../../reference/error-codes/">エラーコード</a>も参照してください。</p>
+<h2 id="_12">インクリメンタルコンパイル<a class="anchor" href="#_12" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>onionc</code> は指定したファイルを毎回すべてコンパイルします。大規模プロジェクトでは以下を検討してください。</p>
 <ol>
-<li>変更されたファイルのみをコンパイルする</li>
-<li>ビルドツールを使う（Make、Gradleなど）</li>
-<li>コードをモジュールに分割する</li>
+<li><a href="../project-cli/">プロジェクト</a>にする。<code>onion build</code> がソースとライブラリを自分で見つけます</li>
+<li><a href="#_18">後で説明するように</a>、部分ごとにコンパイルする</li>
 </ol>
-<h2 id="_14">ビルドツールとの統合<a class="anchor" href="#_14" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_13">ビルドツールとの統合<a class="anchor" href="#_13" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="makefile">Makefileの例<a class="anchor" href="#makefile" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="code"><pre tabindex="0"><code class="language-makefile">SRC_DIR = src
 OUT_DIR = build/classes
@@ -379,44 +400,40 @@ clean:
     rm -rf $(OUT_DIR)
 
 run: compile
-    java -cp $(OUT_DIR) Main
+    java -cp <span class="s">"/path/to/onion.jar:$(OUT_DIR)"</span> Main
 </code></pre></div>
-<h3 id="_15">シェルスクリプトの例<a class="anchor" href="#_15" aria-hidden="true" tabindex="-1">#</a></h3>
+<h3 id="_14">シェルスクリプトの例<a class="anchor" href="#_14" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="code"><pre tabindex="0"><code class="language-bash"><span class="c">#!/bin/bash</span>
 
 SRC_DIR=<span class="s">"src"</span>
 OUT_DIR=<span class="s">"build/classes"</span>
-CLASSPATH=<span class="s">"lib/*"</span>
+LIBRARY=<span class="s">"lib/gson-2.11.0.jar"</span>
+ONION_JAR=<span class="s">"/path/to/onion.jar"</span>
 
 mkdir -p <span class="s">"$OUT_DIR"</span>
 
 echo <span class="s">"Compiling Onion sources..."</span>
-onionc -d <span class="s">"$OUT_DIR"</span> -classpath <span class="s">"$CLASSPATH"</span> <span class="s">"$SRC_DIR"</span>/*.on
+onionc -d <span class="s">"$OUT_DIR"</span> -classpath <span class="s">"$LIBRARY"</span> <span class="s">"$SRC_DIR"</span>/*.on
 
 <span class="k">if</span> [ $? -eq 0 ]; <span class="k">then</span>
     echo <span class="s">"Compilation successful"</span>
     echo <span class="s">"Running program..."</span>
-    java -cp <span class="s">"$OUT_DIR:$CLASSPATH"</span> Main
+    java -cp <span class="s">"$ONION_JAR:$OUT_DIR:$LIBRARY"</span> Main
 <span class="k">else</span>
     echo <span class="s">"Compilation failed"</span>
     exit 1
 <span class="k">fi</span>
 </code></pre></div>
-<h2 id="_16">コンパイラ出力<a class="anchor" href="#_16" aria-hidden="true" tabindex="-1">#</a></h2>
-<h3 id="_17">成功時のコンパイル<a class="anchor" href="#_17" aria-hidden="true" tabindex="-1">#</a></h3>
+<h2 id="_15">コンパイラ出力<a class="anchor" href="#_15" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="_16">成功時のコンパイル<a class="anchor" href="#_16" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>通常、成功時は何も出力されません。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">$ onionc Hello.on
 $ ls
-Hello.class  Hello.on
+HelloMain.class  Hello.on
 </code></pre></div>
-<h3 id="_18">コンパイルエラー<a class="anchor" href="#_18" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>エラーは標準エラー出力に書き出されます。</p>
-<div class="code"><pre tabindex="0"><code class="language-bash">$ onionc BadProgram.on
-Error: Type mismatch at BadProgram.on:5
-Error: Undefined variable at BadProgram.on:10
-Compilation failed with 2 errors
-</code></pre></div>
-<h2 id="_19">分割コンパイルとリンク<a class="anchor" href="#_19" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="_17">コンパイルエラー<a class="anchor" href="#_17" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>エラーと警告は標準エラー出力に書き出され、終了コードは0以外になります。エラーがあると、クラスファイルは書き出されません。</p>
+<h2 id="_18">分割コンパイルとリンク<a class="anchor" href="#_18" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Onion のユニットは独立してコンパイルでき、クラスパスを介してロード時にリンクされます
 ——すべてのソースを 1 回の <code>onionc</code> 呼び出しに含める必要はありません。ライブラリを先にコンパイルし、生成された <code>.class</code> に対してクライアントをコンパイルします。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash"><span class="c"># ライブラリを先にコンパイル</span>
@@ -430,7 +447,7 @@ java -cp onion.jar:out/lib:out/app Main   <span class="c"># =&gt; Hello, Onion</
 </code></pre></div>
 <p>クラス・インターフェース・レコード・enum・継承・静的メンバ、<strong>そしてジェネリック型</strong>がユニット境界を越えられます。<code>onionc</code> が <code>.class</code> に JVM ジェネリックシグネチャを書き込むため、ジェネリック型は型パラメータを保持します（別ユニットの <code>new Container[String](x)</code> が解決）。</p>
 <p>ユニットは依存順にコンパイルします（参照先を先にコンパイル）。インクリメンタルビルドのキャッシュは無いため、ユニットの公開 API が変わったら依存側を再コンパイルしてください。</p>
-<h2 id="_20">次のステップ<a class="anchor" href="#_20" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_19">次のステップ<a class="anchor" href="#_19" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../script-runner/">スクリプトランナー</a> - Onionスクリプトを直接実行</li>
 <li><a href="../repl/">REPLシェル</a> - 対話型プログラミング</li>
@@ -475,16 +492,15 @@ java -cp onion.jar:out/lib:out/app Main   <span class="c"># =&gt; Hello, Onion</
 <li><a href="#_9">コンパイル後の実行</a></li>
 <li><a href="#_10">モジュール構成</a></li>
 <li><a href="#_11">コンパイルエラー</a></li>
-<li class="sub"><a href="#_12">よくあるエラー</a></li>
-<li><a href="#_13">インクリメンタルコンパイル</a></li>
-<li><a href="#_14">ビルドツールとの統合</a></li>
+<li><a href="#_12">インクリメンタルコンパイル</a></li>
+<li><a href="#_13">ビルドツールとの統合</a></li>
 <li class="sub"><a href="#makefile">Makefileの例</a></li>
-<li class="sub"><a href="#_15">シェルスクリプトの例</a></li>
-<li><a href="#_16">コンパイラ出力</a></li>
-<li class="sub"><a href="#_17">成功時のコンパイル</a></li>
-<li class="sub"><a href="#_18">コンパイルエラー</a></li>
-<li><a href="#_19">分割コンパイルとリンク</a></li>
-<li><a href="#_20">次のステップ</a></li>
+<li class="sub"><a href="#_14">シェルスクリプトの例</a></li>
+<li><a href="#_15">コンパイラ出力</a></li>
+<li class="sub"><a href="#_16">成功時のコンパイル</a></li>
+<li class="sub"><a href="#_17">コンパイルエラー</a></li>
+<li><a href="#_18">分割コンパイルとリンク</a></li>
+<li><a href="#_19">次のステップ</a></li>
 </ul></nav>
 </div>
 <dialog id="site-search" aria-label="検索">

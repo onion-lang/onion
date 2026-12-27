@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/overview/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/overview/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/overview/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/overview/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/overview/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/overview/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/overview/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/overview/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/overview/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/overview/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/overview/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/overview/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/overview/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/overview/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/overview/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/overview/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/overview/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/overview/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/overview/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/overview/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/overview/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/overview/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/overview/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/overview/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/overview/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/overview/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/overview/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="./" class="open">언어 가이드</a></li>
 <li><a href="../testing/">실무에서 쓰기</a></li>
 <li><a href="../../examples/overview/">예제</a></li>
-<li><a href="../../../tools/compiler/">도구</a></li>
-<li><a href="../../../batteries/llm/">배터리</a></li>
-<li><a href="../../../reference/specification/">레퍼런스</a></li>
-<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../tools/compiler/">도구</a></li>
+<li><a href="../../batteries/llm/">배터리</a></li>
+<li><a href="../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../contributing/development/">기여하기</a></li>
 <li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
 </ul></nav>
 </header>
@@ -86,10 +96,10 @@
 </ul></li>
 <li><a class="tab" href="../testing/">실무에서 쓰기</a></li>
 <li><a class="tab" href="../../examples/overview/">예제</a></li>
-<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
-<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
-<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
-<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../contributing/development/">기여하기</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
@@ -113,9 +123,10 @@
 <li class="sub"><a href="#type-casting-with-as">as를 쓰는 타입 변환</a></li>
 <li class="sub"><a href="#pattern-matching-with-match">match를 쓰는 패턴 매칭</a></li>
 <li><a href="#whats-different-from-java">Java와 무엇이 다른가요?</a></li>
-<li><a href="#current-limitations">현재의 제한 사항</a></li>
+<li><a href="#current-limitations">Current Limitations</a></li>
 <li><a href="#next-steps">다음 단계</a></li>
 </ul></details>
+<p class="partly">영어로 된 부분은 새로 생겼거나 번역한 뒤에 바뀐 내용입니다.</p>
 <p><strong>스크립트가 자라 프로그램이 됩니다.</strong> Onion은 JVM에서 실행되고 Java를 직접 호출하는 정적 타입 언어입니다.</p>
 <p>Java, Kotlin, Scala를 써 봤다면 이 페이지는 대부분 익숙할 것입니다. 클래스, 인터페이스, 제네릭, 람다가 모두 예상대로 동작합니다. 이 페이지는 그런 내용을 빠르게 훑어, 다른 부분으로 바로 넘어갈 수 있게 합니다.</p>
 <h2 id="what-onion-is-for">Onion의 용도<a class="anchor" href="#what-onion-is-for" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -128,7 +139,7 @@
 <tr><td>프로젝트</td><td><code>onion init</code>, <code>onion test</code>, <code>onion add</code></td><td>여러 파일, 테스트, Maven 라이브러리</td></tr>
 <tr><td>릴리스</td><td><code>onion package</code></td><td>Java만 있으면 실행되는 jar 하나</td></tr>
 </tbody></table></div>
-<p>첫 단계는 <a href="../scripting/">스크립팅</a>을, 나머지 두 단계는 <a href="../../../tools/project-cli/">프로젝트 CLI</a>를 참고하세요.</p>
+<p>첫 단계는 <a href="../scripting/">스크립팅</a>을, 나머지 두 단계는 <a href="../../tools/project-cli/">프로젝트 CLI</a>를 참고하세요.</p>
 <h2 id="reading-external-data">외부 데이터 읽기<a class="anchor" href="#reading-external-data" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>스크립트든 서비스든 외부에서 텍스트를 읽습니다. 대부분의 언어는 경계에서 로그 한 줄, JSON 본문, 명령줄 인자를 <code>String</code>으로 건네주고 나머지는 여러분에게 맡깁니다. Onion에서는 그 경계를 한 번만 기술하면 읽기, 쓰기, 실패 보고, CLI가 모두 그 기술에서 만들어집니다.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>) {
@@ -323,14 +334,16 @@
 <tr><td>패턴 매칭</td><td><code>switch</code>(Java 14+)</td><td><code>match</code></td></tr>
 <tr><td>리스트에 추가</td><td><code>list.add(x)</code></td><td><code>list &lt;&lt; x</code></td></tr>
 </tbody></table></div>
-<h2 id="current-limitations">현재의 제한 사항<a class="anchor" href="#current-limitations" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="english" lang="en">
+<h2 id="current-limitations">Current Limitations<a class="anchor" href="#current-limitations" aria-hidden="true" tabindex="-1">#</a></h2>
 <ol>
-<li><strong>견고성</strong> - 변이 퍼저, 크래시 재현 모음, 코드 생성 정확성 테스트로 크래시와 잘못된 컴파일이 없다는 기준을 지킵니다. 그래도 크래시나 잘못된 컴파일을 만나면 최소 재현 예제를 제보해 주세요</li>
-<li><strong>타입이 소거되는 제네릭</strong> - 런타임에는 타입 인자 정보가 없습니다. 타입 인자는 무공변입니다(변성이나 와일드카드가 없습니다)</li>
-<li><strong>꼬리 호출 최적화</strong> - 직접 자기 재귀와 상호 재귀를 다루며, 일반적인 연속 전달 스타일은 다루지 않습니다</li>
-<li><strong>진단 메시지</strong> - 일부 오류는 이상적인 시점보다 늦은 단계에서 보고됩니다</li>
+<li><strong>Robustness</strong> - The compiler enforces a no-crash / no-miscompile bar via a mutation fuzzer, a crash-reproducer corpus, and codegen-correctness tests; if you do hit a crash or miscompilation, please file a minimal repro</li>
+<li><strong>Erasure generics</strong> - No reified type info; type arguments are invariant, except in <code>Option</code>, <code>Result</code>, <code>Outcome</code>, <code>Future</code>, <code>Pair</code> and functions</li>
+<li><strong>Tail-call optimization</strong> - Covers direct and mutual self-recursion, not general continuation-passing style</li>
+<li><strong>Diagnostics</strong> - Some errors are reported later in the pipeline than ideal</li>
 </ol>
-<p><code>run/</code> 디렉터리의 예제는 올바르게 컴파일되고 실행되는 것을 확인했습니다.</p>
+<p>The examples in the <code>run/</code> directory are verified to compile and execute correctly.</p>
+</div>
 <h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../basic-syntax/">기본 문법</a> - 기초 배우기</li>
@@ -364,7 +377,7 @@
 <li class="sub"><a href="#type-casting-with-as">as를 쓰는 타입 변환</a></li>
 <li class="sub"><a href="#pattern-matching-with-match">match를 쓰는 패턴 매칭</a></li>
 <li><a href="#whats-different-from-java">Java와 무엇이 다른가요?</a></li>
-<li><a href="#current-limitations">현재의 제한 사항</a></li>
+<li><a href="#current-limitations">Current Limitations</a></li>
 <li><a href="#next-steps">다음 단계</a></li>
 </ul></nav>
 </div>

@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스크립트 실행기(onion) - Onion Programming Language</title>
+<meta name="description" content="onion 명령은 .class 파일을 만들지 않고 Onion 소스 파일을 메모리에서 바로 컴파일해 실행합니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="스크립트 실행기(onion) - Onion Programming Language">
+<meta property="og:description" content="onion 명령은 .class 파일을 만들지 않고 Onion 소스 파일을 메모리에서 바로 컴파일해 실행합니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/tools/script-runner/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/script-runner/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/script-runner/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/script-runner/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/script-runner/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/script-runner/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/script-runner/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/script-runner/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/script-runner/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/script-runner/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/script-runner/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/script-runner/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/script-runner/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/script-runner/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/script-runner/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/script-runner/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/tools/script-runner/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/script-runner/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/tools/script-runner/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/script-runner/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/script-runner/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/script-runner/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/script-runner/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/script-runner/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/tools/script-runner/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/tools/script-runner/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/tools/script-runner/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/tools/script-runner/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../../guide/overview/">언어 가이드</a></li>
+<li><a href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../compiler/" class="open">도구</a></li>
+<li><a href="../../batteries/llm/">배터리</a></li>
+<li><a href="../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li><a class="tab" href="../../guide/overview/">언어 가이드</a></li>
+<li><a class="tab" href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li class="open"><a class="tab" href="../compiler/">도구</a><ul>
+<li><a href="../compiler/">컴파일러(onionc)</a></li>
+<li><a href="./" aria-current="page">스크립트 실행기(onion)</a></li>
+<li><a href="../project-cli/">프로젝트 CLI</a></li>
+<li><a href="../repl/">REPL</a></li>
+<li><a href="../github-actions/">지속적 통합</a></li>
+<li><a href="../language-server/">언어 서버</a></li>
+</ul></li>
+<li><a class="tab" href="../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="script-runner-onion">스크립트 실행기(onion)<a class="anchor" href="#script-runner-onion" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#usage">사용법</a></li>
+<li><a href="#options">옵션</a></li>
+<li class="sub"><a href="#-classpath-classpath">-classpath &lt;classpath&gt;</a></li>
+<li class="sub"><a href="#-encoding-encoding">-encoding &lt;encoding&gt;</a></li>
+<li class="sub"><a href="#-maxerrorreport-count">-maxErrorReport &lt;count&gt;</a></li>
+<li class="sub"><a href="#-super-super-class">-super &lt;super class&gt;</a></li>
+<li class="sub"><a href="#-verbose">--verbose</a></li>
+<li class="sub"><a href="#-dump-ast">--dump-ast</a></li>
+<li class="sub"><a href="#-dump-typed-ast">--dump-typed-ast</a></li>
+<li class="sub"><a href="#-profile-compile">--profile-compile</a></li>
+<li class="sub"><a href="#-profile-format-textjson">--profile-format &lt;text|json&gt;</a></li>
+<li class="sub"><a href="#-profile-output-target">--profile-output &lt;target&gt;</a></li>
+<li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
+<li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
+<li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-effects">--effects</a></li>
+<li class="sub"><a href="#-stacktrace">--stacktrace</a></li>
+<li class="sub"><a href="#-watch">--watch</a></li>
+<li><a href="#dependencies-using-dep">의존성(//&gt; using dep)</a></li>
+<li><a href="#program-arguments">프로그램 인수</a></li>
+<li><a href="#entry-point">진입점</a></li>
+<li class="sub"><a href="#1-explicit-main-method">1. 명시적인 main 메서드</a></li>
+<li class="sub"><a href="#2-first-class-with-main">2. main이 있는 첫 번째 클래스</a></li>
+<li class="sub"><a href="#3-top-level-declarations-and-expressions">3. 최상위 선언과 식</a></li>
+<li><a href="#examples">예제</a></li>
+<li class="sub"><a href="#simple-script">간단한 스크립트</a></li>
+<li class="sub"><a href="#with-arguments">인수 받기</a></li>
+<li class="sub"><a href="#quick-calculations">빠른 계산</a></li>
+<li class="sub"><a href="#file-processing">파일 처리</a></li>
+<li><a href="#in-memory-compilation">메모리에서 컴파일</a></li>
+<li class="sub"><a href="#the-second-run-does-not-compile">두 번째 실행부터는 컴파일하지 않음</a></li>
+<li><a href="#multiple-source-files">여러 소스 파일</a></li>
+<li><a href="#error-handling">오류 처리</a></li>
+<li class="sub"><a href="#compilation-errors">컴파일 오류</a></li>
+<li class="sub"><a href="#runtime-errors">Runtime Errors</a></li>
+<li><a href="#debugging-with-breakpoints">중단점으로 디버깅하기</a></li>
+<li><a href="#comparison-with-onionc">onionc와 비교</a></li>
+<li><a href="#scripting-best-practices">스크립트 작성 모범 사례</a></li>
+<li class="sub"><a href="#shebang-line-unix-like-systems">셔뱅 줄(유닉스 계열 시스템)</a></li>
+<li class="sub"><a href="#error-messages">오류 메시지</a></li>
+<li class="sub"><a href="#exit-codes">종료 코드</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></details>
+<p class="partly">영어로 된 부분은 새로 생겼거나 번역한 뒤에 바뀐 내용입니다.</p>
+<p><code>onion</code> 명령은 <code>.class</code> 파일을 만들지 않고 Onion 소스 파일을 메모리에서 바로 컴파일해 실행합니다.</p>
+<h2 id="usage">사용법<a class="anchor" href="#usage" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion [options] source_file [program arguments]
+</code></pre></div>
+<h2 id="options">옵션<a class="anchor" href="#options" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="-classpath-classpath"><code>-classpath &lt;classpath&gt;</code><a class="anchor" href="#-classpath-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>컴파일하고 실행할 때의 classpath를 설정합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion -classpath lib/mylib.jar MyScript.on
+</code></pre></div>
+<h3 id="-encoding-encoding"><code>-encoding &lt;encoding&gt;</code><a class="anchor" href="#-encoding-encoding" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>소스 파일의 문자 인코딩을 지정합니다. 기본값은 UTF-8입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion -encoding UTF-8 MyScript.on
+</code></pre></div>
+<h3 id="-maxerrorreport-count"><code>-maxErrorReport &lt;count&gt;</code><a class="anchor" href="#-maxerrorreport-count" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>보고할 컴파일 오류의 수를 제한합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion -maxErrorReport 10 MyScript.on
+</code></pre></div>
+<h3 id="-super-super-class"><code>-super &lt;super class&gt;</code><a class="anchor" href="#-super-super-class" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>최상위 스크립트에서 합성되는 클래스가 확장할 클래스를 지정합니다. 소스에 명시적인 클래스 선언이 없을 때만 의미가 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion -super java.lang.Object MyScript.on
+</code></pre></div>
+<h3 id="-verbose"><code>--verbose</code><a class="anchor" href="#-verbose" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>스크립트를 실행하기 전에 컴파일 각 단계(구문 분석, 재작성, 타입 검사, 코드 생성)에 걸린 시간을 보여 줍니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --verbose MyScript.on
+</code></pre></div>
+<h3 id="-dump-ast"><code>--dump-ast</code><a class="anchor" href="#-dump-ast" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>스크립트를 실행하기 전에 구문 분석한 AST를 stderr에 출력합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --dump-ast MyScript.on
+</code></pre></div>
+<h3 id="-dump-typed-ast"><code>--dump-typed-ast</code><a class="anchor" href="#-dump-typed-ast" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>스크립트를 실행하기 전에 타입이 붙은 AST의 요약(클래스, 필드, 메서드)을 stderr에 출력합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --dump-typed-ast MyScript.on
+</code></pre></div>
+<h3 id="-profile-compile"><code>--profile-compile</code><a class="anchor" href="#-profile-compile" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>스크립트를 실행하기 전에 컴파일 프로파일을 출력합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --profile-compile MyScript.on
+</code></pre></div>
+<h3 id="-profile-format-textjson"><code>--profile-format &lt;text|json&gt;</code><a class="anchor" href="#-profile-format-textjson" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>프로파일 출력을 텍스트나 JSON 중에서 고릅니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --profile-compile --profile-format json MyScript.on
+</code></pre></div>
+<h3 id="-profile-output-target"><code>--profile-output &lt;target&gt;</code><a class="anchor" href="#-profile-output-target" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>컴파일 프로파일을 <code>stderr</code>, <code>stdout</code> 또는 파일 경로에 씁니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --profile-compile --profile-format json \
+      --profile-output target/script-profile.json \
+      MyScript.on
+</code></pre></div>
+<h3 id="-warn-offonerror"><code>--warn &lt;off|on|error&gt;</code><a class="anchor" href="#-warn-offonerror" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>경고 보고를 제어합니다. <code>error</code>는 경고를 컴파일 오류로 취급합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --warn error MyScript.on
+</code></pre></div>
+<h3 id="-wno-codes"><code>--Wno &lt;codes&gt;</code><a class="anchor" href="#-wno-codes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>특정 종류의 경고를 코드나 이름으로 끕니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --Wno W0001,unused-parameter MyScript.on
+</code></pre></div>
+<h3 id="-contract-seed-n-contract-samples-n"><code>--contract-seed &lt;n&gt;</code> / <code>--contract-samples &lt;n&gt;</code><a class="anchor" href="#-contract-seed-n-contract-samples-n" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>매개변수가 있는 술어(<code>ensures result</code>를 쓴 <code>static def</code>)의 표본을 만드는 방법을 제어합니다. 실패한 표본은 그것을 만든 설정을 알려 주므로 실행을 똑같이 되풀이할 수 있습니다. 표본 수를 늘리면 탐색 범위가 넓어집니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --contract-samples 500 MyScript.on
+</code></pre></div>
+<h3 id="-contracts-offcheckruntime"><code>--contracts &lt;off|check|runtime&gt;</code><a class="anchor" href="#-contracts-offcheckruntime" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>계약 절(메서드의 <code>requires</code>와 <code>ensures</code>, 클래스의 <code>invariant</code>와 <code>history</code>)을 받아들이고 정적으로 검사합니다. 미리 보기 기능입니다(RFC #2557). 기본값은 <code>check</code>입니다. <code>--contracts off</code>에서는 계약 절이 이 플래그를 알려 주는 오류가 되므로, 계약이 조용히 무시되는 일은 없습니다.</p>
+<p><code>check</code>는 절의 타입을 검사하고 정적 검사를 실행합니다. <strong>프로그램을 실행할 때는 아무것도 강제하지 않습니다.</strong> <code>runtime</code>은 여기에 더해 각 <code>requires</code> 절에 가드를 둡니다. 절이 거짓이면 메서드는 본문을 실행하기 전에 절과 메서드를 메시지에 담아 <code>onion.ContractViolation</code>(<code>AssertionError</code>의 일종)을 던집니다. <code>ensures</code>, <code>invariant</code>, <code>history</code>의 가드는 아직 없습니다. <code>verify</code>(증명)는 예약된 이름이며, 실제로 무언가를 검사하게 될 때까지 명령줄이 거부합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --contracts check MyScript.on
+</code></pre></div>
+<h3 id="-effects"><code>--effects</code><a class="anchor" href="#-effects" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>컴파일된 메서드마다 추론된 효과 집합(<code>read write net exec env clock rand console unknown</code>, 비어 있으면 순수)을 stderr에 출력합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --effects MyScript.on
+</code></pre></div>
+<h3 id="-stacktrace"><code>--stacktrace</code><a class="anchor" href="#-stacktrace" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>잡히지 않은 실행 오류에 대해 정리된 진단 보고 대신 원래의 JVM 추적을 출력합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --stacktrace MyScript.on
+</code></pre></div>
+<h3 id="-watch"><code>--watch</code><a class="anchor" href="#-watch" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>스크립트를 실행하고, 파일이 바뀔 때마다 자동으로 다시 실행합니다. 컴파일 오류와 실행 예외는 감시를 멈추지 않고 출력합니다. 멈추려면 Ctrl-C를 누르세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --watch MyScript.on
+</code></pre></div>
+<h2 id="dependencies-using-dep">의존성(<code>//&gt; using dep</code>)<a class="anchor" href="#dependencies-using-dep" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>스크립트는 필요한 Maven 라이브러리를 <code>-classpath</code>로 받는 대신, scala-cli의 문법으로 자신의 머리 부분에 선언합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.apache.poi:poi-ooxml:5.5.1"</span>
+
+<span class="k">import</span> { org.apache.poi.xssf.usermodel.<span class="t">XSSFWorkbook</span> }
+
+<span class="k">tool</span> <span class="f">book</span>(dst: <span class="t">String</span>): <span class="t">Int</span> <span class="k">requires</span> { <span class="f">write</span>(dst), unknown } {
+  <span class="k">val</span> wb = <span class="k">new</span> <span class="t">XSSFWorkbook</span>()
+  wb.<span class="f">createSheet</span>(<span class="s">"report"</span>).<span class="f">createRow</span>(<span class="n">0</span>).<span class="f">createCell</span>(<span class="n">0</span>).<span class="f">setCellValue</span>(<span class="s">"hello"</span>)
+  <span class="k">val</span> bytes = <span class="k">new</span> java.io.<span class="t">ByteArrayOutputStream</span>()
+  wb.<span class="f">write</span>(bytes)
+  wb.<span class="f">close</span>()
+  <span class="t">Files</span>::<span class="f">writeBytes</span>(dst, bytes.<span class="f">toByteArray</span>())   <span class="c">// the `write(dst)` the tool declares</span>
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion book.on report.xlsx --plan
+</code></pre></div>
+<p>Maven Central에 없는 라이브러리에는 저장소도 필요합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using repository "https://nexus.example.com/repository/maven-public"   // optional</span>
+<span class="c">//&gt; using dep "com.example.internal:ledger:2.3.0"</span>
+</code></pre></div>
+<ul>
+<li><code>using dep</code>에는 <code>"group:artifact:version"</code> 좌표를 하나 이상, <code>using repository</code>에는 절대 <code>http</code>, <code>https</code>, <code>file</code> URL을 하나 이상 씁니다. 값에는 따옴표를 붙여도 되고 안 붙여도 되며, 줄 끝에 <code>// comment</code>를 쓸 수 있습니다. 복수형 <code>deps</code>와 <code>repositories</code>도 됩니다.</li>
+<li>저장소는 프로젝트의 <code>[[repositories]]</code>와 똑같이, 적힌 순서대로 Maven Central보다 <strong>먼저</strong> 찾습니다. 프로젝트와 같은 Apache Ivy 해석기를 씁니다.</li>
+<li>얻은 jar는 전이 의존성까지 포함해 컴파일할 때와 실행할 때 모두 classpath에 있습니다. <code>--effects</code>, tool의 <code>--plan</code>/<code>--help</code>, <code>--watch</code>, <code>ONION_DAEMON=1</code>에서도 마찬가지입니다(데몬도 같은 jar로 컴파일합니다).</li>
+<li>지시어는 <strong>맨 앞의 주석 블록</strong>에서만 읽습니다. 선택적인 <code>#!</code> 줄 다음, 코드가 나오기 전의 빈 줄과 주석입니다. 그곳의 <code>//&gt;</code> 줄은 올바른 형식의 지시어여야 하며, 코드 뒤의 <code>//&gt; using</code> 줄은 무시되는 주석이 아니라 오류입니다. 형식이 잘못된 지시어는 스크립트, 줄, 열을 알려 주고 컴파일 전에 실행을 멈춥니다.</li>
+<li>버전은 정확해야 합니다. 범위(<code>[1.0,2.0)</code>), <code>latest.*</code>, <code>LATEST</code>, <code>RELEASE</code>, <code>1.+</code>는 거부되고, 같은 모듈의 두 버전도 거부됩니다. <code>onion.toml</code>의 <code>[dependencies]</code>와 같은 코드의 같은 규칙이므로 프로젝트가 받는 좌표는 스크립트도 받습니다. Scala의 <code>group::artifact</code> 형식은 지원하지 않으므로 아티팩트의 전체 이름을 쓰세요.</li>
+<li>다운로드 진행 상황은 stderr에 출력됩니다.</li>
+<li><code>onionc</code>도 컴파일하는 파일에서 같은 구문 분석기와 캐시로 같은 지시어를 읽습니다(<a href="../compiler/">컴파일러</a> 참고). <code>onionc --print-classpath</code>는 지시어로 얻은 classpath를 출력합니다.</li>
+<li>언어 서버도 읽습니다. 독립 스크립트는 지시어로 얻은 jar를 대상으로 검사합니다(<a href="../language-server/">언어 서버</a> 참고).</li>
+</ul>
+<p><strong>스크립트에는 잠금 파일이 없습니다.</strong> 지시어는 직접 의존성을 고정하지만 전이 의존성의 버전은 그때의 해석 결과에 달려 있으므로, 같은 스크립트라도 컴퓨터마다 다른 전이 jar로 실행될 수 있습니다. 그것이 문제가 된다면 <a href="../project-cli/">프로젝트</a>로 만드세요. <code>onion.toml</code>에 <code>[dependencies]</code>를 쓰고 <code>onion.lock</code>을 커밋합니다.</p>
+<p>의존성 해석을 되풀이하지 않도록, Onion은 지시어 묶음(정렬한 의존성과 순서대로 나열한 저장소의 해시)마다 classpath를 Onion 캐시 디렉터리의 <code>script-deps/</code>에 저장하고, 거기 적힌 jar가 모두 있는 한 다시 씁니다. 캐시 디렉터리는 <code>$ONION_CACHE_DIR</code>(또는 <code>-Donion.cache.dir</code>)이 설정되어 있으면 그곳이고, 아니면 Windows에서는 <code>%LOCALAPPDATA%\onion\cache</code>, macOS에서는 <code>~/Library/Caches/onion</code>, 그 밖에서는 <code>$XDG_CACHE_HOME/onion</code>(<code>~/.cache/onion</code>)입니다. 언제든 지워도 안전하며, 다음 실행 때 새로 해석합니다.</p>
+<h2 id="program-arguments">프로그램 인수<a class="anchor" href="#program-arguments" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>소스 파일 뒤의 인수는 프로그램에 전달됩니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion MyScript.on arg1 arg2 arg3
+</code></pre></div>
+<p>코드에서는 다음과 같이 접근합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MyScript</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">foreach</span> arg: <span class="t">String</span> <span class="k">in</span> args {
+        <span class="f">println</span>(<span class="s">"Argument: "</span> + arg)
+      }
+    }
+}
+</code></pre></div>
+<h2 id="entry-point">진입점<a class="anchor" href="#entry-point" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>스크립트 실행기는 진입점을 자동으로 정합니다.</p>
+<h3 id="1-explicit-main-method">1. 명시적인 main 메서드<a class="anchor" href="#1-explicit-main-method" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>클래스에 <code>main</code> 메서드가 있으면 그것이 진입점입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MyProgram</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Hello from main method"</span>)
+    }
+}
+</code></pre></div>
+<h3 id="2-first-class-with-main">2. main이 있는 첫 번째 클래스<a class="anchor" href="#2-first-class-with-main" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>여러 클래스에 <code>main</code> 메서드가 있으면 첫 번째 것을 씁니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">First</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"This will run"</span>)
+    }
+}
+
+<span class="k">class</span> <span class="t">Second</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"This won't run"</span>)
+    }
+}
+</code></pre></div>
+<h3 id="3-top-level-declarations-and-expressions">3. 최상위 선언과 식<a class="anchor" href="#3-top-level-declarations-and-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>명시적인 <code>main</code> 메서드가 없으면 첫 번째 최상위 선언이나 식이 진입점입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello, World!"</span>)
+
+<span class="k">val</span> x: <span class="t">Int</span> = <span class="n">10</span>
+<span class="f">println</span>(<span class="s">"x = "</span> + x)
+
+<span class="c">// These block elements execute immediately</span>
+</code></pre></div>
+<h2 id="examples">예제<a class="anchor" href="#examples" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="simple-script">간단한 스크립트<a class="anchor" href="#simple-script" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>hello.on:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello, World!"</span>)
+</code></pre></div>
+<p>실행:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion hello.on
+Hello, World!
+</code></pre></div>
+<h3 id="with-arguments">인수 받기<a class="anchor" href="#with-arguments" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>greet.on:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Greeter</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">if</span> args.length &gt; <span class="n">0</span> {
+        <span class="f">println</span>(<span class="s">"Hello, "</span> + args[<span class="n">0</span>] + <span class="s">"!"</span>)
+      } <span class="k">else</span> {
+        <span class="f">println</span>(<span class="s">"Hello, stranger!"</span>)
+      }
+    }
+}
+</code></pre></div>
+<p>실행:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion greet.on Alice
+Hello, Alice!
+
+$ onion greet.on
+Hello, stranger!
+</code></pre></div>
+<h3 id="quick-calculations">빠른 계산<a class="anchor" href="#quick-calculations" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>calc.on:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> a: <span class="t">Int</span> = <span class="n">10</span>
+<span class="k">val</span> b: <span class="t">Int</span> = <span class="n">20</span>
+<span class="f">println</span>(<span class="s">"Sum: "</span> + (a + b))
+<span class="f">println</span>(<span class="s">"Product: "</span> + (a * b))
+</code></pre></div>
+<p>실행:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion calc.on
+Sum: 30
+Product: 200
+</code></pre></div>
+<h3 id="file-processing">파일 처리<a class="anchor" href="#file-processing" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>count_lines.on:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">BufferedReader</span>;
+  java.io.<span class="t">FileReader</span>;
+}
+
+<span class="k">class</span> <span class="t">LineCounter</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">if</span> args.length == <span class="n">0</span> {
+        <span class="f">println</span>(<span class="s">"Usage: onion count_lines.on &lt;filename&gt;"</span>)
+        <span class="k">return</span>
+      }
+
+      <span class="k">val</span> filename: <span class="t">String</span> = args[<span class="n">0</span>]
+      <span class="k">val</span> reader: <span class="t">BufferedReader</span> = <span class="k">new</span> <span class="t">BufferedReader</span>(
+        <span class="k">new</span> <span class="t">FileReader</span>(filename)
+      )
+
+      <span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+      <span class="k">var</span> line: <span class="t">String</span>? = <span class="k">null</span>
+      <span class="k">while</span> (line = reader.<span class="f">readLine</span>()) != <span class="k">null</span> {
+        count = count + <span class="n">1</span>
+      }
+
+      reader.<span class="f">close</span>()
+      <span class="f">println</span>(<span class="s">"Lines: "</span> + count)
+    }
+}
+</code></pre></div>
+<p>실행:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion count_lines.on data.txt
+Lines: 42
+</code></pre></div>
+<h2 id="in-memory-compilation">메모리에서 컴파일<a class="anchor" href="#in-memory-compilation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion</code> 명령은 다음과 같이 동작합니다.</p>
+<ol>
+<li>소스 파일을 바이트코드로 컴파일</li>
+<li>클래스를 메모리에 로드</li>
+<li>진입점 실행</li>
+<li><code>.class</code> 파일은 만들지 않음</li>
+</ol>
+<p>다음 용도에 알맞습니다.</p>
+<ul>
+<li>간단한 스크립트</li>
+<li>코드 조각 시험</li>
+<li>자동화 작업</li>
+<li>한 번 쓰고 버리는 프로그램</li>
+</ul>
+<h3 id="the-second-run-does-not-compile">두 번째 실행부터는 컴파일하지 않음<a class="anchor" href="#the-second-run-does-not-compile" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>onion</code>은 스크립트의 컴파일된 클래스를 <a href="#dependencies-using-dep">Onion 캐시 디렉터리</a>의 <code>scripts/</code>에 보관합니다. 바뀌지 않은 스크립트는 여기서 바로 시작하며, 시간이 절반쯤 걸립니다.</p>
+<ul>
+<li>스크립트의 내용, 옵션, Onion, JDK, 사용하는 jar나 클래스 파일이 바뀌면 다시 컴파일합니다.</li>
+<li>경고는 컴파일하든 하지 않든 실행할 때마다 출력합니다.</li>
+<li><code>ensures result</code>를 쓴 <code>static def</code> 같은 계약은 스크립트를 컴파일할 때 검사하므로, 클래스를 재사용하는 실행에서는 검사하지 않습니다.</li>
+<li><code>--verbose</code>나 컴파일에 관한 것을 출력하는 옵션을 쓰면 항상 컴파일합니다.</li>
+<li><code>ONION_SCRIPT_CACHE=off</code>로 끌 수 있습니다. 디렉터리는 언제 지워도 안전합니다.</li>
+</ul>
+<h2 id="multiple-source-files">여러 소스 파일<a class="anchor" href="#multiple-source-files" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion</code>은 파일 하나를 실행하고, 그 뒤에 오는 것은 프로그램에 전달합니다. 다른 파일을 먼저 컴파일하고 그 클래스를 classpath에 두세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d classes Utils.on Helper.on
+onion -classpath classes Main.on
+</code></pre></div>
+<p>파일이 여러 개로 늘어나면 <a href="../project-cli/">프로젝트</a>를 만드세요. <code>onion run</code>이 함께 컴파일합니다.</p>
+<h2 id="error-handling">오류 처리<a class="anchor" href="#error-handling" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="compilation-errors">컴파일 오류<a class="anchor" href="#compilation-errors" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion bad_syntax.on
+bad_syntax.on:1:14: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  1 | val x: Int = "a"
+    |              ~~~
+1 error to fix.
+</code></pre></div>
+<div class="english" lang="en">
+<h3 id="runtime-errors">Runtime Errors<a class="anchor" href="#runtime-errors" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion runtime_error.on
+runtime_error.on:1: error: division by zero
+  1 | def f(n: Int): Int = 10 / n
+  called from runtime_error.on:3
+  (run with --stacktrace for the full JVM trace)
+</code></pre></div>
+<p><a href="../../guide/debugging/"><code>onion debug</code></a> runs the script and shows the variables where it failed.</p>
+</div>
+<h2 id="debugging-with-breakpoints">중단점으로 디버깅하기<a class="anchor" href="#debugging-with-breakpoints" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>편집기에서도 할 수 있습니다. <a href="../language-server/#debugging">디버깅</a>을 참고하세요. 이 절에서는 <code>jdb</code>를 씁니다.</p>
+<p>JVM 디버거라면 무엇이든 스크립트를 멈추고, 한 단계씩 실행하고, 변수를 보여 줄 수 있습니다. 5005번 포트에서 디버거를 기다리도록 스크립트를 시작하세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_JAVA_OPTS=<span class="s">"-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:5005"</span> \
+  onion script.on
+</code></pre></div>
+<p>그런 다음 다른 터미널에서 연결합니다. <code>jdb</code>는 JDK에 들어 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ jdb -attach 127.0.0.1:5005
+main[1] stop at scriptMain:5
+main[1] run
+Breakpoint hit: "thread=main", scriptMain.total(), line=5 bci=56
+main[1] locals
+xs = instance of java.util.ArrayList(id=1438)
+sum = 0.0
+part = 1.5
+main[1] next
+</code></pre></div>
+<ul>
+<li>클래스 이름은 파일 이름에 <code>Main</code>을 붙인 것입니다. <code>script.on</code>은 <code>scriptMain</code>이 됩니다.</li>
+<li>람다의 코드는 <code>scriptMain$Closure1</code>처럼 별도의 클래스에 있습니다.</li>
+<li>디버깅하는 동안에는 <code>ONION_DAEMON</code>을 설정하지 마세요.</li>
+</ul>
+<h2 id="comparison-with-onionc">onionc와 비교<a class="anchor" href="#comparison-with-onionc" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="기능 / onion / onionc" tabindex="0"><table>
+<thead><tr><th>기능</th><th>onion</th><th>onionc</th></tr>
+</thead>
+<tbody>
+<tr><td>.class 파일 생성</td><td>아니요</td><td>예</td></tr>
+<tr><td>실행</td><td>즉시</td><td><code>java</code> 명령 필요</td></tr>
+<tr><td>용도</td><td>스크립트, 테스트</td><td>운영 환경, 라이브러리</td></tr>
+<tr><td>속도</td><td>작은 프로그램에서 빠름</td><td>첫 실행 이후에는 같음</td></tr>
+<tr><td>배포</td><td>소스 필요</td><td>.class/.jar 배포 가능</td></tr>
+</tbody></table></div>
+<h2 id="scripting-best-practices">스크립트 작성 모범 사례<a class="anchor" href="#scripting-best-practices" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="shebang-line-unix-like-systems">셔뱅 줄(유닉스 계열 시스템)<a class="anchor" href="#shebang-line-unix-like-systems" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>스크립트를 바로 실행할 수 있게 만듭니다.</p>
+<p><strong>hello.on:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">#!/usr/bin/env onion</span>
+<span class="f">println</span>(<span class="s">"Hello from script!"</span>)
+</code></pre></div>
+<p>실행 권한을 줍니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">chmod +x hello.on
+./hello.on
+</code></pre></div>
+<h3 id="error-messages">오류 메시지<a class="anchor" href="#error-messages" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>도움이 되는 오류 메시지를 제공하세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Script</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">if</span> args.length &lt; <span class="n">2</span> {
+        <span class="f">println</span>(<span class="s">"Error: Missing arguments"</span>)
+        <span class="f">println</span>(<span class="s">"Usage: onion script.on &lt;input&gt; &lt;output&gt;"</span>)
+        <span class="k">return</span>
+      }
+
+      <span class="c">// Process arguments...</span>
+    }
+}
+</code></pre></div>
+<h3 id="exit-codes">종료 코드<a class="anchor" href="#exit-codes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>알맞은 종료 코드를 반환하세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Script</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">if</span> args.length == <span class="n">0</span> {
+        <span class="t">System</span>::<span class="f">exit</span>(<span class="n">1</span>)  <span class="c">// Error</span>
+      }
+
+      <span class="c">// Success</span>
+      <span class="t">System</span>::<span class="f">exit</span>(<span class="n">0</span>)
+    }
+}
+</code></pre></div>
+<h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../compiler/">컴파일러(onionc)</a> - 클래스 파일로 컴파일하기</li>
+<li><a href="../repl/">REPL</a> - 대화형 프로그래밍</li>
+<li><a href="../../examples/basic/">예제</a> - 예제 스크립트</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/tools/script-runner.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../compiler/"><span>이전</span>컴파일러(onionc)</a>
+<a class="next" rel="next" href="../project-cli/"><span>다음</span>프로젝트 CLI</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#usage">사용법</a></li>
+<li><a href="#options">옵션</a></li>
+<li class="sub"><a href="#-classpath-classpath">-classpath &lt;classpath&gt;</a></li>
+<li class="sub"><a href="#-encoding-encoding">-encoding &lt;encoding&gt;</a></li>
+<li class="sub"><a href="#-maxerrorreport-count">-maxErrorReport &lt;count&gt;</a></li>
+<li class="sub"><a href="#-super-super-class">-super &lt;super class&gt;</a></li>
+<li class="sub"><a href="#-verbose">--verbose</a></li>
+<li class="sub"><a href="#-dump-ast">--dump-ast</a></li>
+<li class="sub"><a href="#-dump-typed-ast">--dump-typed-ast</a></li>
+<li class="sub"><a href="#-profile-compile">--profile-compile</a></li>
+<li class="sub"><a href="#-profile-format-textjson">--profile-format &lt;text|json&gt;</a></li>
+<li class="sub"><a href="#-profile-output-target">--profile-output &lt;target&gt;</a></li>
+<li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
+<li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
+<li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-effects">--effects</a></li>
+<li class="sub"><a href="#-stacktrace">--stacktrace</a></li>
+<li class="sub"><a href="#-watch">--watch</a></li>
+<li><a href="#dependencies-using-dep">의존성(//&gt; using dep)</a></li>
+<li><a href="#program-arguments">프로그램 인수</a></li>
+<li><a href="#entry-point">진입점</a></li>
+<li class="sub"><a href="#1-explicit-main-method">1. 명시적인 main 메서드</a></li>
+<li class="sub"><a href="#2-first-class-with-main">2. main이 있는 첫 번째 클래스</a></li>
+<li class="sub"><a href="#3-top-level-declarations-and-expressions">3. 최상위 선언과 식</a></li>
+<li><a href="#examples">예제</a></li>
+<li class="sub"><a href="#simple-script">간단한 스크립트</a></li>
+<li class="sub"><a href="#with-arguments">인수 받기</a></li>
+<li class="sub"><a href="#quick-calculations">빠른 계산</a></li>
+<li class="sub"><a href="#file-processing">파일 처리</a></li>
+<li><a href="#in-memory-compilation">메모리에서 컴파일</a></li>
+<li class="sub"><a href="#the-second-run-does-not-compile">두 번째 실행부터는 컴파일하지 않음</a></li>
+<li><a href="#multiple-source-files">여러 소스 파일</a></li>
+<li><a href="#error-handling">오류 처리</a></li>
+<li class="sub"><a href="#compilation-errors">컴파일 오류</a></li>
+<li class="sub"><a href="#runtime-errors">Runtime Errors</a></li>
+<li><a href="#debugging-with-breakpoints">중단점으로 디버깅하기</a></li>
+<li><a href="#comparison-with-onionc">onionc와 비교</a></li>
+<li><a href="#scripting-best-practices">스크립트 작성 모범 사례</a></li>
+<li class="sub"><a href="#shebang-line-unix-like-systems">셔뱅 줄(유닉스 계열 시스템)</a></li>
+<li class="sub"><a href="#error-messages">오류 메시지</a></li>
+<li class="sub"><a href="#exit-codes">종료 코드</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

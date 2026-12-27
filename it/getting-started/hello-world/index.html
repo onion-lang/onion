@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hello World - Onion Programming Language</title>
+<meta name="description" content="Scriviamo ed eseguiamo il tuo primo programma Onion!">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Hello World - Onion Programming Language">
+<meta property="og:description" content="Scriviamo ed eseguiamo il tuo primo programma Onion!">
+<link rel="canonical" href="https://onion-lang.org/it/getting-started/hello-world/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/getting-started/hello-world/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/getting-started/hello-world/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/getting-started/hello-world/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/getting-started/hello-world/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/getting-started/hello-world/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/getting-started/hello-world/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/getting-started/hello-world/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/getting-started/hello-world/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/getting-started/hello-world/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/getting-started/hello-world/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/getting-started/hello-world/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/getting-started/hello-world/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/getting-started/hello-world/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/getting-started/hello-world/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copia" data-copied="Copiato" data-none="Nessun risultato" data-results="risultati" data-failed="Impossibile caricare l'indice di ricerca" data-prefix="it/">
+<a class="skip" href="#site-main">Vai al contenuto</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Cerca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Cerca</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Lingua: Italiano"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Italiano</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../getting-started/hello-world/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/getting-started/hello-world/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/getting-started/hello-world/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/getting-started/hello-world/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/getting-started/hello-world/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/getting-started/hello-world/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/getting-started/hello-world/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/getting-started/hello-world/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/getting-started/hello-world/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/getting-started/hello-world/">Русский</a></li>
+<li><a lang="it" hreflang="it" aria-current="true" href="./">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/getting-started/hello-world/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/getting-started/hello-world/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/getting-started/hello-world/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Passa da chiaro a scuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sezioni"><ul>
+<li><a href="../../">Home</a></li>
+<li><a href="../installation/" class="open">Per iniziare</a></li>
+<li><a href="../../guide/overview/">Guida al linguaggio</a></li>
+<li><a href="../../guide/testing/">Lavorare con Onion</a></li>
+<li><a href="../../examples/overview/">Esempi</a></li>
+<li><a href="../../tools/compiler/">Strumenti</a></li>
+<li><a href="../../batteries/llm/">Librerie aggiuntive</a></li>
+<li><a href="../../reference/specification/">Riferimento</a></li>
+<li><a href="../../contributing/development/">Contribuire</a></li>
+<li><a href="../../../design/typed-boundaries/">Note di progetto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Home</a></li>
+<li class="open"><a class="tab" href="../installation/">Per iniziare</a><ul>
+<li><a href="../installation/">Installazione</a></li>
+<li><a href="./" aria-current="page">Hello World</a></li>
+<li><a href="../quick-start/">Avvio rapido</a></li>
+<li><a href="../../guide/from-java/">Per chi programma in Java</a></li>
+<li><a href="../../guide/from-kotlin/">Per chi programma in Kotlin</a></li>
+<li><a href="../../guide/from-python/">Per chi programma in Python</a></li>
+</ul></li>
+<li><a class="tab" href="../../guide/overview/">Guida al linguaggio</a></li>
+<li><a class="tab" href="../../guide/testing/">Lavorare con Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Esempi</a></li>
+<li><a class="tab" href="../../tools/compiler/">Strumenti</a></li>
+<li><a class="tab" href="../../batteries/llm/">Librerie aggiuntive</a></li>
+<li><a class="tab" href="../../reference/specification/">Riferimento</a></li>
+<li><a class="tab" href="../../contributing/development/">Contribuire</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Note di progetto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="hello-world">Hello World<a class="anchor" href="#hello-world" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>In questa pagina</summary><ul>
+<li><a href="#the-classic-hello-world">Il classico Hello World</a></li>
+<li><a href="#running-your-program">Eseguire il programma</a></li>
+<li class="sub"><a href="#method-1-direct-execution-with-onion">Metodo 1: esecuzione diretta con onion</a></li>
+<li class="sub"><a href="#method-2-compilation-with-onionc">Metodo 2: compilazione con onionc</a></li>
+<li><a href="#understanding-the-code">Capire il codice</a></li>
+<li><a href="#more-examples">Altri esempi</a></li>
+<li class="sub"><a href="#using-variables">Usare le variabili</a></li>
+<li class="sub"><a href="#getting-user-input">Leggere l'input dell'utente</a></li>
+<li class="sub"><a href="#with-a-main-class">Con una classe principale</a></li>
+<li><a href="#command-line-arguments">Argomenti da riga di comando</a></li>
+<li><a href="#next-steps">Passi successivi</a></li>
+</ul></details>
+<p>Scriviamo ed eseguiamo il tuo primo programma Onion!</p>
+<h2 id="the-classic-hello-world">Il classico Hello World<a class="anchor" href="#the-classic-hello-world" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Crea un file chiamato <code>Hello.on</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello, World!"</span>)
+</code></pre></div>
+<p>Tutto qui! Questa sola riga è un programma Onion completo.</p>
+<h2 id="running-your-program">Eseguire il programma<a class="anchor" href="#running-your-program" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Ci sono due modi per eseguire i programmi Onion:</p>
+<h3 id="method-1-direct-execution-with-onion">Metodo 1: esecuzione diretta con <code>onion</code><a class="anchor" href="#method-1-direct-execution-with-onion" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Il comando <code>onion</code> compila ed esegue il programma in memoria:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion Hello.on
+</code></pre></div>
+<p>Output:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Hello, World!
+</code></pre></div>
+<h3 id="method-2-compilation-with-onionc">Metodo 2: compilazione con <code>onionc</code><a class="anchor" href="#method-2-compilation-with-onionc" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Compila in file <code>.class</code> ed esegui con Java:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c"># Compile</span>
+onionc Hello.on
+
+<span class="c"># Run with Java</span>
+java -cp <span class="s">"/path/to/onion.jar:."</span> HelloMain
+</code></pre></div>
+<p>Le istruzioni di <code>Hello.on</code> diventano la classe <code>HelloMain</code>. <code>onion.jar</code> è nella cartella in cui è installato Onion. Su Windows scrivi <code>;</code> al posto di <code>:</code>.</p>
+<h2 id="understanding-the-code">Capire il codice<a class="anchor" href="#understanding-the-code" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello, World!"</span>)
+</code></pre></div>
+<ul>
+<li><code>println()</code> - Stampa un valore e va a capo. È la forma breve di <code>IO::println()</code></li>
+<li><code>IO</code> - Il modulo di I/O integrato</li>
+<li><code>::</code> - Chiama un metodo statico, come <code>.</code> in Java</li>
+<li><code>"Hello, World!"</code> - Un letterale stringa</li>
+</ul>
+<h2 id="more-examples">Altri esempi<a class="anchor" href="#more-examples" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="using-variables">Usare le variabili<a class="anchor" href="#using-variables" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> message: <span class="t">String</span> = <span class="s">"Hello, Onion!"</span>
+<span class="f">println</span>(message)
+</code></pre></div>
+<h3 id="getting-user-input">Leggere l'input dell'utente<a class="anchor" href="#getting-user-input" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> name: <span class="t">String</span> = <span class="t">IO</span>::<span class="f">readln</span>(<span class="s">"What's your name? "</span>)
+<span class="f">println</span>(<span class="s">"Hello, "</span> + name + <span class="s">"!"</span>)
+</code></pre></div>
+<p>Eseguilo:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion greeting.on
+</code></pre></div>
+<p>Output:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">What's your name? Alice
+Hello, Alice!
+</code></pre></div>
+<h3 id="with-a-main-class">Con una classe principale<a class="anchor" href="#with-a-main-class" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Puoi anche scrivere programmi con definizioni di classe esplicite:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">HelloWorld</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Hello, World!"</span>)
+    }
+}
+</code></pre></div>
+<p>Questo segue lo schema tradizionale del metodo main di Java.</p>
+<h2 id="command-line-arguments">Argomenti da riga di comando<a class="anchor" href="#command-line-arguments" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Accedi agli argomenti da riga di comando tramite il metodo <code>main</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">ArgsDemo</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Number of arguments: "</span> + args.length)
+      <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; args.length; i = i + <span class="n">1</span> {
+        <span class="f">println</span>(<span class="s">"Arg "</span> + i + <span class="s">": "</span> + args[i])
+      }
+    }
+}
+</code></pre></div>
+<p>Esegui con argomenti:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion ArgsDemo.on hello world 123
+</code></pre></div>
+<p>Output:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Number of arguments: 3
+Arg 0: hello
+Arg 1: world
+Arg 2: 123
+</code></pre></div>
+<h2 id="next-steps">Passi successivi<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Ora che hai scritto il tuo primo programma Onion, continua con:</p>
+<ul>
+<li><a href="../quick-start/">Guida di avvio rapido</a> - Impara le funzioni essenziali del linguaggio</li>
+<li><a href="../../guide/basic-syntax/">Sintassi di base</a> - Variabili, tipi e operatori</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/it/getting-started/hello-world.md">Modifica questa pagina</a></p>
+<nav class="turn" aria-label="Precedente / Successiva">
+<a class="previous" rel="prev" href="../installation/"><span>Precedente</span>Installazione</a>
+<a class="next" rel="next" href="../quick-start/"><span>Successiva</span>Avvio rapido</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="In questa pagina"><p>In questa pagina</p><ul>
+<li><a href="#the-classic-hello-world">Il classico Hello World</a></li>
+<li><a href="#running-your-program">Eseguire il programma</a></li>
+<li class="sub"><a href="#method-1-direct-execution-with-onion">Metodo 1: esecuzione diretta con onion</a></li>
+<li class="sub"><a href="#method-2-compilation-with-onionc">Metodo 2: compilazione con onionc</a></li>
+<li><a href="#understanding-the-code">Capire il codice</a></li>
+<li><a href="#more-examples">Altri esempi</a></li>
+<li class="sub"><a href="#using-variables">Usare le variabili</a></li>
+<li class="sub"><a href="#getting-user-input">Leggere l'input dell'utente</a></li>
+<li class="sub"><a href="#with-a-main-class">Con una classe principale</a></li>
+<li><a href="#command-line-arguments">Argomenti da riga di comando</a></li>
+<li><a href="#next-steps">Passi successivi</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Cerca">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Cerca nella documentazione" aria-label="Cerca nella documentazione" aria-controls="site-results"><button type="submit" class="icon" aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

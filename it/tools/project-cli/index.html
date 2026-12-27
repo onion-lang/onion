@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLI dei progetti - Onion Programming Language</title>
+<meta name="description" content="Il comando onion crea, compila, esegue, testa e condivide progetti. Un progetto è una directory con un onion.toml, i sorgenti in src/ e i test in tests/. Non…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="CLI dei progetti - Onion Programming Language">
+<meta property="og:description" content="Il comando onion crea, compila, esegue, testa e condivide progetti. Un progetto è una directory con un onion.toml, i sorgenti in src/ e i test in tests/. Non…">
+<link rel="canonical" href="https://onion-lang.org/it/tools/project-cli/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/project-cli/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/project-cli/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/project-cli/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/project-cli/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/project-cli/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/project-cli/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/project-cli/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/project-cli/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/project-cli/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/project-cli/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/project-cli/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/project-cli/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/project-cli/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/project-cli/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copia" data-copied="Copiato" data-none="Nessun risultato" data-results="risultati" data-failed="Impossibile caricare l'indice di ricerca" data-prefix="it/">
+<a class="skip" href="#site-main">Vai al contenuto</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Cerca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Cerca</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Lingua: Italiano"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Italiano</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/project-cli/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/tools/project-cli/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/project-cli/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/tools/project-cli/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/project-cli/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/project-cli/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/tools/project-cli/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/project-cli/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/project-cli/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/project-cli/">Русский</a></li>
+<li><a lang="it" hreflang="it" aria-current="true" href="./">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/tools/project-cli/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/tools/project-cli/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/tools/project-cli/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Passa da chiaro a scuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sezioni"><ul>
+<li><a href="../../">Home</a></li>
+<li><a href="../../getting-started/installation/">Per iniziare</a></li>
+<li><a href="../../guide/overview/">Guida al linguaggio</a></li>
+<li><a href="../../guide/testing/">Lavorare con Onion</a></li>
+<li><a href="../../examples/overview/">Esempi</a></li>
+<li><a href="../compiler/" class="open">Strumenti</a></li>
+<li><a href="../../batteries/llm/">Librerie aggiuntive</a></li>
+<li><a href="../../reference/specification/">Riferimento</a></li>
+<li><a href="../../contributing/development/">Contribuire</a></li>
+<li><a href="../../../design/typed-boundaries/">Note di progetto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Home</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Per iniziare</a></li>
+<li><a class="tab" href="../../guide/overview/">Guida al linguaggio</a></li>
+<li><a class="tab" href="../../guide/testing/">Lavorare con Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Esempi</a></li>
+<li class="open"><a class="tab" href="../compiler/">Strumenti</a><ul>
+<li><a href="../compiler/">Compilatore (onionc)</a></li>
+<li><a href="../script-runner/">Esecutore di script (onion)</a></li>
+<li><a href="./" aria-current="page">CLI dei progetti</a></li>
+<li><a href="../repl/">REPL</a></li>
+<li><a href="../github-actions/">Integrazione continua</a></li>
+<li><a href="../language-server/">Language Server</a></li>
+</ul></li>
+<li><a class="tab" href="../../batteries/llm/">Librerie aggiuntive</a></li>
+<li><a class="tab" href="../../reference/specification/">Riferimento</a></li>
+<li><a class="tab" href="../../contributing/development/">Contribuire</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Note di progetto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="project-cli">CLI di progetto<a class="anchor" href="#project-cli" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>In questa pagina</summary><ul>
+<li><a href="#quick-start">Avvio rapido</a></li>
+<li><a href="#commands">Commands</a></li>
+<li class="sub"><a href="#onion-help">onion help</a></li>
+<li class="sub"><a href="#onion-init">onion init</a></li>
+<li class="sub"><a href="#onion-new-web">onion new --web</a></li>
+<li class="sub"><a href="#when-onion-run-fails">Quando onion run fallisce</a></li>
+<li class="sub"><a href="#onion-test-name">onion test &lt;name&gt;...</a></li>
+<li class="sub"><a href="#onion-test-report-xml">onion test --report-xml</a></li>
+<li class="sub"><a href="#onion-test-coverage">onion test --coverage</a></li>
+<li class="sub"><a href="#onion-check">onion check</a></li>
+<li class="sub"><a href="#onion-debug">onion debug</a></li>
+<li class="sub"><a href="#onion-explain">onion explain</a></li>
+<li class="sub"><a href="#onion-mcp">onion mcp</a></li>
+<li class="sub"><a href="#onion-search">onion search</a></li>
+<li class="sub"><a href="#onion-add">onion add</a></li>
+<li class="sub"><a href="#onion-outdated-onion-update">onion outdated, onion update</a></li>
+<li class="sub"><a href="#onion-remove">onion remove</a></li>
+<li class="sub"><a href="#onion-generate-migration-onion-db">onion generate migration, onion db:</a></li>
+<li class="sub"><a href="#onion-package">onion package</a></li>
+<li class="sub"><a href="#onion-publish">onion publish</a></li>
+<li class="sub"><a href="#onion-fmt">onion fmt</a></li>
+<li class="sub"><a href="#onion-migrate">onion migrate</a></li>
+<li class="sub"><a href="#onion-doc">onion doc</a></li>
+<li class="sub"><a href="#where-commands-work-and-exit-codes">Dove funzionano i comandi, e codici di uscita</a></li>
+<li><a href="#manifest">Manifesto</a></li>
+<li class="sub"><a href="#dependencies">[dependencies]</a></li>
+<li class="sub"><a href="#test-dependencies">[test-dependencies]</a></li>
+<li class="sub"><a href="#another-project-by-path">Un altro progetto per percorso</a></li>
+<li class="sub"><a href="#a-project-from-git">Un progetto da git</a></li>
+<li class="sub"><a href="#repositories">[[repositories]]</a></li>
+<li class="sub"><a href="#where-libraries-are-kept">Dove sono conservate le librerie</a></li>
+<li class="sub"><a href="#onionlock">onion.lock</a></li>
+<li><a href="#source-layout">Disposizione dei sorgenti</a></li>
+<li><a href="#build-cache">Cache di compilazione</a></li>
+<li><a href="#entrypoint-convention">Convenzione del punto di ingresso</a></li>
+<li><a href="#testing">Test</a></li>
+<li class="sub"><a href="#named-tests-in-onion">Named tests in Onion</a></li>
+<li class="sub"><a href="#file-based-tests">Test basati su file</a></li>
+<li><a href="#clean">Pulizia</a></li>
+<li><a href="#script-and-repl-compatibility">Compatibilità con script e REPL</a></li>
+<li><a href="#deferred">Rimandato</a></li>
+<li><a href="#next-steps">Prossimi passi</a></li>
+</ul></details>
+<p class="partly">Le parti in inglese sono nuove o sono cambiate dopo la traduzione di questa pagina.</p>
+<p>Il comando <code>onion</code> crea, compila, esegue, testa e condivide progetti. Un progetto è una directory con un <code>onion.toml</code>, i sorgenti in <code>src/</code> e i test in <code>tests/</code>. Non c'è altro da configurare.</p>
+<p>Un singolo file non ha bisogno di un progetto: <code>onion file.on</code> <a href="../script-runner/">lo esegue</a>.</p>
+<h2 id="quick-start">Avvio rapido<a class="anchor" href="#quick-start" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion new hello
+cd hello
+onion run
+onion test
+</code></pre></div>
+<p><code>onion new hello</code> crea:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">hello/
+├── onion.toml
+├── src/
+│   └── main.on
+└── tests/
+    └── main_test.on
+</code></pre></div>
+<p>Tutto ciò che viene generato sta in <code>hello/target/</code>, che <code>onion clean</code> rimuove. Non viene inizializzato alcun repository Git e nessun percorso esistente viene mai sovrascritto.</p>
+<p>Il manifesto generato:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[package]</span>
+name = <span class="s">"hello"</span>
+version = <span class="s">"0.1.0"</span>
+</code></pre></div>
+<p>Il programma generato:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="s">"Hello, hello!"</span>)
+}
+</code></pre></div>
+<p>Il test generato:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">class</span> <span class="t">MainSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"addition"</span>) {
+      <span class="f">assertEquals</span>(<span class="n">2</span> + <span class="n">2</span>, <span class="n">4</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">MainSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<div class="english" lang="en">
+<h2 id="commands">Commands<a class="anchor" href="#commands" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-text">onion help [&lt;command&gt;]
+onion new [--web] &lt;name&gt;
+onion init [--web] [&lt;name&gt;]
+onion build [--verbose]
+onion run [--verbose] [-- &lt;arguments...&gt;]
+onion test [--verbose] [--coverage] [--update-snapshots] [--report-xml &lt;path&gt;] [&lt;name&gt;...]
+onion check [--format text|json|github] [--deny-warnings] [&lt;path&gt;...]
+onion debug [--at &lt;place&gt;] [--trace &lt;function&gt;] [...] &lt;source.on&gt; | run | test
+onion explain &lt;code&gt;
+onion mcp [--read-only]
+onion search [&lt;word&gt;...]
+onion add [--test] &lt;group:artifact[:version]&gt;
+onion add --path &lt;dir&gt;
+onion add --git &lt;url&gt; [--tag &lt;tag&gt; | --rev &lt;commit&gt;]
+onion remove &lt;name&gt;...
+onion outdated
+onion update [--major] [&lt;name&gt;...]
+onion generate migration &lt;Name&gt; [&lt;column&gt;:&lt;type&gt;...]
+onion generate seeds
+onion db:migrate [--to &lt;version&gt;] [--no-dump] [--database &lt;url&gt;]
+onion db:rollback [--steps &lt;n&gt;] [--no-dump] [--database &lt;url&gt;]
+onion db:migrate:redo [--steps &lt;n&gt;] [--no-dump] [--database &lt;url&gt;]
+onion db:migrate:status [--database &lt;url&gt;]
+onion db:schema:load [--database &lt;url&gt;]
+onion db:schema:dump [--database &lt;url&gt;]
+onion db:seed [--database &lt;url&gt;]
+onion db:setup [--database &lt;url&gt;]
+onion package [--native] [-o &lt;file&gt;]
+onion publish [--dry-run | --release]
+onion clean
+onion doc [-d &lt;dir&gt;] [&lt;source.on&gt;...]
+onion fmt [--check] [&lt;path&gt;...]
+onion migrate [--check] [-classpath &lt;path&gt;] &lt;path&gt;...
+</code></pre></div>
+</div>
+<h3 id="onion-help"><code>onion help</code><a class="anchor" href="#onion-help" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>onion help</code> elenca tutti i comandi, ciascuno con una riga di spiegazione. <code>onion help &lt;command&gt;</code>, oppure <code>onion &lt;command&gt; --help</code>, mostra come si scrive e che cosa significano le sue opzioni:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion help package
+Write one jar that runs with java -jar, or one native program.
+
+Usage:
+  onion package [--native] [-o &lt;file&gt;]
+
+Options:
+  --native             Write a program that needs no Java and starts in milliseconds (needs GraalVM)
+  -o &lt;file&gt;            Where to write it
+</code></pre></div>
+<p>Un comando scritto male riceve un suggerimento e termina con <code>2</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion buidl
+error: `buidl` is neither an onion command nor a file.
+Did you mean `onion build`?
+`onion help` lists the commands.
+</code></pre></div>
+<p>Quello che segue <code>--</code> appartiene al programma: <code>onion run -- --help</code> mostra l'aiuto del programma stesso.</p>
+<h3 id="onion-init"><code>onion init</code><a class="anchor" href="#onion-init" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Trasforma la directory corrente in un progetto:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ cd notes
+$ onion init
+Created /home/me/notes/src/main.on
+Created /home/me/notes/tests/main_test.on
+Created /home/me/notes/onion.toml
+</code></pre></div>
+<ul>
+<li><strong>Il nome</strong> è quello della directory, con gli altri caratteri trasformati in <code>-</code>. <code>onion init &lt;name&gt;</code> lo imposta.</li>
+<li><strong>Nulla di ciò che esiste viene cambiato.</strong> <code>src/main.on</code> viene scritto solo se <code>src/</code> non contiene file <code>.on</code>, e <code>tests/main_test.on</code> solo se <code>tests/</code> non contiene test.</li>
+<li><strong>I file <code>.on</code> fuori da <code>src/</code></strong> vengono elencati, non spostati. Sposta tu quelli che appartengono al progetto.</li>
+</ul>
+<h3 id="onion-new-web"><code>onion new --web</code><a class="anchor" href="#onion-new-web" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Crea invece un'applicazione web: un'API JSON tipizzata, una pagina che la usa e un test. Vedi <a href="../../guide/web-apps/">Applicazioni web</a>.</p>
+<ul>
+<li><code>onion init --web</code> la crea nella directory corrente.</li>
+<li>Si rifiuta, senza scrivere nulla, se <code>src/</code>, <code>tests/</code> o <code>web/</code> esiste già.</li>
+</ul>
+<h3 id="when-onion-run-fails">Quando <code>onion run</code> fallisce<a class="anchor" href="#when-onion-run-fails" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Un'eccezione che nessuno ha catturato viene segnalata con il file, la riga e le chiamate che hanno portato lì. Il codice di uscita è <code>1</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion run
+src/ink.on:2: error: IllegalArgumentException: negative count: ink
+  2 |   if n &lt; 0 { throw new IllegalArgumentException("negative count: " + name) }
+  called from src/main.on:2 (main)
+  (onion run --verbose shows the full JVM trace)
+</code></pre></div>
+<p><code>--verbose</code> aggiunge lo stack trace di Java.</p>
+<h3 id="onion-test-name"><code>onion test &lt;name&gt;...</code><a class="anchor" href="#onion-test-name" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Esegue solo i test il cui nome contiene uno dei testi indicati:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion test "adds two"
+test tests/math_test.on / MathSuite / adds two integers ... ok
+
+1 tests, 1 passed, 0 failed
+</code></pre></div>
+<ul>
+<li><strong>Si cerca</strong> nel nome che <code>onion test</code> stampa: <code>&lt;file&gt; / &lt;suite&gt; / &lt;test&gt;</code>. Maiuscole e minuscole sono diverse.</li>
+<li><strong>Il percorso di un file</strong> esegue l'intero file: <code>onion test math_test</code>.</li>
+<li><strong>I file senza suite</strong> vengono eseguiti solo se il loro percorso corrisponde.</li>
+<li><strong>Nessuna corrispondenza è un errore</strong>, con codice di uscita <code>1</code>, così un nome sbagliato non sembra un successo.</li>
+<li>Tutti i file di test vengono comunque compilati. Uno che non compila viene solo segnalato, a meno che il suo percorso corrisponda.</li>
+<li>Un file che dichiara una suite viene avviato per trovarne i test, quindi il suo codice di primo livello viene eseguito.</li>
+</ul>
+<h3 id="onion-test-report-xml"><code>onion test --report-xml</code><a class="anchor" href="#onion-test-report-xml" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Scrive i risultati come JUnit XML, così che la CI possa mostrare quali test sono falliti:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion test --report-xml target/test-reports/junit.xml
+</code></pre></div>
+<p>Il riepilogo e il codice di uscita restano gli stessi. Un rapporto che non si può scrivere è un errore a sé.</p>
+<h3 id="onion-test-coverage"><code>onion test --coverage</code><a class="anchor" href="#onion-test-coverage" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mostra quali righe di <code>src/</code> sono state eseguite dai test:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion test --coverage
+test tests/math_test.on / MathSuite / adds two integers ... ok
+
+1 tests, 1 passed, 0 failed
+Line coverage: 83.3% (35 of 42 lines)
+Wrote /home/me/calc/target/coverage/index.html and /home/me/calc/target/coverage/cobertura.xml
+</code></pre></div>
+<div class="table" role="region" aria-label="File / Per" tabindex="0"><table>
+<thead><tr><th>File</th><th>Per</th></tr>
+</thead>
+<tbody>
+<tr><td><code>target/coverage/index.html</code></td><td>Le persone: la percentuale di ogni file e il suo sorgente, con le righe eseguite e quelle non eseguite</td></tr>
+<tr><td><code>target/coverage/cobertura.xml</code></td><td>La CI: il formato Cobertura, letto da GitLab, Jenkins, Azure DevOps e Codecov</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Contano solo le righe con codice.</strong> Una riga vuota, un commento o una graffa di chiusura non sono né eseguiti né non eseguiti.</li>
+<li><strong>Una riga conta come eseguita quando una qualsiasi parte del suo codice è stata eseguita.</strong> <code>if a { b() } else { c() }</code> su una sola riga non dice quale ramo è stato eseguito.</li>
+<li><strong>Con nomi di test</strong> il rapporto copre solo quei test. Ogni esecuzione sostituisce il rapporto.</li>
+<li><strong>Non misurati:</strong> i test stessi, le dipendenze, gli inizializzatori dei campi e i programmi che un test avvia come altro processo.</li>
+<li>Il codice di uscita dice ancora soltanto se i test sono passati.</li>
+</ul>
+<h3 id="onion-check"><code>onion check</code><a class="anchor" href="#onion-check" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Trova errori e avvisi senza eseguire nulla:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion check
+src/main.on:3:14: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  3 | val x: Int = "s"
+    |              ~~~
+Checked 12 file(s): 1 error(s), 0 warning(s)
+</code></pre></div>
+<ul>
+<li><strong>In un progetto</strong> controlla ogni file sotto <code>src/</code> e <code>tests/</code>. <code>onion build</code> non compila i test.</li>
+<li><strong>Con dei percorsi</strong> controlla quegli script e quelle directory. Il file di un progetto viene controllato con l'intero progetto, uno script da solo.</li>
+<li><strong>Il tuo codice non viene eseguito,</strong> e nulla viene scritto nel progetto. Non vengono valutati nemmeno i predicati dei contratti che una compilazione valuta: <code>onion build</code> può ancora segnalare <code>E0113</code>. Fanno eccezione gli altri progetti Onion da cui dipende per percorso o git: vengono compilati prima, come in una compilazione.</li>
+<li><strong>Il codice di uscita</strong> è <code>1</code> quando c'è un errore. <code>--deny-warnings</code> lo rende <code>1</code> anche per un avviso.</li>
+<li><strong><code>--hook</code></strong> è per un agente di programmazione, dopo una modifica: <a href="../ai-agents/#checking-from-another-agent">Onion con un agente IA</a>.</li>
+</ul>
+<div class="table" role="region" aria-label="--format / Per" tabindex="0"><table>
+<thead><tr><th><code>--format</code></th><th>Per</th></tr>
+</thead>
+<tbody>
+<tr><td><code>text</code></td><td>Persone. È il valore predefinito</td></tr>
+<tr><td><code>json</code></td><td>Programmi: <code>diagnostics</code> contiene file, posizione, gravità, codice e messaggio di ciascuno</td></tr>
+<tr><td><code>github</code></td><td>GitHub Actions, che mostra ogni messaggio sulla sua riga della pull request</td></tr>
+</tbody></table></div>
+<h3 id="onion-debug"><code>onion debug</code><a class="anchor" href="#onion-debug" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Esegue il progetto (<code>onion debug run</code>), i suoi test (<code>onion debug test &lt;name&gt;</code>) o uno script, e riporta le variabili in corrispondenza di eccezioni, righe e funzioni. Vedi <a href="../../guide/debugging/#see-the-variables-without-stepping">Debug</a>.</p>
+<h3 id="onion-explain"><code>onion explain</code><a class="anchor" href="#onion-explain" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Dice che cosa significa il codice di un errore o di un avviso, dalla documentazione della versione installata:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion explain E0066
+`E0066` — Raw generic type not allowed
+
+A generic type was used without type arguments. ...
+</code></pre></div>
+<p>Non serve la rete. Con impostazioni locali giapponesi il testo è in giapponese.</p>
+<h3 id="onion-mcp"><code>onion mcp</code><a class="anchor" href="#onion-mcp" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Avvia un server Model Context Protocol, così che un agente IA possa controllare ed eseguire codice Onion e consultare informazioni. Vedi <a href="../ai-agents/">Onion con un agente IA</a>.</p>
+<h3 id="onion-search"><code>onion search</code><a class="anchor" href="#onion-search" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Trova librerie Onion in un elenco pubblico e stampa il comando che aggiunge ciascuna:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion search claude
+onion-llm - Calls Claude and reads the answer back as a typed record
+  https://github.com/onion-lang/onion
+  onion add org.onion-lang:onion-llm
+</code></pre></div>
+<ul>
+<li><strong>Ogni parola deve corrispondere</strong> al nome, alla descrizione o all'indirizzo. Maiuscole e minuscole sono equivalenti. Senza parole viene stampato l'intero elenco.</li>
+<li><strong>Sono elencate solo librerie Onion.</strong> Per quelle Java, cerca su <a href="https://central.sonatype.com">central.sonatype.com</a>.</li>
+<li><strong>Per aggiungere la tua libreria</strong>, apri una pull request che aggiunge poche righe a <a href="https://github.com/onion-lang/onion/blob/main/libraries.toml">libraries.toml</a>. Deve essere su Maven Central, oppure in un repository git con un tag di versione. Essere in elenco non è una revisione del codice.</li>
+</ul>
+<h3 id="onion-add"><code>onion add</code><a class="anchor" href="#onion-add" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Aggiunge una dipendenza a <code>onion.toml</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion add com.google.code.gson:gson
+Resolving com.google.code.gson:gson:2.15.0
+Added "com.google.code.gson:gson" = "2.15.0"
+$ onion add --path ../greeter
+Added greeter = { path = "../greeter" }
+</code></pre></div>
+<ul>
+<li><strong>Senza una versione</strong> prende la più recente che non sia una pre-release, dai repository del progetto e poi da Maven Central. <code>group:artifact:version</code> ne indica una.</li>
+<li><strong>Prima controlla.</strong> Una libreria che non si può risolvere non cambia nulla.</li>
+<li><strong>Una libreria già presente</strong> riceve la nuova versione, al suo posto.</li>
+<li><strong><code>--test</code></strong> la aggiunge <a href="#test-dependencies">solo per i test</a>.</li>
+<li><strong><code>--path &lt;dir&gt;</code></strong> aggiunge <a href="#another-project-by-path">un altro progetto Onion</a> con il suo nome.</li>
+<li><strong><code>--git &lt;url&gt;</code></strong> aggiunge <a href="#a-project-from-git">un progetto Onion in un repository git</a> con il suo nome. Prende il tag di versione più recente, come <code>v1.2.0</code>; <code>--tag</code> e <code>--rev</code> ne indicano uno.</li>
+<li><strong>Il resto del file resta com'è</strong>, commenti compresi.</li>
+</ul>
+<p><code>onion.lock</code> viene aggiornato dal prossimo <code>build</code>, <code>run</code> o <code>test</code>.</p>
+<h3 id="onion-outdated-onion-update"><code>onion outdated</code>, <code>onion update</code><a class="anchor" href="#onion-outdated-onion-update" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>outdated</code> elenca le dipendenze che hanno una versione più recente. <code>update</code> prende quelle che non dovrebbero rompere il tuo codice:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion outdated
+Library                    Now       Compatible  Newest
+com.google.code.gson:gson  2.10.1    2.15.0      2.15.0
+com.google.guava:guava     31.1-jre  -           33.8.0-jre
+$ onion update
+Changed com.google.code.gson:gson from 2.10.1 to 2.15.0
+com.google.guava:guava 33.8.0-jre may break your code. To take it: onion update --major com.google.guava:guava
+</code></pre></div>
+<ul>
+<li><strong>Compatibile</strong> significa stesso primo numero: da 2.10 a 2.15. Prima della 1.0 significa stessi primi due numeri: da 0.4.1 a 0.4.9. È una convenzione; una libreria potrebbe non rispettarla, quindi esegui i test.</li>
+<li><strong><code>--major</code></strong> prende la versione più recente qualunque sia il suo numero.</li>
+<li><strong>I nomi</strong> limitano l'aggiornamento: <code>onion update gson</code>. Scrivi <code>group:artifact</code> quando due librerie hanno lo stesso nome breve.</li>
+<li><strong>Tutto o niente.</strong> Se le nuove versioni non si possono risolvere insieme, <code>onion.toml</code> resta com'era.</li>
+<li><strong>Una dipendenza git</strong> passa a un tag di versione più recente. Una con <code>rev</code>, e una con <code>path</code>, non viene toccata.</li>
+<li><strong>Le pre-release vengono saltate</strong>, a meno che tu non ne usi già una. Una variante resta se stessa: <code>-jre</code> non diventa mai <code>-android</code>.</li>
+</ul>
+<h3 id="onion-remove"><code>onion remove</code><a class="anchor" href="#onion-remove" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Toglie dipendenze da <code>onion.toml</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion remove gson
+Removed "com.google.code.gson:gson" = "2.15.0"
+</code></pre></div>
+<h3 id="onion-generate-migration-onion-db"><code>onion generate migration</code>, <code>onion db:</code><a class="anchor" href="#onion-generate-migration-onion-db" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Cambiano le tabelle di un database un passo alla volta. La <a href="../../guide/database/#change-the-schema">guida ai database</a> mostra come usarli e il <a href="../../reference/stdlib/#schema-migrations">riferimento</a> che cosa può dire una migrazione.</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion generate migration AddEmailToUsers email:string:uniq
+Created db/migrate/20261223093000_add_email_to_users.on
+$ onion db:migrate --database jdbc:sqlite:app.db
+</code></pre></div>
+<ul>
+<li><strong>Il nome dice che cosa scrivere.</strong> <code>Create&lt;Table&gt;</code>, <code>Add&lt;What&gt;To&lt;Table&gt;</code> e <code>Remove&lt;What&gt;From&lt;Table&gt;</code> usano le colonne. Qualsiasi altro nome dà un <code>change</code> vuoto.</li>
+<li><strong>Una colonna</strong> è <code>&lt;name&gt;:&lt;type&gt;</code>. <code>!</code> dopo il tipo vieta NULL. <code>:index</code> o <code>:uniq</code> alla fine aggiunge un indice. I tipi sono <code>string</code>, <code>text</code>, <code>integer</code>, <code>bigint</code>, <code>float</code>, <code>decimal</code>, <code>boolean</code>, <code>date</code>, <code>time</code>, <code>datetime</code>, <code>binary</code>, <code>json</code>, <code>uuid</code> e <code>references</code>.</li>
+<li><strong>Il nome del file</strong> è l'ora UTC più il nome della classe. La compilazione fallisce se la classe ha un altro nome.</li>
+<li><strong>Il database</strong> è <code>--database &lt;url&gt;</code>, altrimenti <code>DATABASE_URL</code>. Entrambi accettano un indirizzo JDBC, <code>postgres://user:password@host/name</code>, <code>mysql://...</code>, <code>mariadb://...</code> o <code>sqlite:&lt;file&gt;</code>. Il suo driver deve essere in <code>[dependencies]</code>.</li>
+<li><code>db:migrate --to &lt;version&gt;</code> va avanti o indietro fino a una versione. <code>--to 0</code> annulla tutto.</li>
+<li><code>db:rollback</code> e <code>db:migrate:redo</code> accettano <code>--steps &lt;n&gt;</code>.</li>
+<li><strong><code>db/schema.on</code></strong> viene scritto dopo ciascuno di questi tre quando le tabelle sono cambiate. <code>--no-dump</code> non lo tocca, per un server che non ha l'albero dei sorgenti. <code>db:schema:dump</code> lo scrive in qualsiasi momento.</li>
+<li><code>db:schema:load</code> crea le tabelle di <code>db/schema.on</code> in un database vuoto. <code>db:seed</code> esegue <code>db/seeds.on</code>, creato da <code>onion generate seeds</code>. <code>db:setup</code> fa entrambe le cose.</li>
+<li><code>--verbose</code> aggiunge a un errore lo stack trace di Java.</li>
+</ul>
+<h3 id="onion-package"><code>onion package</code><a class="anchor" href="#onion-package" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Scrive il progetto come un unico jar che si esegue con il solo Java, versione 17 o successiva. Lì non serve installare Onion:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion package
+Packaged /home/me/hello/target/hello-0.1.0.jar
+$ java -jar target/hello-0.1.0.jar
+Hello, hello!
+</code></pre></div>
+<ul>
+<li><strong>Il file</strong> è <code>target/&lt;name&gt;-&lt;version&gt;.jar</code>. <code>-o &lt;file.jar&gt;</code> lo scrive altrove, rispetto alla directory corrente.</li>
+<li><strong>Il jar contiene</strong> le classi del progetto, le dipendenze risolte e la libreria di runtime di Onion. Il compilatore resta fuori.</li>
+<li><strong>Avvia ciò che avvia <code>onion run</code></strong>, quindi il progetto deve avere esattamente un <a href="#entrypoint-convention">punto di ingresso</a>. Gli argomenti vanno direttamente al programma: <code>java -jar app.jar --help</code>.</li>
+<li><strong>Il codice di uscita</strong> è <code>1</code> quando <code>main</code> restituisce un numero diverso da zero o lancia un'eccezione. Un'eccezione non catturata stampa lo stack trace di Java.</li>
+<li><strong>Gli stessi input danno gli stessi byte.</strong> Le voci hanno ora e ordine fissi.</li>
+</ul>
+<p>I jar delle dipendenze vengono fusi nell'unico jar:</p>
+<div class="table" role="region" aria-label="In più di un jar / Che cosa succede" tabindex="0"><table>
+<thead><tr><th>In più di un jar</th><th>Che cosa succede</th></tr>
+</thead>
+<tbody>
+<tr><td><code>META-INF/services/*</code></td><td>Gli elenchi dei provider vengono uniti</td></tr>
+<tr><td>Qualsiasi altro file</td><td>Vince il primo, nell'ordine del classpath</td></tr>
+<tr><td>La firma, il manifesto o il <code>module-info.class</code> di un jar</td><td>Escluso</td></tr>
+</tbody></table></div>
+<h4 id="a-native-program">Un programma nativo<a class="anchor" href="#a-native-program" aria-hidden="true" tabindex="-1">#</a></h4>
+<p><code>onion package --native</code> scrive un unico file eseguibile che non ha bisogno di Java e si avvia in pochi millisecondi:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion package --native
+Building hello with native-image. This takes a minute or two.
+Packaged /home/me/hello/target/hello
+$ ./target/hello
+Hello, hello!
+</code></pre></div>
+<p>Serve <code>native-image</code> di <a href="https://www.graalvm.org/downloads/">GraalVM</a> per JDK 21 o successivo. Onion cerca in <code>GRAALVM_HOME</code>, poi in <code>JAVA_HOME</code>, poi nel <code>PATH</code>.</p>
+<div class="table" role="region" aria-label="/ onion package / onion package --native" tabindex="0"><table>
+<thead><tr><th></th><th><code>onion package</code></th><th><code>onion package --native</code></th></tr>
+</thead>
+<tbody>
+<tr><td>Funziona su</td><td>Qualsiasi sistema con Java 17</td><td>Il sistema e il processore su cui è stato compilato</td></tr>
+<tr><td>Avvio</td><td>Circa 0,1 secondi o più</td><td>Pochi millisecondi</td></tr>
+<tr><td>Calcoli lunghi</td><td>Più veloce: la JVM ottimizza durante l'esecuzione</td><td>Spesso più lento</td></tr>
+<tr><td>Adatto a</td><td>Server, elaborazioni di dati</td><td>Strumenti da riga di comando, piccoli container</td></tr>
+</tbody></table></div>
+<p><strong>Una libreria che trova le classi per nome può fallire durante l'esecuzione.</strong> Molte librerie includono gli elenchi di cui <code>native-image</code> ha bisogno. Per una che non li include, vedi <a href="https://www.graalvm.org/latest/reference-manual/native-image/metadata/">la sua guida</a>. La libreria di Onion, i record e JSON non richiedono nulla.</p>
+<h3 id="onion-publish"><code>onion publish</code><a class="anchor" href="#onion-publish" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mette una libreria su Maven Central, dove chiunque può aggiungerla con <code>onion add group:name</code>. Per condividerne una senza un account basta <a href="#a-project-from-git">un repository git</a>.</p>
+<p><strong>Una volta sola:</strong></p>
+<ol>
+<li>Accedi a <a href="https://central.sonatype.com">central.sonatype.com</a> e verifica un namespace. L'accesso con GitHub ti dà <code>io.github.&lt;user&gt;</code>.</li>
+<li>Crea un token utente su <a href="https://central.sonatype.com/usertoken">central.sonatype.com/usertoken</a>. Imposta <code>CENTRAL_USERNAME</code> e <code>CENTRAL_PASSWORD</code> con le sue due metà.</li>
+<li>Crea una chiave GPG con <code>gpg --gen-key</code> e invia la metà pubblica a un server di chiavi: <code>gpg --keyserver keyserver.ubuntu.com --send-keys &lt;key id&gt;</code>. <code>gpg</code> chiede la passphrase; imposta <code>PGP_PASSPHRASE</code> dove non può farlo, come nella CI.</li>
+<li>Descrivi la libreria in <code>onion.toml</code>. Tutte le chiavi sono obbligatorie:</li>
+</ol>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[publish]</span>
+group = <span class="s">"io.github.someone"</span>
+description = <span class="s">"Greets people"</span>
+license = <span class="s">"MIT"</span>                      <span class="c"># an SPDX name; "MIT OR Apache-2.0" for a choice</span>
+repository = <span class="s">"https://github.com/someone/greeter"</span>
+developer = <span class="s">"Some One"</span>
+</code></pre></div>
+<p><strong>Per ogni versione:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion publish --dry-run
+Checked io.github.someone:greeter:1.0.0. Nothing was signed or uploaded:
+  target/publish/io/github/someone/greeter/1.0.0/greeter-1.0.0.jar
+  ...
+$ onion publish
+Uploaded io.github.someone:greeter:1.0.0 as deployment 2f6c...
+Maven Central accepted io.github.someone:greeter:1.0.0. Press Publish to release it, for good: https://central.sonatype.com/publishing/deployments
+</code></pre></div>
+<ul>
+<li><strong>Una release è permanente.</strong> Non si può né modificare né eliminare. Perciò <code>onion publish</code> si ferma prima dell'ultimo passo, e sei tu a premere Publish sulla pagina. <code>--release</code> fa anche quello.</li>
+<li><strong><code>--dry-run</code></strong> non richiede né account né chiave. <code>target/publish</code> è poi un repository Maven: indica il suo URL <code>file:</code> in <a href="#repositories"><code>[[repositories]]</code></a> di un altro progetto per provare la libreria.</li>
+<li><strong>Che cosa viene pubblicato:</strong> le classi, un POM con le dipendenze, i sorgenti e le pagine create da <code>onion doc</code>. Chi usa la libreria può chiamarne per nome le funzioni di primo livello.</li>
+<li><strong>Ogni file ha bisogno di un <code>module</code>.</strong> Senza, una classe potrebbe entrare in conflitto con quella di un'altra libreria.</li>
+<li><strong>Il programma del progetto resta fuori:</strong> il file che <code>onion run</code> avvia. La libreria non deve usarlo.</li>
+<li><strong>Anche le dipendenze devono essere pubblicate.</strong> Le dipendenze <code>path</code> e <code>git</code> e gli snapshot vengono rifiutati.</li>
+</ul>
+<div class="english" lang="en">
+<h3 id="onion-fmt"><code>onion fmt</code><a class="anchor" href="#onion-fmt" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Indents the code and tidies its spacing. In a project it formats everything under <code>src/</code> and <code>tests/</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt
+</code></pre></div>
+<p>With paths it formats those files and directories, also outside a project:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt scripts/
+</code></pre></div>
+<p><code>--check</code> writes nothing, lists the files that would change, and exits with <code>1</code> if there are any. Use it in CI:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt --check
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+<span class="k">val</span> total=args.length+<span class="n">1</span>
+    <span class="k">if</span> total&gt;<span class="n">1</span> {
+  <span class="f">println</span>(<span class="s">"many"</span>)
+      } <span class="k">else</span> { <span class="f">println</span>(<span class="s">"one"</span>) }
+}
+</code></pre></div>
+<p>becomes</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="k">val</span> total = args.length + <span class="n">1</span>
+  <span class="k">if</span> total &gt; <span class="n">1</span> {
+    <span class="f">println</span>(<span class="s">"many"</span>)
+  } <span class="k">else</span> { <span class="f">println</span>(<span class="s">"one"</span>) }
+}
+</code></pre></div>
+<p>The rules:</p>
+<div class="table" role="region" aria-label="What / How" tabindex="0"><table>
+<thead><tr><th>What</th><th>How</th></tr>
+</thead>
+<tbody>
+<tr><td>A block</td><td>Two spaces further in than the line it belongs to</td></tr>
+<tr><td><code>public:</code>, <code>private:</code></td><td>At the level of the <code>class</code></td></tr>
+<tr><td><code>case</code></td><td>Two spaces further in than <code>match</code>; what it does, two more</td></tr>
+<tr><td><code>else</code>, <code>catch</code>, <code>finally</code></td><td>Under their <code>if</code> or <code>try</code></td></tr>
+<tr><td>A line that goes on with the one above (<code>.map</code>, an argument, a value after <code>=</code>)</td><td>Keeps its distance from it</td></tr>
+<tr><td>A comment on its own line</td><td>Stands with the code below it</td></tr>
+<tr><td>A tab at the start of a line</td><td>Becomes spaces</td></tr>
+<tr><td>Operators, commas, braces</td><td><code>a+b</code> becomes <code>a + b</code>, <code>f(a ,b)</code> becomes <code>f(a, b)</code>, <code>{x}</code> becomes <code>{ x }</code></td></tr>
+<tr><td>A minus sign</td><td><code>f(- 1)</code> becomes <code>f(-1)</code></td></tr>
+<tr><td>A missing newline at the end of the file</td><td>Added</td></tr>
+</tbody></table></div>
+<p>It leaves these alone:</p>
+<ul>
+<li><strong>Line breaks.</strong> A line break can end a statement, so moving one could change the program.</li>
+<li><strong>Several spaces in a row, and spaces inside <code>( )</code>.</strong> They often line up columns.</li>
+<li><strong>The indentation of a file with a syntax error.</strong> Fix the error first; <code>onion check</code> shows it.</li>
+</ul>
+<p>Before it writes a file, it checks that the new text has the same tokens and comments as the old one.
+If not, the file stays as it was and the command reports a bug.</p>
+</div>
+<h3 id="onion-migrate"><code>onion migrate</code><a class="anchor" href="#onion-migrate" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Riscrive il codice accettato da un Onion più vecchio, così che compili oggi. Modifica i file sul posto e stampa ogni modifica:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion migrate scripts/
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">scripts/old.on:5:3: ret -&gt; yield
+Migrated 1 of 4 file(s)
+</code></pre></div>
+<div class="table" role="region" aria-label="Che cosa / Prima / Dopo" tabindex="0"><table>
+<thead><tr><th>Che cosa</th><th>Prima</th><th>Dopo</th></tr>
+</thead>
+<tbody>
+<tr><td>Pattern matching</td><td><code>select n { case 1, 2: a() else: b() }</code></td><td><code>n match { case 1 | 2 =&gt; a() case _ =&gt; b() }</code></td></tr>
+<tr><td>L'oggetto stesso</td><td><code>self</code></td><td><code>this</code></td></tr>
+<tr><td>Un tipo funzione</td><td><code>Function1[Int, Int]</code></td><td><code>Int -&gt; Int</code></td></tr>
+<tr><td>Il valore finale di un blocco <code>do</code></td><td><code>ret a + b</code></td><td><code>yield a + b</code></td></tr>
+<tr><td>Un intero casuale</td><td><code>OnionMath::randomInt(1, 6)</code></td><td><code>Rand::nextInt(1, 7)</code></td></tr>
+<tr><td>La <code>law</code> di un record</td><td><code>law rt(p: Pt) { e }</code></td><td><code>public: static def rt(p: Pt): Boolean ensures result = e</code></td></tr>
+<tr><td>Un <code>example</code></td><td><code>example { e }</code></td><td><code>static def example1(): Boolean ensures result = e</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Indica insieme i file di uno stesso programma:</strong> <code>onion migrate src/ tests/</code>. Migra uno alla volta gli script non collegati. In una directory vengono cercati i file <code>.on</code>.</li>
+<li><strong><code>--check</code></strong> non scrive nulla, stampa ciò che cambierebbe e termina con <code>1</code> se qualcosa cambierebbe.</li>
+<li><strong>Cambia solo il codice.</strong> Stringhe, commenti e spazi restano come sono. Viene cambiato anche il codice dentro <code>#{...}</code> in una stringa.</li>
+<li><strong>Decide il compilatore.</strong> Quando una vecchia parola come <code>ret</code> o <code>self</code> potrebbe essere un tuo nome, il file viene cambiato solo se non compila così com'è e compila dopo la modifica.</li>
+<li><strong>Non tira a indovinare.</strong> Ciò che non può decidere viene stampato con la riga e l'errore del compilatore, e il file resta com'era. In quel caso il codice di uscita è <code>1</code>. Correggi quell'errore, o cambia la riga a mano.</li>
+<li><strong><code>-classpath &lt;path&gt;</code></strong> indica le classi che vengono da altrove, come il jar di una libreria.</li>
+</ul>
+<p><a href="../../migration/pre-1.0/">Migrazione alla 1.0</a> spiega ogni cambiamento, compresi quelli senza riscrittura automatica.</p>
+<h3 id="onion-doc"><code>onion doc</code><a class="anchor" href="#onion-doc" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Scrive la documentazione dell'API in HTML. In un progetto documenta <code>src/</code> in <code>target/doc</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion doc
+</code></pre></div>
+<p><code>-d &lt;dir&gt;</code> scrive altrove. Con dei file sorgente funziona anche fuori da un progetto:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion doc -d api src/main.on src/util.on
+</code></pre></div>
+<p>Le pagine mostrano i commenti <code>/** … */</code> di classi, interfacce, record, enum e metodi.</p>
+<h3 id="where-commands-work-and-exit-codes">Dove funzionano i comandi, e codici di uscita<a class="anchor" href="#where-commands-work-and-exit-codes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>I comandi di progetto cercano <code>onion.toml</code> nella directory corrente e poi in ciascuna di quelle superiori. Quindi funzionano anche da <code>src/</code> o da qualsiasi altra directory del progetto.</p>
+<div class="table" role="region" aria-label="Codice di uscita / Significato" tabindex="0"><table>
+<thead><tr><th>Codice di uscita</th><th>Significato</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0</code></td><td>Tutto a posto</td></tr>
+<tr><td><code>1</code></td><td>Il progetto, il manifesto, la compilazione, un test o il programma ha fallito</td></tr>
+<tr><td><code>2</code></td><td>La riga di comando è sbagliata</td></tr>
+</tbody></table></div>
+<h2 id="manifest">Manifesto<a class="anchor" href="#manifest" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion.toml</code> richiede <code>[package]</code> con due chiavi:</p>
+<ul>
+<li><code>name</code>: una lettera, poi lettere, cifre, <code>_</code> e <code>-</code>.</li>
+<li><code>version</code>: una versione <a href="https://semver.org/spec/v2.0.0.html">SemVer 2.0</a>, come <code>0.1.0</code>.</li>
+</ul>
+<p>Una chiave o una tabella che Onion non conosce è un errore, così una scritta male non passa inosservata.</p>
+<h3 id="dependencies"><code>[dependencies]</code><a class="anchor" href="#dependencies" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Librerie da Maven, una per riga, come <code>"group:artifact" = "version"</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[package]</span>
+name = <span class="s">"report"</span>
+version = <span class="s">"0.1.0"</span>
+
+<span class="k">[dependencies]</span>
+<span class="s">"org.postgresql:postgresql"</span> = <span class="s">"42.7.3"</span>
+<span class="s">"com.fasterxml.jackson.core:jackson-databind"</span> = <span class="s">"2.17.0"</span>
+</code></pre></div>
+<ul>
+<li><strong>Metti il nome tra virgolette,</strong> perché contiene i due punti.</li>
+<li><strong>Le versioni sono esatte.</strong> Un intervallo (<code>[1.0,2.0)</code>), <code>1.+</code>, <code>LATEST</code>, <code>RELEASE</code> e <code>latest.*</code> sono errori. Una versione <code>-SNAPSHOT</code> è accettata.</li>
+<li><strong>Le librerie di cui una libreria ha bisogno</strong> arrivano insieme, sia in compilazione sia in esecuzione.</li>
+<li><strong>Una libreria che non si trova</strong> fa fallire la compilazione, con un messaggio che la nomina.</li>
+</ul>
+<p>Un singolo script scrive invece <code>//&gt; using dep "group:artifact:version"</code> all'inizio: vedi <a href="../script-runner/">Esecuzione di script</a>.</p>
+<h3 id="test-dependencies"><code>[test-dependencies]</code><a class="anchor" href="#test-dependencies" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Librerie usate solo dai test, scritte come in <code>[dependencies]</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[test-dependencies]</span>
+<span class="s">"com.h2database:h2"</span> = <span class="s">"2.3.232"</span>
+</code></pre></div>
+<p><code>onion add --test com.h2database:h2</code> scrive la voce per te.</p>
+<ul>
+<li><strong><code>onion test</code> e <code>onion check</code></strong> le usano per i file in <code>tests/</code>, e così fa l'editor.</li>
+<li><strong><code>build</code>, <code>run</code>, <code>package</code> e <code>publish</code></strong> le ignorano. Non vengono scaricate, non sono nel jar del pacchetto e non vengono richieste a chi usa la tua libreria.</li>
+<li><strong>Vincono le versioni del programma.</strong> Quando entrambi hanno bisogno di una libreria, i test vengono eseguiti con la versione con cui viene eseguito il programma. La prima esecuzione stampa una nota quando non è quella che hai scritto.</li>
+<li><strong><code>onion.lock</code> le fissa</strong> in una parte a sé, <code>[test]</code>. Un cambiamento in <code>[dependencies]</code> elimina quella parte, quindi esegui <code>onion test</code> prima di fare il commit del file.</li>
+<li>Una libreria in entrambe le tabelle è un errore. Lo è anche un progetto per percorso o git: scrivilo in <code>[dependencies]</code>.</li>
+</ul>
+<h3 id="another-project-by-path">Un altro progetto per percorso<a class="anchor" href="#another-project-by-path" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>[dependencies]</code> può anche indicare un altro progetto Onion con la sua directory:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
+greeter = { path = <span class="s">"../greeter"</span> }
+</code></pre></div>
+<p>La chiave è il <code>name</code> nell'<code>onion.toml</code> di quel progetto. Il percorso è relativo all'<code>onion.toml</code> di questo progetto.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// greeter/src/greet.on</span>
+<span class="k">def</span> <span class="f">shout</span>(s: <span class="t">String</span>): <span class="t">String</span> = s.<span class="f">toUpperCase</span>()
+
+<span class="c">// app/src/main.on</span>
+<span class="f">println</span>(<span class="f">shout</span>(<span class="s">"hello"</span>))
+</code></pre></div>
+<ul>
+<li><strong>Che cosa puoi usare:</strong> le sue classi, e le sue funzioni di primo livello per nome. Le funzioni del suo programma (il file che <code>onion run</code> avvierebbe) restano fuori.</li>
+<li><strong>Quando viene compilato:</strong> <code>build</code>, <code>run</code>, <code>test</code> e <code>package</code> lo compilano per primo, come farebbe <code>onion build</code> nella sua directory. Una modifica lì ricompila anche questo progetto.</li>
+<li><strong>Le sue dipendenze arrivano insieme</strong>, sia i percorsi sia le coordinate Maven. L'<code>onion.lock</code> di questo progetto registra quelle Maven. Quando due progetti chiedono versioni diverse di una libreria, si usa la più recente.</li>
+<li><strong>I nomi delle classi devono essere diversi.</strong> Una classe presente in entrambi i progetti è un errore che la nomina. Il codice di primo livello di un file conta come una classe: <code>util.on</code> in entrambi i progetti entra in conflitto come <code>utilMain</code>. Rinominane uno, o comincialo con <code>module &lt;name&gt;</code>. Due programmi <code>src/main.on</code> vanno bene, purché nient'altro usi quello della libreria.</li>
+<li>I progetti che dipendono l'uno dall'altro in cerchio sono un errore.</li>
+</ul>
+<h3 id="a-project-from-git">Un progetto da git<a class="anchor" href="#a-project-from-git" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Anche un progetto Onion in un repository git può essere una dipendenza. Nessuno deve pubblicarlo da qualche parte:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
+greeter = { git = <span class="s">"https://github.com/someone/greeter"</span>, tag = <span class="s">"v1.0.0"</span> }
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion run
+Fetching https://github.com/someone/greeter v1.0.0
+Hello, app
+</code></pre></div>
+<p>Si usa come <a href="#another-project-by-path">un progetto indicato per percorso</a>. Per condividere una libreria in questo modo, fanne il push con il suo <code>onion.toml</code> alla radice del repository e metti un tag al commit.</p>
+<ul>
+<li><strong><code>tag</code> o <code>rev</code>:</strong> indicane uno. <code>rev</code> è un commit completo, 40 cifre esadecimali. Un branch non è accettato, perché si sposta.</li>
+<li><strong>L'URL</strong> è <code>https://</code>, <code>ssh://</code>, <code>git@host:path</code> o <code>file://</code>. I repository privati funzionano con le tue chiavi ssh e il tuo credential helper di git. Una password nell'URL viene rifiutata.</li>
+<li><strong><code>onion.lock</code> registra il commit</strong> di ogni tag. Un tag spostato in seguito non cambia nulla finché non elimini <code>onion.lock</code>.</li>
+<li><strong>Il comando <code>git</code> deve essere installato.</strong> Viene usato solo per un commit che questa macchina non ha ancora. I file sono conservati nella directory della cache di Onion, quindi <code>onion clean</code> non fa scaricare di nuovo.</li>
+<li><strong>Due librerie che chiedono versioni diverse</strong> di una terza sono un errore. Aggiungi quella da usare alle tue <code>[dependencies]</code>; vince la tua voce. Può anche essere un <code>path</code>, per provare una tua modifica.</li>
+<li>Una libreria può indicare altri progetti per percorso solo all'interno del proprio repository. I sottomoduli git non vengono scaricati e i link simbolici non vengono seguiti.</li>
+</ul>
+<h3 id="repositories"><code>[[repositories]]</code><a class="anchor" href="#repositories" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Altri repository Maven. Vengono cercati nell'ordine in cui sono scritti, <strong>prima</strong> di Maven Central:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[[repositories]</span>]
+url = <span class="s">"https://nexus.example.com/repository/maven-public"</span>
+</code></pre></div>
+<p>L'URL è assoluto e comincia con <code>http</code>, <code>https</code> o <code>file</code>. Scrivi un <code>[[repositories]]</code> per ciascuno.</p>
+<h3 id="where-libraries-are-kept">Dove sono conservate le librerie<a class="anchor" href="#where-libraries-are-kept" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Le librerie scaricate sono conservate in <code>ivy/</code> sotto la directory della cache di Onion, e tutti i progetti le usano. <code>ONION_CACHE_DIR</code> sposta quella directory. Una libreria da un repository <code>file</code> viene usata dove si trova.</p>
+<h3 id="onionlock"><code>onion.lock</code><a class="anchor" href="#onionlock" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Una compilazione scrive <code>onion.lock</code> accanto a <code>onion.toml</code>. <strong>Fanne il commit</strong>, e tutti compileranno con le stesse librerie.</p>
+<ul>
+<li><strong>Registra</strong> la versione e lo SHA-256 di ogni libreria, comprese quelle di cui le tue librerie hanno bisogno.</li>
+<li><strong>Viene riscritto</strong> quando cambi una versione in <code>[dependencies]</code> o un repository. Cambiare l'ordine delle righe non conta.</li>
+<li><strong>Per una <a href="#a-project-from-git">dipendenza git</a></strong> contiene il commit a cui il tag corrispondeva.</li>
+<li><strong><code>onion clean</code> non lo tocca.</strong></li>
+<li><strong>La rete non serve</strong> una volta che una compilazione ha trovato le librerie, finché il lock non cambia, manca il file di una libreria o esegui <code>onion clean</code>.</li>
+</ul>
+<p>La compilazione si ferma quando il contenuto di un file non è quello che dice il lock:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">error: Resolved dependencies do not match onion.lock:
+different bytes for the same file:
+  postgresql-42.7.3.jar
+    locked 8f3a...
+    found  1c90...
+A published version's bytes should never change. Check the repository, or delete onion.lock
+to accept what it is serving now.
+</code></pre></div>
+<p>Si ferma anche quando le versioni sono diverse:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">error: Resolved dependencies do not match onion.lock:
+not in the lock: lib-2.0.0.jar
+missing: lib-1.0.0.jar
+resolved versions differ from the lock:
+  com.example:lib  locked 1.0.0  resolved 2.0.0
+The artifacts resolved differently from the ones the lock records; no file's bytes changed.
+Delete onion.lock to resolve again and record the new answer.
+</code></pre></div>
+<h2 id="source-layout">Disposizione dei sorgenti<a class="anchor" href="#source-layout" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="File / Sono" tabindex="0"><table>
+<thead><tr><th>File</th><th>Sono</th></tr>
+</thead>
+<tbody>
+<tr><td><code>src/**/*.on</code></td><td>Il programma. Ne serve almeno uno</td></tr>
+<tr><td><code>db/migrate/</code>, <code>db/schema.on</code>, <code>db/seeds.on</code></td><td>Anch'esso parte del programma: <a href="../../guide/database/">il database</a></td></tr>
+<tr><td><code>tests/**/*_test.on</code></td><td>I test. Possono anche non esserci</td></tr>
+</tbody></table></div>
+<p>I link simbolici non vengono seguiti.</p>
+<h2 id="build-cache">Cache di compilazione<a class="anchor" href="#build-cache" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion build</code> compila il progetto una volta e conserva il risultato in <code>target/</code>. Lo usano anche <code>run</code> e <code>test</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion build
+Built hello (1 classes)
+$ onion build
+Built hello (cached)
+</code></pre></div>
+<ul>
+<li><strong>Tutto viene ricompilato</strong> quando cambia un sorgente, <code>onion.toml</code>, una libreria, la versione di Java o Onion stesso. Per questo non serve mai <code>onion clean</code>.</li>
+<li><strong>Una compilazione che fallisce</strong> conserva le classi dell'ultima riuscita.</li>
+</ul>
+<h2 id="entrypoint-convention">Convenzione del punto di ingresso<a class="anchor" href="#entrypoint-convention" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion run</code> avvia l'unico file di <code>src/</code> che è un programma:</p>
+<ol>
+<li><code>src/main.on</code>, quando ha un'istruzione al primo livello, come <code>println("hi")</code> o <code>val n = 1</code>.</li>
+<li>Un file che dichiara una funzione di primo livello <code>main</code>.</li>
+<li>Un file che dichiara un <code>tool</code> di primo livello e non ha né un <code>main</code> né un'istruzione al primo livello.</li>
+</ol>
+<p>Se non c'è un file del genere, o ce n'è più di uno, si ferma e dice che cosa ha trovato.</p>
+<p>Gli argomenti dopo <code>--</code> vanno al programma. Un <a href="../../guide/tools/">tool</a> risponde quindi come in uno script:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion run -- --help
+usage: meeting-summary &lt;notes&gt; &lt;out&gt;
+  ...
+$ onion run -- samples/notes.md out.json --plan
+plan: `summarize` would
+  read    derived from notes = samples/notes.md
+  write   derived from out = out.json
+  ...
+</code></pre></div>
+<p>La riga di utilizzo mostra il nome del progetto.</p>
+<h2 id="testing">Test<a class="anchor" href="#testing" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="english" lang="en">
+<h3 id="named-tests-in-onion">Named tests in Onion<a class="anchor" href="#named-tests-in-onion" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Save this as <code>tests/math_test.on</code> and run <code>onion test</code>. The standard library
+includes <code>onion.test.FunSuite</code>. No external test framework is required.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">class</span> <span class="t">MathSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"adds two integers"</span>) {
+      <span class="f">assertEquals</span>(<span class="n">2</span> + <span class="n">3</span>, <span class="n">5</span>)
+    }
+
+    <span class="f">test</span>(<span class="s">"rejects invalid input"</span>) {
+      <span class="k">val</span> error = <span class="f">intercept</span>(<span class="t">IllegalArgumentException</span>::<span class="k">class</span>) {
+        <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"negative size"</span>)
+      }
+      <span class="f">assertEquals</span>(error.<span class="f">getMessage</span>(), <span class="s">"negative size"</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">MathSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<p>The constructor registers cases. <code>run()</code> executes them in declaration order.
+A failed assertion does not prevent the next case from running. Each case gets
+its own result in the terminal and in <code>--report-xml</code>. The file shares a single
+output capture, shown once on failure or with <code>--verbose</code>.</p>
+<ul>
+<li><code>assert(condition)</code> accepts an optional message. <code>fail(message)</code> fails immediately.</li>
+<li><code>assertEquals(actual, expected)</code> and <code>assertNotEquals(actual, expected)</code> compare values, including arrays.</li>
+<li><code>skip("reason")</code> ends a test without a failure. The summary, and <code>--report-xml</code>, count it as skipped.</li>
+<li><code>assertSnapshot("name", text)</code> compares with <code>snapshots/name.txt</code> beside the test file. <code>--update-snapshots</code> writes it.</li>
+<li><code>assertClose(actual, expected, within)</code> is for numbers, <code>timeout(millis) { ... }</code> for work that may hang.</li>
+<li><code>intercept(ExceptionType::class) { ... }</code> returns the matching exception. A different exception or no exception fails the test.</li>
+<li>Override <code>beforeAll()</code>, <code>beforeEach()</code>, <code>afterEach()</code> or <code>afterAll()</code> for setup and cleanup. Cleanup runs even on failure.</li>
+<li><code>evaluate()</code> returns individual outcomes without printing. Use <code>run()</code> for the CLI.</li>
+<li>Run a standalone file with <code>onion tests/math_test.on</code>. It throws the first failure after all cases have run.</li>
+<li>A failure shows its message and the line in your source. Pass <code>--stacktrace</code> to <code>onion</code> for the full JVM trace.</li>
+</ul>
+</div>
+<h3 id="file-based-tests">Test basati su file<a class="anchor" href="#file-based-tests" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Un file di test non ha bisogno di una suite. Passa quando arriva alla fine:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// src/main.on</span>
+<span class="k">def</span> <span class="f">twice</span>(n: <span class="t">Int</span>): <span class="t">Int</span> = n * <span class="n">2</span>
+
+<span class="c">// tests/main_test.on</span>
+<span class="t">Assert</span>::<span class="f">equals</span>(<span class="n">42</span>, <span class="f">twice</span>(<span class="n">21</span>))
+</code></pre></div>
+<p>Un test chiama per nome le classi e le funzioni di primo livello del progetto:</p>
+<ul>
+<li>Una funzione dichiarata dal file di test prevale su quella del progetto.</li>
+<li>Quando due file del progetto dichiarano una funzione adatta, la chiamata è E0005.</li>
+<li>Le istruzioni di primo livello del progetto non vengono eseguite in un test. Una funzione chiamata che legge un <code>var</code> di primo livello trova quindi <code>0</code>, <code>false</code> o <code>null</code>. Lo stesso vale per una che legge un <code>val</code>, a meno che il suo valore sia una costante come <code>val limit = 10</code>.</li>
+<li>Un test non vede le funzioni di un altro file di test.</li>
+</ul>
+<p>I file vengono eseguiti uno dopo l'altro, nell'ordine dei nomi. Uno che fallisce non ferma gli altri. Ciò che un test stampa viene mostrato quando fallisce, o con <code>--verbose</code>. Un fallimento indica la riga:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion test
+test tests/summary_test.on ... FAILED
+
+1 tests, 0 passed, 1 failed
+error: tests/summary_test.on:4: AssertionError: Expected true but was false
+  4 | Assert::isTrue(words.size == 4)
+</code></pre></div>
+<h2 id="clean">Pulizia<a class="anchor" href="#clean" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion clean</code> elimina la directory <code>target/</code> del progetto e nient'altro:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion clean
+Cleaned target
+</code></pre></div>
+<p>Si rifiuta quando <code>target</code> è un link simbolico.</p>
+<h2 id="script-and-repl-compatibility">Compatibilità con script e REPL<a class="anchor" href="#script-and-repl-compatibility" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Il nome di un comando conta solo come primo argomento, scritto esattamente. <code>onion build.on</code> esegue lo script <code>build.on</code>, e <code>onion repl</code> avvia la <a href="../repl/">REPL</a>.</p>
+<h2 id="deferred">Rimandato<a class="anchor" href="#deferred" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Un progetto non può ancora fare queste cose:</p>
+<ul>
+<li>più moduli o un workspace in un solo progetto; usa invece <a href="#another-project-by-path">un percorso</a></li>
+<li>directory diverse da <code>src/</code> e <code>tests/</code></li>
+<li>compilare solo i file cambiati</li>
+<li>rieseguire a ogni modifica di un file; uno script può farlo, con <code>onion --watch</code></li>
+<li>script o hook in <code>onion.toml</code></li>
+</ul>
+<h2 id="next-steps">Prossimi passi<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../script-runner/">Esecuzione di script (onion)</a> - Eseguire direttamente un singolo file Onion</li>
+<li><a href="../compiler/">Compilatore (onionc)</a> - Compilare in file di classe</li>
+<li><a href="../repl/">Shell REPL</a> - Programmazione interattiva</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/it/tools/project-cli.md">Modifica questa pagina</a></p>
+<nav class="turn" aria-label="Precedente / Successiva">
+<a class="previous" rel="prev" href="../script-runner/"><span>Precedente</span>Esecutore di script (onion)</a>
+<a class="next" rel="next" href="../repl/"><span>Successiva</span>REPL</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="In questa pagina"><p>In questa pagina</p><ul>
+<li><a href="#quick-start">Avvio rapido</a></li>
+<li><a href="#commands">Commands</a></li>
+<li class="sub"><a href="#onion-help">onion help</a></li>
+<li class="sub"><a href="#onion-init">onion init</a></li>
+<li class="sub"><a href="#onion-new-web">onion new --web</a></li>
+<li class="sub"><a href="#when-onion-run-fails">Quando onion run fallisce</a></li>
+<li class="sub"><a href="#onion-test-name">onion test &lt;name&gt;...</a></li>
+<li class="sub"><a href="#onion-test-report-xml">onion test --report-xml</a></li>
+<li class="sub"><a href="#onion-test-coverage">onion test --coverage</a></li>
+<li class="sub"><a href="#onion-check">onion check</a></li>
+<li class="sub"><a href="#onion-debug">onion debug</a></li>
+<li class="sub"><a href="#onion-explain">onion explain</a></li>
+<li class="sub"><a href="#onion-mcp">onion mcp</a></li>
+<li class="sub"><a href="#onion-search">onion search</a></li>
+<li class="sub"><a href="#onion-add">onion add</a></li>
+<li class="sub"><a href="#onion-outdated-onion-update">onion outdated, onion update</a></li>
+<li class="sub"><a href="#onion-remove">onion remove</a></li>
+<li class="sub"><a href="#onion-generate-migration-onion-db">onion generate migration, onion db:</a></li>
+<li class="sub"><a href="#onion-package">onion package</a></li>
+<li class="sub"><a href="#onion-publish">onion publish</a></li>
+<li class="sub"><a href="#onion-fmt">onion fmt</a></li>
+<li class="sub"><a href="#onion-migrate">onion migrate</a></li>
+<li class="sub"><a href="#onion-doc">onion doc</a></li>
+<li class="sub"><a href="#where-commands-work-and-exit-codes">Dove funzionano i comandi, e codici di uscita</a></li>
+<li><a href="#manifest">Manifesto</a></li>
+<li class="sub"><a href="#dependencies">[dependencies]</a></li>
+<li class="sub"><a href="#test-dependencies">[test-dependencies]</a></li>
+<li class="sub"><a href="#another-project-by-path">Un altro progetto per percorso</a></li>
+<li class="sub"><a href="#a-project-from-git">Un progetto da git</a></li>
+<li class="sub"><a href="#repositories">[[repositories]]</a></li>
+<li class="sub"><a href="#where-libraries-are-kept">Dove sono conservate le librerie</a></li>
+<li class="sub"><a href="#onionlock">onion.lock</a></li>
+<li><a href="#source-layout">Disposizione dei sorgenti</a></li>
+<li><a href="#build-cache">Cache di compilazione</a></li>
+<li><a href="#entrypoint-convention">Convenzione del punto di ingresso</a></li>
+<li><a href="#testing">Test</a></li>
+<li class="sub"><a href="#named-tests-in-onion">Named tests in Onion</a></li>
+<li class="sub"><a href="#file-based-tests">Test basati su file</a></li>
+<li><a href="#clean">Pulizia</a></li>
+<li><a href="#script-and-repl-compatibility">Compatibilità con script e REPL</a></li>
+<li><a href="#deferred">Rimandato</a></li>
+<li><a href="#next-steps">Prossimi passi</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Cerca">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Cerca nella documentazione" aria-label="Cerca nella documentazione" aria-controls="site-results"><button type="submit" class="icon" aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Veritabanları - Onion Programming Language</title>
+<meta name="description" content="Db, JDBC sürücüsü olan her veritabanında SQL çalıştırır ve satırları record'lara okur. SQL'i siz yazarsınız; öğrenilecek bir eşleme yoktur.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Veritabanları - Onion Programming Language">
+<meta property="og:description" content="Db, JDBC sürücüsü olan her veritabanında SQL çalıştırır ve satırları record'lara okur. SQL'i siz yazarsınız; öğrenilecek bir eşleme yoktur.">
+<link rel="canonical" href="https://onion-lang.org/tr/guide/database/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/database/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/database/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/database/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/database/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/database/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/database/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/database/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/database/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/database/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/database/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/database/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/database/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/database/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/database/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopyala" data-copied="Kopyalandı" data-none="Hiçbir şey bulunamadı" data-results="sonuç" data-failed="Arama dizini yüklenemedi" data-prefix="tr/">
+<a class="skip" href="#site-main">İçeriğe geç</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Ara"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Ara</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Dil: Türkçe"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Türkçe</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/database/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/database/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/database/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/database/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/database/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/database/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/database/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/database/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/database/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/database/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/database/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" aria-current="true" href="./">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/database/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/database/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Açık/koyu görünüm"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bölümler"><ul>
+<li><a href="../../">Ana Sayfa</a></li>
+<li><a href="../../getting-started/installation/">Başlarken</a></li>
+<li><a href="../overview/">Dil Kılavuzu</a></li>
+<li><a href="../testing/" class="open">Onion ile Çalışmak</a></li>
+<li><a href="../../examples/overview/">Örnekler</a></li>
+<li><a href="../../tools/compiler/">Araçlar</a></li>
+<li><a href="../../batteries/llm/">Ek Kütüphaneler</a></li>
+<li><a href="../../reference/specification/">Başvuru</a></li>
+<li><a href="../../contributing/development/">Katkıda Bulunma</a></li>
+<li><a href="../../../design/typed-boundaries/">Tasarım Notları</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Ana Sayfa</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Başlarken</a></li>
+<li><a class="tab" href="../overview/">Dil Kılavuzu</a></li>
+<li class="open"><a class="tab" href="../testing/">Onion ile Çalışmak</a><ul>
+<li><a href="../testing/">Test</a></li>
+<li><a href="../debugging/">Hata Ayıklama</a></li>
+<li><a href="./" aria-current="page">Veritabanları</a></li>
+<li><a href="../production/">Üretim Ortamında Çalıştırma</a></li>
+<li><a href="../style/">Stil Kılavuzu</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/overview/">Örnekler</a></li>
+<li><a class="tab" href="../../tools/compiler/">Araçlar</a></li>
+<li><a class="tab" href="../../batteries/llm/">Ek Kütüphaneler</a></li>
+<li><a class="tab" href="../../reference/specification/">Başvuru</a></li>
+<li><a class="tab" href="../../contributing/development/">Katkıda Bulunma</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Tasarım Notları</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="databases">Veritabanları<a class="anchor" href="#databases" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Bu sayfada</summary><ul>
+<li><a href="#connect">Bağlanma</a></li>
+<li><a href="#read-and-write">Okuma ve yazma</a></li>
+<li><a href="#never-build-sql-from-values">SQL'i asla değerlerden kurmayın</a></li>
+<li><a href="#transactions">İşlemler (transaction)</a></li>
+<li><a href="#change-the-schema">Şemayı değiştirme</a></li>
+<li class="sub"><a href="#start-a-new-database">Yeni bir veritabanı başlatma</a></li>
+<li class="sub"><a href="#changes-without-an-opposite">Tersi olmayan değişiklikler</a></li>
+<li><a href="#in-a-server">In a server</a></li>
+<li><a href="#test-it">Test etme</a></li>
+<li><a href="#next-steps">Sonraki Adımlar</a></li>
+</ul></details>
+<p class="partly">İngilizce bölümler yenidir veya bu sayfa çevrildikten sonra değişmiştir.</p>
+<p><code>Db</code>, JDBC sürücüsü olan her veritabanında SQL çalıştırır ve satırları record'lara okur. SQL'i siz yazarsınız; öğrenilecek bir eşleme yoktur.</p>
+<h2 id="connect">Bağlanma<a class="anchor" href="#connect" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Veritabanınızın sürücüsünü projeye ekleyin:</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion add org.postgresql:postgresql
+</code></pre></div>
+<p>Betik onu ilk satırlarında belirtir:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.postgresql:postgresql:42.7.15"</span>
+
+<span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:postgresql://localhost/app"</span>, <span class="s">"app"</span>, <span class="s">"secret"</span>)
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from users"</span>))
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="table" role="region" aria-label="Veritabanı / Sürücü / Adres" tabindex="0"><table>
+<thead><tr><th>Veritabanı</th><th>Sürücü</th><th>Adres</th></tr>
+</thead>
+<tbody>
+<tr><td>PostgreSQL</td><td><code>org.postgresql:postgresql</code></td><td><code>jdbc:postgresql://host/database</code></td></tr>
+<tr><td>MySQL</td><td><code>com.mysql:mysql-connector-j</code></td><td><code>jdbc:mysql://host/database</code></td></tr>
+<tr><td>SQLite</td><td><code>org.xerial:sqlite-jdbc</code></td><td><code>jdbc:sqlite:file.db</code></td></tr>
+<tr><td>H2, testler için</td><td><code>com.h2database:h2</code></td><td><code>jdbc:h2:mem:name</code></td></tr>
+</tbody></table></div>
+<h2 id="read-and-write">Okuma ve yazma<a class="anchor" href="#read-and-write" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">record</span> <span class="t">User</span>(id: <span class="t">Long</span>, name: <span class="t">String</span>, age: <span class="t">Int</span>?)
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table users(id identity primary key, name varchar not null, age int)"</span>)
+
+<span class="k">val</span> id = db.<span class="f">insert</span>(<span class="s">"insert into users(name, age) values (?, ?)"</span>, <span class="s">"ann"</span>, <span class="n">31</span>)
+db.<span class="f">update</span>(<span class="s">"insert into users(name) values (?)"</span>, <span class="s">"bob"</span>)
+
+<span class="k">val</span> ann: <span class="t">User</span>? = db.<span class="f">queryOneAs</span>(<span class="t">User</span>::<span class="k">class</span>, <span class="s">"select * from users where id = ?"</span>, id)
+<span class="f">println</span>(ann?.<span class="f">name</span>() ?: <span class="s">"nobody"</span>)
+
+<span class="k">foreach</span> u <span class="k">in</span> db.<span class="f">queryAs</span>(<span class="t">User</span>::<span class="k">class</span>, <span class="s">"select * from users order by id"</span>) {
+  <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>u.<span class="f">name</span>()<span class="i">}</span><span class="s">: </span><span class="i">#{</span>u.<span class="f">age</span>()?.<span class="f">toString</span>() ?: <span class="s">"age unknown"</span><span class="i">}</span><span class="s">"</span>)
+}
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">ann
+ann: 31
+bob: age unknown
+</code></pre></div>
+<div class="table" role="region" aria-label="Çağrı / Döndürdüğü" tabindex="0"><table>
+<thead><tr><th>Çağrı</th><th>Döndürdüğü</th></tr>
+</thead>
+<tbody>
+<tr><td><code>queryAs(User::class, sql, ...)</code></td><td>a <code>List[User]</code></td></tr>
+<tr><td><code>queryOneAs(User::class, sql, ...)</code></td><td>ilk satır veya null</td></tr>
+<tr><td><code>query(sql, ...)</code>, <code>queryOne(sql, ...)</code></td><td>önceden bilmediğiniz SQL için <code>Map</code> olarak satırlar</td></tr>
+<tr><td><code>queryValue(sql, ...)</code></td><td>ilk satırın ilk sütunu</td></tr>
+<tr><td><code>update(sql, ...)</code></td><td>kaç satırın değiştiği</td></tr>
+<tr><td><code>insert(sql, ...)</code></td><td>üretilen anahtar</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Sütun, aynı adlı bileşeni doldurur.</strong> <code>created_at</code>, <code>createdAt</code>'i doldurur.</li>
+<li><strong>NULL olabilen bir sütun</strong>, <code>?</code>'li bir bileşen ister. Başka yerdeki NULL, sütunu belirten bir hatadır.</li>
+<li><strong>Sütunu olmayan bir bileşen</strong> varsayılan değer ister: <code>tags: List[String] = []</code>.</li>
+</ul>
+<h2 id="never-build-sql-from-values">SQL'i asla değerlerden kurmayın<a class="anchor" href="#never-build-sql-from-values" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>?</code> yazın ve değeri geçirin. Sürücü onu SQL'den ayrı gönderir; bu yüzden hiçbir değer deyimi değiştiremez:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table users(name varchar)"</span>)
+
+<span class="k">val</span> name = <span class="s">"x'); drop table users; --"</span>
+db.<span class="f">update</span>(<span class="s">"insert into users values (?)"</span>, name)       <span class="c">// right</span>
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from users"</span>))
+<span class="c">// db.update("insert into users values ('#{name}')")  // wrong: the value becomes SQL</span>
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">1
+</code></pre></div>
+<p>Bir List, uzunluğu ne olursa olsun <code>in (?)</code>'i doldurur. Enum sabiti adıyla yazılır:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">enum</span> <span class="t">Status</span> { <span class="t">OPEN</span>, <span class="t">PAID</span>, <span class="t">SHIPPED</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table orders(id int, status varchar(10))"</span>)
+db.<span class="f">update</span>(<span class="s">"insert into orders values (?, ?)"</span>, <span class="n">1</span>, <span class="t">Status</span>::<span class="t">OPEN</span>)
+db.<span class="f">update</span>(<span class="s">"insert into orders values (?, ?)"</span>, <span class="n">2</span>, <span class="t">Status</span>::<span class="t">SHIPPED</span>)
+
+<span class="k">val</span> wanted = [<span class="t">Status</span>::<span class="t">OPEN</span>, <span class="t">Status</span>::<span class="t">PAID</span>]
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from orders where status in (?)"</span>, wanted))
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">1
+</code></pre></div>
+<p>Tablo veya sütun adı <code>?</code> olamaz. Kullanıcı seçiyorsa onu kendi listenizde arayın.</p>
+<h2 id="transactions">İşlemler (transaction)<a class="anchor" href="#transactions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Bloktaki her şey olur veya hiçbiri olmaz:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table account(id int primary key, balance int check (balance &gt;= 0))"</span>)
+db.<span class="f">update</span>(<span class="s">"insert into account values (1, 50), (2, 0)"</span>)
+
+<span class="k">def</span> <span class="f">move</span>(db: <span class="t">Db</span>.<span class="t">Session</span>, amount: <span class="t">Int</span>): <span class="t">void</span> {
+  db.transaction { t -&gt;
+    t.<span class="f">update</span>(<span class="s">"update account set balance = balance + ? where id = 2"</span>, amount)
+    t.<span class="f">update</span>(<span class="s">"update account set balance = balance - ? where id = 1"</span>, amount)
+  }
+}
+
+<span class="f">move</span>(db, <span class="n">30</span>)
+<span class="k">try</span> { <span class="f">move</span>(db, <span class="n">30</span>) } <span class="k">catch</span> e: <span class="t">RuntimeException</span> { <span class="f">println</span>(<span class="s">"refused"</span>) }
+<span class="f">println</span>(db.<span class="f">query</span>(<span class="s">"select balance from account order by id"</span>).map { row -&gt; row[<span class="s">"balance"</span>] })
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">refused
+[20, 30]
+</code></pre></div>
+<ul>
+<li>Blok bitince onaylanır, istisna fırlatınca geri alınır.</li>
+<li>Çağrı, bloğun döndürdüğünü döndürür: <code>val id = db.transaction { t -&gt; t.insert("...") }</code>.</li>
+<li><code>Result.Err</code> döndüren bir blok da geri alınır ve çağrı o <code>Err</code>'i döndürür.</li>
+<li>Bloktaki her deyim için bloğa verilen bağlantıyı, burada <code>t</code>'yi kullanın.</li>
+<li>Kısa tutun. İşlem açıkken başka bir hizmeti çağırmayın.</li>
+</ul>
+<h2 id="change-the-schema">Şemayı değiştirme<a class="anchor" href="#change-the-schema" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Migration, tablolarda Onion ile yazılmış tek bir değişikliktir. Proje onları <code>db/migrate</code>'te tutar ve her veritabanı her birini bir kez çalıştırır. Rails biliyorsanız bunu zaten biliyorsunuz.</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion generate migration CreateUsers name:string! email:string:uniq
+Created db/migrate/20261223093000_create_users.on
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">CreateUsers</span> <span class="k">extends</span> <span class="t">Migration</span> {
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">change</span>(): <span class="t">void</span> {
+    <span class="f">createTable</span>(<span class="s">"users"</span>) { t -&gt;
+      t.<span class="f">string</span>(<span class="s">"name"</span>, nullable = <span class="k">false</span>)
+      t.<span class="f">string</span>(<span class="s">"email"</span>, unique = <span class="k">true</span>)
+      t.<span class="f">timestamps</span>()
+    }
+  }
+}
+</code></pre></div>
+<p>Hangi veritabanı olduğunu söyleyin, sonra ona henüz uygulanmayanları çalıştırın:</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ <span class="k">export</span> DATABASE_URL=postgres://app:secret@localhost/app
+$ onion db:migrate
+== 20261223093000 CreateUsers: migrating ==
+-- createTable(<span class="s">"users"</span>)
+   -&gt; 0.0060s
+== 20261223093000 CreateUsers: migrated (0.0121s) ==
+</code></pre></div>
+<div class="table" role="region" aria-label="Komut / Yaptığı" tabindex="0"><table>
+<thead><tr><th>Komut</th><th>Yaptığı</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onion generate migration AddAgeToUsers age:integer</code></td><td>yeni bir migration yazar</td></tr>
+<tr><td><code>onion db:migrate</code></td><td>bu veritabanına uygulanmamış olanları çalıştırır</td></tr>
+<tr><td><code>onion db:rollback</code></td><td>sonuncuyu geri alır; <code>--steps 3</code> üçünü geri alır</td></tr>
+<tr><td><code>onion db:migrate:redo</code></td><td>sonuncuyu geri alıp yeniden çalıştırır</td></tr>
+<tr><td><code>onion db:migrate:status</code></td><td>onları <code>up</code> veya <code>down</code> ile listeler</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Yalnızca ileri yönü yazarsınız.</strong> Geri alma, <code>change</code> içindeki her çağrının tersini sondan başlayarak çalıştırır.</li>
+<li><strong>Başkalarının çalıştırdığı bir migration olduğu gibi kalır.</strong> Yeni bir değişiklik için yenisini yazın.</li>
+<li><strong>Canlı ortamda</strong>, program başlarken <code>db.migrate()</code> çağırın veya dağıtımda <code>onion db:migrate</code> çalıştırın. <code>onion package</code>'ın ürettiği jar migration'ları içerir. PostgreSQL, MySQL, MariaDB ve SQLite'ta birden çok sunucu aynı anda başlayabilir.</li>
+</ul>
+<h3 id="start-a-new-database">Yeni bir veritabanı başlatma<a class="anchor" href="#start-a-new-database" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>onion db:migrate</code> ayrıca <code>db/schema.on</code>'u yazar: tüm tabloların şimdiki hali. Onu commit edin. Yeni bir veritabanı, her eski migration'ı çalıştırmadan bu tek dosyadan başlar.</p>
+<p>Gereksindiği satırlar, <code>onion generate seeds</code>'in oluşturduğu <code>db/seeds.on</code>'a yazılır:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">DbSeeds</span> <span class="k">extends</span> <span class="t">Seeds</span> {
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">run</span>(): <span class="t">void</span> {
+    <span class="f">insertOnce</span>(<span class="s">"roles"</span>, [<span class="s">"name"</span>: <span class="s">"admin"</span>])
+    <span class="f">insertOnce</span>(<span class="s">"users"</span>, [<span class="s">"email"</span>: <span class="s">"admin@example.com"</span>], [<span class="s">"name"</span>: <span class="s">"Admin"</span>])
+  }
+}
+</code></pre></div>
+<p><code>insertOnce</code>, ilk sütunlarla bir satır arar ve yalnızca yoksa ekler. Bu yüzden seed'ler yeniden çalıştırılabilir.</p>
+<div class="table" role="region" aria-label="Komut / Yaptığı" tabindex="0"><table>
+<thead><tr><th>Komut</th><th>Yaptığı</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onion db:setup</code></td><td>tabloları oluşturur, sonra seed'leri çalıştırır</td></tr>
+<tr><td><code>onion db:schema:load</code></td><td>yalnızca tabloları oluşturur</td></tr>
+<tr><td><code>onion db:seed</code></td><td>yalnızca seed'leri çalıştırır</td></tr>
+</tbody></table></div>
+<p>Test aynısını <code>db.loadSchema()</code> ve <code>db.seed()</code> ile yapar.</p>
+<h3 id="changes-without-an-opposite">Tersi olmayan değişiklikler<a class="anchor" href="#changes-without-an-opposite" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Kendi yazdığınız SQL gibi bazı değişikliklerin tersi yoktur. İki yönü de <code>reversible</code> ile belirtin:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">class</span> <span class="t">CreateUsers</span> <span class="k">extends</span> <span class="t">Migration</span> {
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">change</span>(): <span class="t">void</span> {
+    <span class="f">createTable</span>(<span class="s">"users"</span>) { t -&gt; t.<span class="f">string</span>(<span class="s">"name"</span>) }
+    reversible { dir -&gt;
+      dir.up { <span class="f">execute</span>(<span class="s">"insert into users(name) values ('admin')"</span>) }
+      dir.down { <span class="f">execute</span>(<span class="s">"delete from users"</span>) }
+    }
+  }
+}
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+<span class="k">val</span> migrations = <span class="k">new</span> <span class="t">Migrations</span>(db, [<span class="s">"20261223093000_create_users"</span>: <span class="k">new</span> <span class="t">CreateUsers</span>()])
+<span class="f">println</span>(migrations.<span class="f">migrate</span>())
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select name from users"</span>))
+<span class="f">println</span>(migrations.<span class="f">rollback</span>())
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">[20261223093000_create_users]
+admin
+[20261223093000_create_users]
+</code></pre></div>
+<p>Bu, <code>db/migrate</code>'i olmayan bir betiğin migration'larını nasıl kendi içinde tuttuğunu da gösterir. <a href="../../reference/stdlib/#schema-migrations">Başvuru</a> her çağrıyı listeler.</p>
+<div class="english" lang="en">
+<h2 id="in-a-server">In a server<a class="anchor" href="#in-a-server" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A server uses a pool, which lends a connection out for each call. A single connection does one thing at a
+time, so its threads wait for each other:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Db</span>
+  onion.<span class="t">Server</span>
+}
+
+<span class="k">record</span> <span class="t">User</span>(id: <span class="t">Long</span>, name: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">class</span> <span class="t">UserStore</span>(session: <span class="t">Db</span>.<span class="t">Session</span>) {
+  <span class="k">val</span> db: <span class="t">Db</span>.<span class="t">Session</span> = session
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">find</span>(id: <span class="t">Long</span>): <span class="t">User</span>? = db.<span class="f">queryOneAs</span>(<span class="t">User</span>::<span class="k">class</span>, <span class="s">"select id, name from users where id = ?"</span>, id)
+}
+
+<span class="k">def</span> <span class="f">main</span>(): <span class="t">void</span> {
+  <span class="k">val</span> url = <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_URL"</span>, <span class="s">"jdbc:postgresql://localhost/app"</span>)
+  <span class="k">val</span> pool = <span class="t">Db</span>::<span class="f">pool</span>(url, <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_USER"</span>, <span class="s">"app"</span>), <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_PASSWORD"</span>, <span class="s">""</span>), <span class="n">20</span>)
+  <span class="k">val</span> users = <span class="k">new</span> <span class="t">UserStore</span>(pool)
+
+  <span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(<span class="n">8080</span>)
+  server.<span class="f">api</span>(<span class="s">"/api"</span>).<span class="f">get</span>(<span class="s">"/users/:id"</span>).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req -&gt; users.<span class="f">find</span>(req.<span class="f">longParam</span>(<span class="s">"id"</span>)) }
+  server.<span class="f">await</span>()
+}
+</code></pre></div>
+<ul>
+<li><strong>The size</strong>, here 20, is the most connections at once. Together, all copies of your program must stay
+below what the database allows.</li>
+<li><strong>When all are in use</strong> for 30 seconds, a call fails. That is a sign of a slow query, or of a transaction
+that waits for something else.</li>
+<li><strong>The password</strong> comes from the environment, not from the source.</li>
+</ul>
+</div>
+<h2 id="test-it">Test etme<a class="anchor" href="#test-it" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>UserStore</code> gibi bir <code>Db.Session</code> alın. Bağlantı da havuz da birer oturumdur; bu yüzden test, bellekteki bir veritabanını geçirebilir:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Db</span>
+  onion.test.<span class="t">FunSuite</span>
+}
+
+<span class="k">class</span> <span class="t">UserStore</span>(session: <span class="t">Db</span>.<span class="t">Session</span>) {
+  <span class="k">val</span> db: <span class="t">Db</span>.<span class="t">Session</span> = session
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">add</span>(name: <span class="t">String</span>): <span class="t">Long</span> = db.<span class="f">insert</span>(<span class="s">"insert into users(name) values (?)"</span>, name)
+  <span class="k">def</span> <span class="f">count</span>(): <span class="t">Long</span> = db.<span class="f">queryValue</span>(<span class="s">"select count(*) from users"</span>) <span class="k">as</span> <span class="t">JLong</span>
+}
+
+<span class="k">class</span> <span class="t">UserStoreSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+  <span class="k">var</span> db: <span class="t">Db</span>.<span class="t">Conn</span> = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">beforeEach</span>(): <span class="t">void</span> {
+    db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+    db.<span class="f">update</span>(<span class="s">"create table users(id identity primary key, name varchar not null)"</span>)
+  }
+  <span class="k">override</span> <span class="k">def</span> <span class="f">afterEach</span>(): <span class="t">void</span> { db.<span class="f">close</span>() }
+
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"counts what was added"</span>) {
+      <span class="k">val</span> store = <span class="k">new</span> <span class="t">UserStore</span>(db)
+      store.<span class="f">add</span>(<span class="s">"ann"</span>)
+      <span class="f">assertEquals</span>(store.<span class="f">count</span>(), <span class="n">1L</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">UserStoreSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<ul>
+<li>Adı olmayan <code>jdbc:h2:mem:</code>, her bağlantı için yeni ve boş bir veritabanıdır.</li>
+<li>H2, <code>jdbc:h2:mem:;MODE=PostgreSQL</code> ile PostgreSQL SQL'inin çoğunu kabul eder, ama hepsini değil. Testlerinizi CI'da, adresi bir ortam değişkeninde olan gerçek veritabanında da çalıştırın.</li>
+</ul>
+<h2 id="next-steps">Sonraki Adımlar<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../../reference/stdlib/#db">Standart Kütüphane: Db</a> - Her metot ve bir bileşenin alabileceği tipler</li>
+<li><a href="../web-apps/">Web Uygulamaları</a> - Yeniden başlatmadan sonra da süren oturumlar ve tipli API'ler</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/tr/guide/database.md">Bu sayfayı düzenle</a></p>
+<nav class="turn" aria-label="Önceki / Sonraki">
+<a class="previous" rel="prev" href="../debugging/"><span>Önceki</span>Hata Ayıklama</a>
+<a class="next" rel="next" href="../production/"><span>Sonraki</span>Üretim Ortamında Çalıştırma</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Bu sayfada"><p>Bu sayfada</p><ul>
+<li><a href="#connect">Bağlanma</a></li>
+<li><a href="#read-and-write">Okuma ve yazma</a></li>
+<li><a href="#never-build-sql-from-values">SQL'i asla değerlerden kurmayın</a></li>
+<li><a href="#transactions">İşlemler (transaction)</a></li>
+<li><a href="#change-the-schema">Şemayı değiştirme</a></li>
+<li class="sub"><a href="#start-a-new-database">Yeni bir veritabanı başlatma</a></li>
+<li class="sub"><a href="#changes-without-an-opposite">Tersi olmayan değişiklikler</a></li>
+<li><a href="#in-a-server">In a server</a></li>
+<li><a href="#test-it">Test etme</a></li>
+<li><a href="#next-steps">Sonraki Adımlar</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Ara">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Belgelerde ara" aria-label="Belgelerde ara" aria-controls="site-results"><button type="submit" class="icon" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

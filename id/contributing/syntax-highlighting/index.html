@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penyorotan Sintaks - Onion Programming Language</title>
+<meta name="description" content="Dua penyorot mewarnai kode Onion. Keduanya mengikuti parser kompilator.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Penyorotan Sintaks - Onion Programming Language">
+<meta property="og:description" content="Dua penyorot mewarnai kode Onion. Keduanya mengikuti parser kompilator.">
+<link rel="canonical" href="https://onion-lang.org/id/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/contributing/syntax-highlighting/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Salin" data-copied="Tersalin" data-none="Tidak ada hasil" data-results="hasil" data-failed="Indeks pencarian tidak dapat dimuat" data-prefix="id/">
+<a class="skip" href="#site-main">Langsung ke isi</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Cari"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Cari</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Bahasa: Bahasa Indonesia"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Bahasa Indonesia</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../contributing/syntax-highlighting/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/contributing/syntax-highlighting/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/contributing/syntax-highlighting/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/contributing/syntax-highlighting/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/contributing/syntax-highlighting/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/contributing/syntax-highlighting/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/contributing/syntax-highlighting/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/contributing/syntax-highlighting/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/contributing/syntax-highlighting/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/contributing/syntax-highlighting/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/contributing/syntax-highlighting/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/contributing/syntax-highlighting/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/contributing/syntax-highlighting/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" aria-current="true" href="./">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Ganti terang/gelap"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bagian"><ul>
+<li><a href="../../">Beranda</a></li>
+<li><a href="../../getting-started/installation/">Memulai</a></li>
+<li><a href="../../guide/overview/">Panduan Bahasa</a></li>
+<li><a href="../../guide/testing/">Bekerja dengan Onion</a></li>
+<li><a href="../../examples/overview/">Contoh</a></li>
+<li><a href="../../tools/compiler/">Alat</a></li>
+<li><a href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a href="../../reference/specification/">Referensi</a></li>
+<li><a href="../development/" class="open">Berkontribusi</a></li>
+<li><a href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Beranda</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Memulai</a></li>
+<li><a class="tab" href="../../guide/overview/">Panduan Bahasa</a></li>
+<li><a class="tab" href="../../guide/testing/">Bekerja dengan Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Contoh</a></li>
+<li><a class="tab" href="../../tools/compiler/">Alat</a></li>
+<li><a class="tab" href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a class="tab" href="../../reference/specification/">Referensi</a></li>
+<li class="open"><a class="tab" href="../development/">Berkontribusi</a><ul>
+<li><a href="../development/">Panduan Pengembangan</a></li>
+<li><a href="../building/">Build dari Kode Sumber</a></li>
+<li><a href="./" aria-current="page">Penyorotan Sintaks</a></li>
+<li><a href="../../../RELEASING/">Releasing&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="syntax-highlighting">Penyorotan Sintaks<a class="anchor" href="#syntax-highlighting" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Di halaman ini</summary><ul>
+<li><a href="#adding-a-keyword">Menambahkan Kata Kunci</a></li>
+<li><a href="#the-drift-test">Tes Ketidakselarasan</a></li>
+<li><a href="#building-the-docs">Mem-build Dokumentasi</a></li>
+<li><a href="#github">GitHub</a></li>
+</ul></details>
+<p>Dua penyorot mewarnai kode Onion. Keduanya mengikuti parser kompilator.</p>
+<div class="table" role="region" aria-label="Apa / Berkas / Asal kata kuncinya" tabindex="0"><table>
+<thead><tr><th>Apa</th><th>Berkas</th><th>Asal kata kuncinya</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Sumber acuan</strong></td><td><code>TokenKinds.on</code> dan parser (<code>src/main/onion-late/onion/compiler/parser/</code>)</td><td>kompilator</td></tr>
+<tr><td>Situs dokumentasi ini</td><td><code>tools/site/src/Highlighter.on</code></td><td>kata kunci keras dan literal dari lexer kompilator sendiri; kata kunci lunak didaftar dengan tangan</td></tr>
+<tr><td>Tata bahasa TextMate, untuk VS Code dan editor lain</td><td><code>vscode-onion/syntaxes/onion.tmLanguage.json</code></td><td>didaftar dengan tangan</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Kata kunci keras</strong> adalah kata yang selalu dibaca pemindai sebagai kata kunci, seperti <code>class</code>.</li>
+<li><strong>Kata kunci lunak</strong> hanya menjadi kata kunci di satu posisi, seperti <code>tool</code> atau <code>shape</code>. Di tempat lain, kata itu nama biasa.</li>
+</ul>
+<h2 id="adding-a-keyword">Menambahkan Kata Kunci<a class="anchor" href="#adding-a-keyword" aria-hidden="true" tabindex="-1">#</a></h2>
+<ol>
+<li>Tambahkan kata kunci keras ke <code>TokenKinds.on</code>, atau yang lunak ke berkas parser yang membacanya.</li>
+<li>Tambahkan ke <code>vscode-onion/syntaxes/onion.tmLanguage.json</code>.</li>
+<li>Tambahkan kata kunci lunak juga ke <code>isSoftKeyword</code> di <code>tools/site/src/Highlighter.on</code>.</li>
+<li>Build, lalu <a href="../building/#one-suite">jalankan</a> <code>SyntaxHighlightingDrift_test.on</code>.</li>
+</ol>
+<p>Warnai kata kunci lunak hanya di tempat parser menerimanya: <code>val shape = 1</code> harus tetap tanpa warna. Dalam tata bahasa TextMate, gunakan pemeriksaan ke depan seperti <code>\btool\b(?=\s+[a-zA-Z_]\w*\s*\()</code>.</p>
+<p>Letakkan aturan kata kunci TextMate sebelum aturan untuk string berawalan. Kompilator membaca <code>return"x"</code> sebagai kata kunci dan string, bukan sebagai pemanggilan <code>return</code>.</p>
+<p>Situs memakai lexer di dalam benih. Kata kunci keras yang baru mendapat warna di sana setelah <code>./build.on update-seed</code> berikutnya.</p>
+<h2 id="the-drift-test">Tes Ketidakselarasan<a class="anchor" href="#the-drift-test" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>src/test/onion/tests/SyntaxHighlightingDrift_test.on</code> membaca kata kunci dari parser dan gagal ketika:</p>
+<ul>
+<li>tata bahasa TextMate kekurangan sebuah kata kunci, atau masih memuat kata kunci yang sudah dibuang parser;</li>
+<li>tata bahasa TextMate tidak punya string mentah, <code>|&gt;</code>, atau nama dalam tanda backtick;</li>
+<li>situs kekurangan sebuah kata kunci lunak.</li>
+</ul>
+<h2 id="building-the-docs">Mem-build Dokumentasi<a class="anchor" href="#building-the-docs" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp bootstrap/seed/onion-seed.jar onion.tools.CompilerFrontend -d target/site-tool tools/site/src/*.on
+java -cp bootstrap/seed/onion-seed.jar:target/site-tool onion.site.Main build
+</code></pre></div>
+<p>Perintah ini menulis situs ke <code>site/</code>. Untuk melihatnya, gunakan server web di JDK 18 atau yang lebih baru:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">jwebserver -d <span class="s">"$PWD/site"</span>
+</code></pre></div>
+<p>Build gagal, dan menyebutkan berkasnya, ketika menemukan:</p>
+<ul>
+<li>tautan rusak;</li>
+<li>halaman yang tidak ada dalam navigasi di <code>docs/site.json</code>;</li>
+<li>blok kode <code>onion</code> yang tidak dapat dibaca lexer kompilator;</li>
+<li>blok kode dengan nama bahasa yang tidak dikenal.</li>
+</ul>
+<p><code>./build.on test-scripts</code> dan <code>.github/workflows/docs.yml</code> menjalankan pemeriksaan yang sama.</p>
+<h2 id="github">GitHub<a class="anchor" href="#github" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Blok kode <code>onion</code> tidak berwarna di github.com, dan repositori ini tidak dapat mengubahnya. GitHub hanya mewarnai bahasa yang ada di <a href="https://github.com/github-linguist/linguist">github-linguist</a>, yang mensyaratkan sedikitnya 2000 berkas di banyak repositori.</p>
+<p>Berkas <code>.on</code> tetap berwarna. <code>.gitattributes</code> meminta GitHub menampilkannya sebagai Scala, yang sintaksnya mirip, dan tidak memasukkannya ke statistik bahasa:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">*.on linguist-language=Scala linguist-detectable=false
+</code></pre></div>
+<p>Kata yang sama-sama ada, seperti <code>def</code>, <code>val</code>, dan <code>class</code>, tampil benar. Kata yang hanya ada di Onion, seperti <code>conforms</code> dan <code>foreach</code>, tetap tanpa warna.</p>
+<p>Pertahankan label <code>onion</code> pada blok kode. Tes yang mengompilasi contoh dokumentasi menemukannya lewat label itu.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/id/contributing/syntax-highlighting.md">Sunting halaman ini</a></p>
+<nav class="turn" aria-label="Sebelumnya / Berikutnya">
+<a class="previous" rel="prev" href="../building/"><span>Sebelumnya</span>Build dari Kode Sumber</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Di halaman ini"><p>Di halaman ini</p><ul>
+<li><a href="#adding-a-keyword">Menambahkan Kata Kunci</a></li>
+<li><a href="#the-drift-test">Tes Ketidakselarasan</a></li>
+<li><a href="#building-the-docs">Mem-build Dokumentasi</a></li>
+<li><a href="#github">GitHub</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Cari">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Cari di dokumentasi" aria-label="Cari di dokumentasi" aria-controls="site-results"><button type="submit" class="icon" aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

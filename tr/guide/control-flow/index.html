@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Denetim Akışı - Onion Programming Language</title>
+<meta name="description" content="Onion; koşullar, döngüler ve desen eşleştirme için çeşitli denetim akışı yapıları sunar.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Denetim Akışı - Onion Programming Language">
+<meta property="og:description" content="Onion; koşullar, döngüler ve desen eşleştirme için çeşitli denetim akışı yapıları sunar.">
+<link rel="canonical" href="https://onion-lang.org/tr/guide/control-flow/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/control-flow/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/control-flow/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/control-flow/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/control-flow/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/control-flow/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/control-flow/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/control-flow/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/control-flow/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/control-flow/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/control-flow/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/control-flow/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/control-flow/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/control-flow/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/control-flow/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopyala" data-copied="Kopyalandı" data-none="Hiçbir şey bulunamadı" data-results="sonuç" data-failed="Arama dizini yüklenemedi" data-prefix="tr/">
+<a class="skip" href="#site-main">İçeriğe geç</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Ara"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Ara</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Dil: Türkçe"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Türkçe</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/control-flow/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/control-flow/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/control-flow/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/control-flow/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/control-flow/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/control-flow/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/control-flow/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/control-flow/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/control-flow/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/control-flow/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/control-flow/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" aria-current="true" href="./">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/control-flow/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/control-flow/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Açık/koyu görünüm"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bölümler"><ul>
+<li><a href="../../">Ana Sayfa</a></li>
+<li><a href="../../getting-started/installation/">Başlarken</a></li>
+<li><a href="../overview/" class="open">Dil Kılavuzu</a></li>
+<li><a href="../testing/">Onion ile Çalışmak</a></li>
+<li><a href="../../examples/overview/">Örnekler</a></li>
+<li><a href="../../tools/compiler/">Araçlar</a></li>
+<li><a href="../../batteries/llm/">Ek Kütüphaneler</a></li>
+<li><a href="../../reference/specification/">Başvuru</a></li>
+<li><a href="../../contributing/development/">Katkıda Bulunma</a></li>
+<li><a href="../../../design/typed-boundaries/">Tasarım Notları</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Ana Sayfa</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Başlarken</a></li>
+<li class="open"><a class="tab" href="../overview/">Dil Kılavuzu</a><ul>
+<li><a href="../overview/">Genel Bakış</a></li>
+<li><a href="../basic-syntax/">Temel Sözdizimi</a></li>
+<li><a href="../variables-and-types/">Değişkenler ve Tipler</a></li>
+<li><a href="./" aria-current="page">Denetim Akışı</a></li>
+<li><a href="../functions/">Fonksiyonlar</a></li>
+<li><a href="../classes-and-objects/">Sınıflar ve Nesneler</a></li>
+<li><a href="../inheritance/">Kalıtım</a></li>
+<li><a href="../null-safety/">Null Güvenliği</a></li>
+<li><a href="../lambda-expressions/">Lambda İfadeleri</a></li>
+<li><a href="../collections/">Koleksiyonlar</a></li>
+<li><a href="../type-classes/">Tip Sınıfları</a></li>
+<li><a href="../shapes/">Shape'ler</a></li>
+<li><a href="../tools/">Tool'lar ve Yetkiler</a></li>
+<li><a href="../macros/">Makrolar</a></li>
+<li><a href="../web-apps/">Web Uygulamaları</a></li>
+<li><a href="../../tools/ai-agents/">Yapay Zekâ Ajanları</a></li>
+<li><a href="../scripting/">Betik Yazma</a></li>
+<li><a href="../java-interop/">Java ile Birlikte Çalışma</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Onion ile Çalışmak</a></li>
+<li><a class="tab" href="../../examples/overview/">Örnekler</a></li>
+<li><a class="tab" href="../../tools/compiler/">Araçlar</a></li>
+<li><a class="tab" href="../../batteries/llm/">Ek Kütüphaneler</a></li>
+<li><a class="tab" href="../../reference/specification/">Başvuru</a></li>
+<li><a class="tab" href="../../contributing/development/">Katkıda Bulunma</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Tasarım Notları</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="control-flow">Denetim Akışı<a class="anchor" href="#control-flow" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Bu sayfada</summary><ul>
+<li><a href="#conditional-statements">Koşul Deyimleri</a></li>
+<li class="sub"><a href="#control-flow-as-expressions">Control Flow as Expressions</a></li>
+<li class="sub"><a href="#if-else">If-Else</a></li>
+<li class="sub"><a href="#if-else-if-else">If-Else If-Else</a></li>
+<li class="sub"><a href="#assignment-in-conditions">Koşullarda Atama</a></li>
+<li><a href="#loops">Döngüler</a></li>
+<li class="sub"><a href="#while-loop">While Döngüsü</a></li>
+<li class="sub"><a href="#for-loop">For Döngüsü</a></li>
+<li class="sub"><a href="#do-while-loop">Do-While Döngüsü</a></li>
+<li class="sub"><a href="#foreach-loop">Foreach Loop</a></li>
+<li><a href="#pattern-matching">Desen Eşleştirme</a></li>
+<li class="sub"><a href="#match">Match</a></li>
+<li class="sub"><a href="#ranges">Aralıklar</a></li>
+<li class="sub"><a href="#values-that-may-be-null">Values That May Be Null</a></li>
+<li class="sub"><a href="#multiple-values-per-case">Bir Durumda Birden Çok Değer</a></li>
+<li class="sub"><a href="#match-with-expressions">İfadelerle Match</a></li>
+<li class="sub"><a href="#type-patterns-destructuring-and-guards">Type Patterns, Destructuring and Guards</a></li>
+<li class="sub"><a href="#matching-nested-java-types">Matching Nested Java Types</a></li>
+<li class="sub"><a href="#list-patterns">List Patterns</a></li>
+<li class="sub"><a href="#regex-patterns">Düzenli İfade Desenleri</a></li>
+<li><a href="#do-notation-monadic-composition">Do Gösterimi (Monadik Birleştirme)</a></li>
+<li class="sub"><a href="#basic-syntax">Temel Sözdizimi</a></li>
+<li class="sub"><a href="#with-option">Option ile</a></li>
+<li class="sub"><a href="#with-result">Result ile</a></li>
+<li class="sub"><a href="#with-future">Future ile</a></li>
+<li class="sub"><a href="#with-list-comprehensions">List ile (Liste Kavrayışları)</a></li>
+<li class="sub"><a href="#intermediate-values-and-side-effects">Ara Değerler ve Yan Etkiler</a></li>
+<li class="sub"><a href="#error-short-circuiting">Hatada Kısa Devre</a></li>
+<li><a href="#break-and-continue">Break ve Continue</a></li>
+<li class="sub"><a href="#break-statement">Break Deyimi</a></li>
+<li class="sub"><a href="#continue-statement">Continue Deyimi</a></li>
+<li class="sub"><a href="#labeled-break-and-continue">Etiketli Break ve Continue</a></li>
+<li><a href="#exception-handling">İstisna Yönetimi</a></li>
+<li class="sub"><a href="#try-catch">Try-Catch</a></li>
+<li class="sub"><a href="#multiple-catch-blocks">Birden Çok Catch Bloğu</a></li>
+<li class="sub"><a href="#multi-catch">Çoklu Catch</a></li>
+<li class="sub"><a href="#try-with-resources">Try-With-Resources</a></li>
+<li class="sub"><a href="#accessing-exception-information">İstisna Bilgilerine Erişme</a></li>
+<li><a href="#control-flow-best-practices">Denetim Akışında İyi Uygulamalar</a></li>
+<li class="sub"><a href="#early-return">Erken Dönüş</a></li>
+<li class="sub"><a href="#guard-clauses">Koruyucu Koşullar</a></li>
+<li class="sub"><a href="#avoid-deep-nesting">Derin İç İçe Geçmeden Kaçının</a></li>
+<li><a href="#next-steps">Sonraki Adımlar</a></li>
+</ul></details>
+<p class="partly">İngilizce bölümler yenidir veya bu sayfa çevrildikten sonra değişmiştir.</p>
+<p>Onion; koşullar, döngüler ve desen eşleştirme için çeşitli denetim akışı yapıları sunar.</p>
+<h2 id="conditional-statements">Koşul Deyimleri<a class="anchor" href="#conditional-statements" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="english" lang="en">
+<h3 id="control-flow-as-expressions">Control Flow as Expressions<a class="anchor" href="#control-flow-as-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Control-flow forms are expressions. Blocks evaluate to the last expression, and <code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code> are typed as bottom (they never produce a value). Loops evaluate to <code>void</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> label: <span class="t">String</span> = <span class="k">if</span> age &gt;= <span class="n">18</span> { <span class="s">"Adult"</span> } <span class="k">else</span> { <span class="s">"Minor"</span> }
+<span class="k">val</span> fare: <span class="t">Int</span> = <span class="n">100</span> + <span class="k">if</span> age &gt;= <span class="n">18</span> { <span class="n">50</span> } <span class="k">else</span> { <span class="n">0</span> }   <span class="c">// an operand too; in a condition, parenthesize it</span>
+
+<span class="k">val</span> word: <span class="t">String</span> = {
+  <span class="k">val</span> base = <span class="s">"a"</span>
+  base + <span class="s">"!"</span>
+}
+</code></pre></div>
+</div>
+<h3 id="if-else">If-Else<a class="anchor" href="#if-else" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Temel koşullu yürütme:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> age: <span class="t">Int</span> = <span class="n">18</span>
+
+<span class="k">if</span> age &gt;= <span class="n">18</span> {
+  <span class="f">println</span>(<span class="s">"Adult"</span>)
+} <span class="k">else</span> {
+  <span class="f">println</span>(<span class="s">"Minor"</span>)
+}
+</code></pre></div>
+<h3 id="if-else-if-else">If-Else If-Else<a class="anchor" href="#if-else-if-else" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Birden çok koşul:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> score: <span class="t">Int</span> = <span class="n">85</span>
+
+<span class="k">if</span> score &gt;= <span class="n">90</span> {
+  <span class="f">println</span>(<span class="s">"Grade: A"</span>)
+} <span class="k">else</span> <span class="k">if</span> score &gt;= <span class="n">80</span> {
+  <span class="f">println</span>(<span class="s">"Grade: B"</span>)
+} <span class="k">else</span> <span class="k">if</span> score &gt;= <span class="n">70</span> {
+  <span class="f">println</span>(<span class="s">"Grade: C"</span>)
+} <span class="k">else</span> <span class="k">if</span> score &gt;= <span class="n">60</span> {
+  <span class="f">println</span>(<span class="s">"Grade: D"</span>)
+} <span class="k">else</span> {
+  <span class="f">println</span>(<span class="s">"Grade: F"</span>)
+}
+</code></pre></div>
+<h3 id="assignment-in-conditions">Koşullarda Atama<a class="anchor" href="#assignment-in-conditions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tek bir ifadede hem atayıp hem sınayabilirsiniz:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">BufferedReader</span>;
+  java.io.<span class="t">InputStreamReader</span>;
+}
+
+<span class="k">val</span> reader: <span class="t">BufferedReader</span> = <span class="k">new</span> <span class="t">BufferedReader</span>(
+  <span class="k">new</span> <span class="t">InputStreamReader</span>(<span class="t">System</span>::in)
+)
+
+<span class="k">var</span> line: <span class="t">String</span>? = <span class="k">null</span>
+<span class="k">while</span> (line = reader.<span class="f">readLine</span>()) != <span class="k">null</span> {
+  <span class="f">println</span>(<span class="s">"Read: "</span> + line)
+}
+</code></pre></div>
+<h2 id="loops">Döngüler<a class="anchor" href="#loops" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="while-loop">While Döngüsü<a class="anchor" href="#while-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Koşul doğru olduğu sürece çalışır:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">while</span> count &lt; <span class="n">5</span> {
+  <span class="f">println</span>(<span class="s">"Count: "</span> + count)
+  count = count + <span class="n">1</span>
+}
+</code></pre></div>
+<p>Çıktı:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Count: 0
+Count: 1
+Count: 2
+Count: 3
+Count: 4
+</code></pre></div>
+<h3 id="for-loop">For Döngüsü<a class="anchor" href="#for-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Geleneksel C tarzı for döngüsü:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">10</span>; i = i + <span class="n">1</span> {
+  <span class="f">println</span>(i)
+}
+</code></pre></div>
+<p>Sözdizimi: <code>for init; condition; update { body }</code></p>
+<h3 id="do-while-loop">Do-While Döngüsü<a class="anchor" href="#do-while-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Gövdeyi en az bir kez çalıştırır, koşulu sonra denetler. <code>continue</code> denetime atlar, <code>break</code> çıkar:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> i = <span class="n">0</span>
+<span class="k">do</span> {
+  i = i + <span class="n">1</span>
+} <span class="k">while</span> i &lt; <span class="n">3</span>
+</code></pre></div>
+<div class="english" lang="en">
+<h3 id="foreach-loop">Foreach Loop<a class="anchor" href="#foreach-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Walk a list, an array, the characters of a String, or anything with an <code>iterator()</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> fruits = [<span class="s">"apple"</span>, <span class="s">"banana"</span>, <span class="s">"cherry"</span>]
+
+<span class="k">foreach</span> fruit: <span class="t">String</span> <span class="k">in</span> fruits {
+  <span class="f">println</span>(<span class="s">"Fruit: "</span> + fruit)
+}
+</code></pre></div>
+<p>With collections:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+list &lt;&lt; <span class="s">"First"</span>
+list &lt;&lt; <span class="s">"Second"</span>
+list &lt;&lt; <span class="s">"Third"</span>
+
+<span class="k">foreach</span> item: <span class="t">Object</span> <span class="k">in</span> list {
+  <span class="f">println</span>((item <span class="k">as</span> <span class="t">String</span>))
+}
+</code></pre></div>
+<p>Ranges iterate without building an array — <code>a..b</code> is inclusive,
+<code>a..&lt;b</code> exclusive — and maps destructure into key/value pairs:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">foreach</span> i: <span class="t">Int</span> <span class="k">in</span> <span class="n">0</span>..&lt;<span class="n">5</span> { <span class="f">println</span>(<span class="s">""</span> + i) }     <span class="c">// 0 1 2 3 4</span>
+
+<span class="k">val</span> ages = [<span class="s">"alice"</span>: <span class="n">30</span>, <span class="s">"bob"</span>: <span class="n">25</span>]
+<span class="k">foreach</span> (name, age) <span class="k">in</span> ages {
+  <span class="f">println</span>(name + <span class="s">" is "</span> + age)
+}
+</code></pre></div>
+<p>Dates, <code>Long</code>s and characters have ranges as well, and <code>in</code> asks whether a value lies in one:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> from = java.time.<span class="t">LocalDate</span>::<span class="f">of</span>(<span class="n">2026</span>, <span class="n">1</span>, <span class="n">30</span>)
+<span class="k">foreach</span> day <span class="k">in</span> from..from.<span class="f">plusDays</span>(<span class="n">2</span>) { <span class="f">println</span>(day) }   <span class="c">// 2026-01-30, 2026-01-31, 2026-02-01</span>
+<span class="k">foreach</span> c <span class="k">in</span> <span class="s">'a'</span>..<span class="s">'e'</span> { <span class="f">print</span>(c) }                       <span class="c">// abcde</span>
+<span class="f">println</span>(<span class="n">0.5</span> <span class="k">in</span> <span class="n">0.0</span>..&lt;<span class="n">1.0</span>)                                <span class="c">// true</span>
+</code></pre></div>
+<p>Other elements are taken apart too, when they are records, entries, lists or arrays:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>, z: <span class="t">Int</span>)
+<span class="k">foreach</span> (x, y, z) <span class="k">in</span> [<span class="k">new</span> <span class="t">Point</span>(<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>)] { <span class="f">println</span>(x + y + z) }   <span class="c">// 6</span>
+<span class="k">foreach</span> (key, value) <span class="k">in</span> [<span class="s">"a=1"</span>, <span class="s">"b=2"</span>].map { s -&gt; s.<span class="f">split</span>(<span class="s">"="</span>) } { <span class="f">println</span>(key) }
+<span class="k">foreach</span> (i, (key, value)) <span class="k">in</span> [<span class="s">"a"</span>: <span class="n">1</span>, <span class="s">"b"</span>: <span class="n">2</span>].toList.withIndex { <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>i<span class="i">}</span><span class="s"> </span><span class="i">#{</span>key<span class="i">}</span><span class="s">"</span>) }
+</code></pre></div>
+</div>
+<h2 id="pattern-matching">Desen Eşleştirme<a class="anchor" href="#pattern-matching" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="match">Match<a class="anchor" href="#match" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Her durumda birden çok değere izin veren, switch benzeri desen eşleştirme:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> day: <span class="t">Int</span> = <span class="n">3</span>
+
+day <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">1</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Monday"</span>)
+  <span class="k">case</span> <span class="n">2</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Tuesday"</span>)
+  <span class="k">case</span> <span class="n">3</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Wednesday"</span>)
+  <span class="k">case</span> <span class="n">4</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Thursday"</span>)
+  <span class="k">case</span> <span class="n">5</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Friday"</span>)
+  <span class="k">case</span> <span class="n">6</span> | <span class="n">7</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Weekend"</span>)
+  <span class="k">case</span> _ =&gt;
+    <span class="f">println</span>(<span class="s">"Invalid day"</span>)
+}
+</code></pre></div>
+<p><code>match</code> bir değer de üretebilir:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> grade: <span class="t">String</span> = score <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">90</span>..<span class="n">100</span> =&gt;
+    <span class="s">"A"</span>
+  <span class="k">case</span> <span class="n">80</span>..&lt;<span class="n">90</span> =&gt;
+    <span class="s">"B"</span>
+  <span class="k">case</span> _ =&gt;
+    <span class="s">"F"</span>
+}
+</code></pre></div>
+<h3 id="ranges">Aralıklar<a class="anchor" href="#ranges" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>case 90..100 =&gt;</code>, iki uç dahil aradaki her değeri alır. <code>80..&lt;90</code> sonu dışarıda bırakır.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">kind</span>(c: <span class="t">Char</span>): <span class="t">String</span> = c <span class="k">match</span> {
+  <span class="k">case</span> <span class="s">'a'</span>..<span class="s">'z'</span> | <span class="s">'A'</span>..<span class="s">'Z'</span> =&gt; <span class="s">"letter"</span>
+  <span class="k">case</span> <span class="s">'0'</span>..<span class="s">'9'</span> =&gt; <span class="s">"digit"</span>
+  <span class="k">case</span> _ =&gt; <span class="s">"other"</span>
+}
+
+<span class="k">def</span> <span class="f">level</span>(load: <span class="t">Double</span>): <span class="t">String</span> = load <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">0.0</span>..&lt;<span class="n">0.5</span> =&gt; <span class="s">"low"</span>
+  <span class="k">case</span> <span class="n">0.5</span>..&lt;<span class="n">0.9</span> =&gt; <span class="s">"busy"</span>
+  <span class="k">case</span> _ =&gt; <span class="s">"full"</span>
+}
+</code></pre></div>
+<ul>
+<li>Uçlar <code>&lt;=</code> ve <code>&lt;</code> gibi karşılaştırılır; bu yüzden <code>String</code> veya <code>LocalDate</code> de olur: <code>case start..end =&gt;</code>.</li>
+<li><code>null</code> hiçbir aralıkta değildir.</li>
+<li>Aralıklar hiçbir tipi tamamen kapsamaz; bu yüzden değer olarak kullanılan bir <code>match</code> yine <code>case _ =&gt;</code> ister.</li>
+</ul>
+<div class="english" lang="en">
+<h3 id="values-that-may-be-null">Values That May Be Null<a class="anchor" href="#values-that-may-be-null" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>case null =&gt;</code> takes the null of a <code>T?</code>. The other cases have to cover the rest, as for a <code>T</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">label</span>(n: <span class="t">Int</span>?): <span class="t">String</span> = n <span class="k">match</span> {
+  <span class="k">case</span> <span class="k">null</span> =&gt; <span class="s">"none"</span>
+  <span class="k">case</span> <span class="n">0</span> =&gt; <span class="s">"zero"</span>
+  <span class="k">case</span> k =&gt; <span class="s">"</span><span class="i">#{</span>k + <span class="n">1</span><span class="i">}</span><span class="s">"</span>      <span class="c">// k is an Int here, not an Int?</span>
+}
+
+<span class="k">def</span> <span class="f">show</span>(p: <span class="t">Pair</span>[<span class="t">Int</span>, <span class="t">String</span>]?): <span class="t">String</span> = p <span class="k">match</span> {
+  <span class="k">case</span> <span class="k">null</span> =&gt; <span class="s">"none"</span>
+  <span class="k">case</span> <span class="t">Pair</span>(id, name) =&gt; <span class="s">"</span><span class="i">#{</span>id<span class="i">}</span><span class="s">: </span><span class="i">#{</span>name.<span class="f">trim</span>()<span class="i">}</span><span class="s">"</span>
+}
+</code></pre></div>
+<p>The same holds inside a record, once an earlier case without a guard has taken the null there:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">order</span>(p: <span class="t">Pair</span>[<span class="t">String</span>?, <span class="t">String</span>?]): <span class="t">Int</span> = p <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Pair</span>(<span class="k">null</span>, <span class="k">null</span>) =&gt; <span class="n">0</span>
+  <span class="k">case</span> <span class="t">Pair</span>(<span class="k">null</span>, _) =&gt; -<span class="n">1</span>
+  <span class="k">case</span> <span class="t">Pair</span>(_, <span class="k">null</span>) =&gt; <span class="n">1</span>
+  <span class="k">case</span> <span class="t">Pair</span>(a, b) =&gt; a.<span class="f">compareTo</span>(b)      <span class="c">// both are String, not String?</span>
+}
+</code></pre></div>
+<p>Without <code>case null =&gt;</code> or <code>case _ =&gt;</code>, a <code>match</code> on a <code>T?</code> is E0070.</p>
+</div>
+<h3 id="multiple-values-per-case">Bir Durumda Birden Çok Değer<a class="anchor" href="#multiple-values-per-case" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Birden çok değeri tek bir durumda toplayın:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> num: <span class="t">Int</span> = (<span class="t">Math</span>::<span class="f">random</span>() * <span class="n">10</span>) <span class="k">as</span> <span class="t">Int</span>
+
+num <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">0</span> | <span class="n">1</span> | <span class="n">2</span> | <span class="n">3</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Low"</span>)
+  <span class="k">case</span> <span class="n">4</span> | <span class="n">5</span> | <span class="n">6</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Medium"</span>)
+  <span class="k">case</span> <span class="n">7</span> | <span class="n">8</span> | <span class="n">9</span> =&gt;
+    <span class="f">println</span>(<span class="s">"High"</span>)
+  <span class="k">case</span> _ =&gt;
+    <span class="f">println</span>(<span class="s">"Other"</span>)
+}
+</code></pre></div>
+<h3 id="match-with-expressions">İfadelerle Match<a class="anchor" href="#match-with-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> score: <span class="t">Int</span> = <span class="n">85</span>
+<span class="k">var</span> grade: <span class="t">String</span>? = <span class="k">null</span>
+
+score <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">90</span>..<span class="n">100</span> =&gt;
+    grade = <span class="s">"A"</span>
+  <span class="k">case</span> <span class="n">80</span>..&lt;<span class="n">90</span> =&gt;
+    grade = <span class="s">"B"</span>
+  <span class="k">case</span> <span class="n">70</span>..&lt;<span class="n">80</span> =&gt;
+    grade = <span class="s">"C"</span>
+  <span class="k">case</span> _ =&gt;
+    grade = <span class="s">"F"</span>
+}
+
+<span class="f">println</span>(<span class="s">"Grade: "</span> + grade)
+</code></pre></div>
+<div class="english" lang="en">
+<h3 id="type-patterns-destructuring-and-guards">Type Patterns, Destructuring and Guards<a class="anchor" href="#type-patterns-destructuring-and-guards" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>match</code> also matches on types and record structure. A type pattern
+binds a new name with the narrowed type in its branch:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">o <span class="k">match</span> {
+  <span class="k">case</span> s: <span class="t">String</span> =&gt; <span class="f">println</span>(<span class="s">"string of length "</span> + s.<span class="f">length</span>())
+  <span class="k">case</span> i: <span class="t">Integer</span> =&gt; <span class="f">println</span>(<span class="s">"int "</span> + i)
+  <span class="k">case</span> _ =&gt; <span class="f">println</span>(<span class="s">"something else"</span>)
+}
+</code></pre></div>
+<p>Records destructure positionally (<code>_</code> ignores a component), and <code>if</code>
+adds a guard to any pattern:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> {}
+<span class="k">record</span> <span class="t">Circle</span>(r: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+<span class="k">record</span> <span class="t">Rect</span>(w: <span class="t">Int</span>, h: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+
+<span class="k">val</span> shape: <span class="t">Shape</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">12</span>)
+shape <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Circle</span>(r) <span class="k">if</span> r &gt; <span class="n">10</span> =&gt; <span class="f">println</span>(<span class="s">"big circle"</span>)
+  <span class="k">case</span> <span class="t">Circle</span>(r) =&gt; <span class="f">println</span>(<span class="s">"circle "</span> + r)
+  <span class="k">case</span> <span class="t">Rect</span>(w, _) =&gt; <span class="f">println</span>(<span class="s">"rect of width "</span> + w)
+}
+</code></pre></div>
+<p>Patterns nest, including type patterns, so a component can be narrowed in
+place and used at the narrowed type:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">E</span> {}
+<span class="k">record</span> <span class="t">Num</span>(v: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">E</span>
+<span class="k">record</span> <span class="t">Add</span>(l: <span class="t">E</span>, r: <span class="t">E</span>) <span class="k">conforms</span> <span class="t">E</span>
+<span class="k">record</span> <span class="t">Wrap</span>(x: <span class="t">Object</span>)
+
+e <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Add</span>(l, n: <span class="t">Num</span>) =&gt; <span class="f">println</span>(<span class="s">"added "</span> + n.<span class="f">v</span>())  <span class="c">// n is a Num here</span>
+  <span class="k">case</span> <span class="t">Add</span>(l, r) =&gt; <span class="f">println</span>(<span class="s">"added something else"</span>)
+  <span class="k">case</span> n: <span class="t">Num</span> =&gt; <span class="f">println</span>(<span class="s">"just "</span> + n.<span class="f">v</span>())
+}
+
+<span class="c">// Works for a component whose declared type is not a record, which a</span>
+<span class="c">// nested constructor pattern cannot express:</span>
+w <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Wrap</span>(s: <span class="t">String</span>) =&gt; <span class="f">println</span>(s.<span class="f">toUpperCase</span>())
+  <span class="k">case</span> <span class="t">Wrap</span>(o) =&gt; <span class="f">println</span>(<span class="s">"not a string"</span>)
+}
+</code></pre></div>
+<p>A primitive works the same way, and the type of a component may be written for the reader:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Line</span>(name: <span class="t">String</span>, count: <span class="t">Int</span>)
+
+<span class="k">def</span> <span class="f">show</span>(line: <span class="t">Line</span>): <span class="t">String</span> = line <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Line</span>(_, <span class="n">0</span>) =&gt; <span class="s">"none"</span>
+  <span class="k">case</span> <span class="t">Line</span>(name: <span class="t">String</span>, n: <span class="t">Int</span>) =&gt; name + <span class="s">" x"</span> + n
+}
+</code></pre></div>
+<p>A type that can never match, such as <code>n: Long</code> for an <code>Int</code>, is E0000.</p>
+<p>A component can also be a value, compared with <code>==</code>: a literal, <code>null</code>,
+<code>Color::RED</code>, or an expression such as <code>limit + 1</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Expr</span> {}
+<span class="k">record</span> <span class="t">Lit</span>(n: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Expr</span>
+<span class="k">record</span> <span class="t">Bin</span>(op: <span class="t">String</span>, l: <span class="t">Expr</span>, r: <span class="t">Expr</span>) <span class="k">conforms</span> <span class="t">Expr</span>
+
+<span class="k">def</span> <span class="f">eval</span>(e: <span class="t">Expr</span>): <span class="t">Int</span> = e <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Lit</span>(n) =&gt; n
+  <span class="k">case</span> <span class="t">Bin</span>(<span class="s">"+"</span>, l, r) =&gt; <span class="f">eval</span>(l) + <span class="f">eval</span>(r)
+  <span class="k">case</span> <span class="t">Bin</span>(<span class="s">"*"</span>, l, r) =&gt; <span class="f">eval</span>(l) * <span class="f">eval</span>(r)
+  <span class="k">case</span> <span class="t">Bin</span>(op, _, _) =&gt; <span class="k">throw</span> <span class="k">new</span> <span class="t">Exception</span>(<span class="s">"unknown operator: "</span> + op)
+}
+</code></pre></div>
+<ul>
+<li>Such a case does not cover its record: without the last <code>case</code>, this <code>match</code> is E0042.</li>
+<li>Cases may cover a record together: <code>F(true, _)</code>, <code>F(false, true)</code> and <code>F(false, false)</code> need no <code>case _</code>.</li>
+<li>Give several values for one part with <code>|</code>: <code>case Bin("+" | "-", l, r) =&gt;</code>. A choice binds no name.</li>
+<li>Name the value a pattern takes with <code>@</code>: <code>case all @ Bin(_, l, _) =&gt;</code>. <code>all</code> is a <code>Bin</code> there. Put several choices in
+parentheses: <code>case Bin(op @ ("+" | "-"), l, r) =&gt;</code>.</li>
+<li>Join whole patterns with <code>|</code> when they bind the same names: <code>case Add(l, r) | Sub(l, r) =&gt; [l, r]</code>.</li>
+<li>A name with a capital letter is compared too, when a constant, a value or a case has it: <code>case Paint(RED, n) =&gt;</code>.
+A name that starts with a small letter, or that nothing has, is a new variable.</li>
+</ul>
+<p>When the matched value's type is a <code>sealed</code> interface, the compiler
+checks exhaustiveness (E0042) and lists any uncovered subtypes — a
+<code>case _</code> is unnecessary once every case is handled.</p>
+<p>A Map without the key, or a Java method, can still give <code>null</code> there. Such a <code>match</code> then throws a
+<code>NullPointerException</code> when its value is used. Write <code>case null =&gt;</code> where a value may be missing:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> { <span class="k">record</span> <span class="t">Circle</span>(r: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>; <span class="k">record</span> <span class="t">Square</span>(s: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span> }
+<span class="k">val</span> shapes: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Shape</span>] = [<span class="s">"a"</span>: <span class="k">new</span> <span class="t">Shape</span>.<span class="t">Circle</span>(<span class="n">1</span>)]
+
+<span class="k">def</span> <span class="f">width</span>(name: <span class="t">String</span>): <span class="t">Int</span> = shapes[name] <span class="k">match</span> {
+  <span class="k">case</span> <span class="k">null</span> =&gt; <span class="n">0</span>
+  <span class="k">case</span> <span class="t">Circle</span>(r) =&gt; r * <span class="n">2</span>
+  <span class="k">case</span> <span class="t">Square</span>(s) =&gt; s
+}
+</code></pre></div>
+</div>
+<div class="english" lang="en">
+<h3 id="matching-nested-java-types">Matching Nested Java Types<a class="anchor" href="#matching-nested-java-types" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A type pattern can name a nested Java class with dots, the way Java source
+does: <code>Result.Ok</code>, <code>onion.Result.Ok</code>, <code>Map.Entry</code>. That is how the standard
+library's own sum types are matched by case: <code>onion.Result</code> (<code>Ok</code>/<code>Err</code>),
+<code>onion.Outcome</code> (<code>Ok</code>/<code>Bad</code>) and <code>onion.Option</code> (<code>Some</code>/<code>None</code>):</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">describe</span>(r: <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>]): <span class="t">String</span> = r <span class="k">match</span> {
+  <span class="k">case</span> o: <span class="t">Result</span>.<span class="t">Ok</span> =&gt; <span class="s">"ok "</span> + (o.<span class="f">value</span>() + <span class="n">1</span>)    <span class="c">// o: Result.Ok[Int, String]</span>
+  <span class="k">case</span> e: <span class="t">Result</span>.<span class="t">Err</span> =&gt; <span class="s">"failed: "</span> + e.<span class="f">error</span>()
+}
+</code></pre></div>
+<p>The binding recovers the scrutinee's type arguments, just as it does for an
+Onion <code>enum</code>, so <code>o.value()</code> is an <code>Int</code> and <code>e.error()</code> a <code>String</code>. The three
+interfaces are <code>sealed</code> Java interfaces, and the exhaustiveness check reads a
+Java class's <code>permits</code> list too: leave out <code>Result.Err</code> above and the match is
+E0042, with no <code>case _</code> needed once both cases are there. The same holds for a
+sealed hierarchy in a jar of your own.</p>
+<p>A nested class can also be imported by its dotted name, with or without an
+alias, and then used by its simple name:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Result</span>.<span class="t">Ok</span>
+  onion.<span class="t">Result</span>.<span class="t">Err</span> <span class="k">as</span> <span class="t">Failed</span>
+}
+</code></pre></div>
+<p>A dotted name is read the way Java reads it: the longest prefix that names a
+top-level class wins, and the rest are member classes inside it, so
+<code>a.b.C.D</code> is <code>D</code> inside class <code>a.b.C</code> before it is <code>C.D</code> inside class <code>a.b</code>.
+An unknown member (<code>Result.Okk</code>) is E0003 with a suggestion from the outer
+class's members (<code>did you mean: Result.Ok</code>).</p>
+<p>Destructuring takes any record, including one from a compiled library, written with its
+dotted name: <code>case Result.Ok(v) =&gt; v</code>.</p>
+<p>In a <code>match</code>, the matched type says which <code>Ok</code> is meant, so its own cases need no qualifier:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">show</span>(r: <span class="t">Result</span>[<span class="t">Option</span>[<span class="t">Int</span>], <span class="t">String</span>]): <span class="t">String</span> = r <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Ok</span>(<span class="t">Some</span>(n)) =&gt; <span class="s">"found "</span> + n
+  <span class="k">case</span> <span class="t">Ok</span>(<span class="t">None</span>) =&gt; <span class="s">"nothing"</span>
+  <span class="k">case</span> <span class="t">Err</span>(message) =&gt; message
+}
+</code></pre></div>
+<ul>
+<li>This works for the types nested in the matched type, and for the fields of a record pattern.</li>
+<li>A type of that name in scope is taken instead when it is a case of the matched type.</li>
+<li>A case without fields may stand alone, also inside a record pattern: <code>case None =&gt;</code>, <code>case Ok(None) =&gt;</code>.
+Its full name works too: <code>case Option.None =&gt;</code>.</li>
+</ul>
+</div>
+<div class="english" lang="en">
+<h3 id="list-patterns">List Patterns<a class="anchor" href="#list-patterns" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>[...]</code> takes a list or an array apart. <code>rest...</code> holds the elements that are left, as a new list:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">run</span>(words: <span class="t">List</span>[<span class="t">String</span>]): <span class="t">String</span> = words <span class="k">match</span> {
+  <span class="k">case</span> [] =&gt; <span class="s">"nothing to do"</span>
+  <span class="k">case</span> [<span class="s">"add"</span>, name] =&gt; <span class="s">"adding "</span> + name
+  <span class="k">case</span> [<span class="s">"remove"</span>, names...] =&gt; <span class="s">"removing "</span> + names.size
+  <span class="k">case</span> [command, _...] =&gt; <span class="s">"unknown command: "</span> + command
+}
+
+<span class="f">println</span>(<span class="f">run</span>(<span class="s">"add milk"</span>.<span class="f">split</span>(<span class="s">" "</span>).toList))  <span class="c">// adding milk</span>
+
+<span class="k">def</span> <span class="f">sum</span>(xs: <span class="t">List</span>[<span class="t">Int</span>]): <span class="t">Int</span> = xs <span class="k">match</span> {
+  <span class="k">case</span> [] =&gt; <span class="n">0</span>
+  <span class="k">case</span> [first, rest...] =&gt; first + <span class="f">sum</span>(rest)
+}
+</code></pre></div>
+<ul>
+<li>Without <code>...</code> the number of elements has to fit.</li>
+<li><code>...</code> may stand once, anywhere: <code>case [first, middle..., last] =&gt;</code>. Write <code>_...</code> for elements you do not need.</li>
+<li>An element is any pattern: a value, <code>_</code>, <code>n: Int</code>, a record, a regex, another list. A name with a small letter is a new
+variable; <code>`limit`</code> compares.</li>
+<li>A regex names its groups there too: <code>case ["get", re"id=(\d+)" (id)] =&gt;</code>.</li>
+<li>The compiler knows which lengths are left out. <code>[]</code> and <code>[_, _...]</code> together need no <code>case _</code>.</li>
+<li>To match on two values at once, put them in a list: <code>[a, b] match { case [true, _] =&gt; ...; case [_, _] =&gt; ... }</code>. Only that
+length counts. Use <code>new Pair(a, b)</code> with <code>case Pair(x, y) =&gt;</code> when their types differ.</li>
+<li>For an <code>Object</code>, the case holds when the value is a list or an array.</li>
+</ul>
+</div>
+<h3 id="regex-patterns">Düzenli İfade Desenleri<a class="anchor" href="#regex-patterns" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Düzenli ifade sabiti birinci sınıf bir desendir: <code>case re"..." (g1, g2)</code>, bir <code>String</code>'i <strong>iki ucundan sabitlenmiş</strong> bir düzenli ifadeyle eşleştirir (metnin tamamı uymalıdır) ve yakalama gruplarını yerel <code>String</code> değişkenlerine bağlar. Koruyucular bağlanan grupları kullanabilir:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">request <span class="k">match</span> {
+  <span class="k">case</span> <span class="f">re</span><span class="s">"GET (\S+) HTTP/(\S+)"</span> (path, ver) =&gt; <span class="f">handleGet</span>(path, ver)
+  <span class="k">case</span> <span class="f">re</span><span class="s">"POST (\S+)"</span> (path) =&gt; <span class="f">handlePost</span>(path)
+  <span class="k">case</span> <span class="f">re</span><span class="s">"(\d+)-(\d+)"</span> (lo, hi) <span class="k">if</span> <span class="t">Integer</span>::<span class="f">parseInt</span>(lo) &lt; <span class="n">20</span> =&gt; <span class="f">low</span>(lo, hi)
+  <span class="k">case</span> <span class="f">re</span><span class="s">"PING"</span> =&gt; <span class="f">pong</span>()   <span class="c">// exact-match test</span>
+  <span class="k">case</span> _ =&gt; <span class="f">bad</span>()
+}
+</code></pre></div>
+<p>Desen bir sabit olduğu için derleme sırasında doğrulanır: bozuk bir düzenli ifade E0059, grup sayısı ile bağlanan ad sayısının tutmaması E0060'tır. Gövde ham metindir; <code>\d</code> için çift kaçış gerekmez.</p>
+<h2 id="do-notation-monadic-composition">Do Gösterimi (Monadik Birleştirme)<a class="anchor" href="#do-notation-monadic-composition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Do gösterimi, <code>Option</code>, <code>Result</code> ve <code>Future</code> gibi monadik tiplerdeki işlemleri zincirlemek için temiz bir sözdizimi sağlar. <code>flatMap</code>/<code>map</code> çağrılarına çevrilir.</p>
+<h3 id="basic-syntax">Temel Sözdizimi<a class="anchor" href="#basic-syntax" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">do</span>[<span class="t">MonadType</span>] {
+  x &lt;- expr1   <span class="c">// Bind: extract value from monad</span>
+  y &lt;- expr2   <span class="c">// Chain multiple bindings</span>
+  <span class="k">yield</span> result   <span class="c">// Return: wrap result in monad</span>
+}
+</code></pre></div>
+<h3 id="with-option">Option ile<a class="anchor" href="#with-option" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Başarısız olabilecek işlemleri zincirleyin:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">findUser</span>(id: <span class="t">Int</span>): <span class="t">Option</span>[<span class="t">User</span>] { <span class="c">/* ... */</span> }
+<span class="k">def</span> <span class="f">getEmail</span>(user: <span class="t">User</span>): <span class="t">Option</span>[<span class="t">String</span>] { <span class="c">/* ... */</span> }
+
+<span class="k">val</span> email: <span class="t">Option</span>[<span class="t">String</span>] = <span class="k">do</span>[<span class="t">Option</span>] {
+  user &lt;- <span class="f">findUser</span>(<span class="n">42</span>)
+  email &lt;- <span class="f">getEmail</span>(user)
+  <span class="k">yield</span> email
+}
+
+<span class="c">// Equivalent to:</span>
+<span class="c">// findUser(42).flatMap((user) -&gt; getEmail(user).map((email) -&gt; email))</span>
+</code></pre></div>
+<h3 id="with-result">Result ile<a class="anchor" href="#with-result" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Hataları zarifçe ele alın:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">parseNumber</span>(s: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] { <span class="c">/* ... */</span> }
+<span class="k">def</span> <span class="f">divide</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] { <span class="c">/* ... */</span> }
+
+<span class="k">val</span> result: <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] = <span class="k">do</span>[<span class="t">Result</span>] {
+  x &lt;- <span class="f">parseNumber</span>(<span class="s">"10"</span>)
+  y &lt;- <span class="f">parseNumber</span>(<span class="s">"2"</span>)
+  z &lt;- <span class="f">divide</span>(x, y)
+  <span class="k">yield</span> z
+}
+</code></pre></div>
+<h3 id="with-future">Future ile<a class="anchor" href="#with-future" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Asenkron işlemleri birleştirin:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">fetchUser</span>(id: <span class="t">Int</span>): <span class="t">Future</span>[<span class="t">User</span>] { <span class="c">/* ... */</span> }
+<span class="k">def</span> <span class="f">fetchPosts</span>(user: <span class="t">User</span>): <span class="t">Future</span>[<span class="t">List</span>[<span class="t">String</span>]] { <span class="c">/* ... */</span> }
+
+<span class="k">val</span> posts: <span class="t">Future</span>[<span class="t">List</span>[<span class="t">String</span>]] = <span class="k">do</span>[<span class="t">Future</span>] {
+  user &lt;- <span class="f">fetchUser</span>(<span class="n">42</span>)
+  posts &lt;- <span class="f">fetchPosts</span>(user)
+  <span class="k">yield</span> posts
+}
+</code></pre></div>
+<h3 id="with-list-comprehensions">List ile (Liste Kavrayışları)<a class="anchor" href="#with-list-comprehensions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>do[List]</code>, bağlamalarının her bileşimini dolaşır; yani bir list comprehension'dır:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> pairs = <span class="k">do</span>[<span class="t">List</span>] {
+  x &lt;- [<span class="n">1</span>, <span class="n">2</span>]
+  y &lt;- [<span class="s">"a"</span>, <span class="s">"b"</span>]
+  <span class="k">yield</span> x + y
+}
+<span class="c">// [1a, 1b, 2a, 2b]</span>
+</code></pre></div>
+<h3 id="intermediate-values-and-side-effects">Ara Değerler ve Yan Etkiler<a class="anchor" href="#intermediate-values-and-side-effects" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Bir do bloğu yalnızca <code>x &lt;- expr</code> bağlamalarını ve sondaki bir <code>yield</code>'i içerir. <code>val</code>/<code>var</code> ve tek başına deyimler yer alamaz.</p>
+<ul>
+<li>Ara değere ad vermek için onu bağlayın: <code>doubled &lt;- Option::some(x * 2)</code>.</li>
+<li><code>do[Result]</code> içinde <code>y &lt;- Result::ok(e)</code> (veya <code>Result::successful(e)</code>), <code>val y = e</code> ile aynıdır; bloğun hata tipi o zaman diğer bağlamalardan gelir. Bu yalnızca <code>onion.Result</code> için geçerlidir, <code>Result</code> adlı kendi sınıfınız için değil.</li>
+<li>Bir yan etki çalıştırmak için onu <code>yield</code> bloğuna, sonuçtan önce koyun.</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">parseNumber</span>(s: <span class="t">String</span>): <span class="t">Option</span>[<span class="t">Int</span>] = <span class="t">Option</span>::<span class="f">some</span>(<span class="t">JInteger</span>::<span class="f">parseInt</span>(s))
+<span class="k">def</span> <span class="f">validateRange</span>(n: <span class="t">Int</span>): <span class="t">Option</span>[<span class="t">Int</span>] = <span class="k">if</span> n &lt; <span class="n">100</span> { <span class="t">Option</span>::<span class="f">some</span>(n) } <span class="k">else</span> { <span class="t">Option</span>::<span class="f">none</span>() }
+
+<span class="k">val</span> result: <span class="t">Option</span>[<span class="t">Int</span>] = <span class="k">do</span>[<span class="t">Option</span>] {
+  x &lt;- <span class="f">parseNumber</span>(<span class="s">"21"</span>)
+  doubled &lt;- <span class="t">Option</span>::<span class="f">some</span>(x * <span class="n">2</span>)   <span class="c">// an intermediate value</span>
+  y &lt;- <span class="f">validateRange</span>(doubled)
+  <span class="k">yield</span> {
+    <span class="f">println</span>(<span class="s">"Valid: "</span> + y)         <span class="c">// a side effect</span>
+    y
+  }
+}
+<span class="f">println</span>(result.<span class="f">get</span>())
+</code></pre></div>
+<p>Çıktı:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Valid: 42
+42
+</code></pre></div>
+<h3 id="error-short-circuiting">Hatada Kısa Devre<a class="anchor" href="#error-short-circuiting" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Herhangi bir adım başarısız olursa do bloğunun tamamı kısa devre yapar:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> result: <span class="t">Option</span>[<span class="t">Int</span>] = <span class="k">do</span>[<span class="t">Option</span>] {
+  x &lt;- <span class="t">Option</span>::<span class="f">some</span>(<span class="n">10</span>)    <span class="c">// Success</span>
+  y &lt;- <span class="t">Option</span>::<span class="f">none</span>()      <span class="c">// Fails here - short circuits</span>
+  z &lt;- <span class="t">Option</span>::<span class="f">some</span>(<span class="n">30</span>)    <span class="c">// Never executed</span>
+  <span class="k">yield</span> x + y + z
+}
+<span class="c">// result is Option::none()</span>
+</code></pre></div>
+<h2 id="break-and-continue">Break ve Continue<a class="anchor" href="#break-and-continue" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="break-statement">Break Deyimi<a class="anchor" href="#break-statement" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Döngüden erken çıkın:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">while</span> <span class="k">true</span> {
+  <span class="k">if</span> i &gt;= <span class="n">5</span> {
+    <span class="k">break</span>
+  }
+  <span class="f">println</span>(i)
+  i = i + <span class="n">1</span>
+}
+</code></pre></div>
+<h3 id="continue-statement">Continue Deyimi<a class="anchor" href="#continue-statement" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Sonraki yinelemeye geçin:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">10</span>; i = i + <span class="n">1</span> {
+  <span class="k">if</span> i % <span class="n">2</span> == <span class="n">0</span> {
+    <span class="k">continue</span>  <span class="c">// Skip even numbers</span>
+  }
+  <span class="f">println</span>(i)  <span class="c">// Print odd numbers only</span>
+}
+</code></pre></div>
+<p>Çıktı: <code>1 3 5 7 9</code></p>
+<h3 id="labeled-break-and-continue">Etiketli Break ve Continue<a class="anchor" href="#labeled-break-and-continue" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Bir döngü etiket taşıyabilir: <code>name: while ...</code>, <code>name: for ...</code>, <code>name: foreach ...</code> veya <code>name: do { ... } while ...</code>. <code>break name</code> / <code>continue name</code> (etiket <code>break</code>/<code>continue</code> ile aynı satırda olmalıdır) en içteki döngü yerine o çevreleyen döngüyü hedefler. İç içe bir döngüden dıştaki döngüden çıkmanın veya onu sürdürmenin tek yolu budur. Çevreleyen hiçbir döngüye ait olmayan bir etiket <code>[E0058]</code>'dir.</p>
+<p><code>break name</code>, etiketli döngüden tamamen çıkar:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">outer: <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">3</span>; i = i + <span class="n">1</span> {
+  <span class="k">for</span> <span class="k">var</span> j: <span class="t">Int</span> = <span class="n">0</span>; j &lt; <span class="n">3</span>; j = j + <span class="n">1</span> {
+    <span class="k">if</span> i == <span class="n">1</span> &amp;&amp; j == <span class="n">1</span> {
+      <span class="k">break</span> outer
+    }
+    <span class="f">println</span>(i + <span class="s">","</span> + j)
+  }
+}
+</code></pre></div>
+<p>Çıktı:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">0,0
+0,1
+0,2
+1,0
+</code></pre></div>
+<p><code>continue name</code>, iki döngü gövdesinin de kalanını atlar ve doğrudan etiketli döngünün sonraki yinelemesine geçer:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">outer: <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">3</span>; i = i + <span class="n">1</span> {
+  <span class="k">for</span> <span class="k">var</span> j: <span class="t">Int</span> = <span class="n">0</span>; j &lt; <span class="n">3</span>; j = j + <span class="n">1</span> {
+    <span class="k">if</span> j == <span class="n">1</span> {
+      <span class="k">continue</span> outer
+    }
+    <span class="f">println</span>(i + <span class="s">","</span> + j)
+  }
+}
+</code></pre></div>
+<p>Çıktı:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">0,0
+1,0
+2,0
+</code></pre></div>
+<p>Etiketli bir <code>break</code>/<code>continue</code>, kendisiyle etiketli döngü arasındaki <code>synchronized</code> bloklarından ve <code>try</code>'lardan (try-with-resources dahil) da doğru biçimde çıkar: denetim olağan yoldan ayrılmış gibi monitörler bırakılır ve kaynaklar kapatılır.</p>
+<h2 id="exception-handling">İstisna Yönetimi<a class="anchor" href="#exception-handling" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="try-catch">Try-Catch<a class="anchor" href="#try-catch" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>İstisnaları try-catch bloklarıyla ele alın:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">NumberFormatException</span>; }
+
+<span class="k">val</span> input: <span class="t">String</span> = <span class="s">"not a number"</span>
+
+<span class="k">try</span> {
+  <span class="k">val</span> number: <span class="t">Int</span> = <span class="t">JInteger</span>::<span class="f">parseInt</span>(input)
+  <span class="f">println</span>(<span class="s">"Parsed: "</span> + number)
+} <span class="k">catch</span> e: <span class="t">NumberFormatException</span> {
+  <span class="f">println</span>(<span class="s">"Invalid number: "</span> + e.<span class="f">getMessage</span>())
+}
+</code></pre></div>
+<h3 id="multiple-catch-blocks">Birden Çok Catch Bloğu<a class="anchor" href="#multiple-catch-blocks" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">FileReader</span>;
+  java.io.<span class="t">FileNotFoundException</span>;
+  java.io.<span class="t">IOException</span>;
+}
+
+<span class="k">try</span> {
+  <span class="k">val</span> reader: <span class="t">FileReader</span> = <span class="k">new</span> <span class="t">FileReader</span>(<span class="s">"file.txt"</span>)
+  <span class="c">// Use reader...</span>
+} <span class="k">catch</span> e: <span class="t">FileNotFoundException</span> {
+  <span class="f">println</span>(<span class="s">"File not found: "</span> + e.<span class="f">getMessage</span>())
+} <span class="k">catch</span> e: <span class="t">IOException</span> {
+  <span class="f">println</span>(<span class="s">"IO error: "</span> + e.<span class="f">getMessage</span>())
+}
+</code></pre></div>
+<h3 id="multi-catch">Çoklu Catch<a class="anchor" href="#multi-catch" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Birkaç istisna tipi için tek işleyici:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">try</span> {
+  <span class="f">risky</span>()
+} <span class="k">catch</span> e: <span class="t">IllegalArgumentException</span> | <span class="t">IllegalStateException</span> {
+  <span class="f">println</span>(<span class="s">"bad state or argument: "</span> + e.<span class="f">getMessage</span>())
+} <span class="k">catch</span> e: <span class="t">Exception</span> {
+  <span class="f">println</span>(<span class="s">"anything else"</span>)
+}
+</code></pre></div>
+<h3 id="try-with-resources">Try-With-Resources<a class="anchor" href="#try-with-resources" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>try</code>'dan sonra parantez içinde bildirilen kaynaklar, bloktan olağan yolla veya istisnayla çıkıldığında kendiliğinden kapatılır. Birden çok kaynak, bildirimin ters sırasıyla kapanır; <code>catch</code>/<code>finally</code> her zamanki gibi birleşir:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.io.* }
+
+<span class="k">try</span> (<span class="k">val</span> reader = <span class="k">new</span> <span class="t">BufferedReader</span>(<span class="k">new</span> <span class="t">FileReader</span>(<span class="s">"file.txt"</span>))) {
+  <span class="f">println</span>(reader.<span class="f">readLine</span>())
+} <span class="k">catch</span> e: <span class="t">IOException</span> {
+  <span class="f">println</span>(<span class="s">"IO error: "</span> + e.<span class="f">getMessage</span>())
+}
+
+<span class="k">try</span> (<span class="k">val</span> a = <span class="f">openA</span>(); <span class="k">val</span> b = <span class="f">openB</span>()) {
+  <span class="c">// b closes first, then a</span>
+}
+</code></pre></div>
+<p>Kaynak tipinin bir <code>close(): void</code> metodu olmalıdır (Java'daki <code>AutoCloseable</code> / <code>Closeable</code> doğrudan çalışır).</p>
+<h3 id="accessing-exception-information">İstisna Bilgilerine Erişme<a class="anchor" href="#accessing-exception-information" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">try</span> {
+  <span class="k">val</span> result: <span class="t">Int</span> = <span class="n">10</span> / <span class="n">0</span>
+} <span class="k">catch</span> e: <span class="t">ArithmeticException</span> {
+  <span class="f">println</span>(<span class="s">"Error: "</span> + e.<span class="f">getMessage</span>())
+  <span class="f">println</span>(<span class="s">"Type: "</span> + e.<span class="f">getClass</span>().<span class="f">getName</span>())
+}
+</code></pre></div>
+<h2 id="control-flow-best-practices">Denetim Akışında İyi Uygulamalar<a class="anchor" href="#control-flow-best-practices" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="early-return">Erken Dönüş<a class="anchor" href="#early-return" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>İç içe geçmeyi azaltmak için erken dönüş kullanın:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">processData</span>(data: <span class="t">String</span>): <span class="t">Int</span> {
+  <span class="k">if</span> data == <span class="k">null</span> {
+    <span class="k">return</span> <span class="n">0</span>
+  }
+
+  <span class="k">if</span> data.<span class="f">length</span>() == <span class="n">0</span> {
+    <span class="k">return</span> <span class="n">0</span>
+  }
+
+  <span class="c">// Process data...</span>
+  <span class="k">return</span> data.<span class="f">length</span>()
+}
+</code></pre></div>
+<h3 id="guard-clauses">Koruyucu Koşullar<a class="anchor" href="#guard-clauses" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Ön koşulları erken doğrulayın:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">divide</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> {
+  <span class="k">if</span> b == <span class="n">0</span> {
+    <span class="f">println</span>(<span class="s">"Error: Division by zero"</span>)
+    <span class="k">return</span> <span class="n">0</span>
+  }
+
+  <span class="k">return</span> a / b
+}
+</code></pre></div>
+<h3 id="avoid-deep-nesting">Derin İç İçe Geçmeden Kaçının<a class="anchor" href="#avoid-deep-nesting" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Derin iç içe koşullar yerine düz kodu yeğleyin:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Bad: Deep nesting</span>
+<span class="k">if</span> condition1 {
+  <span class="k">if</span> condition2 {
+    <span class="k">if</span> condition3 {
+      <span class="c">// Code here</span>
+    }
+  }
+}
+
+<span class="c">// Good: Early returns or guard clauses</span>
+<span class="k">if</span> !condition1 { <span class="k">return</span> }
+<span class="k">if</span> !condition2 { <span class="k">return</span> }
+<span class="k">if</span> !condition3 { <span class="k">return</span> }
+<span class="c">// Code here</span>
+</code></pre></div>
+<h2 id="next-steps">Sonraki Adımlar<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../functions/">Fonksiyonlar</a> - Fonksiyon tanımları ve lambda'lar</li>
+<li><a href="../classes-and-objects/">Sınıflar ve Nesneler</a> - Onion'da nesne yönelimli programlama</li>
+<li><a href="../../examples/basic/">Örnekler</a> - Denetim akışını iş başında görün</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/tr/guide/control-flow.md">Bu sayfayı düzenle</a></p>
+<nav class="turn" aria-label="Önceki / Sonraki">
+<a class="previous" rel="prev" href="../variables-and-types/"><span>Önceki</span>Değişkenler ve Tipler</a>
+<a class="next" rel="next" href="../functions/"><span>Sonraki</span>Fonksiyonlar</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Bu sayfada"><p>Bu sayfada</p><ul>
+<li><a href="#conditional-statements">Koşul Deyimleri</a></li>
+<li class="sub"><a href="#control-flow-as-expressions">Control Flow as Expressions</a></li>
+<li class="sub"><a href="#if-else">If-Else</a></li>
+<li class="sub"><a href="#if-else-if-else">If-Else If-Else</a></li>
+<li class="sub"><a href="#assignment-in-conditions">Koşullarda Atama</a></li>
+<li><a href="#loops">Döngüler</a></li>
+<li class="sub"><a href="#while-loop">While Döngüsü</a></li>
+<li class="sub"><a href="#for-loop">For Döngüsü</a></li>
+<li class="sub"><a href="#do-while-loop">Do-While Döngüsü</a></li>
+<li class="sub"><a href="#foreach-loop">Foreach Loop</a></li>
+<li><a href="#pattern-matching">Desen Eşleştirme</a></li>
+<li class="sub"><a href="#match">Match</a></li>
+<li class="sub"><a href="#ranges">Aralıklar</a></li>
+<li class="sub"><a href="#values-that-may-be-null">Values That May Be Null</a></li>
+<li class="sub"><a href="#multiple-values-per-case">Bir Durumda Birden Çok Değer</a></li>
+<li class="sub"><a href="#match-with-expressions">İfadelerle Match</a></li>
+<li class="sub"><a href="#type-patterns-destructuring-and-guards">Type Patterns, Destructuring and Guards</a></li>
+<li class="sub"><a href="#matching-nested-java-types">Matching Nested Java Types</a></li>
+<li class="sub"><a href="#list-patterns">List Patterns</a></li>
+<li class="sub"><a href="#regex-patterns">Düzenli İfade Desenleri</a></li>
+<li><a href="#do-notation-monadic-composition">Do Gösterimi (Monadik Birleştirme)</a></li>
+<li class="sub"><a href="#basic-syntax">Temel Sözdizimi</a></li>
+<li class="sub"><a href="#with-option">Option ile</a></li>
+<li class="sub"><a href="#with-result">Result ile</a></li>
+<li class="sub"><a href="#with-future">Future ile</a></li>
+<li class="sub"><a href="#with-list-comprehensions">List ile (Liste Kavrayışları)</a></li>
+<li class="sub"><a href="#intermediate-values-and-side-effects">Ara Değerler ve Yan Etkiler</a></li>
+<li class="sub"><a href="#error-short-circuiting">Hatada Kısa Devre</a></li>
+<li><a href="#break-and-continue">Break ve Continue</a></li>
+<li class="sub"><a href="#break-statement">Break Deyimi</a></li>
+<li class="sub"><a href="#continue-statement">Continue Deyimi</a></li>
+<li class="sub"><a href="#labeled-break-and-continue">Etiketli Break ve Continue</a></li>
+<li><a href="#exception-handling">İstisna Yönetimi</a></li>
+<li class="sub"><a href="#try-catch">Try-Catch</a></li>
+<li class="sub"><a href="#multiple-catch-blocks">Birden Çok Catch Bloğu</a></li>
+<li class="sub"><a href="#multi-catch">Çoklu Catch</a></li>
+<li class="sub"><a href="#try-with-resources">Try-With-Resources</a></li>
+<li class="sub"><a href="#accessing-exception-information">İstisna Bilgilerine Erişme</a></li>
+<li><a href="#control-flow-best-practices">Denetim Akışında İyi Uygulamalar</a></li>
+<li class="sub"><a href="#early-return">Erken Dönüş</a></li>
+<li class="sub"><a href="#guard-clauses">Koruyucu Koşullar</a></li>
+<li class="sub"><a href="#avoid-deep-nesting">Derin İç İçe Geçmeden Kaçının</a></li>
+<li><a href="#next-steps">Sonraki Adımlar</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Ara">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Belgelerde ara" aria-label="Belgelerde ara" aria-controls="site-results"><button type="submit" class="icon" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

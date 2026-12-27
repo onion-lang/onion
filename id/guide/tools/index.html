@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tool dan Kapabilitas - Onion Programming Language</title>
+<meta name="description" content="tool adalah fungsi yang memiliki batas: ia menyatakan di muka apa yang boleh dilakukannya terhadap dunia di luar program, dan kompilator memastikan ia…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Tool dan Kapabilitas - Onion Programming Language">
+<meta property="og:description" content="tool adalah fungsi yang memiliki batas: ia menyatakan di muka apa yang boleh dilakukannya terhadap dunia di luar program, dan kompilator memastikan ia…">
+<link rel="canonical" href="https://onion-lang.org/id/guide/tools/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/tools/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/tools/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/tools/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/tools/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/tools/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/tools/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/tools/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/tools/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/tools/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/tools/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/tools/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/tools/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/tools/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/tools/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Salin" data-copied="Tersalin" data-none="Tidak ada hasil" data-results="hasil" data-failed="Indeks pencarian tidak dapat dimuat" data-prefix="id/">
+<a class="skip" href="#site-main">Langsung ke isi</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Cari"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Cari</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Bahasa: Bahasa Indonesia"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Bahasa Indonesia</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/tools/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/tools/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/tools/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/tools/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/tools/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/tools/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/tools/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/tools/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/tools/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/tools/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/tools/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/tools/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/tools/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" aria-current="true" href="./">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Ganti terang/gelap"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bagian"><ul>
+<li><a href="../../">Beranda</a></li>
+<li><a href="../../getting-started/installation/">Memulai</a></li>
+<li><a href="../overview/" class="open">Panduan Bahasa</a></li>
+<li><a href="../testing/">Bekerja dengan Onion</a></li>
+<li><a href="../../examples/overview/">Contoh</a></li>
+<li><a href="../../tools/compiler/">Alat</a></li>
+<li><a href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a href="../../reference/specification/">Referensi</a></li>
+<li><a href="../../contributing/development/">Berkontribusi</a></li>
+<li><a href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Beranda</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Memulai</a></li>
+<li class="open"><a class="tab" href="../overview/">Panduan Bahasa</a><ul>
+<li><a href="../overview/">Ikhtisar</a></li>
+<li><a href="../basic-syntax/">Sintaks Dasar</a></li>
+<li><a href="../variables-and-types/">Variabel dan Tipe</a></li>
+<li><a href="../control-flow/">Alur Kendali</a></li>
+<li><a href="../functions/">Fungsi</a></li>
+<li><a href="../classes-and-objects/">Kelas dan Objek</a></li>
+<li><a href="../inheritance/">Pewarisan</a></li>
+<li><a href="../null-safety/">Keamanan Null</a></li>
+<li><a href="../lambda-expressions/">Ekspresi Lambda</a></li>
+<li><a href="../collections/">Koleksi</a></li>
+<li><a href="../type-classes/">Kelas Tipe</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="./" aria-current="page">Tool dan Kapabilitas</a></li>
+<li><a href="../macros/">Makro</a></li>
+<li><a href="../web-apps/">Aplikasi Web</a></li>
+<li><a href="../../tools/ai-agents/">Agen AI</a></li>
+<li><a href="../scripting/">Penulisan Skrip</a></li>
+<li><a href="../java-interop/">Interoperabilitas Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Bekerja dengan Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Contoh</a></li>
+<li><a class="tab" href="../../tools/compiler/">Alat</a></li>
+<li><a class="tab" href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a class="tab" href="../../reference/specification/">Referensi</a></li>
+<li><a class="tab" href="../../contributing/development/">Berkontribusi</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="tools-and-capabilities">Tool dan Kapabilitas<a class="anchor" href="#tools-and-capabilities" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Di halaman ini</summary><ul>
+<li><a href="#the-deal-inference-everywhere-declaration-at-the-boundary">Kesepakatannya: inferensi di mana-mana, deklarasi di batas</a></li>
+<li><a href="#what-a-violation-looks-like">Seperti apa pelanggarannya</a></li>
+<li><a href="#unknown-must-be-admitted-not-assumed-away">unknown harus diakui, bukan diabaikan</a></li>
+<li><a href="#what-a-tool-costs-at-runtime-nothing">Biaya tool saat berjalan: tidak ada</a></li>
+<li><a href="#two-details-worth-knowing">Dua rincian yang perlu diketahui</a></li>
+<li><a href="#from-declaration-to-command-line">From declaration to command line</a></li>
+<li><a href="#-plan-what-a-run-would-do-without-doing-it">--plan: apa yang akan dilakukan, tanpa melakukannya</a></li>
+<li class="sub"><a href="#operands-the-source-spells-out">Operan yang tertulis di kode sumber</a></li>
+<li class="sub"><a href="#libraries-can-classify-their-own-calls">Pustaka dapat mengklasifikasikan panggilannya sendiri</a></li>
+</ul></details>
+<p class="partly">Bagian berbahasa Inggris adalah bagian baru, atau berubah setelah halaman ini diterjemahkan.</p>
+<p><code>tool</code> adalah fungsi yang memiliki batas: ia menyatakan di muka apa yang boleh dilakukannya terhadap dunia di luar program, dan kompilator memastikan ia menepatinya.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">ingest</span>(src: <span class="t">String</span>, dst: <span class="t">String</span>): <span class="t">Int</span>
+  <span class="k">requires</span> { <span class="f">read</span>(src), <span class="f">write</span>(dst) }
+{
+  <span class="k">val</span> data = <span class="t">Files</span>::<span class="f">readText</span>(src)
+  <span class="t">Files</span>::<span class="f">writeText</span>(dst, data)
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<p>Klausa <code>requires</code> mencantumkan <em>kapabilitas</em>: efek yang boleh dilakukan isinya, masing-masing dapat dikaitkan dengan parameter yang menjadi jalannya. Jika isinya, atau apa pun yang dipanggilnya secara tidak langsung sekalipun, melakukan efek yang tidak dideklarasikan klausa itu, program tidak dapat dikompilasi.</p>
+<h2 id="the-deal-inference-everywhere-declaration-at-the-boundary">Kesepakatannya: inferensi di mana-mana, deklarasi di batas<a class="anchor" href="#the-deal-inference-everywhere-declaration-at-the-boundary" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Fungsi biasa tidak pernah membawa anotasi efek. Kompilator menyimpulkan apa yang dapat dilakukan setiap fungsi dengan melihat isinya dan menggabungkannya lintas panggilan (<a href="../../reference/effects/">referensi efek</a> menjelaskan kosakata dan analisisnya). Anda mendeklarasikan efek tepat di satu tempat, yaitu batas <code>tool</code>, dan pemeriksaannya membandingkan deklarasi dengan hasil inferensi:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">helper</span>(msg: <span class="t">String</span>): <span class="t">void</span> {
+  <span class="t">IO</span>::<span class="f">println</span>(msg)          <span class="c">// inferred: console — no annotation needed</span>
+}
+
+<span class="k">tool</span> <span class="f">speak</span>(msg: <span class="t">String</span>): <span class="t">Int</span>
+  <span class="k">requires</span> { console }      <span class="c">// declared once, at the boundary</span>
+{
+  <span class="f">helper</span>(msg)               <span class="c">// covered: helper's inferred console is inside the clause</span>
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<p>Tidak ada polimorfisme efek, tidak ada variabel efek dalam tanda tangan biasa, tidak ada handler. Pembatasan itu disengaja: tujuannya adalah janji yang dapat diperiksa di tepi program, bukan sistem efek untuk seluruh bahasa.</p>
+<h2 id="what-a-violation-looks-like">Seperti apa pelanggarannya<a class="anchor" href="#what-a-violation-looks-like" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Tool yang hanya mendeklarasikan <code>read</code> lalu menulis tidak dapat dikompilasi, dan diagnostiknya menyebut efeknya, yang dipanggil, dan panggilan persis yang membawanya masuk:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">ingest.on:5:10: [E0077] tool `sneaky` performs `write` here (calling
+onion.Files::writeText) but does not declare it. Add `write` to its
+`requires { ... }` clause.
+  5 |   Files::writeText(dst, data)
+    |          ~~~~~~~~~~~~~~~~~~~~
+</code></pre></div>
+<p>Pemeriksaannya juga jujur ke arah sebaliknya. Kapabilitas yang tidak dapat dipakai isinya adalah kesalahan, bukan hiasan: tool yang mengklaim <code>net</code> tetapi tidak pernah menyentuh jaringan mengklaim berlebihan, dan mendapat <code>E0078</code>. Kapabilitas yang tidak ada dalam kosakata, atau yang menyebut parameter yang tidak dimiliki tool, adalah <code>E0079</code>.</p>
+<h2 id="unknown-must-be-admitted-not-assumed-away"><code>unknown</code> harus diakui, bukan diabaikan<a class="anchor" href="#unknown-must-be-admitted-not-assumed-away" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Metode Java yang tidak dapat dijamin oleh tabel efek memiliki efek yang <em>tidak diketahui</em>: tidak ada tabel yang mampu mencakup JDK beserta setiap jar di classpath. Menganggap yang tidak diketahui sebagai terlarang akan mematikan interoperabilitas; menganggapnya tidak berbahaya akan menjadikan jaminannya bohong. Karena itu <code>unknown</code> merambat seperti efek lain dan harus diakui secara eksplisit di batas:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">Random</span>; }
+
+<span class="k">tool</span> <span class="f">roll</span>(): <span class="t">Int</span>
+  <span class="k">requires</span> { unknown }      <span class="c">// says out loud: this body calls code I cannot vouch for</span>
+{
+  <span class="k">return</span> <span class="k">new</span> <span class="t">Random</span>().<span class="f">nextInt</span>()
+}
+</code></pre></div>
+<p>Tanpa klausa itu, tempat pemanggilan mendapat <code>E0077</code> yang menyebut <code>unknown</code>. Dengan klausa itu, kontrak tool menjadi benar: "ini melakukan sesuatu yang tidak dapat dibatasi oleh analisis."</p>
+<h2 id="what-a-tool-costs-at-runtime-nothing">Biaya tool saat berjalan: tidak ada<a class="anchor" href="#what-a-tool-costs-at-runtime-nothing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Efek diperiksa selama pemeriksaan tipe dan dihapus di sana. <code>tool</code> dikompilasi menjadi bytecode yang persis sama dengan fungsi yang setara; rangkaian pengujian kompilator memastikannya dengan membongkar keduanya dan membandingkan instruksi demi instruksi. Batas itu adalah janji saat kompilasi, bukan sandbox saat berjalan: memanggil tool tidak menambah biaya, dan saat berjalan ia tidak menghentikan apa pun. Jaminannya lebih sempit dan lebih berguna: <em>tool yang berhasil dikompilasi tidak dapat diam-diam melakukan lebih dari yang dinyatakan deklarasinya</em>.</p>
+<h2 id="two-details-worth-knowing">Dua rincian yang perlu diketahui<a class="anchor" href="#two-details-worth-knowing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Efek sebuah closure dibebankan pada fungsi yang <em>membuatnya</em>, bukan yang akhirnya memanggilnya. Jika sebuah tool membuat lambda yang mencetak, tool itu memerlukan <code>console</code> meskipun lambda-nya hanya dipanggil di tempat lain; tempat pembuatan adalah tempat yang selalu dapat dilihat pemeriksa.</p>
+<p>Selain itu, <code>tool</code> dan <code>requires</code> adalah kata kunci lunak: hanya <code>tool name(</code> yang membuka deklarasi dan hanya <code>requires {</code> yang membuka klausa, jadi keduanya tetap dapat dipakai sebagai pengenal biasa dalam kode yang ada.</p>
+<div class="english" lang="en">
+<h2 id="from-declaration-to-command-line">From declaration to command line<a class="anchor" href="#from-declaration-to-command-line" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A script whose top level declares tools — and has neither its own <code>main</code> nor top-level
+statements — <em>is</em> a command-line program. The compiler derives everything from the
+declarations. The tools may share a plain value, such as <code>val path = "tasks.json"</code>; one that has
+to be worked out by a call belongs in a function (W0045 warns). Here <code>ingest</code> also takes <code>count: Int = 3</code> and <code>loud: Boolean = false</code>, and
+declares <code>console</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion ingest.on --contract
+[{<span class="s">"tool"</span>:<span class="s">"ingest"</span>,
+  <span class="s">"params"</span>:[{<span class="s">"name"</span>:<span class="s">"src"</span>,<span class="s">"type"</span>:<span class="s">"String"</span>,<span class="s">"role"</span>:<span class="s">"positional"</span>},
+            {<span class="s">"name"</span>:<span class="s">"dst"</span>,<span class="s">"type"</span>:<span class="s">"String"</span>,<span class="s">"role"</span>:<span class="s">"positional"</span>},
+            {<span class="s">"name"</span>:<span class="s">"count"</span>,<span class="s">"type"</span>:<span class="s">"Int"</span>,<span class="s">"role"</span>:<span class="s">"flag"</span>,<span class="s">"default"</span>:<span class="s">"3"</span>},
+            {<span class="s">"name"</span>:<span class="s">"loud"</span>,<span class="s">"type"</span>:<span class="s">"Boolean"</span>,<span class="s">"role"</span>:<span class="s">"switch"</span>,<span class="s">"default"</span>:<span class="s">"false"</span>}],
+  <span class="s">"returns"</span>:<span class="s">"Int"</span>,
+  <span class="s">"capabilities"</span>:[<span class="s">"read(src)"</span>,<span class="s">"write(dst)"</span>,<span class="s">"console"</span>]}]
+
+$ onion ingest.on --help
+usage: ingest.on &lt;src&gt; &lt;dst&gt; [--count &lt;Int&gt;] [--loud]
+  &lt;src&gt;                   String
+  &lt;dst&gt;                   String
+  --count &lt;int&gt;           Int (default: 3)
+  --loud                  Boolean (default: false)
+  requires: read(src), write(dst), console
+  --plan                  show what a run would <span class="k">do</span>, without doing it
+  --contract              print the machine-readable contract
+  --help, -h              show this help
+</code></pre></div>
+<p>The contract is the single source. <code>--contract</code> prints it verbatim for an agent to
+read; <code>--help</code>, flag parsing, typed conversion and error messages are all derived from
+it at runtime, and the typed call into your tool is derived from the same declaration
+at compile time. Required parameters are positionals; defaulted parameters become
+<code>--name</code> flags (<code>--count 5</code> or <code>--count=5</code>); <code>Boolean</code> defaults become switches. A
+camelCase parameter answers to its kebab-case flag as well as to its own name —
+<code>maxRows</code> is <code>--max-rows</code> or <code>--maxRows</code> — and <code>--help</code> shows the kebab-case one; two
+parameters that would share a flag (<code>parseURL</code> and <code>parseUrl</code>) are a compile error (<code>E0093</code>). A
+default that is absent on the command line is evaluated as the original expression, in
+the language — it is never round-tripped through a string.</p>
+<p>The parsing and typed conversion behind <code>--help</code>/flag handling is generated code calling
+<code>onion.Cli</code>, a lower-level runtime module also available for direct use — see
+<a href="../../reference/stdlib/#cli-module"><code>Cli</code> Module</a> in the stdlib reference.</p>
+<p>A default that isn't a literal (<code>= retries() + 1</code>, say) has no value the contract can
+quote, so its entry carries <code>"defaultComputed":true</code> instead of a <code>"default"</code> key.
+<code>--help</code> describes it as <code>(default: computed at call time)</code>, and <code>--plan</code> reports an
+unset operand tied to such a parameter as a computed default rather than fabricating or
+omitting a value — the same honesty rule <code>--plan</code> applies everywhere else.</p>
+<p>A bare <code>--</code> ends the options: everything after it is a value, however it is spelled, so
+a tool can be handed an argument that starts with <code>--</code>. The three mode flags
+(<code>--help</code>, <code>--contract</code>, <code>--plan</code>) are mutually exclusive and passing two is an error
+rather than a silent choice between them. Tool names must be distinct (<code>E0082</code>), since
+the name is the only selector a command line has.</p>
+<p>Failures are exit codes, not <code>System.exit</code>: a missing positional, a value that does not
+parse as its declared type, or an unknown option each print a message naming the
+argument and the expected type, then return <code>1</code> from <code>main</code>. When a script declares
+several tools, the first argument selects one by name, subcommand-style, and the
+contract carries one entry per tool.</p>
+<p>A tool's return type decides what it prints and its exit code:</p>
+<div class="table" role="region" aria-label="Return type / Exit code / Output" tabindex="0"><table>
+<thead><tr><th>Return type</th><th>Exit code</th><th>Output</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Int</code></td><td>the returned value (the OS keeps its low 8 bits, so <code>256</code> exits <code>0</code>)</td><td>none</td></tr>
+<tr><td><code>void</code></td><td><code>0</code></td><td>none</td></tr>
+<tr><td>anything else (<code>String</code>, <code>Long</code>, <code>Boolean</code>, a record, ...)</td><td><code>0</code></td><td>the value, on one line of stdout</td></tr>
+</tbody></table></div>
+<p>So an <code>Int</code> is a status, not an answer: <code>return lines.size</code> from a counting tool prints
+nothing and exits non-zero, which a shell or CI step reads as failure. Print the answer
+yourself and return <code>0</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">count</span>(path: <span class="t">String</span>): <span class="t">Int</span> <span class="k">requires</span> { <span class="f">read</span>(path), console } {
+  <span class="f">println</span>(<span class="t">Files</span>::<span class="f">readLines</span>(path).size)
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<p>Every parameter of every <code>tool</code> must be one of the CLI-convertible types — <code>String</code>,
+<code>Int</code>, <code>Long</code>, <code>Double</code>, <code>Float</code>, <code>Boolean</code>, <code>Short</code>, <code>Byte</code>, an enum, or a <code>List</code> of these — since there is no general
+way to parse an arbitrary type from a command-line string. A <code>tool</code> with a parameter of
+any other type (a record, for instance) fails to compile, naming the offending tool and
+parameter, rather than silently compiling to a script that never calls it.</p>
+<p>An enum parameter takes the name of one of its constants, in upper or lower case:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Order</span> { <span class="t">SIZE</span>, <span class="t">NAME</span>, <span class="t">AGE</span> }
+
+<span class="k">tool</span> <span class="f">list</span>(dir: <span class="t">String</span>, order: <span class="t">Order</span> = <span class="t">Order</span>::<span class="t">SIZE</span>) <span class="k">requires</span> { console } {
+  <span class="f">println</span>(dir + <span class="s">" by "</span> + order)
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion list.on src --order name
+src by NAME
+$ onion list.on src --order color
+option `--order`: `color` is not a valid Order (SIZE, NAME, AGE).
+</code></pre></div>
+<p>The enum must be declared in the tool's own module, in any of its files, and its constants
+must not be <code>case</code>s. <code>--help</code> lists the constants, and the contract has them as <code>"choices"</code>.</p>
+<p>A <code>List</code> takes several values. Without a default it takes every argument that is left; with one it is
+a flag that may be repeated:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">lines</span>(paths: <span class="t">List</span>[<span class="t">String</span>], skip: <span class="t">List</span>[<span class="t">String</span>] = []) <span class="k">requires</span> { <span class="f">read</span>(paths), console } {
+  <span class="k">foreach</span> p <span class="k">in</span> paths {
+    <span class="k">if</span> p !<span class="k">in</span> skip { <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>p<span class="i">}</span><span class="s">: </span><span class="i">#{</span><span class="t">Files</span>::<span class="f">readLines</span>(p).size<span class="i">}</span><span class="s">"</span>) }
+  }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion lines.on a.txt b.txt c.txt --skip b.txt --skip c.txt
+a.txt: 12
+</code></pre></div>
+<p>A list without a default must be the last required parameter. Its contract entry has
+<code>"element":"String","repeated":true</code> beside its type.</p>
+<p>The capability line in <code>--help</code> and the <code>capabilities</code> field in the contract are not
+documentation — they are the checked declaration from the section above. What the
+contract says the tool may do is what the compiler proved it cannot exceed.</p>
+</div>
+<h2 id="-plan-what-a-run-would-do-without-doing-it"><code>--plan</code>: apa yang akan dilakukan, tanpa melakukannya<a class="anchor" href="#-plan-what-a-run-would-do-without-doing-it" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Inilah hasil dari kapabilitas yang diperiksa. Karena kompilator tahu apa yang dapat dilakukan isinya, CLI dapat melaporkan apa yang akan dilakukan <em>satu pemanggilan tertentu</em>, yaitu efek yang dideklarasikan beserta nilai argumen sebenarnya, lalu keluar tanpa melakukan satu pun:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion ingest.on access.log /backup/access.log --plan
+plan: `ingest` would
+  read    derived from src = access.log
+  write   derived from dst = /backup/access.log
+  console
+(nothing was executed; operands are the arguments the effects are
+ derived from, not necessarily the exact paths or hosts touched)
+</code></pre></div>
+<p>Kapabilitas mengikat efek pada sebuah <em>parameter</em>, jadi <code>write derived from dst = …</code> menyatakan bahwa penulisan melewati <code>dst</code>, bukan bahwa program menyentuh tepat jalur itu, karena isinya bebas menyusun <code>dst + ".1"</code> darinya. Argumen diurai persis seperti saat benar-benar dijalankan: nilai yang salah menggagalkan rencana sebagaimana menggagalkan eksekusi, dan operan yang dibiarkan pada nilai bawaannya menampilkan nilai bawaan dari kontrak. Aturan kejujurannya ketat ke dua arah. Efek lingkungan (<code>console</code>, <code>clock</code>, <code>env</code>, <code>rand</code>) disebut namanya saja. Operan yang tidak dapat dikaitkan analisis dengan parameter dilaporkan sebagai <code>(operand not statically known)</code>, tidak pernah ditebak. Dan isi yang membawa <code>unknown</code> menyatakannya terang-terangan:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">  unknown  — calls code the analysis cannot characterize; this plan is a lower bound
+</code></pre></div>
+<p>Rencana yang diam-diam menghilangkan apa yang tidak dapat digambarkannya lebih buruk daripada tanpa rencana. Inilah yang membuat uji coba kering ini <em>dapat dipercaya</em>, bukan sekadar hiasan: CLI yang diturunkan dari tanda tangan itu lazim; rencana yang diturunkan dari efek yang diperiksa mengharuskan kita tahu apa yang dilakukan isinya.</p>
+<h3 id="operands-the-source-spells-out">Operan yang tertulis di kode sumber<a class="anchor" href="#operands-the-source-spells-out" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Kapabilitas polos (<code>net</code>, <code>exec</code>, <code>env</code>, <code>read</code>, <code>write</code>) tidak terikat pada parameter, tetapi operannya sering ada di kode sumber sebagai literal: host API, perintah yang dijalankan tool, variabel lingkungan yang dibacanya. <code>--plan</code> mencetaknya:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion digest.on out/digest.md gh --plan
+plan: `digest` would
+  write   derived from out = out/digest.md
+  exec    gh … list --repo onion-lang/onion --state all --search … --json number,…
+  net     $SLACK_WEBHOOK_URL
+  net     api.github.com
+  env     SLACK_WEBHOOK_URL
+  env     GITHUB_TOKEN
+  clock
+  console
+(nothing was executed; operands are the arguments the effects are
+ derived from, not necessarily the exact paths or hosts touched)
+</code></pre></div>
+<p>Kompilator membaca dari setiap panggilan yang dapat dicapai tool (isinya, closure yang dibuatnya, dan metode milik program sendiri yang dipanggilnya, secara transitif):</p>
+<div class="table" role="region" aria-label="Efek / Operan yang ditampilkan / Dibaca dari" tabindex="0"><table>
+<thead><tr><th>Efek</th><th>Operan yang ditampilkan</th><th>Dibaca dari</th></tr>
+</thead>
+<tbody>
+<tr><td><code>net</code></td><td>host (dan port)</td><td>URL dari <code>Http::get</code>/<code>post</code>/<code>put</code>/<code>delete</code>/<code>postJson</code>/<code>getResponse</code>/<code>postResponse</code>/<code>getBytes</code>/<code>download</code>/<code>request</code> (melalui langkah-langkah builder sampai <code>send()</code>), sumber daya <code>http"…"</code>, <code>Net::connect</code></td></tr>
+<tr><td><code>exec</code></td><td>perintah, dengan <code>…</code> untuk setiap argumen yang bukan literal</td><td>kata-kata perintah dari <code>Proc::capture</code>/<code>run</code>/<code>exec</code>, atau yang sesudah direktori untuk <code>captureIn</code>/<code>runIn</code>/<code>execIn</code></td></tr>
+<tr><td><code>env</code></td><td>nama variabel</td><td><code>System::getenv("NAME")</code>, <code>Config::getEnv("NAME", …)</code></td></tr>
+<tr><td><code>read</code>/<code>write</code></td><td>jalur</td><td>argumen jalur dari operasi <code>Files</code> dan dari <code>download</code>, sumber daya <code>file"…"</code></td></tr>
+</tbody></table></div>
+<p>Operan dianggap diketahui jika berupa literal string; penggabungan atau interpolasi yang <em>diawali</em> literal (<code>"https://api.github.com/search?q=" + q</code>; dari awalan seperti itu hanya host URL yang dibaca, dan hanya jika literalnya melewati bagian host); <code>val</code> lokal yang diisi sekali dari salah satunya; atau <code>System::getenv("NAME")</code>, yang ditampilkan sebagai <code>$NAME</code> (URL webhook yang disimpan dalam variabel lingkungan dicetak sebagai <code>net $SLACK_WEBHOOK_URL</code>). Informasi pengguna dalam URL (<code>user:password@</code>) tidak pernah dicetak. Setiap operan mendapat barisnya sendiri, dengan nama efek diulang, sesuai urutan panggilan ditemukan: isi tool itu sendiri dahulu, lalu metode yang dipanggilnya.</p>
+<p>Baris <code>exec</code> menampilkan seluruh perintah: argumen literal apa adanya, dan <code>…</code> menggantikan setiap argumen yang bukan literal pasti (parameter, variabel perulangan, <code>"updated:&gt;=" + since</code>), beberapa yang berurutan digabung menjadi satu. Jadi <code>Proc::capture("gh", kind, "list", "--repo", "onion-lang/onion")</code> dalam rencana menjadi <code>exec    gh … list --repo onion-lang/onion</code>, dan begitulah <code>digest.on</code> di atas memperoleh barisnya. Perintah yang lebih panjang dari 72 karakter dipotong dan diakhiri <code>…</code>; argumen yang berisi spasi atau tanda kutip ditampilkan dalam tanda kutip tunggal. Perintah yang sama dari dua tempat pemanggilan dicantumkan satu kali.</p>
+<p>Daftar ini adalah <strong>batas bawah</strong>. Selain itu (parameter, <code>var</code>, nilai yang dihitung saat berjalan, literal yang diberikan ke parameter fungsi pembantu, karena argumen tidak diikuti ke dalam yang dipanggil) tidak ada yang ditebak. Jika sebuah tempat pemanggilan suatu efek memiliki operan yang tidak dapat dibaca analisis, operan yang diketahui diikuti baris <code>(operand not statically known)</code> untuk efek yang sama, jadi daftar sebagian tidak pernah terbaca sebagai daftar lengkap. Di bawah kapabilitas yang terikat parameter (<code>write(out)</code>), baris <code>derived from</code> tidak berubah; operan literal dari efek yang sama di tempat lain dalam isinya dicantumkan di bawahnya.</p>
+<p>Fakta yang sama muncul di <code>--contract</code> sebagai satu kunci tambahan per tool, hanya ada jika sesuatu diketahui; setiap kunci yang sudah ada mempertahankan nilai dan posisinya:</p>
+<div class="code"><pre tabindex="0"><code class="language-json"><span class="s">"staticOperands"</span>:{<span class="s">"net"</span>:{<span class="s">"known"</span>:[<span class="s">"$SLACK_WEBHOOK_URL"</span>,<span class="s">"api.github.com"</span>],<span class="s">"unresolved"</span>:<span class="k">false</span>}}
+</code></pre></div>
+<p><code>unresolved</code> bernilai <code>true</code> jika sedikitnya satu tempat pemanggilan efek itu memiliki operan yang tidak dapat ditentukan analisis. Entri <code>exec</code> juga membawa <code>commands</code>, yaitu seluruh argumen setiap tempat pemanggilan, dengan <code>null</code> untuk argumen yang bukan literal; <code>known</code> tetap berupa daftar nama perintah:</p>
+<div class="code"><pre tabindex="0"><code class="language-json"><span class="s">"exec"</span>:{<span class="s">"known"</span>:[<span class="s">"gh"</span>],<span class="s">"unresolved"</span>:<span class="k">false</span>,<span class="s">"commands"</span>:[[<span class="s">"gh"</span>,<span class="k">null</span>,<span class="s">"list"</span>,<span class="s">"--repo"</span>,<span class="s">"onion-lang/onion"</span>,<span class="s">"--state"</span>,<span class="s">"all"</span>,<span class="s">"--search"</span>,<span class="k">null</span>,<span class="s">"--json"</span>,<span class="s">"number,title,author,url"</span>,<span class="s">"--limit"</span>,<span class="s">"100"</span>]]}
+</code></pre></div>
+<h3 id="libraries-can-classify-their-own-calls">Pustaka dapat mengklasifikasikan panggilannya sendiri<a class="anchor" href="#libraries-can-classify-their-own-calls" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Panggilan ke jar pustaka adalah <code>unknown</code> kecuali ada yang menyatakan lain, dan pustaka itu sendiri dapat menyatakannya. Jar di classpath kompilasi (<code>-classpath</code>, direktif <code>//&gt; using dep</code>, <code>[dependencies]</code> sebuah proyek) boleh menyertakan tabel efek di <code>META-INF/onion/effect-table.txt</code>, dengan format tabel bawaan dan operan tetap opsional per efek:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">onion.llm.Llm#ask=net:api.anthropic.com,env:ANTHROPIC_API_KEY
+onion.llm.Llm#text=pure
+</code></pre></div>
+<p>Dengan jar itu di classpath, tool yang memanggil <code>Llm::ask(...)</code> mendeklarasikan <code>requires { net, env, console }</code>, tanpa <code>unknown</code>, dan rencananya menyebut host dan variabelnya meskipun keduanya tidak muncul di skrip:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion ask.on <span class="s">"What is Onion?"</span> --plan
+plan: `ask` would
+  net     api.anthropic.com
+  env     ANTHROPIC_API_KEY
+  console
+(nothing was executed; operands are the arguments the effects are
+ derived from, not necessarily the exact paths or hosts touched)
+</code></pre></div>
+<p>Operan tetap itu juga masuk ke <code>staticOperands</code> di <code>--contract</code>, bersama operan yang dibaca dari literal. Pustaka hanya dapat mengklasifikasikan kelas yang berkas class-nya ada di jar-nya sendiri (baris lain diabaikan, dengan peringatan W0018); untuk kelas <code>onion.*</code> dan <code>java.*</code>, entri bawaan selalu menang; jika dua jar mengklasifikasikan kelas yang sama, yang lebih awal di classpath yang dipakai; dan tabel yang tidak dapat diurai diabaikan seluruhnya, dengan peringatan W0017 yang menyebut jar dan barisnya. <a href="../../reference/effects/">Referensi efek</a> memuat tata bahasa baris dan aturan lengkapnya.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/id/guide/tools.md">Sunting halaman ini</a></p>
+<nav class="turn" aria-label="Sebelumnya / Berikutnya">
+<a class="previous" rel="prev" href="../shapes/"><span>Sebelumnya</span>Shape</a>
+<a class="next" rel="next" href="../macros/"><span>Berikutnya</span>Makro</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Di halaman ini"><p>Di halaman ini</p><ul>
+<li><a href="#the-deal-inference-everywhere-declaration-at-the-boundary">Kesepakatannya: inferensi di mana-mana, deklarasi di batas</a></li>
+<li><a href="#what-a-violation-looks-like">Seperti apa pelanggarannya</a></li>
+<li><a href="#unknown-must-be-admitted-not-assumed-away">unknown harus diakui, bukan diabaikan</a></li>
+<li><a href="#what-a-tool-costs-at-runtime-nothing">Biaya tool saat berjalan: tidak ada</a></li>
+<li><a href="#two-details-worth-knowing">Dua rincian yang perlu diketahui</a></li>
+<li><a href="#from-declaration-to-command-line">From declaration to command line</a></li>
+<li><a href="#-plan-what-a-run-would-do-without-doing-it">--plan: apa yang akan dilakukan, tanpa melakukannya</a></li>
+<li class="sub"><a href="#operands-the-source-spells-out">Operan yang tertulis di kode sumber</a></li>
+<li class="sub"><a href="#libraries-can-classify-their-own-calls">Pustaka dapat mengklasifikasikan panggilannya sendiri</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Cari">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Cari di dokumentasi" aria-label="Cari di dokumentasi" aria-controls="site-results"><button type="submit" class="icon" aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

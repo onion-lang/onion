@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/overview/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/overview/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/overview/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/overview/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/overview/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/overview/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/overview/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/overview/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/overview/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/overview/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/overview/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/overview/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/overview/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/overview/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/overview/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/overview/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/overview/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/overview/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/overview/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/overview/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/overview/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/overview/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/overview/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/overview/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/overview/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/overview/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/overview/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="./" class="open">语言指南</a></li>
 <li><a href="../testing/">用 Onion 工作</a></li>
 <li><a href="../../examples/overview/">示例</a></li>
-<li><a href="../../../tools/compiler/">工具</a></li>
-<li><a href="../../../batteries/llm/">扩展库</a></li>
-<li><a href="../../../reference/specification/">参考</a></li>
-<li><a href="../../../contributing/development/">参与贡献</a></li>
+<li><a href="../../tools/compiler/">工具</a></li>
+<li><a href="../../batteries/llm/">扩展库</a></li>
+<li><a href="../../reference/specification/">参考</a></li>
+<li><a href="../../contributing/development/">参与贡献</a></li>
 <li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
 </ul></nav>
 </header>
@@ -86,10 +96,10 @@
 </ul></li>
 <li><a class="tab" href="../testing/">用 Onion 工作</a></li>
 <li><a class="tab" href="../../examples/overview/">示例</a></li>
-<li><a class="tab" href="../../../tools/compiler/">工具</a></li>
-<li><a class="tab" href="../../../batteries/llm/">扩展库</a></li>
-<li><a class="tab" href="../../../reference/specification/">参考</a></li>
-<li><a class="tab" href="../../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../contributing/development/">参与贡献</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
@@ -113,9 +123,10 @@
 <li class="sub"><a href="#type-casting-with-as">用 as 转换类型</a></li>
 <li class="sub"><a href="#pattern-matching-with-match">用 match 进行模式匹配</a></li>
 <li><a href="#whats-different-from-java">与 Java 有什么不同？</a></li>
-<li><a href="#current-limitations">当前的限制</a></li>
+<li><a href="#current-limitations">Current Limitations</a></li>
 <li><a href="#next-steps">下一步</a></li>
 </ul></details>
+<p class="partly">英文部分是新增的，或在翻译之后有过改动。</p>
 <p><strong>从脚本成长为程序。</strong> Onion 是一门运行在 JVM 上、可以直接调用 Java 的静态类型语言。</p>
 <p>如果你写过 Java、Kotlin 或 Scala，本页大部分内容都会很熟悉：类、接口、泛型、lambda 都和你预期的一样。本页会快速带过这些内容，好让你尽早看到不同之处。</p>
 <h2 id="what-onion-is-for">Onion 适合做什么<a class="anchor" href="#what-onion-is-for" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -128,7 +139,7 @@
 <tr><td>项目</td><td><code>onion init</code>, <code>onion test</code>, <code>onion add</code></td><td>多个文件、测试、Maven 库</td></tr>
 <tr><td>发布</td><td><code>onion package</code></td><td>一个只需 Java 即可运行的 jar</td></tr>
 </tbody></table></div>
-<p>第一个阶段见<a href="../scripting/">脚本编程</a>，另外两个阶段见<a href="../../../tools/project-cli/">项目命令行</a>。</p>
+<p>第一个阶段见<a href="../scripting/">脚本编程</a>，另外两个阶段见<a href="../../tools/project-cli/">项目命令行</a>。</p>
 <h2 id="reading-external-data">读取外部数据<a class="anchor" href="#reading-external-data" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>脚本和服务都要从外部读取文本。大多数语言在边界处只交给你一个 <code>String</code>（一行日志、一段 JSON、一个命令行参数），剩下的就靠你自己了。Onion 让你把这个边界描述一次，然后由这一份描述推导出读取、写出、错误报告和命令行界面。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>) {
@@ -323,14 +334,16 @@
 <tr><td>模式匹配</td><td><code>switch</code>（Java 14+）</td><td><code>match</code></td></tr>
 <tr><td>向列表追加</td><td><code>list.add(x)</code></td><td><code>list &lt;&lt; x</code></td></tr>
 </tbody></table></div>
-<h2 id="current-limitations">当前的限制<a class="anchor" href="#current-limitations" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="english" lang="en">
+<h2 id="current-limitations">Current Limitations<a class="anchor" href="#current-limitations" aria-hidden="true" tabindex="-1">#</a></h2>
 <ol>
-<li><strong>健壮性</strong> - 编译器通过变异模糊测试、崩溃复现语料库和代码生成正确性测试来守住“不崩溃、不误编译”的底线；如果你确实遇到崩溃或误编译，请提交一个最小复现示例</li>
-<li><strong>泛型擦除</strong> - 运行时没有类型参数信息；类型实参是不变的（没有型变，也没有通配符）</li>
-<li><strong>尾调用优化</strong> - 覆盖直接自递归和互递归，不覆盖一般的续体传递风格</li>
-<li><strong>诊断信息</strong> - 有些错误在流水线中报告得比理想情况晚</li>
+<li><strong>Robustness</strong> - The compiler enforces a no-crash / no-miscompile bar via a mutation fuzzer, a crash-reproducer corpus, and codegen-correctness tests; if you do hit a crash or miscompilation, please file a minimal repro</li>
+<li><strong>Erasure generics</strong> - No reified type info; type arguments are invariant, except in <code>Option</code>, <code>Result</code>, <code>Outcome</code>, <code>Future</code>, <code>Pair</code> and functions</li>
+<li><strong>Tail-call optimization</strong> - Covers direct and mutual self-recursion, not general continuation-passing style</li>
+<li><strong>Diagnostics</strong> - Some errors are reported later in the pipeline than ideal</li>
 </ol>
-<p><code>run/</code> 目录中的示例都经过验证，可以编译并正确运行。</p>
+<p>The examples in the <code>run/</code> directory are verified to compile and execute correctly.</p>
+</div>
 <h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../basic-syntax/">基本语法</a> - 学习基础知识</li>
@@ -364,7 +377,7 @@
 <li class="sub"><a href="#type-casting-with-as">用 as 转换类型</a></li>
 <li class="sub"><a href="#pattern-matching-with-match">用 match 进行模式匹配</a></li>
 <li><a href="#whats-different-from-java">与 Java 有什么不同？</a></li>
-<li><a href="#current-limitations">当前的限制</a></li>
+<li><a href="#current-limitations">Current Limitations</a></li>
 <li><a href="#next-steps">下一步</a></li>
 </ul></nav>
 </div>

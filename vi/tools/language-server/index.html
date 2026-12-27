@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Language Server - Onion Programming Language</title>
+<meta name="description" content="Máy chủ ngôn ngữ Onion cung cấp các tính năng IDE cho tệp .on. Tiện ích VSCode (vscode-onion/) dùng nó, và có thể tích hợp nó với mọi trình soạn thảo hỗ trợ…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Language Server - Onion Programming Language">
+<meta property="og:description" content="Máy chủ ngôn ngữ Onion cung cấp các tính năng IDE cho tệp .on. Tiện ích VSCode (vscode-onion/) dùng nó, và có thể tích hợp nó với mọi trình soạn thảo hỗ trợ…">
+<link rel="canonical" href="https://onion-lang.org/vi/tools/language-server/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/language-server/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/language-server/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/language-server/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/language-server/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/language-server/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/language-server/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/language-server/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/language-server/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/language-server/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/language-server/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/language-server/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/language-server/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/language-server/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/language-server/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Sao chép" data-copied="Đã sao chép" data-none="Không tìm thấy gì" data-results="kết quả" data-failed="Không tải được chỉ mục tìm kiếm" data-prefix="vi/">
+<a class="skip" href="#site-main">Đến nội dung</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Tìm kiếm</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Ngôn ngữ: Tiếng Việt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Tiếng Việt</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/language-server/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/tools/language-server/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/language-server/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/tools/language-server/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/language-server/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/language-server/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/tools/language-server/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/language-server/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/language-server/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/language-server/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/tools/language-server/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/tools/language-server/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" aria-current="true" href="./">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/tools/language-server/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Chuyển giữa sáng và tối"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Mục"><ul>
+<li><a href="../../">Trang chủ</a></li>
+<li><a href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a href="../../guide/overview/">Hướng dẫn ngôn ngữ</a></li>
+<li><a href="../../guide/testing/">Làm việc với Onion</a></li>
+<li><a href="../../examples/overview/">Ví dụ</a></li>
+<li><a href="../compiler/" class="open">Công cụ</a></li>
+<li><a href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a href="../../reference/specification/">Tham khảo</a></li>
+<li><a href="../../contributing/development/">Đóng góp</a></li>
+<li><a href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Trang chủ</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a class="tab" href="../../guide/overview/">Hướng dẫn ngôn ngữ</a></li>
+<li><a class="tab" href="../../guide/testing/">Làm việc với Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Ví dụ</a></li>
+<li class="open"><a class="tab" href="../compiler/">Công cụ</a><ul>
+<li><a href="../compiler/">Trình biên dịch (onionc)</a></li>
+<li><a href="../script-runner/">Trình chạy script (onion)</a></li>
+<li><a href="../project-cli/">CLI dự án</a></li>
+<li><a href="../repl/">REPL</a></li>
+<li><a href="../github-actions/">Tích hợp liên tục</a></li>
+<li><a href="./" aria-current="page">Language Server</a></li>
+</ul></li>
+<li><a class="tab" href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a class="tab" href="../../reference/specification/">Tham khảo</a></li>
+<li><a class="tab" href="../../contributing/development/">Đóng góp</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="language-server-onion-lsp">Máy chủ ngôn ngữ (<code>onion-lsp</code>)<a class="anchor" href="#language-server-onion-lsp" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Trên trang này</summary><ul>
+<li><a href="#starting-the-server">Khởi động máy chủ</a></li>
+<li><a href="#supported-features">Supported features</a></li>
+<li class="sub"><a href="#project-diagnostics">Chẩn đoán dự án</a></li>
+<li class="sub"><a href="#member-completion">Hoàn thành thành viên</a></li>
+<li class="sub"><a href="#definition-and-hover">Định nghĩa và thông tin khi rê chuột</a></li>
+<li class="sub"><a href="#references">Tham chiếu</a></li>
+<li class="sub"><a href="#rename">Đổi tên</a></li>
+<li class="sub"><a href="#quick-fixes">Quick fixes</a></li>
+<li class="sub"><a href="#inlay-hints">Gợi ý nội dòng</a></li>
+<li class="sub"><a href="#semantic-tokens">Token ngữ nghĩa</a></li>
+<li class="sub"><a href="#formatting">Formatting</a></li>
+<li class="sub"><a href="#classpath-and-script-dependencies-using">Classpath và phụ thuộc của script (//&gt; using)</a></li>
+<li><a href="#debugging">Gỡ lỗi</a></li>
+<li><a href="#symbol-support">Hỗ trợ ký hiệu</a></li>
+<li><a href="#vscode-integration">Tích hợp với VSCode</a></li>
+</ul></details>
+<p class="partly">Các phần tiếng Anh là phần mới, hoặc đã thay đổi sau khi trang này được dịch.</p>
+<p>Máy chủ ngôn ngữ Onion cung cấp các tính năng IDE cho tệp <code>.on</code>. Tiện ích VSCode (<code>vscode-onion/</code>) dùng nó, và có thể tích hợp nó với mọi trình soạn thảo hỗ trợ Language Server Protocol.</p>
+<h2 id="starting-the-server">Khởi động máy chủ<a class="anchor" href="#starting-the-server" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion-lsp
+</code></pre></div>
+<p>Máy chủ giao tiếp qua stdin/stdout bằng LSP.</p>
+<div class="english" lang="en">
+<h2 id="supported-features">Supported features<a class="anchor" href="#supported-features" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Feature / Description" tabindex="0"><table>
+<thead><tr><th>Feature</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td>Diagnostics</td><td>Compilation errors and warnings as you type, for the whole project</td></tr>
+<tr><td>Hover</td><td>The declaration, inferred type and doc comment of a name; documentation for keywords and built-in types</td></tr>
+<tr><td>Go to definition</td><td>Jump to what a name refers to, in any file of the project</td></tr>
+<tr><td>Find references</td><td>Every use of a name in the project, tests included</td></tr>
+<tr><td>Highlights</td><td>The other uses, in the file, of the name at the cursor</td></tr>
+<tr><td>Code completion</td><td>Members after <code>.</code>, <code>?.</code> and <code>::</code>; keywords, built-ins, modules, and user-defined symbols elsewhere</td></tr>
+<tr><td>Document symbols</td><td>Outline view of classes, interfaces, methods, enums, records, and fields</td></tr>
+<tr><td>Workspace symbols</td><td>Search symbols across the open documents and their projects</td></tr>
+<tr><td>Signature help</td><td>Method signatures while typing a call</td></tr>
+<tr><td>Rename symbol</td><td>Rename what the cursor is on, in every file of the project</td></tr>
+<tr><td>Quick fixes</td><td>Corrections for an error, such as adding an import</td></tr>
+<tr><td>Inlay hints</td><td>Inferred types and parameter names, shown in the text</td></tr>
+<tr><td>Formatting</td><td>Indents the code and tidies its spacing, sharing its implementation with <code>onion fmt</code></td></tr>
+<tr><td>Semantic tokens</td><td>Colours each identifier by what the document declares it to be</td></tr>
+</tbody></table></div>
+</div>
+<h3 id="project-diagnostics">Chẩn đoán dự án<a class="anchor" href="#project-diagnostics" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tệp có <code>onion.toml</code> ở thư mục cấp trên được kiểm tra cùng mọi tệp trong <code>src/</code>, như cách <code>onion build</code> biên dịch chúng. Không cần lưu hay biên dịch gì trước.</p>
+<ul>
+<li>Tài liệu đang mở trong trình soạn thảo được tính theo nội dung chưa lưu, kể cả tệp mới.</li>
+<li>Khi bạn đổi tên một phương thức trong một tệp, các tệp vẫn dùng tên cũ sẽ hiển thị lỗi. Điều đó gồm cả những tệp bạn chưa mở.</li>
+<li>Tệp đang đóng chỉ hiển thị lỗi. Tệp đang mở hiển thị cả cảnh báo.</li>
+<li>Khi một tệp chưa phân tích được, nó hiển thị các lỗi cú pháp. Các tệp khác tiếp tục dùng phiên bản cuối cùng phân tích được của nó.</li>
+<li>Tệp trong <code>tests/</code> được kiểm tra cùng <code>src/</code> khi nó đang mở.</li>
+</ul>
+<p>Việc kiểm tra chạy nền, nên không bao giờ cản trở việc gõ.</p>
+<h3 id="member-completion">Hoàn thành thành viên<a class="anchor" href="#member-completion" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Sau <code>.</code>, <code>?.</code> hoặc <code>::</code>, danh sách chứa các thành viên của thứ đứng trước nó, và không gì khác.</p>
+<div class="table" role="region" aria-label="Bạn gõ / Bạn nhận được" tabindex="0"><table>
+<thead><tr><th>Bạn gõ</th><th>Bạn nhận được</th></tr>
+</thead>
+<tbody>
+<tr><td><code>s.</code> với một <code>String</code></td><td>các phương thức của nó và các phương thức mở rộng cho <code>String</code></td></tr>
+<tr><td><code>xs.map { x -&gt; x.</code></td><td>các thành viên của kiểu phần tử</td></tr>
+<tr><td><code>this.</code></td><td>cả thành viên riêng tư</td></tr>
+<tr><td><code>IO::</code>, <code>Color::</code></td><td>phương thức tĩnh, trường tĩnh, hằng enum</td></tr>
+</tbody></table></div>
+<ul>
+<li>Các kiểu đến từ trình biên dịch, nên việc suy luận và kiểm tra null đều được tính đến.</li>
+<li>Mỗi mục hiển thị tham số và kiểu của nó: <code>map((Int) -&gt; U): List[U]</code>.</li>
+<li>Phương thức nạp chồng được liệt kê một lần, kèm số bản nạp chồng khác.</li>
+<li>Dòng có thể chưa viết xong, và các khối quanh nó cũng vậy.</li>
+<li>Khi không biết kiểu, danh sách chuyển sang các phương thức và trường mà các tài liệu đang mở khai báo.</li>
+</ul>
+<h3 id="definition-and-hover">Định nghĩa và thông tin khi rê chuột<a class="anchor" href="#definition-and-hover" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Cả hai đều hỏi trình biên dịch xem một tên chỉ tới gì, thay vì tìm cùng một từ.</p>
+<ul>
+<li><code>a.run()</code> dẫn đến <code>run</code> của lớp của <code>a</code>, và đến bản nạp chồng mà các đối số chọn.</li>
+<li>Biến cục bộ, tham số hoặc tham số kiểu dẫn đến khai báo trong phạm vi của chính nó.</li>
+<li>Trong dự án, định nghĩa có thể nằm trong tệp bạn chưa mở.</li>
+<li>Tên của thư viện không có định nghĩa để nhảy đến. Rê chuột sẽ hiển thị chữ ký của nó.</li>
+<li>Rê chuột lên biến khai báo không có kiểu sẽ hiển thị kiểu mà trình biên dịch suy luận.</li>
+<li>Rê chuột hiển thị chú thích <code>/** … */</code> phía trên lớp, phương thức hoặc trường.</li>
+</ul>
+<p>Trong mã mà trình biên dịch chưa phân giải được, cả hai chuyển sang các khai báo cùng tên.</p>
+<h3 id="references">Tham chiếu<a class="anchor" href="#references" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tìm tham chiếu liệt kê những nơi nêu tên cùng một thứ, chứ không phải cùng một từ.</p>
+<ul>
+<li>Nó tìm trong <code>src/</code> và <code>tests/</code>, dù tệp đang mở hay không. Với script, nó tìm trong script đó.</li>
+<li>Phương thức của giao diện, các phương thức cài đặt nó và các phương thức ghi đè được tính là một.</li>
+<li>Chú thích và chuỗi bị bỏ qua; mã trong phần nội suy <code>#{ … }</code> thì được tính.</li>
+</ul>
+<h3 id="rename">Đổi tên<a class="anchor" href="#rename" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Đổi tên thay đổi một tên ở mọi nơi nó chỉ tới cùng một thứ, trong mọi tệp của dự án, kể cả bài kiểm thử.</p>
+<ul>
+<li>Biến, trường hoặc phương thức khác có cùng tên vẫn giữ tên của mình.</li>
+<li>Phương thức của giao diện được đổi tên cùng với các cài đặt và ghi đè của nó.</li>
+<li>Chú thích và chuỗi giữ nguyên. Mã trong phần nội suy <code>#{ … }</code> được đổi tên.</li>
+<li>Từ dành riêng được viết trong dấu nháy ngược: <code>`class`</code>.</li>
+</ul>
+<p><strong>Kết quả được biên dịch trước khi bạn thấy nó.</strong> Mọi tên vẫn phải mang nghĩa như trước. Nếu không, việc đổi tên bị từ chối, và thông báo cho biết lý do:</p>
+<div class="table" role="region" aria-label="Bị từ chối khi / Ví dụ" tabindex="0"><table>
+<thead><tr><th>Bị từ chối khi</th><th>Ví dụ</th></tr>
+</thead>
+<tbody>
+<tr><td>tên mới xung đột, hoặc sẽ bị khai báo khác chiếm lấy</td><td>đổi <code>a</code> thành <code>b</code> ở nơi <code>b</code> là tham số</td></tr>
+<tr><td>thư viện khai báo tên đó, hoặc khai báo phương thức mà nó ghi đè</td><td><code>toString</code></td></tr>
+<tr><td>một tệp không phân tích được</td><td>hãy sửa lỗi cú pháp trước</td></tr>
+<tr><td>mã có lỗi dùng tên đó theo cách không xác định được</td><td>hãy sửa lỗi trước</td></tr>
+</tbody></table></div>
+<p>Đổi tên không thấy các tên nằm ngoài mã. Hãy tự kiểm tra những thứ này: khóa JSON hoặc YAML mà <code>derive!</code> lấy từ thành phần của record, và cờ dòng lệnh lấy từ tham số.</p>
+<div class="english" lang="en">
+<h3 id="quick-fixes">Quick fixes<a class="anchor" href="#quick-fixes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Put the cursor on an error and open the light bulb (<code>Ctrl+.</code> in VS Code).</p>
+<div class="table" role="region" aria-label="Error / Fix" tabindex="0"><table>
+<thead><tr><th>Error</th><th>Fix</th></tr>
+</thead>
+<tbody>
+<tr><td>a misspelled name</td><td>change it to the similar name the message gives</td></tr>
+<tr><td>E0003, an unknown type</td><td>import it, from the project, its dependencies, the standard library or the JDK</td></tr>
+<tr><td><code>readText(p)</code>, not imported by default</td><td>write <code>Files::readText(p)</code></td></tr>
+<tr><td>E0070, a value that may be null</td><td><code>?.</code>, <code>?[</code> or <code>!!</code></td></tr>
+<tr><td>E0042, a <code>match</code> that misses cases</td><td>add the cases</td></tr>
+<tr><td>E0037, abstract methods not implemented</td><td>write them, with their types and imports</td></tr>
+</tbody></table></div>
+<ul>
+<li>An import goes into the file's <code>import { … }</code> in alphabetical order, or starts one.</li>
+<li>A class has one import fix for each package that has that name. Everyday packages come first.</li>
+<li>Added cases and methods throw <code>UnsupportedOperationException</code> until you write them.</li>
+</ul>
+</div>
+<h3 id="inlay-hints">Gợi ý nội dòng<a class="anchor" href="#inlay-hints" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Trình soạn thảo hiển thị những gì mã lược bỏ. Chữ màu xám không thuộc về tệp.</p>
+<div class="table" role="region" aria-label="Bạn viết / Bạn thấy" tabindex="0"><table>
+<thead><tr><th>Bạn viết</th><th>Bạn thấy</th></tr>
+</thead>
+<tbody>
+<tr><td><code>val ys = xs.map { x -&gt; x.length() }</code></td><td><code>val ys: List[Int] = xs.map { x: String -&gt; x.length() }</code></td></tr>
+<tr><td><code>foreach (k, v) in m { … }</code></td><td><code>foreach (k: String, v: Int) in m { … }</code></td></tr>
+<tr><td><code>connect("db", 3, true)</code></td><td><code>connect(host: "db", retries: 3, verbose: true)</code></td></tr>
+</tbody></table></div>
+<ul>
+<li>Kiểu đã hiện rõ trên dòng thì không có gợi ý: <code>val n = 1</code>, <code>val b = new StringBuilder()</code>.</li>
+<li>Chỉ đối số là literal mới có tên tham số. Tên chỉ một chữ cái bị lược bỏ.</li>
+<li>Tên của tham số duy nhất cũng vậy, trừ khi literal là <code>true</code>, <code>false</code> hoặc <code>null</code>.</li>
+<li>Số lấy từ map hoặc từ phương thức Java hiển thị là <code>Int</code>, dù nó có thể là null.</li>
+</ul>
+<p>Để tắt chúng trong VS Code, hãy đặt <code>"editor.inlayHints.enabled": "off"</code>.</p>
+<h3 id="semantic-tokens">Token ngữ nghĩa<a class="anchor" href="#semantic-tokens" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Cách tô màu riêng của trình soạn thảo dựa vào hình thức của từ, nên <code>Greeter</code>, <code>greet</code> và <code>count</code> trông giống nhau. Máy chủ tô màu mỗi tên theo cách tài liệu khai báo nó: lớp, giao diện, enum, record, phương thức, trường hoặc biến cục bộ.</p>
+<ul>
+<li><strong>Tên mà máy chủ không chắc chắn giữ màu của trình soạn thảo.</strong> Điều đó gồm cả từ chỉ là từ khóa ở một số chỗ, chẳng hạn <code>conforms</code>.</li>
+<li><strong>Giao diện màu của bạn phải hỗ trợ.</strong> Trong VS Code, <code>"editor.semanticHighlighting.enabled": true</code> bật nó cho mọi giao diện màu.</li>
+</ul>
+<div class="english" lang="en">
+<h3 id="formatting">Formatting<a class="anchor" href="#formatting" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>The editor formats a file exactly as <code>onion fmt</code> does, so an editor and a CI check always agree.</p>
+<ul>
+<li>It indents the code and tidies the spacing. It never moves a line break.
+<a href="../project-cli/#onion-fmt">The rules</a></li>
+<li>Before it changes the file, it checks that the new text has the same tokens as the old. If not,
+the file stays as it is.</li>
+</ul>
+</div>
+<h3 id="classpath-and-script-dependencies-using">Classpath và phụ thuộc của script (<code>//&gt; using</code>)<a class="anchor" href="#classpath-and-script-dependencies-using" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tệp có <code>onion.toml</code> ở thư mục cấp trên được kiểm tra như cách <code>onion build</code> biên dịch nó: cùng các mã nguồn khác của dự án và các phụ thuộc mà <code>onion.toml</code> khai báo. Tệp không có thì là script độc lập, được kiểm tra với <code>.</code> cộng các jar mà <a href="../script-runner/">chỉ thị <code>//&gt; using dep</code></a> của nó phân giải ra. Bộ phân tích, bộ phân giải và bộ nhớ đệm giống như của <code>onion script.on</code> và <code>onionc</code>, nên trình soạn thảo thấy đúng classpath mà một lần chạy thấy.</p>
+<ul>
+<li><strong>Việc tải về không bao giờ chặn trình soạn thảo.</strong> Cho đến khi các thư viện về tới, một ghi chú trên các dòng chỉ thị cho biết điều đó, và các lỗi của script được tạm giữ lại. Sau đó tệp được kiểm tra lại.</li>
+<li><strong>Chỉ thị sai định dạng</strong> là lỗi tại dòng và cột của nó, với thông báo mà <code>onion</code> và <code>onionc</code> in ra. Phần còn lại của tệp vẫn được kiểm tra, với các jar mà script phân giải được lần gần nhất.</li>
+<li><strong>Phụ thuộc không phân giải được</strong> là lỗi trên các dòng chỉ thị kèm thông báo của bộ phân giải, và tệp được kiểm tra mà không có nó. Thất bại được ghi nhớ chứ không thử lại sau mỗi lần gõ phím; lưu tệp sẽ thử lại.</li>
+<li><strong>Bên trong dự án, các chỉ thị không được dùng</strong>, vì <code>onion build</code> không dùng chúng; một cảnh báo trên các dòng chỉ thị bảo bạn khai báo phụ thuộc trong <code>onion.toml</code>. (<code>onion file.on</code> và <code>onionc file.on</code> vẫn đọc chúng khi được đưa trực tiếp tệp đó.)</li>
+</ul>
+<h2 id="debugging">Gỡ lỗi<a class="anchor" href="#debugging" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion-lsp --debug-adapter</code> là trình gỡ lỗi dành cho trình soạn thảo. Nó dùng <a href="https://microsoft.github.io/debug-adapter-protocol/">Debug Adapter Protocol</a> qua stdin/stdout. Nó cần JDK; môi trường chạy Java không có mô-đun <code>jdk.jdi</code> là không đủ.</p>
+<div class="table" role="region" aria-label="Bạn có thể / Ghi chú" tabindex="0"><table>
+<thead><tr><th>Bạn có thể</th><th>Ghi chú</th></tr>
+</thead>
+<tbody>
+<tr><td>Dừng tại một dòng</td><td>cũng có thể chỉ khi điều kiện đúng (<code>count &gt; 10</code>), hoặc để ghi thông báo (<code>count is {count}</code>) mà không dừng</td></tr>
+<tr><td>Dừng tại một ngoại lệ</td><td>mặc định là ngoại lệ không được bắt; cả ngoại lệ đã bắt nếu bạn yêu cầu</td></tr>
+<tr><td>Đi từng bước</td><td>qua, vào và ra. Thư viện chuẩn và các lớp của Java được đi xuyên qua, nhưng lambda mà chúng gọi thì không</td></tr>
+<tr><td>Xem biến</td><td>record, danh sách và map hiển thị nội dung. Lambda còn hiển thị các biến nó dùng chung với phương thức bao quanh</td></tr>
+<tr><td>Tính một biểu thức</td><td>trong danh sách theo dõi, khi rê chuột hoặc trong console: trường, lời gọi phương thức, toán tử, chỉ số, <code>new</code>. Không hỗ trợ lambda</td></tr>
+</tbody></table></div>
+<p>Cấu hình <code>launch</code> nhận các khóa sau:</p>
+<div class="table" role="region" aria-label="Khóa / Giá trị" tabindex="0"><table>
+<thead><tr><th>Khóa</th><th>Giá trị</th></tr>
+</thead>
+<tbody>
+<tr><td><code>program</code></td><td>script cần chạy</td></tr>
+<tr><td><code>command</code></td><td><code>"run"</code> hoặc <code>"test"</code> thay cho <code>program</code>: chạy dự án, hoặc các bài kiểm thử của nó</td></tr>
+<tr><td><code>args</code></td><td>các đối số, dưới dạng danh sách</td></tr>
+<tr><td><code>cwd</code></td><td>thư mục để chạy; mặc định là thư mục của script</td></tr>
+<tr><td><code>env</code></td><td>các biến môi trường</td></tr>
+<tr><td><code>classpath</code></td><td>các mục classpath bổ sung cho script, dưới dạng danh sách</td></tr>
+<tr><td><code>vmArgs</code></td><td>các tùy chọn cho Java, dưới dạng danh sách</td></tr>
+<tr><td><code>console</code></td><td><code>"internalConsole"</code> hiển thị đầu ra trong trình gỡ lỗi. Mặc định, trình soạn thảo có khả năng sẽ mở một terminal, nơi chương trình cũng có thể đọc đầu vào</td></tr>
+</tbody></table></div>
+<p>Cấu hình <code>attach</code> nhận <code>host</code> (<code>127.0.0.1</code>), <code>port</code> (<code>5005</code>) và <code>cwd</code>, là thư mục của dự án. Hãy khởi động chương trình sao cho nó <a href="../../guide/debugging/#with-jdb">chờ trình gỡ lỗi</a>. Nó tiếp tục chạy khi bạn ngắt kết nối.</p>
+<p>Ví dụ, trong Neovim với <a href="https://github.com/mfussenegger/nvim-dap">nvim-dap</a>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">local dap = require("dap")
+dap.adapters.onion = { type = "executable", command = "onion-lsp", args = { "--debug-adapter" } }
+dap.configurations.onion = {
+  { type = "onion", request = "launch", name = "Script", program = "${file}" },
+  { type = "onion", request = "launch", name = "Tests", command = "test", cwd = "${workspaceFolder}" },
+}
+</code></pre></div>
+<h2 id="symbol-support">Hỗ trợ ký hiệu<a class="anchor" href="#symbol-support" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Máy chủ ngôn ngữ lập chỉ mục các ký hiệu sau từ những tài liệu đang mở:</p>
+<ul>
+<li>Lớp, giao diện, enum và record</li>
+<li>Phương thức (<code>def</code>)</li>
+<li>Trường ở cấp lớp (<code>val</code> / <code>var</code>)</li>
+<li>Đối số của phương thức và biến cục bộ</li>
+</ul>
+<p>Chúng được dùng cho hoàn thành mã, ký hiệu của tài liệu và ký hiệu của workspace. Ký hiệu của workspace còn bao gồm các lớp, phương thức và trường trong những tệp khác thuộc dự án của tài liệu đang mở.</p>
+<h2 id="vscode-integration">Tích hợp với VSCode<a class="anchor" href="#vscode-integration" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Cài <a href="https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang">tiện ích Onion Language</a>. Nó khởi động <code>onion-lsp</code> khi bạn mở tệp <code>.on</code>, và gỡ lỗi tệp khi bạn nhấn F5: <code>src/</code> của dự án như <code>onion run</code>, <code>tests/</code> như <code>onion test</code>, và mọi tệp khác như một script. <a href="../../getting-started/installation/#visual-studio-code">Cài đặt</a> cho biết cách lấy tiện ích.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/vi/tools/language-server.md">Sửa trang này</a></p>
+<nav class="turn" aria-label="Trước / Tiếp">
+<a class="previous" rel="prev" href="../github-actions/"><span>Trước</span>Tích hợp liên tục</a>
+<a class="next" rel="next" href="../../batteries/llm/"><span>Tiếp</span>Thư viện bổ sung LLM (onion-llm)</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Trên trang này"><p>Trên trang này</p><ul>
+<li><a href="#starting-the-server">Khởi động máy chủ</a></li>
+<li><a href="#supported-features">Supported features</a></li>
+<li class="sub"><a href="#project-diagnostics">Chẩn đoán dự án</a></li>
+<li class="sub"><a href="#member-completion">Hoàn thành thành viên</a></li>
+<li class="sub"><a href="#definition-and-hover">Định nghĩa và thông tin khi rê chuột</a></li>
+<li class="sub"><a href="#references">Tham chiếu</a></li>
+<li class="sub"><a href="#rename">Đổi tên</a></li>
+<li class="sub"><a href="#quick-fixes">Quick fixes</a></li>
+<li class="sub"><a href="#inlay-hints">Gợi ý nội dòng</a></li>
+<li class="sub"><a href="#semantic-tokens">Token ngữ nghĩa</a></li>
+<li class="sub"><a href="#formatting">Formatting</a></li>
+<li class="sub"><a href="#classpath-and-script-dependencies-using">Classpath và phụ thuộc của script (//&gt; using)</a></li>
+<li><a href="#debugging">Gỡ lỗi</a></li>
+<li><a href="#symbol-support">Hỗ trợ ký hiệu</a></li>
+<li><a href="#vscode-integration">Tích hợp với VSCode</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Tìm kiếm">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Tìm trong tài liệu" aria-label="Tìm trong tài liệu" aria-controls="site-results"><button type="submit" class="icon" aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

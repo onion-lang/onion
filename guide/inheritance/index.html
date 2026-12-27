@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/inheritance/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/inheritance/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/inheritance/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/inheritance/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/inheritance/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/inheritance/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/inheritance/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/inheritance/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/inheritance/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/inheritance/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/inheritance/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/inheritance/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/inheritance/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/inheritance/">
 <link rel="icon" href="../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" aria-current="true" href="./">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../ja/guide/inheritance/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/guide/inheritance/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/guide/inheritance/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../es/guide/inheritance/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/guide/inheritance/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../ko/guide/inheritance/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../fr/guide/inheritance/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../de/guide/inheritance/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../ru/guide/inheritance/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/guide/inheritance/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/guide/inheritance/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/guide/inheritance/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/guide/inheritance/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -178,6 +188,19 @@
     <span class="k">def</span> describe: <span class="t">String</span> = <span class="s">"A circle with radius "</span> + <span class="k">this</span>.radius  <span class="c">// Override</span>
 }
 </code></pre></div>
+<p>A method that overrides or implements another may leave out its return type. It then has the
+type of the method above it, whatever its body gives:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Priced</span> { <span class="k">def</span> <span class="f">price</span>(): <span class="t">Double</span> }
+
+<span class="k">class</span> <span class="t">Book</span>(title: <span class="t">String</span>, cost: <span class="t">Double</span>) <span class="k">conforms</span> <span class="t">Priced</span> {
+  <span class="k">val</span> title = title
+  <span class="k">val</span> cost = cost
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">price</span>() = cost * <span class="n">1.1</span>          <span class="c">// Double, from Priced</span>
+  <span class="k">def</span> <span class="f">toString</span>() = <span class="s">"Book: "</span> + title <span class="c">// String, from Object</span>
+}
+</code></pre></div>
+<p>A method that overrides nothing still needs its return type (E0051).</p>
 <h2 id="implementing-interfaces">Implementing Interfaces<a class="anchor" href="#implementing-interfaces" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="single-interface">Single Interface<a class="anchor" href="#single-interface" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Use <code>conforms</code> to implement an interface:</p>
@@ -275,12 +298,15 @@ c.<span class="f">add</span>(<span class="n">5</span>)
 <li>The body reads and assigns the locals around it, and uses the private members of the class around it.</li>
 <li><code>this</code> is the new object. To reach the object around it, name that one first: <code>val outer = this</code>.</li>
 <li>A class takes its constructor arguments: <code>new Thread("worker") { override def run(): void { ... } }</code>.</li>
+<li>A method that <code>L</code> declares may leave out its return type: <code>new Comparator[String] { def compare(a: String, b: String) = a.length() - b.length() }</code>.</li>
 <li>Type arguments come from the expected type: <code>val it: Iterator[Int] = new Iterator { ... }</code>.</li>
 <li>The value has the type <code>L</code>, so a method that <code>L</code> does not declare is visible only in the body.</li>
 <li>After <code>if</code>, <code>while</code>, <code>foreach</code> or <code>match</code>, put the expression in parentheses, or its <code>{</code> starts the block.</li>
 <li>A field cannot have the name of a local around it (E0007). A <code>protected</code> field of a class from another package is out of reach (E0014).</li>
 </ul>
 <p>For an interface with one abstract method, a lambda is shorter.</p>
+<p>A <code>{</code> followed by parameters and an arrow is a lambda instead: the last argument of the constructor.
+<code>new Handler("log") { event -&gt; println(event) }</code> means <code>new Handler("log", (event) -&gt; println(event))</code>.</p>
 <h2 id="combining-inheritance-and-interfaces">Combining Inheritance and Interfaces<a class="anchor" href="#combining-inheritance-and-interfaces" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Use both <code>extends</code> (extend a class) and <code>conforms</code> (implement an interface):</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {

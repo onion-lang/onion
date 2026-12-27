@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penulisan Skrip - Onion Programming Language</title>
+<meta name="description" content="Onion dibuat untuk menggantikan skrip shell yang sudah terlalu besar untuk bash. Halaman ini memperkenalkan perangkat pembuatan skrip dari awal sampai akhir.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Penulisan Skrip - Onion Programming Language">
+<meta property="og:description" content="Onion dibuat untuk menggantikan skrip shell yang sudah terlalu besar untuk bash. Halaman ini memperkenalkan perangkat pembuatan skrip dari awal sampai akhir.">
+<link rel="canonical" href="https://onion-lang.org/id/guide/scripting/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/scripting/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/scripting/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/scripting/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/scripting/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/scripting/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/scripting/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/scripting/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/scripting/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/scripting/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/scripting/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/scripting/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/scripting/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/scripting/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/scripting/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Salin" data-copied="Tersalin" data-none="Tidak ada hasil" data-results="hasil" data-failed="Indeks pencarian tidak dapat dimuat" data-prefix="id/">
+<a class="skip" href="#site-main">Langsung ke isi</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Cari"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Cari</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Bahasa: Bahasa Indonesia"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Bahasa Indonesia</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/scripting/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/scripting/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/scripting/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/scripting/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/scripting/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/scripting/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/scripting/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/scripting/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/scripting/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/scripting/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/scripting/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/scripting/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/scripting/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" aria-current="true" href="./">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Ganti terang/gelap"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bagian"><ul>
+<li><a href="../../">Beranda</a></li>
+<li><a href="../../getting-started/installation/">Memulai</a></li>
+<li><a href="../overview/" class="open">Panduan Bahasa</a></li>
+<li><a href="../testing/">Bekerja dengan Onion</a></li>
+<li><a href="../../examples/overview/">Contoh</a></li>
+<li><a href="../../tools/compiler/">Alat</a></li>
+<li><a href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a href="../../reference/specification/">Referensi</a></li>
+<li><a href="../../contributing/development/">Berkontribusi</a></li>
+<li><a href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Beranda</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Memulai</a></li>
+<li class="open"><a class="tab" href="../overview/">Panduan Bahasa</a><ul>
+<li><a href="../overview/">Ikhtisar</a></li>
+<li><a href="../basic-syntax/">Sintaks Dasar</a></li>
+<li><a href="../variables-and-types/">Variabel dan Tipe</a></li>
+<li><a href="../control-flow/">Alur Kendali</a></li>
+<li><a href="../functions/">Fungsi</a></li>
+<li><a href="../classes-and-objects/">Kelas dan Objek</a></li>
+<li><a href="../inheritance/">Pewarisan</a></li>
+<li><a href="../null-safety/">Keamanan Null</a></li>
+<li><a href="../lambda-expressions/">Ekspresi Lambda</a></li>
+<li><a href="../collections/">Koleksi</a></li>
+<li><a href="../type-classes/">Kelas Tipe</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">Tool dan Kapabilitas</a></li>
+<li><a href="../macros/">Makro</a></li>
+<li><a href="../web-apps/">Aplikasi Web</a></li>
+<li><a href="../../tools/ai-agents/">Agen AI</a></li>
+<li><a href="./" aria-current="page">Penulisan Skrip</a></li>
+<li><a href="../java-interop/">Interoperabilitas Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Bekerja dengan Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Contoh</a></li>
+<li><a class="tab" href="../../tools/compiler/">Alat</a></li>
+<li><a class="tab" href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a class="tab" href="../../reference/specification/">Referensi</a></li>
+<li><a class="tab" href="../../contributing/development/">Berkontribusi</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="scripting">Membuat Skrip<a class="anchor" href="#scripting" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Di halaman ini</summary><ul>
+<li><a href="#running-scripts">Menjalankan Skrip</a></li>
+<li><a href="#command-line-arguments">Argumen Baris Perintah</a></li>
+<li><a href="#running-external-commands">Menjalankan Perintah Eksternal</a></li>
+<li><a href="#questions-colours-and-progress">Pertanyaan, Warna, dan Kemajuan</a></li>
+<li><a href="#files-and-globs">Berkas dan Glob</a></li>
+<li><a href="#json-and-http">JSON dan HTTP</a></li>
+<li><a href="#scheme-prefixed-literals">Scheme-Prefixed Literals</a></li>
+<li><a href="#pattern-attached-records">Record dengan Pola</a></li>
+<li><a href="#deriving-serialization-with-derive">Menurunkan Serialisasi dengan derive!</a></li>
+<li><a href="#checks-the-build-runs">Pemeriksaan yang Dijalankan Build</a></li>
+<li><a href="#pipeline-operator">Pipeline Operator</a></li>
+<li><a href="#auto-cli">CLI Otomatis</a></li>
+<li><a href="#putting-it-together">Menggabungkan Semuanya</a></li>
+</ul></details>
+<p class="partly">Bagian berbahasa Inggris adalah bagian baru, atau berubah setelah halaman ini diterjemahkan.</p>
+<p>Onion dibuat untuk menggantikan skrip shell yang sudah terlalu besar untuk bash. Halaman ini memperkenalkan perangkat pembuatan skrip dari awal sampai akhir.</p>
+<h2 id="running-scripts">Menjalankan Skrip<a class="anchor" href="#running-scripts" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion script.on arg1 arg2     <span class="c"># compile in memory and run</span>
+onion --watch script.on       <span class="c"># rerun on every save</span>
+onion repl                    <span class="c"># interactive REPL</span>
+</code></pre></div>
+<p>Skrip dapat memakai shebang:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">#!/usr/bin/env onion</span>
+<span class="f">println</span>(<span class="s">"hello"</span>)
+</code></pre></div>
+<p>Pernyataan tingkat atas berjalan berurutan; <code>args</code> berisi baris perintah. Kesalahan kompilasi keluar dengan status bukan nol.</p>
+<h2 id="command-line-arguments">Argumen Baris Perintah<a class="anchor" href="#command-line-arguments" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> opts = <span class="t">Args</span>::<span class="f">parse</span>(args)
+
+<span class="k">if</span> opts.<span class="f">flag</span>(<span class="s">"verbose"</span>) { ... }          <span class="c">// --verbose (-v is flag("v"))</span>
+<span class="k">val</span> out = opts.<span class="f">option</span>(<span class="s">"output"</span>, <span class="s">"a.txt"</span>) <span class="c">// --output=x or --output x</span>
+<span class="k">val</span> n = opts.<span class="f">intOption</span>(<span class="s">"count"</span>, <span class="n">1</span>)       <span class="c">// numeric with default</span>
+<span class="k">val</span> files = opts.<span class="f">positional</span>()            <span class="c">// everything else</span>
+</code></pre></div>
+<p>Tanyakan <code>flag(..)</code> dan <code>option(..)</code> <strong>sebelum</strong> <code>positional()</code>. <code>--verbose a.txt</code> bisa berarti flag ditambah berkas, atau opsi dengan nilai; pengurai memutuskannya saat Anda bertanya. Jika hanya <code>flag("verbose")</code> yang ditanyakan, <code>a.txt</code> kembali ke <code>positional()</code>. Jika <code>positional()</code> dibaca lebih dulu, <code>a.txt</code> belum ada di sana.</p>
+<h2 id="running-external-commands">Menjalankan Perintah Eksternal<a class="anchor" href="#running-external-commands" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> branch = <span class="t">Proc</span>::<span class="f">run</span>(<span class="s">"git"</span>, <span class="s">"branch"</span>, <span class="s">"--show-current"</span>)  <span class="c">// capture stdout, throw on failure</span>
+
+<span class="k">val</span> r = <span class="t">Proc</span>::<span class="f">capture</span>(<span class="s">"sh"</span>, <span class="s">"-c"</span>, <span class="s">"ls missing"</span>)            <span class="c">// never throws</span>
+<span class="k">if</span> r.<span class="f">failed</span>() { <span class="f">println</span>(r.<span class="f">stderr</span>()) }
+
+<span class="k">val</span> code = <span class="t">Proc</span>::<span class="f">exec</span>(<span class="s">"make"</span>, <span class="s">"build"</span>)                     <span class="c">// inherit console, exit status</span>
+</code></pre></div>
+<p>Varian <code>Proc::runIn(dir, ...)</code> menerima direktori kerja. <code>Proc::command("make").eachLine { l -&gt; ... }</code> memberikan keluaran begitu tiba, dan <code>Proc::command("node", "api.js").start()</code> menjalankan perintah <a href="../../reference/stdlib/#proc-module">di samping skrip</a>.</p>
+<h2 id="questions-colours-and-progress">Pertanyaan, Warna, dan Kemajuan<a class="anchor" href="#questions-colours-and-progress" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> port = <span class="t">Terminal</span>::<span class="f">ask</span>(<span class="s">"Port?"</span>) { s -&gt; s.<span class="f">toIntOrNull</span>() }
+<span class="k">if</span> <span class="t">Terminal</span>::<span class="f">confirm</span>(<span class="s">"Start on </span><span class="i">#{</span>port<span class="i">}</span><span class="s">?"</span>, <span class="k">true</span>) { <span class="f">println</span>(<span class="t">Terminal</span>::<span class="f">green</span>(<span class="s">"started"</span>)) }
+<span class="t">Terminal</span>::<span class="f">progress</span>(<span class="s">"Copying"</span>, <span class="t">Files</span>::<span class="f">glob</span>(<span class="s">"."</span>, <span class="s">"*.txt"</span>)) { f -&gt; <span class="t">Files</span>::<span class="f">copy</span>(f, f + <span class="s">".bak"</span>) }
+</code></pre></div>
+<p>Semuanya berperilaku baik di dalam pipe dan CI: tanpa warna, tanpa bilah, dan pertanyaan yang punya jawaban siap pakai memakai jawaban itu. Lihat <a href="../../reference/stdlib/#terminal-module">modul Terminal</a>.</p>
+<h2 id="files-and-globs">Berkas dan Glob<a class="anchor" href="#files-and-globs" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> text = <span class="t">Files</span>::<span class="f">readText</span>(<span class="s">"config.txt"</span>)
+<span class="t">Files</span>::<span class="f">writeText</span>(<span class="s">"out.txt"</span>, text.<span class="f">toUpperCase</span>())
+
+<span class="k">foreach</span> f: <span class="t">String</span> <span class="k">in</span> <span class="t">Files</span>::<span class="f">glob</span>(<span class="s">"."</span>, <span class="s">"*.on"</span>) {
+  <span class="f">println</span>(f)
+}
+<span class="t">Files</span>::<span class="f">glob</span>(<span class="s">"src"</span>, <span class="s">"**/*.java"</span>)    <span class="c">// recursive</span>
+</code></pre></div>
+<h2 id="json-and-http">JSON dan HTTP<a class="anchor" href="#json-and-http" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> body = <span class="t">Http</span>::<span class="f">get</span>(<span class="s">"https://api.github.com/repos/onion-lang/onion"</span>)
+<span class="k">val</span> v = <span class="t">Json</span>::<span class="f">value</span>(body)
+<span class="f">println</span>(v[<span class="s">"name"</span>].<span class="f">asString</span>() + <span class="s">" stars="</span> + v[<span class="s">"stargazers_count"</span>].<span class="f">asInt</span>())
+</code></pre></div>
+<p><code>Json::value</code> mengembalikan nilai yang dapat ditelusuri: masuk ke objek dan array dengan indeks, lalu konversikan dengan <code>asString</code> / <code>asInt</code> / <code>asDouble</code> / <code>asBoolean</code>; <code>isNull()</code> melaporkan jalur yang tidak ada alih-alih melempar exception.</p>
+<div class="english" lang="en">
+<h2 id="scheme-prefixed-literals">Scheme-Prefixed Literals<a class="anchor" href="#scheme-prefixed-literals" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>re"..."</code> / <code>file"..."</code> / <code>http"..."</code> are RAW string literals (backslashes
+pass through — no <code>\\d</code> escaping) that desugar to the calls <code>re(...)</code>,
+<code>file(...)</code>, <code>http(...)</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> p    = <span class="f">re</span><span class="s">"\d+-\d+"</span>                        <span class="c">// compiled Pattern</span>
+<span class="k">val</span> rows = <span class="f">file</span><span class="s">"data.csv"</span>.<span class="f">csvRows</span>()           <span class="c">// read + RFC 4180 parse, header-mapped</span>
+<span class="k">val</span> text = <span class="f">file</span><span class="s">"notes.txt"</span>.<span class="f">text</span>()             <span class="c">// also: lines() / json() / write() / append()</span>
+<span class="k">val</span> body = <span class="f">http</span><span class="s">"https://api.example.com"</span>.<span class="f">get</span>() <span class="c">// also: getJson() / post() / postJson()</span>
+</code></pre></div>
+<p>The literal and the function form are equivalent, so dynamic values just
+use <code>file(path)</code> or <code>http("#{base}/users")</code>. <code>http"#{base}/users"</code> is W0013, because the text is raw.</p>
+<p>The prefix is not limited to <code>re</code>/<code>file</code>/<code>http</code> — <strong>any identifier</strong> immediately
+followed by a raw string is a scheme literal that desugars to <code>prefix("...")</code>, so
+you can define your own by defining a function of that name (no new machinery):</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">sql</span>(query: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"[SQL] "</span> + query.<span class="f">trim</span>()
+<span class="k">def</span> <span class="f">money</span>(raw: <span class="t">String</span>): <span class="t">Double</span> = <span class="t">Double</span>::<span class="f">parseDouble</span>(raw.<span class="f">substring</span>(<span class="n">1</span>))
+
+<span class="f">sql</span><span class="s">"SELECT * FROM users WHERE id = 5"</span>   <span class="c">// -&gt; sql("SELECT ...")</span>
+<span class="f">money</span><span class="s">"$19.99"</span>                            <span class="c">// -&gt; money("$19.99") -&gt; 19.99</span>
+</code></pre></div>
+<p>With three quotes the text may span lines and hold quotes, still raw:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">sql</span>(query: <span class="t">String</span>): <span class="t">String</span> = query.<span class="f">trimIndent</span>()
+
+<span class="k">val</span> query = <span class="f">sql</span><span class="s">"""
+  SELECT "id", name
+  FROM users
+  """</span>
+<span class="k">val</span> quoted = <span class="f">re</span><span class="s">""""(\w+)""""</span>            <span class="c">// a word between quotes</span>
+</code></pre></div>
+<p>The identifier must be immediately adjacent to the quote (<code>prefix"..."</code>); with a
+space (<code>prefix "..."</code>) it is an ordinary identifier followed by a string. A
+reserved keyword immediately followed by a string is unaffected — <code>return"x"</code>
+stays <code>return "x"</code>, not a scheme call. An undefined prefix is a normal "method
+not found" error, not a lexer error.</p>
+</div>
+<h2 id="pattern-attached-records">Record dengan Pola<a class="anchor" href="#pattern-attached-records" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Pasang regex pada record, dan pengurai bertipe diturunkan dari bentuknya; grup tangkapan dikonversi ke tipe komponennya:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(time: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>)
+  <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+
+<span class="k">val</span> hits = <span class="t">Access</span>::<span class="f">parseAll</span>(<span class="f">file</span><span class="s">"access.log"</span>.<span class="f">text</span>())   <span class="c">// List[Access], bad lines skipped</span>
+<span class="k">val</span> one  = <span class="t">Access</span>::<span class="f">parse</span>(line)                          <span class="c">// Access? (null on no match)</span>
+</code></pre></div>
+<p>Untuk mengetahui mengapa sebuah baris gagal, alih-alih hanya mendapat <code>null</code>, gunakan klausa <code>shape</code>. Panduan shape memiliki tabel tentang <a href="../shapes/#from-re-or-shape">mana yang sebaiknya dipakai</a>.</p>
+<h2 id="deriving-serialization-with-derive">Menurunkan Serialisasi dengan <code>derive!</code><a class="anchor" href="#deriving-serialization-with-derive" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>derive!(Json)</code> / <code>derive!(Yaml)</code> menghasilkan kedua arah sebuah format dari bentuk record, tanpa serializer yang ditulis tangan. <code>derive!</code> adalah makro (<code>!</code> menandai ekspansi di tempat pemakaian), bukan type class. Tulis dengan <code>u.toJson()</code>, dan baca dengan <code>User::fromJson(s)</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>, age: <span class="t">Int</span>) <span class="k">derive</span>!(<span class="t">Json</span>, <span class="t">Yaml</span>)
+
+u.<span class="f">toJson</span>()                   <span class="c">// {"name":"ko","age":3}</span>
+<span class="k">val</span> a = <span class="t">User</span>::<span class="f">fromJson</span>(s)    <span class="c">// User?  (null on bad input)</span>
+u.<span class="f">toYaml</span>()                   <span class="c">// name: ko\nage: 3</span>
+<span class="k">val</span> b = <span class="t">User</span>::<span class="f">fromYaml</span>(s)    <span class="c">// User?</span>
+</code></pre></div>
+<p>Semua format berbagi satu inti <code>toMap</code> / <code>fromMap</code>, jadi menambah format hanya memerlukan tipe pustaka standar dengan <code>parse</code> / <code>stringify</code> atas <code>Map</code> bersama itu; makronya tidak berubah. <code>derive!(...)</code> dan klausa <code>from re"..."</code> boleh ada pada satu record. Tipe komponen yang didukung adalah skalar String / Int / Long / Double / Float / Boolean / Short / Byte, enum, nilai <code>java.time</code>, <code>BigDecimal</code>, <code>BigInteger</code>, <code>UUID</code>, <code>URI</code>, dan <code>T?</code>-nya; daftar atau record bersarang adalah kesalahan kompilasi (E0062). Penanda yang tidak dikenal adalah E0063.</p>
+<h2 id="checks-the-build-runs">Pemeriksaan yang Dijalankan Build<a class="anchor" href="#checks-the-build-runs" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Setiap kali membangun skrip, kompilator menjalankan <code>static def</code> yang mengembalikan <code>Boolean</code> dan menyatakan <code>ensures result</code>. Spesifikasinya berada di samping kode, bukan di rangkaian pengujian terpisah:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) <span class="k">from</span> <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">roundtrip</span>(p: <span class="t">Pt</span>): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="t">Pt</span>::<span class="f">parse</span>(<span class="t">Pt</span>::<span class="f">format</span>(p)) == p
+  <span class="k">static</span> <span class="k">def</span> <span class="f">parsesThreeFour</span>(): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="t">Pt</span>::<span class="f">parse</span>(<span class="s">"3,4"</span>) == <span class="k">new</span> <span class="t">Pt</span>(<span class="n">3</span>, <span class="n">4</span>)
+}
+</code></pre></div>
+<ul>
+<li><strong>Tanpa parameter:</strong> metode harus mengembalikan <code>true</code>.</li>
+<li><strong>Dengan parameter:</strong> kompilator membuat nilai sampel, dan metode harus mengembalikan <code>true</code> untuk semuanya. <code>roundtrip</code> memeriksa bahwa <code>parse</code> membaca kembali apa yang ditulis <code>format</code>.</li>
+<li><strong>Pemeriksaan yang gagal</strong> adalah kesalahan kompilasi (E0113). Pesannya menampilkan nilai yang gagal.</li>
+<li><strong>Tipe parameter yang tidak dapat dibuat sampelnya</strong> juga E0113, bukan dilewati diam-diam.</li>
+</ul>
+<div class="english" lang="en">
+<h2 id="pipeline-operator">Pipeline Operator<a class="anchor" href="#pipeline-operator" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>e |&gt; f</code> calls <code>f(e)</code>; <code>e |&gt; f(a)</code> injects <code>e</code> as the first argument. A
+newline before <code>|&gt;</code> continues the pipeline:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">file</span><span class="s">"access.log"</span>.<span class="f">lines</span>()
+  .map { l -&gt; <span class="f">classify</span>(l) }
+  .groupBy { c -&gt; c }
+  .mapValues { xs -&gt; xs.size }
+  |&gt; println
+</code></pre></div>
+<p>A lambda takes the value on the spot, when a step needs it more than once or a name for it:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> initials = <span class="s">"Ada Lovelace"</span>
+  |&gt; { name -&gt; name.<span class="f">split</span>(<span class="s">" "</span>) }
+  |&gt; { parts -&gt; parts[<span class="n">0</span>][<span class="n">0</span>..&lt;<span class="n">1</span>] + parts[<span class="n">1</span>][<span class="n">0</span>..&lt;<span class="n">1</span>] }
+<span class="f">println</span>(initials)   <span class="c">// AL</span>
+</code></pre></div>
+</div>
+<h2 id="auto-cli">CLI Otomatis<a class="anchor" href="#auto-cli" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>main</code> tingkat atas dengan parameter bertipe menurunkan seluruh antarmuka baris perintahnya: parameter wajib bersifat posisional, parameter dengan nilai bawaan menjadi flag <code>--name</code> (nilai bawaan <code>Boolean</code> menjadi sakelar), dan baris cara pakai dibuat saat terjadi kesalahan:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(name: <span class="t">String</span>, count: <span class="t">Int</span> = <span class="n">3</span>, loud: <span class="t">Boolean</span> = <span class="k">false</span>): <span class="t">void</span> {
+  <span class="k">var</span> msg = <span class="s">"hello "</span> + name + <span class="s">" x"</span> + count
+  <span class="k">if</span> loud { msg = msg.<span class="f">toUpperCase</span>() }
+  <span class="f">println</span>(msg)
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion greet.on world --count 5 --loud
+HELLO WORLD X5
+$ onion greet.on world --count=5 --loud     <span class="c"># --name=value form works too</span>
+HELLO WORLD X5
+$ onion greet.on --help                      <span class="c"># prints usage and exits 0</span>
+usage: greet.on &lt;name&gt; [--count VALUE] [--loud] [--help]
+$ onion greet.on
+error: missing argument: name
+usage: greet.on &lt;name&gt; [--count VALUE] [--loud] [--help]
+</code></pre></div>
+<p>Flag menerima <code>--name value</code> maupun <code>--name=value</code>; <code>--help</code> (atau <code>-h</code>) mencetak cara pakai yang dibuat lalu keluar. Parameter camelCase juga menjadi flag kebab-case: <code>def main(makeSample: Boolean = false)</code> menerima <code>--make-sample</code> (ditampilkan pada cara pakai) dan <code>--makeSample</code>.</p>
+<p>Sebuah <code>List</code> menerima beberapa nilai. Tanpa nilai bawaan, ia mengumpulkan argumen yang tersisa; dengan nilai bawaan, ia menjadi flag yang boleh diulang:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(files: <span class="t">List</span>[<span class="t">String</span>], tags: <span class="t">List</span>[<span class="t">String</span>] = [], depth: <span class="t">Int</span> = <span class="n">3</span>): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>files.size<span class="i">}</span><span class="s"> files, tags </span><span class="i">#{</span>tags<span class="i">}</span><span class="s">, depth </span><span class="i">#{</span>depth<span class="i">}</span><span class="s">"</span>)
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion index.on a.md b.md --tags x --tags y
+2 files, tags [x, y], depth 3
+</code></pre></div>
+<p><code>Int</code> yang dikembalikan <code>main</code> adalah kode keluar, sehingga shell atau job CI dapat mengetahui kegagalan:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(path: <span class="t">String</span>): <span class="t">Int</span> {
+  <span class="k">if</span> !<span class="t">Files</span>::<span class="f">exists</span>(path) {
+    <span class="t">System</span>::err.<span class="f">println</span>(<span class="s">"no such file: "</span> + path)
+    <span class="k">return</span> <span class="n">1</span>
+  }
+  <span class="f">println</span>(<span class="t">Files</span>::<span class="f">readLines</span>(path).size)
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<h2 id="putting-it-together">Menggabungkan Semuanya<a class="anchor" href="#putting-it-together" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">#!/usr/bin/env onion</span>
+<span class="k">record</span> <span class="t">Hit</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>)
+  <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+
+<span class="k">def</span> <span class="f">main</span>(log: <span class="t">String</span>, minStatus: <span class="t">Int</span> = <span class="n">500</span>): <span class="t">void</span> {
+  <span class="t">Hit</span>::<span class="f">parseAll</span>(<span class="f">file</span>(log).<span class="f">text</span>())
+    .filter { h -&gt; h.<span class="f">status</span>() &gt;= minStatus }
+    .groupBy { h -&gt; h.<span class="f">path</span>() }
+    .mapValues { xs -&gt; xs.size }
+    |&gt; println
+}
+</code></pre></div>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/id/guide/scripting.md">Sunting halaman ini</a></p>
+<nav class="turn" aria-label="Sebelumnya / Berikutnya">
+<a class="previous" rel="prev" href="../../tools/ai-agents/"><span>Sebelumnya</span>Agen AI</a>
+<a class="next" rel="next" href="../java-interop/"><span>Berikutnya</span>Interoperabilitas Java</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Di halaman ini"><p>Di halaman ini</p><ul>
+<li><a href="#running-scripts">Menjalankan Skrip</a></li>
+<li><a href="#command-line-arguments">Argumen Baris Perintah</a></li>
+<li><a href="#running-external-commands">Menjalankan Perintah Eksternal</a></li>
+<li><a href="#questions-colours-and-progress">Pertanyaan, Warna, dan Kemajuan</a></li>
+<li><a href="#files-and-globs">Berkas dan Glob</a></li>
+<li><a href="#json-and-http">JSON dan HTTP</a></li>
+<li><a href="#scheme-prefixed-literals">Scheme-Prefixed Literals</a></li>
+<li><a href="#pattern-attached-records">Record dengan Pola</a></li>
+<li><a href="#deriving-serialization-with-derive">Menurunkan Serialisasi dengan derive!</a></li>
+<li><a href="#checks-the-build-runs">Pemeriksaan yang Dijalankan Build</a></li>
+<li><a href="#pipeline-operator">Pipeline Operator</a></li>
+<li><a href="#auto-cli">CLI Otomatis</a></li>
+<li><a href="#putting-it-together">Menggabungkan Semuanya</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Cari">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Cari di dokumentasi" aria-label="Cari di dokumentasi" aria-controls="site-results"><button type="submit" class="icon" aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

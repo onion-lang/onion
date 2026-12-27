@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/macros/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/macros/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/macros/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/macros/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/macros/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/macros/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/macros/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/macros/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/macros/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/macros/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/macros/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/macros/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/macros/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/macros/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/macros/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/macros/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/macros/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/macros/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/macros/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/macros/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/macros/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/macros/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/macros/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/macros/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/macros/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/macros/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/macros/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="../overview/" class="open">언어 가이드</a></li>
 <li><a href="../testing/">실무에서 쓰기</a></li>
 <li><a href="../../examples/overview/">예제</a></li>
-<li><a href="../../../tools/compiler/">도구</a></li>
-<li><a href="../../../batteries/llm/">배터리</a></li>
-<li><a href="../../../reference/specification/">레퍼런스</a></li>
-<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../tools/compiler/">도구</a></li>
+<li><a href="../../batteries/llm/">배터리</a></li>
+<li><a href="../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../contributing/development/">기여하기</a></li>
 <li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
 </ul></nav>
 </header>
@@ -86,10 +96,10 @@
 </ul></li>
 <li><a class="tab" href="../testing/">실무에서 쓰기</a></li>
 <li><a class="tab" href="../../examples/overview/">예제</a></li>
-<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
-<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
-<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
-<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../contributing/development/">기여하기</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
@@ -100,9 +110,10 @@
 <li><a href="#errors">오류</a></li>
 <li><a href="#looking-at-what-was-written">작성된 내용 살펴보기</a></li>
 <li><a href="#importing">가져오기</a></li>
-<li><a href="#rules-for-a-definition">정의의 규칙</a></li>
+<li><a href="#rules-for-a-definition">Rules for a definition</a></li>
 <li><a href="#in-the-editor">편집기에서</a></li>
 </ul></details>
+<p class="partly">영어로 된 부분은 새로 생겼거나 번역한 뒤에 바뀐 내용입니다.</p>
 <p>Onion의 매크로는 <strong>구문 정의</strong>입니다. 사용하는 모습, 각 부분의 타입, 그리고 그 의미를 적습니다. 무엇으로 전개되는지 몰라도 사용할 수 있습니다.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// timing.on</span>
 <span class="k">module</span> timing
@@ -229,17 +240,19 @@ within!(t.<span class="f">plus</span>(<span class="n">2</span>s)) { <span class=
 <li>구문을 정의한 파일 안에서는 그 구문을 사용할 수 없습니다.</li>
 <li>두 모듈이 같은 형태를 제공하면 사용할 때 오류(E0125)가 납니다. 이름을 지정한 import가 <code>.*</code>보다 우선합니다.</li>
 </ul>
-<h2 id="rules-for-a-definition">정의의 규칙<a class="anchor" href="#rules-for-a-definition" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>아무도 사용하지 않아도 컴파일러는 정의를 검사합니다(E0126 또는 일반적인 타입 오류).</p>
+<div class="english" lang="en">
+<h2 id="rules-for-a-definition">Rules for a definition<a class="anchor" href="#rules-for-a-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The compiler checks a definition even when nobody uses it (E0126, or the usual type errors).</p>
 <ul>
-<li>식을 끝내는 단어는 식별자 하나입니다. 숫자 접미사는 쓸 수 없습니다. <code>3d</code>는 Double입니다.</li>
-<li>두 변수 사이에는 단어나 쉼표가 있어야 합니다.</li>
-<li>템플릿에서는 <code>return</code>, <code>this</code>, <code>super</code>, 반복문 레이블을 쓸 수 없습니다.</li>
-<li>템플릿에는 블록을 한 번만 적습니다. 다시 실행하려면 반복문 안에 넣으세요.</li>
-<li>템플릿은 public 멤버만 사용할 수 있고 <code>internal</code> 클래스는 쓸 수 없습니다. 다른 모듈 안에서 실행되기 때문입니다.</li>
-<li>템플릿은 자기 파일의 최상위 <code>val</code>이나 <code>var</code>를 읽을 수 없습니다. 함수는 괜찮습니다.</li>
-<li><code>Name</code>과 <code>Type</code>은 <code>name!( ... )</code> 안에서만 쓸 수 있습니다.</li>
+<li>A word that ends an expression is one identifier. It cannot be a number suffix: <code>3d</code> is a Double.</li>
+<li>A word or a comma stands between two variables. Write the comma bare or quoted: <code>two!(a:Expr[T], b:Expr[T])</code>.</li>
+<li>A template cannot use <code>return</code>, <code>this</code>, <code>super</code> or a loop label.</li>
+<li>A template names its block once. Put it in a loop to run it again.</li>
+<li>A template uses public members only, and no <code>internal</code> class: it runs inside other modules.</li>
+<li>A template cannot read a top-level <code>val</code> or <code>var</code> of its file. Functions are fine.</li>
+<li><code>Name</code> and <code>Type</code> stand only inside <code>name!( ... )</code>.</li>
 </ul>
+</div>
 <h2 id="in-the-editor">편집기에서<a class="anchor" href="#in-the-editor" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>언어 서버는 마우스를 올리면 패턴을 보여 주고, 사용한 곳에서 정의로 이동하며, 가져온 형태와 그 단어를 자동 완성합니다. 구문 자체의 이름은 거기서 바꿀 수 없습니다.</p>
 <footer class="page-end">
@@ -256,7 +269,7 @@ within!(t.<span class="f">plus</span>(<span class="n">2</span>s)) { <span class=
 <li><a href="#errors">오류</a></li>
 <li><a href="#looking-at-what-was-written">작성된 내용 살펴보기</a></li>
 <li><a href="#importing">가져오기</a></li>
-<li><a href="#rules-for-a-definition">정의의 규칙</a></li>
+<li><a href="#rules-for-a-definition">Rules for a definition</a></li>
 <li><a href="#in-the-editor">편집기에서</a></li>
 </ul></nav>
 </div>

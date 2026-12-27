@@ -4,15 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>プロジェクトCLI - Onion Programming Language</title>
-<meta name="description" content="onion コマンドは、設定より規約（convention over configuration）に基づく軽量なプロジェクトワークフローも備えています。これはスクリプトランナーや REPLと共存します。new・init・build・run・test・check・explain・mcp・search・add・remove…">
+<meta name="description" content="onion コマンドで、プロジェクトの作成・ビルド・実行・テスト・公開ができます。プロジェクトとは、 onion.toml があり、ソースを src/、テストを tests/ に置いたディレクトリです。ほかの設定は要りません。">
 <meta name="author" content="Onion Language Team">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Onion Programming Language">
 <meta property="og:title" content="プロジェクトCLI - Onion Programming Language">
-<meta property="og:description" content="onion コマンドは、設定より規約（convention over configuration）に基づく軽量なプロジェクトワークフローも備えています。これはスクリプトランナーや REPLと共存します。new・init・build・run・test・check・explain・mcp・search・add・remove…">
+<meta property="og:description" content="onion コマンドで、プロジェクトの作成・ビルド・実行・テスト・公開ができます。プロジェクトとは、 onion.toml があり、ソースを src/、テストを tests/ に置いたディレクトリです。ほかの設定は要りません。">
 <link rel="canonical" href="https://onion-lang.org/ja/tools/project-cli/">
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/project-cli/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/project-cli/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/project-cli/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/project-cli/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/project-cli/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/project-cli/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/project-cli/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/project-cli/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/project-cli/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/project-cli/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/project-cli/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/project-cli/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/project-cli/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/project-cli/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -30,13 +42,18 @@
 <details class="languages" id="site-languages"><summary aria-label="言語: 日本語"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>日本語</span></summary><ul>
 <li><a lang="en" hreflang="en" href="../../../tools/project-cli/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
-<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/">简体中文</a></li>
-<li><a lang="es" hreflang="es" href="../../../es/">Español</a></li>
-<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/">Português (Brasil)</a></li>
-<li><a lang="ko" hreflang="ko" href="../../../ko/">한국어</a></li>
-<li><a lang="fr" hreflang="fr" href="../../../fr/">Français</a></li>
-<li><a lang="de" hreflang="de" href="../../../de/">Deutsch</a></li>
-<li><a lang="ru" hreflang="ru" href="../../../ru/">Русский</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/project-cli/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/tools/project-cli/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/project-cli/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/project-cli/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/tools/project-cli/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/project-cli/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/project-cli/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/project-cli/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/tools/project-cli/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/tools/project-cli/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/tools/project-cli/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/tools/project-cli/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -75,7 +92,7 @@
 <li><a class="tab" href="../../GENERICS_DESIGN/">デザインノート</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
-<h1 id="clionion-newinitbuildruntestcheckexplainsearchaddremoveoutdatedupdatepackagepublishclean">プロジェクトCLI（onion new/init/build/run/test/check/explain/search/add/remove/outdated/update/package/publish/clean）<a class="anchor" href="#clionion-newinitbuildruntestcheckexplainsearchaddremoveoutdatedupdatepackagepublishclean" aria-hidden="true" tabindex="-1">#</a></h1>
+<h1 id="cli">プロジェクトCLI<a class="anchor" href="#cli" aria-hidden="true" tabindex="-1">#</a></h1>
 <details class="contents-small"><summary>このページの内容</summary><ul>
 <li><a href="#_1">クイックスタート</a></li>
 <li><a href="#_2">コマンド</a></li>
@@ -100,28 +117,29 @@
 <li class="sub"><a href="#onion-fmt">onion fmt</a></li>
 <li class="sub"><a href="#onion-migrate">onion migrate</a></li>
 <li class="sub"><a href="#onion-doc">onion doc</a></li>
-<li><a href="#_4">マニフェスト</a></li>
+<li class="sub"><a href="#_4">コマンドを使える場所と終了コード</a></li>
+<li><a href="#_5">マニフェスト</a></li>
 <li class="sub"><a href="#dependencies">[dependencies]</a></li>
 <li class="sub"><a href="#test-dependencies">[test-dependencies]</a></li>
-<li class="sub"><a href="#_5">パスで別のプロジェクトを使う</a></li>
+<li class="sub"><a href="#_6">パスで別のプロジェクトを使う</a></li>
 <li class="sub"><a href="#git">gitのプロジェクトを使う</a></li>
 <li class="sub"><a href="#repositories">[[repositories]]</a></li>
-<li class="sub"><a href="#_6">まだ対応していないこと</a></li>
+<li class="sub"><a href="#_7">ライブラリの保存場所</a></li>
 <li class="sub"><a href="#onionlock">onion.lock</a></li>
-<li><a href="#_7">ソースレイアウト</a></li>
-<li><a href="#_8">ビルドキャッシュ</a></li>
-<li><a href="#_9">エントリーポイントの規約</a></li>
-<li><a href="#_10">テスト</a></li>
+<li><a href="#_8">ソースレイアウト</a></li>
+<li><a href="#_9">ビルドキャッシュ</a></li>
+<li><a href="#_10">エントリーポイントの規約</a></li>
+<li><a href="#_11">テスト</a></li>
 <li class="sub"><a href="#onion">Onion で名前付きテストを書く</a></li>
-<li class="sub"><a href="#_11">ファイル単位のテスト</a></li>
-<li><a href="#_12">クリーン</a></li>
+<li class="sub"><a href="#_12">ファイル単位のテスト</a></li>
+<li><a href="#_13">クリーン</a></li>
 <li><a href="#repl">スクリプト・REPLとの互換性</a></li>
-<li><a href="#_13">対象外の機能</a></li>
-<li><a href="#_14">次のステップ</a></li>
+<li><a href="#_14">対象外の機能</a></li>
+<li><a href="#_15">次のステップ</a></li>
 </ul></details>
-<p><code>onion</code> コマンドは、設定より規約（convention over configuration）に基づく軽量なプロジェクトワークフローも備えています。これはスクリプトランナーや
-REPLと共存します。<code>new</code>・<code>init</code>・<code>build</code>・<code>run</code>・<code>test</code>・<code>check</code>・<code>explain</code>・<code>mcp</code>・<code>search</code>・<code>add</code>・<code>remove</code>・<code>outdated</code>・<code>update</code>・<code>generate</code>・<code>db:</code> のコマンド・<code>package</code>・<code>publish</code>・<code>clean</code> は、それが最初の引数と完全に一致する場合にのみ予約語として扱われるため、既存の
-<code>onion [オプション] file.on [引数...]</code> や <code>onion repl</code> の挙動はそのまま変わりません。</p>
+<p><code>onion</code> コマンドで、プロジェクトの作成・ビルド・実行・テスト・公開ができます。プロジェクトとは、
+<code>onion.toml</code> があり、ソースを <code>src/</code>、テストを <code>tests/</code> に置いたディレクトリです。ほかの設定は要りません。</p>
+<p>ファイル1つなら、プロジェクトは不要です。<code>onion file.on</code> で<a href="../script-runner/">実行できます</a>。</p>
 <h2 id="_1">クイックスタート<a class="anchor" href="#_1" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion new hello
 cd hello
@@ -168,7 +186,7 @@ onion new [--web] &lt;name&gt;
 onion init [--web] [&lt;名前&gt;]
 onion build [--verbose]
 onion run [--verbose] [-- &lt;引数...&gt;]
-onion test [--verbose] [--coverage] [--report-xml &lt;パス&gt;] [&lt;名前&gt;...]
+onion test [--verbose] [--coverage] [--update-snapshots] [--report-xml &lt;パス&gt;] [&lt;名前&gt;...]
 onion check [--format text|json|github] [--deny-warnings] [&lt;パス&gt;...]
 onion debug [--at &lt;場所&gt;] [--trace &lt;関数&gt;] [...] &lt;source.on&gt; | run | test
 onion explain &lt;コード&gt;
@@ -264,10 +282,10 @@ test tests/math_test.on / MathSuite / adds two integers ... ok
 <li>スイートを宣言したファイルは、テストを探すために起動します。そのため、そのファイルのトップレベルのコードは動きます。</li>
 </ul>
 <h3 id="onion-test-report-xml"><code>onion test --report-xml</code><a class="anchor" href="#onion-test-report-xml" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>実行結果を JUnit XML で書き出します。CI がこれを読むことで、「何かが失敗した」だけでなく「どのテストが失敗したか」をビルドに注釈できます。</p>
+<p>結果を JUnit XML で書き出します。CI は、どのテストが失敗したかをこれで表示できます。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion test --report-xml target/test-reports/junit.xml
 </code></pre></div>
-<p>サマリ行と終了コードは変わりません。レポートを書けなかった場合はそれ自体をエラーとして扱います。失敗した実行を黙って成功に変えることも、本物のテスト失敗を I/O エラーで覆い隠すこともありません。</p>
+<p>集計の行と終了コードは変わりません。レポートを書けないときは、それ自体がエラーになります。</p>
 <h3 id="onion-test-coverage"><code>onion test --coverage</code><a class="anchor" href="#onion-test-coverage" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>テストが <code>src/</code> のどの行を実行したかを示します。</p>
 <div class="code"><pre tabindex="0"><code class="language-text">$ onion test --coverage
@@ -294,7 +312,8 @@ Wrote /home/me/calc/target/coverage/index.html and /home/me/calc/target/coverage
 <h3 id="onion-check"><code>onion check</code><a class="anchor" href="#onion-check" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>何も実行せずに、エラーと警告を探します。</p>
 <div class="code"><pre tabindex="0"><code class="language-text">$ onion check
-src/main.on:3:14: [E0000] 型 Int が期待されている箇所に、型 String を使用しました。キャストや戻り型を確認してください。
+src/main.on:3:14: [E0000] 型 Int が期待されている箇所に、型 String を使用しました。
+  ヒント: 文字列から数値を読むには `.toInt()` を使ってください。数値でないこともあるなら `.toIntOrNull()` を使います。
   3 | val x: Int = "s"
     |              ~~~
 Checked 12 file(s): 1 error(s), 0 warning(s)
@@ -355,7 +374,7 @@ Added greeter = { path = "../greeter" }
 <li><strong>先に確かめます。</strong> 解決できないライブラリなら、何も変更しません。</li>
 <li><strong>すでにあるライブラリ</strong>は、その行のバージョンだけを書き換えます。</li>
 <li><strong><code>--test</code></strong> を付けると、<a href="#test-dependencies">テストだけで使う依存</a>として追加します。</li>
-<li><strong><code>--path &lt;ディレクトリ&gt;</code></strong> は<a href="#_5">別の Onion プロジェクト</a>を、そのプロジェクトの名前で追加します。</li>
+<li><strong><code>--path &lt;ディレクトリ&gt;</code></strong> は<a href="#_6">別の Onion プロジェクト</a>を、そのプロジェクトの名前で追加します。</li>
 <li><strong><code>--git &lt;URL&gt;</code></strong> は <a href="#git">git リポジトリにある Onion プロジェクト</a>を、そのプロジェクトの名前で追加します。<code>v1.2.0</code> のようなバージョンのタグのうち最新のものを使います。
 <code>--tag</code> か <code>--rev</code> で指定もできます。</li>
 <li><strong>ファイルのほかの部分はそのまま</strong>です。コメントも残ります。</li>
@@ -389,7 +408,7 @@ Removed "com.google.code.gson:gson" = "2.15.0"
 <h3 id="onion-generate-migrationonion-db"><code>onion generate migration</code>、<code>onion db:</code><a class="anchor" href="#onion-generate-migrationonion-db" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>データベースのテーブルを少しずつ変えていきます。使い方は
 <a href="../../guide/database/#_5">データベースのガイド</a>に、マイグレーションに書けることは
-<a href="../../reference/stdlib/#_66">リファレンス</a>にあります。</p>
+<a href="../../reference/stdlib/#_73">リファレンス</a>にあります。</p>
 <div class="code"><pre tabindex="0"><code class="language-text">$ onion generate migration AddEmailToUsers email:string:uniq
 Created db/migrate/20261223093000_add_email_to_users.on
 $ onion db:migrate --database jdbc:sqlite:app.db
@@ -418,7 +437,7 @@ Hello, hello!
 <li><strong>出力先</strong>は <code>target/&lt;name&gt;-&lt;version&gt;.jar</code> です。<code>-o &lt;ファイル.jar&gt;</code> で変更できます。相対パスはカレントディレクトリから数えます。</li>
 <li><strong>jar の中身</strong>は、プロジェクトのクラス、解決済みの依存、Onion のランタイムライブラリです。コンパイラは入りません。</li>
 <li><strong>起動するものは <code>onion run</code> と同じ</strong>です。そのため
-<a href="#_9">エントリーポイント</a>がちょうど1つ必要です。引数はそのままプログラムに渡ります（<code>java -jar app.jar --help</code>）。</li>
+<a href="#_10">エントリーポイント</a>がちょうど1つ必要です。引数はそのままプログラムに渡ります（<code>java -jar app.jar --help</code>）。</li>
 <li><strong>終了コード</strong>は、<code>main</code> が0以外の数を返すか例外を投げると <code>1</code> です。捕捉されなかった例外は Java のスタックトレースで表示します。</li>
 <li><strong>同じ入力からは同じバイト列</strong>ができます。エントリの時刻と順序は固定です。</li>
 </ul>
@@ -487,87 +506,108 @@ Maven Central accepted io.github.someone:greeter:1.0.0. Press Publish to release
 <li><strong>依存も公開済みのものに限ります。</strong> <code>path</code> と <code>git</code> の依存、スナップショットは使えません。</li>
 </ul>
 <h3 id="onion-fmt"><code>onion fmt</code><a class="anchor" href="#onion-fmt" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>空白を整えます。プロジェクト内で引数なしに実行すると、<code>src/</code> と <code>tests/</code> 配下をすべて対象にします。</p>
+<p>字下げと空白を整えます。プロジェクトの中では、<code>src/</code> と <code>tests/</code> のすべてが対象です。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion fmt
 </code></pre></div>
-<p>パスにはファイルもディレクトリも渡せます。ディレクトリを渡すと <code>.on</code> ファイルを再帰的に辿るので、プロジェクトの外でも使えます。</p>
+<p>パスを渡すと、そのファイルやディレクトリを整えます。プロジェクトの外でも使えます。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion fmt scripts/
 </code></pre></div>
-<p><code>--check</code> は書き込みを一切せず、変更されるファイルを列挙して、1 つでもあれば <code>1</code> で終了します。CI に組み込むための形です。</p>
+<p><code>--check</code> は何も書き込みません。変わるファイルを一覧にし、1つでもあれば終了コード <code>1</code> で終わります。CI で使います。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion fmt --check
 </code></pre></div>
-<p><strong>変更する範囲は意図的に狭くしてあります。</strong> そして境界はすべて実測で決めました。隣接するものに結合する句読点だけを詰め（<code>f(a , b)</code> → <code>f(a, b)</code>、<code>"=" .rep(60)</code> →
-<code>"=".rep(60)</code>、<code>f(- 1)</code> → <code>f(-1)</code>）、末尾に改行が無いファイルには改行を足します。それ以外はタブも含めてバイト単位でそのまま再現します。</p>
-<p>インデントの再計算は<strong>しません</strong>。Onion の継続行は括弧で囲まれていません——<code>=</code> の次の行に置いた式本体、<code>.filter</code> から始まるメソッドチェーン、行末の <code>+</code> で続く式、record に付く
-<code>from re"…"</code> 節。これらを「インデントを間違えた行」と区別する手がかりが字句の上に無いため、波括弧の深さからインデントを計算する実装は<strong>正しく書かれたコードをデデントします</strong>。サンプルプログラムで実測したところ、その設計は全体の 36% の行を書き換え、そのほとんどが誤りでした。</p>
-<p>改行の移動も<strong>しません</strong>。Onion では改行が文の終わりになりうるので、改行を動かすのは見た目の変更ではなく意味の変更です。</p>
-<p>括弧にも、内側・外側どちらからも<strong>触れません</strong>。理由はサンプルプログラムにあります。
-<code>f( a )</code> を <code>f(a)</code> に詰めるのは改善に見えますが、<code>new Employee( 1, …)</code> が
-<code>new Employee(10, …)</code> の上にある箇所では、その空白は ID 桁の右揃えです。<code>f (1)</code> を詰めるのも改善に見えますが、enum の各 case を引数リストが揃うようにパディングしている箇所では、ある行が空白5個、次の行が空白1個です。つまり「空白1個だけ詰める」という規則でも打ち間違いと意図を区別できません。182 本のサンプルプログラムに対してこの2つの規則は何十回も発火し、そのすべてが破壊でした。</p>
-<p>結果として小さいツールになりました。サンプル全体にかけて変わるのは 4 行です。これが、トークン列だけを見るフォーマッタに見える問題の正直な大きさです。残りはパーサが要ります。</p>
-<p>ファイルを書き込む前に、整形後のテキストを再度字句解析して、コメントを含むトークン列が元と一致するかを検査します。一致しない場合はそのファイルを書き換えず、フォーマッタ側のバグとして報告します。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+<span class="k">val</span> total=args.length+<span class="n">1</span>
+    <span class="k">if</span> total&gt;<span class="n">1</span> {
+  <span class="f">println</span>(<span class="s">"many"</span>)
+      } <span class="k">else</span> { <span class="f">println</span>(<span class="s">"one"</span>) }
+}
+</code></pre></div>
+<p>これは、次のようになります。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="k">val</span> total = args.length + <span class="n">1</span>
+  <span class="k">if</span> total &gt; <span class="n">1</span> {
+    <span class="f">println</span>(<span class="s">"many"</span>)
+  } <span class="k">else</span> { <span class="f">println</span>(<span class="s">"one"</span>) }
+}
+</code></pre></div>
+<p>整え方の決まりです。</p>
+<div class="table" role="region" aria-label="対象 / 整え方" tabindex="0"><table>
+<thead><tr><th>対象</th><th>整え方</th></tr>
+</thead>
+<tbody>
+<tr><td>ブロックの中</td><td>ブロックが始まる行より、空白2つ分だけ深くします</td></tr>
+<tr><td><code>public:</code>、<code>private:</code></td><td><code>class</code> と同じ深さにします</td></tr>
+<tr><td><code>case</code></td><td><code>match</code> より空白2つ分だけ深くします。<code>case</code> の中身は、さらに2つ深くします</td></tr>
+<tr><td><code>else</code>、<code>catch</code>、<code>finally</code></td><td>対応する <code>if</code> や <code>try</code> に揃えます</td></tr>
+<tr><td>前の行の続き（<code>.map</code>、引数、<code>=</code> の後の値）</td><td>前の行との間隔を保ちます</td></tr>
+<tr><td>1行だけのコメント</td><td>下のコードに揃えます</td></tr>
+<tr><td>行頭のタブ</td><td>空白になります</td></tr>
+<tr><td>演算子、カンマ、波括弧</td><td><code>a+b</code> は <code>a + b</code>、<code>f(a ,b)</code> は <code>f(a, b)</code>、<code>{x}</code> は <code>{ x }</code> になります</td></tr>
+<tr><td>マイナス記号</td><td><code>f(- 1)</code> は <code>f(-1)</code> になります</td></tr>
+<tr><td>ファイル末尾の改行がないとき</td><td>足します</td></tr>
+</tbody></table></div>
+<p>次のものは変えません。</p>
+<ul>
+<li><strong>改行:</strong> 改行は文の終わりになることがあります。動かすと、プログラムの意味が変わるおそれがあります。</li>
+<li><strong>連続した空白と、<code>( )</code> の内側の空白:</strong> 桁を揃えるために入れてあることが多いためです。</li>
+<li><strong>構文エラーがあるファイルの字下げ:</strong> 先にエラーを直してください。<code>onion check</code> で確かめられます。</li>
+</ul>
+<p>書き込む前に、新しいテキストのトークンとコメントが元と同じことを確かめます。違うときはファイルを変えず、バグとして報告します。</p>
 <h3 id="onion-migrate"><code>onion migrate</code><a class="anchor" href="#onion-migrate" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>1.0 までの互換性を壊す変更の前に書かれたコードを、今のバージョンでコンパイルできるように書き換えます。ファイルをその場で書き換え、変更を 1 件ずつ表示します。</p>
+<p>以前の Onion の書き方のコードを、今のバージョンでコンパイルできるように書き換えます。ファイルをその場で書き換え、変更を1件ずつ表示します。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion migrate scripts/
 </code></pre></div>
 <div class="code"><pre tabindex="0"><code class="language-text">scripts/old.on:5:3: ret -&gt; yield
 Migrated 1 of 4 file(s)
 </code></pre></div>
+<div class="table" role="region" aria-label="対象 / 変更前 / 変更後" tabindex="0"><table>
+<thead><tr><th>対象</th><th>変更前</th><th>変更後</th></tr>
+</thead>
+<tbody>
+<tr><td>パターンマッチ</td><td><code>select n { case 1, 2: a() else: b() }</code></td><td><code>n match { case 1 | 2 =&gt; a() case _ =&gt; b() }</code></td></tr>
+<tr><td>自分自身のオブジェクト</td><td><code>self</code></td><td><code>this</code></td></tr>
+<tr><td>関数型</td><td><code>Function1[Int, Int]</code></td><td><code>Int -&gt; Int</code></td></tr>
+<tr><td><code>do</code> ブロックの最後の値</td><td><code>ret a + b</code></td><td><code>yield a + b</code></td></tr>
+<tr><td>整数の乱数</td><td><code>OnionMath::randomInt(1, 6)</code></td><td><code>Rand::nextInt(1, 7)</code></td></tr>
+<tr><td>レコードの <code>law</code></td><td><code>law rt(p: Pt) { e }</code></td><td><code>public: static def rt(p: Pt): Boolean ensures result = e</code></td></tr>
+<tr><td><code>example</code></td><td><code>example { e }</code></td><td><code>static def example1(): Boolean ensures result = e</code></td></tr>
+</tbody></table></div>
 <ul>
-<li><strong>パスは必須です。</strong> ファイルかディレクトリを渡します。ディレクトリは <code>.on</code> ファイルを再帰的に辿ります。</li>
-<li><strong><code>--check</code></strong> は何も書き込まず、変わる箇所を表示し、1 つでもあれば <code>1</code> で終了します。</li>
-<li><strong>変えるのはコードだけです。</strong> 文字列・コメント・空白はバイト単位でそのまま残ります。文字列の <code>#{...}</code> の中はコードなので、ここも書き換えます。</li>
-<li><strong>判断はコンパイラがします。</strong> そのままでコンパイルできるファイルは変更しません。コンパイルできないファイルは、エラーがすべて書き換え対象の <code>ret</code> の位置にあり、書き換えた結果がコンパイルできる場合だけ書き換えます。</li>
-<li><strong>推測はしません。</strong> どちらもコンパイルできなければ、各箇所を行番号付きで表示し、ファイルは書き換えずに残します。最後の集計にも数えます（<code>1 file(s) need a manual change</code>）。終了コードは <code>1</code> です。コンパイラの最初のエラーも表示します。そのエラーを直すか、その行を手で直してください。</li>
-<li><strong>互いに使い合うファイルも扱えます。</strong> 各ファイルは、指定したすべてのファイルと一緒にコンパイルしても確かめます。そのままで一緒にコンパイルできるなら（たとえば別のファイルが <code>extension</code> で <code>ret</code> を宣言している）、ファイルは変更しません。一つのプログラムを作るファイルを指定してください（<code>onion migrate src/ tests/</code>）。指定したどのファイルでも、<code>ret</code> の位置にないエラーは判断の根拠になりません。無関係な 2 つのスクリプトがどちらも <code>class Helper</code> を宣言すると、片方に <code>E0008</code> が出ます。そのときはどのファイルも書き換えず、各 <code>ret</code> を報告します。こうしたスクリプトは 1 つずつ移行してください（<code>for f in scripts/*.on; do onion migrate "$f"; done</code>）。構文エラーがあると、その一括コンパイルは何も確かめないまま止まります。そのとき判断が必要な <code>ret</code> を含むファイルは「手作業での修正が必要」に数えられ、構文エラーが表示されます。例外は古い <code>ret [a, b]</code> です。今の文法では解析できないので、そのファイルは <code>yield</code> にした形で読みます。読めないファイルは報告します（onion migrate が読むのは UTF-8 だけです）。そのファイルが <code>ret</code> を宣言しているかもしれないので、読めないファイルが 1 つでもあれば、どのファイルも書き換えず、各 <code>ret</code> を報告します。
-2 通りの書き方で指定したファイル（<code>src</code> と <code>./src/Main.on</code>）は 1 回だけ読みます。</li>
-<li><strong><code>-classpath &lt;パス&gt;</code></strong> は、指定したファイル以外から来るクラス（ライブラリの jar など）の置き場所です。</li>
+<li><strong>1つのプログラムのファイルは、まとめて指定します。</strong> <code>onion migrate src/ tests/</code> のように書きます。関係のないスクリプトは、1つずつ移行してください。ディレクトリを渡すと、中の <code>.on</code> ファイルを探します。</li>
+<li><strong><code>--check</code></strong> は何も書き込みません。変わる箇所を表示し、1つでもあれば終了コード <code>1</code> で終わります。</li>
+<li><strong>変えるのはコードだけです。</strong> 文字列・コメント・空白はそのまま残ります。文字列の <code>#{...}</code> の中のコードは書き換えます。</li>
+<li><strong>判断はコンパイラがします。</strong> <code>ret</code> や <code>self</code> などの古い語は、あなたが付けた名前かもしれません。そのときは、そのままではコンパイルできず、書き換えるとコンパイルできる場合だけ変更します。</li>
+<li><strong>推測はしません。</strong> 判断できない箇所は、行とコンパイラのエラーを表示し、ファイルは変えません。終了コードは <code>1</code> です。そのエラーを直すか、その行を手で直してください。</li>
+<li><strong><code>-classpath &lt;パス&gt;</code></strong> には、ライブラリの jar など、ほかの場所にあるクラスを指定します。</li>
 </ul>
-<p>現在のルール:</p>
-<div class="table" role="region" aria-label="ルール / 変更前 / 変更後" tabindex="0"><table>
-<thead><tr><th>ルール</th><th>変更前</th><th>変更後</th></tr>
-</thead>
-<tbody>
-<tr><td><code>do</code> ブロックの最終値</td><td><code>ret a + b</code></td><td><code>yield a + b</code></td></tr>
-<tr><td>レコードの <code>law</code>（0.151.0 で削除）</td><td><code>law rt(p: Pt) { e }</code></td><td><code>public: static def rt(p: Pt): Boolean ensures result = e</code></td></tr>
-<tr><td>レコード内またはトップレベルの <code>example</code></td><td><code>example { e }</code></td><td><code>static def example1(): Boolean ensures result = e</code>（トップレベルは <code>def</code>）</td></tr>
-</tbody></table></div>
-<p><code>do</code> ブロックの最後の節（clause、<code>do</code> ブロック内の一つの式や束縛）の先頭にある <code>ret</code> は、古いキーワードかもしれません。別の場所で宣言された <code>ret</code> という名前（継承したメソッドやフィールド）と、それに続く別の節かもしれません。区別できるのはコンパイラだけです。</p>
-<div class="table" role="region" aria-label="ファイル / migrate の動作" tabindex="0"><table>
-<thead><tr><th>ファイル</th><th><code>migrate</code> の動作</th></tr>
-</thead>
-<tbody>
-<tr><td>単独でも、指定した他のファイルと一緒でも、そのままでコンパイルできる</td><td><code>note:</code> を表示し、そのまま残します。ここでの <code>ret</code> は名前です</td></tr>
-<tr><td>コンパイルできず、指定したファイルのエラーがすべて <code>ret</code> の位置にあり、<code>yield</code> にするとコンパイルできる</td><td><code>yield</code> に書き換えます</td></tr>
-<tr><td>他のエラーがある、または <code>yield</code> にしてもコンパイルできない</td><td>そのエラーとともに報告し、終了コード 1 で終わります</td></tr>
-</tbody></table></div>
-<p>後ろに別の節が続く <code>ret</code>（<code>ret(a); yield a</code>）は、常に <code>note:</code> を表示してそのまま残します。古いキーワードは最後の節にしか書けなかったので、これは呼び出しです。</p>
-<p><code>law</code> と <code>example</code> も同じ条件で書き換えます。そのままではコンパイルできず、書き換えるとコンパイルできるときだけです。トップレベルの <code>example { e }</code> は、今の文法では関数 <code>example</code> の呼び出しとしても読めます。その呼び出しがコンパイルできるファイルは変更しません。
-<code>::*</code> のインポートがあるファイルのトップレベルの <code>example</code> も変更しません。そのインポートが関数 <code>example</code> を持ち込むかもしれないからです。<code>note:</code> でそう表示します。偽の述語は書き換えても偽のままです。書き換え後は E0113 になるので、そのファイルは書き換えずに、その節の行を示して報告します。</p>
-<p>変更ごとの説明は <a href="../../migration/pre-1.0/">1.0 への移行</a> を参照してください。</p>
+<p>すべての変更の説明は <a href="../../migration/pre-1.0/">1.0 への移行</a> にあります。自動で書き換えられないものも載っています。</p>
 <h3 id="onion-doc"><code>onion doc</code><a class="anchor" href="#onion-doc" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>API ドキュメントを HTML で生成します。プロジェクト内で引数なしに実行すると、<code>src/</code> 配下の
-production ソースを対象に <code>target/doc</code> へ出力します。</p>
+<p>API ドキュメントを HTML で書き出します。プロジェクトの中では、<code>src/</code> のドキュメントを <code>target/doc</code> に作ります。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion doc
 </code></pre></div>
-<p><code>-d &lt;ディレクトリ&gt;</code> で出力先を変えられます。ソースファイルを明示すれば、プロジェクトの外でも使えます。</p>
+<p><code>-d &lt;ディレクトリ&gt;</code> で出力先を変えられます。ソースファイルを渡すと、プロジェクトの外でも使えます。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion doc -d api src/main.on src/util.on
 </code></pre></div>
-<p>クラス・インターフェース・record・enum・メソッドに付けたドキュメントコメント（<code>/** … */</code>）はシグネチャだけでなく本文も引き継がれます。</p>
-<p><code>build</code>・<code>run</code>・<code>test</code>・<code>add</code>・<code>remove</code>・<code>outdated</code>・<code>update</code>・<code>generate</code>・<code>db:</code> のコマンド・<code>package</code>・<code>publish</code>・<code>doc</code>・<code>fmt</code>・<code>clean</code> はカレントディレクトリから開始して
-<code>onion.toml</code> が見つかるまで親方向に探索するため、<code>src/</code> や <code>tests/</code> などプロジェクト配下のネストしたディレクトリからでも実行できます。プロジェクトルートに戻る必要はありません。</p>
-<p>終了コードはすべてのプロジェクトコマンドで共通です。</p>
+<p>ページには、クラス・インターフェース・レコード・enum・メソッドに付けたコメント <code>/** … */</code> が載ります。</p>
+<h3 id="_4">コマンドを使える場所と終了コード<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>プロジェクトのコマンドは、<code>onion.toml</code> を今のディレクトリから上へ順に探します。そのため、<code>src/</code> などプロジェクトの中のどのディレクトリでも使えます。</p>
+<div class="table" role="region" aria-label="終了コード / 意味" tabindex="0"><table>
+<thead><tr><th>終了コード</th><th>意味</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0</code></td><td>成功しました</td></tr>
+<tr><td><code>1</code></td><td>プロジェクト・マニフェスト・ビルド・テスト・プログラムのどれかが失敗しました</td></tr>
+<tr><td><code>2</code></td><td>コマンドの書き方が違います</td></tr>
+</tbody></table></div>
+<h2 id="_5">マニフェスト<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion.toml</code> には <code>[package]</code> が必要です。キーは2つです。</p>
 <ul>
-<li><code>0</code> — コマンドが正常に完了した。</li>
-<li><code>1</code> — プロジェクト・マニフェスト・ビルド・テスト・実行時のいずれかの失敗。</li>
-<li><code>2</code> — コマンドライン引数の指定が不正。</li>
+<li><code>name</code>: 英字で始まり、英数字・<code>_</code>・<code>-</code> が続く名前です。</li>
+<li><code>version</code>: <code>0.1.0</code> のような <a href="https://semver.org/spec/v2.0.0.html">SemVer 2.0</a> のバージョンです。</li>
 </ul>
-<h2 id="_4">マニフェスト<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>マニフェストには <code>[package]</code> テーブルが必須で、必須の文字列キーは
-<code>name</code>（<code>[A-Za-z][A-Za-z0-9_-]*</code> に一致すること）と
-<code>version</code>（有効な <a href="https://semver.org/lang/ja/spec/v2.0.0.html">SemVer 2.0</a> のバージョン）の2つです。未知のキー・未知のテーブル・重複キー・不正なTOML・無効な名前やバージョンはすべてエラーとなり、TOMLパーサーが位置情報を提供できる場合は行・列も報告されます。ソースルートやエントリーポイントの上書き、コンパイラフラグ、スクリプトは受け付けません。</p>
+<p>Onion が知らないキーや表はエラーになります。書き間違いに気づけるようにするためです。</p>
 <h3 id="dependencies"><code>[dependencies]</code><a class="anchor" href="#dependencies" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Maven の座標を <code>"group:artifact" = "version"</code> の形で1行ずつ書きます。</p>
+<p>Maven のライブラリを、1行に1つ、<code>"group:artifact" = "version"</code> の形で書きます。</p>
 <div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[package]</span>
 name = <span class="s">"report"</span>
 version = <span class="s">"0.1.0"</span>
@@ -576,14 +616,15 @@ version = <span class="s">"0.1.0"</span>
 <span class="s">"org.postgresql:postgresql"</span> = <span class="s">"42.7.3"</span>
 <span class="s">"com.fasterxml.jackson.core:jackson-databind"</span> = <span class="s">"2.17.0"</span>
 </code></pre></div>
-<p>Maven の座標はコロンを含むため、キーは必ずクォートします。バージョンは厳密指定で、範囲指定や <code>latest</code> は使えません。Maven の範囲指定（<code>[1.0,2.0)</code>・<code>(,1.0]</code> など、<code>[</code>・<code>]</code>・
-<code>(</code>・<code>)</code>・<code>,</code> を含むもの）、<code>+</code> で終わる動的リビジョン（<code>1.+</code>）、動くエイリアス（<code>LATEST</code>・<code>RELEASE</code>・<code>latest.release</code> や <code>latest.integration</code> などの <code>latest.*</code>）は、マニフェストが依存の名前と行を示してエラーにします。SemVer のビルドメタデータ中の <code>+</code>
-（<code>1.0.0+build.5</code>）と <code>-SNAPSHOT</code> は受け付けます。スクリプトの <code>//&gt; using dep</code> も同じ規則です。推移的依存も解決され、<code>build</code>・<code>run</code>・<code>test</code> のいずれでも classpath に載ります。コンパイル時に使えるライブラリは実行時にも存在します。</p>
-<p>ビルドのフィンガープリントに入るのはマニフェストの本文だけでなく、<strong>解決後</strong>の集合（推移的依存を含む）です。推移的依存が動けばキャッシュは無効化されて再コンパイルされ、古い classpath でコンパイルされたクラスが現行のものとして使われることはありません。</p>
-<p>解決できない座標があるとビルドは失敗し、Ivy のメッセージがどの座標を見つけられなかったかを示します。</p>
-<p>単一ファイルのスクリプトでは、同じことを先頭の <code>//&gt; using dep "group:artifact:version"</code>
-行で宣言します（<a href="../script-runner/">スクリプトランナー</a> を参照）。スクリプトには
-<code>onion.lock</code> がないため推移的依存のバージョンは固定されません。それが問題になるならプロジェクトにしてください。</p>
+<ul>
+<li><strong>名前は引用符で囲みます。</strong> コロンを含むためです。</li>
+<li><strong>バージョンは1つに決めて書きます。</strong> 範囲（<code>[1.0,2.0)</code>）、<code>1.+</code>、<code>LATEST</code>、<code>RELEASE</code>、<code>latest.*</code> はエラーです。
+<code>-SNAPSHOT</code> のバージョンは使えます。</li>
+<li><strong>ライブラリが必要とするライブラリ</strong>も、コンパイル時と実行時の両方で使えるようになります。</li>
+<li><strong>見つからないライブラリ</strong>があるとビルドは失敗し、その名前を表示します。</li>
+</ul>
+<p>スクリプト1つなら、代わりに <code>//&gt; using dep "group:artifact:version"</code> を先頭に書きます。
+<a href="../script-runner/">スクリプトランナー</a>を参照してください。</p>
 <h3 id="test-dependencies"><code>[test-dependencies]</code><a class="anchor" href="#test-dependencies" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>テストだけで使うライブラリを、<code>[dependencies]</code> と同じ形で書きます。</p>
 <div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[test-dependencies]</span>
@@ -597,7 +638,7 @@ version = <span class="s">"0.1.0"</span>
 <li><strong><code>onion.lock</code> が固定します。</strong> 専用の <code>[test]</code> の部分に記録します。<code>[dependencies]</code> を変えるとこの部分は消えるので、コミットの前に <code>onion test</code> を実行してください。</li>
 <li>両方の表に同じライブラリを書くとエラーです。パスや git のプロジェクトもエラーになります。それらは <code>[dependencies]</code> に書いてください。</li>
 </ul>
-<h3 id="_5">パスで別のプロジェクトを使う<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h3>
+<h3 id="_6">パスで別のプロジェクトを使う<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>[dependencies]</code> には、別の Onion プロジェクトをディレクトリで書くこともできます。</p>
 <div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
 greeter = { path = <span class="s">"../greeter"</span> }
@@ -627,7 +668,7 @@ greeter = { git = <span class="s">"https://github.com/someone/greeter"</span>, t
 Fetching https://github.com/someone/greeter v1.0.0
 Hello, app
 </code></pre></div>
-<p>使い方は<a href="#_5">パスで指定したプロジェクト</a>と同じです。自分のライブラリを共有するには、<code>onion.toml</code> をリポジトリの一番上に置いて push し、コミットにタグを付けます。</p>
+<p>使い方は<a href="#_6">パスで指定したプロジェクト</a>と同じです。自分のライブラリを共有するには、<code>onion.toml</code> をリポジトリの一番上に置いて push し、コミットにタグを付けます。</p>
 <ul>
 <li><strong><code>tag</code> か <code>rev</code></strong> のどちらか1つを書きます。<code>rev</code> はコミットの完全な名前（16進数40桁）です。ブランチは中身が動くので指定できません。</li>
 <li><strong>URL</strong> は <code>https://</code>、<code>ssh://</code>、<code>git@host:path</code>、<code>file://</code> です。非公開のリポジトリは、自分の ssh 鍵や git の credential helper で使えます。URL にパスワードは書けません。</li>
@@ -638,25 +679,24 @@ Hello, app
 <li>ライブラリがパスで指定できるのは、自分のリポジトリの中のプロジェクトだけです。git のサブモジュールは取得しません。シンボリックリンクはたどりません。</li>
 </ul>
 <h3 id="repositories"><code>[[repositories]]</code><a class="anchor" href="#repositories" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>追加の Maven リポジトリを、書いた順に、<strong>Maven Central より先に</strong>探索します。</p>
+<p>Maven のリポジトリを追加します。書いた順に、<strong>Maven Central より先に</strong>探します。</p>
 <div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[[repositories]</span>]
 url = <span class="s">"https://nexus.example.com/repository/maven-public"</span>
 </code></pre></div>
-<p>Maven Central は置き換えではなく併用されるので、そのまま使えます。受け付けるのは絶対
-URL の <code>http</code>・<code>https</code>・<code>file</code> のみです。相対パスやスペルミスはここで弾かれ、後段で「依存が解決できない」という別の原因に見えるエラーにはなりません。</p>
-<p>これが単なる <code>repositories = [...]</code> 配列ではなく配列テーブルなのは意図的です。素のキー＝値のペアは直前のテーブルヘッダに属するため、<code>[package]</code> の後ろに書くと黙って
-<code>package.repositories</code> になってしまいます。テーブルヘッダならファイル中のどこに書いても同じ意味になります。</p>
-<h3 id="_6">まだ対応していないこと<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>記録したクラスパスを再利用できない場合、Onion は Apache Ivy で依存を解決します。リポジトリを宣言順に調べ、最後に Maven Central を検索します。ダウンロードしたファイルは
-Onion のキャッシュディレクトリ（<code>-Donion.cache.dir</code> または <code>ONION_CACHE_DIR</code> で指定可能）の
-<code>ivy/</code> 配下に、リポジトリの並びごとに分けて保存します。ローカルのファイルリポジトリでは元の jar をそのまま参照します。</p>
+<p>URL は <code>http</code>・<code>https</code>・<code>file</code> で始まる絶対 URL です。リポジトリごとに <code>[[repositories]]</code> を1つ書きます。</p>
+<h3 id="_7">ライブラリの保存場所<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>ダウンロードしたライブラリは、Onion のキャッシュディレクトリの <code>ivy/</code> に置き、すべてのプロジェクトで使います。場所は <code>ONION_CACHE_DIR</code> で変えられます。<code>file</code> のリポジトリのライブラリは、元の場所のまま使います。</p>
 <h3 id="onionlock"><code>onion.lock</code><a class="anchor" href="#onionlock" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>ビルドは <code>onion.toml</code> の隣に <code>onion.lock</code> を書き、以降のビルドはそこから解決します。
-<strong>コミットしてください。</strong></p>
-<p><code>[dependencies]</code> が書き留めるのは直接依存のバージョンだけで、それではビルドは再現しません。推移的依存のバージョンは解決時に決まるため、<code>onion.toml</code> が1バイトも変わっていなくても、推移的依存が新しい版を publish した瞬間に別の jar でコンパイルされます。この種の失敗は「片方のマシンでだけ起き、もう片方では再現せず、プロジェクトは何も変わっていない」という一番厄介な形で出ます。</p>
-<p>ロックは推移的依存を含む座標集合全体を記録し、以降のビルドは <code>[dependencies]</code> を
-<strong>その</strong>バージョンすべてを強制（force）したうえで解決します。バージョンを導き直すことはしません。強制はマニフェスト自身の依存グラフにかけるもので、座標を平らなルートの並びとして解決するのではありません。平らにすると、推移的依存がそのバージョンを管理している POM
-（<code>&lt;dependencyManagement&gt;</code> や親 BOM）の下から外れ、別のバージョンが選ばれることがあるからです。さらに各成果物の SHA-256 を記録し、コンパイル前に照合します。既に publish された版のバイト列が変わっていたらビルドを止めます。</p>
+<p>ビルドすると、<code>onion.toml</code> の隣に <code>onion.lock</code> ができます。<strong>コミットしてください。</strong> 全員が同じライブラリでビルドできます。</p>
+<ul>
+<li><strong>記録するもの:</strong> すべてのライブラリのバージョンと SHA-256 です。ライブラリが必要とするライブラリも含みます。</li>
+<li><strong>書き直すとき:</strong> <code>[dependencies]</code> のバージョンやリポジトリを変えたときです。行の並べ替えは変更に数えません。</li>
+<li><strong><a href="#git">git の依存</a></strong> では、タグが指していたコミットを記録します。</li>
+<li><strong><code>onion clean</code> では消えません。</strong></li>
+<li><strong>ネットワークは、</strong> 一度ライブラリがそろえば要りません。ロックが変わったとき、ライブラリのファイルがないとき、
+<code>onion clean</code> のあとは、使うことがあります。</li>
+</ul>
+<p>ファイルの中身がロックと違うと、ビルドは止まります。</p>
 <div class="code"><pre tabindex="0"><code class="language-text">error: Resolved dependencies do not match onion.lock:
 different bytes for the same file:
   postgresql-42.7.3.jar
@@ -665,7 +705,7 @@ different bytes for the same file:
 A published version's bytes should never change. Check the repository, or delete onion.lock
 to accept what it is serving now.
 </code></pre></div>
-<p>成果物の<strong>集合</strong>が違うのはバイト列の変化ではなく解決結果の違いなので、エラーもそう述べ、リポジトリのせいにする代わりに動いたバージョンを列挙します。</p>
+<p>バージョンが違うときも止まります。</p>
 <div class="code"><pre tabindex="0"><code class="language-text">error: Resolved dependencies do not match onion.lock:
 not in the lock: lib-2.0.0.jar
 missing: lib-1.0.0.jar
@@ -674,43 +714,36 @@ resolved versions differ from the lock:
 The artifacts resolved differently from the ones the lock records; no file's bytes changed.
 Delete onion.lock to resolve again and record the new answer.
 </code></pre></div>
-<p>ロックを解決して照合し終えたビルドは、得られたクラスパスをロックの内容をキーにして
-<code>target/.onion/dependency-classpath.json</code> に記録します。同じロックでの次の
-<code>build</code>/<code>run</code>/<code>test</code> は、記録された jar がすべて存在し、その SHA-256 がロックと一致する限り（サイズか更新時刻が変わった jar は再ハッシュします）、Ivy に一切問い合わせずにそのクラスパスを使います。それ以外——ロックが違う、jar が無い・変わった、記録が無い——は解決に戻ります。記録はこのマシンのキャッシュへの絶対パスを持つので <code>target/</code> の下に置き、コミットしません。<code>onion clean</code> で消えます。言語サーバーも同じ記録を読み取り専用で使います。</p>
-<p><code>onion.toml</code> のバージョンを変えたりリポジトリを足したりすると、ロックはもう「今きいている問い」を説明していないので、その問いに対して強制するのではなく破棄して書き直します。
-<code>[dependencies]</code> の並べ替えは変更に当たらず、ロックは維持されます。<code>onion clean</code> はロックを消しません。これは今回のビルドの出力ではなく、次のビルドの入力だからです。</p>
-<p><a href="#git">git の依存</a>については、タグが指していたコミットを記録します。</p>
-<p>ロックはバージョンを固定し、jar の内容を検証します。記録したクラスパスを再利用できないときは、依存解決でネットワークにアクセスする場合があります。</p>
-<h2 id="_7">ソースレイアウト<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>プロダクションソースは <code>src/</code> 以下のすべての <code>.on</code> ファイルと、データベース用の
-<code>db/migrate/</code>・<code>db/schema.on</code>・<code>db/seeds.on</code> です。テストは
-<code>tests/</code> 以下のすべての <code>_test.on</code> ファイルです。どちらも再帰的に探索され、プロジェクト相対パスでソートされ、シンボリックリンクはたどりません。プロダクションソースが空の場合はビルドエラーになりますが、<code>tests/</code> が存在しない・空の場合はテスト0件の成功として扱われます。</p>
-<h2 id="_8">ビルドキャッシュ<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h2>
-<p><code>build</code> は一度だけコンパイルし、結果を <code>target/</code> 以下にキャッシュします。コンパイラの識別子・Javaのバージョン・マニフェストの正確なバイト列・すべてのソースパスとその内容から計算したSHA-256フィンガープリントが一致する限り、2回目以降の <code>build</code>（および <code>run</code>・<code>test</code> が最初に行うビルド）はそのキャッシュを再利用します。</p>
+<h2 id="_8">ソースレイアウト<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="ファイル / 役割" tabindex="0"><table>
+<thead><tr><th>ファイル</th><th>役割</th></tr>
+</thead>
+<tbody>
+<tr><td><code>src/**/*.on</code></td><td>プログラムです。1つは必要です</td></tr>
+<tr><td><code>db/migrate/</code>、<code>db/schema.on</code>、<code>db/seeds.on</code></td><td><a href="../../guide/database/">データベース</a>用です。プログラムに含まれます</td></tr>
+<tr><td><code>tests/**/*_test.on</code></td><td>テストです。なくてもかまいません</td></tr>
+</tbody></table></div>
+<p>シンボリックリンクはたどりません。</p>
+<h2 id="_9">ビルドキャッシュ<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion build</code> は一度コンパイルした結果を <code>target/</code> に残します。<code>run</code> と <code>test</code> もこれを使います。</p>
 <div class="code"><pre tabindex="0"><code class="language-text">$ onion build
 Built hello (1 classes)
 $ onion build
 Built hello (cached)
 </code></pre></div>
-<p>ソースの追加・削除・リネーム・内容の変更はいずれもキャッシュを無効化し、フルリビルドを引き起こします。</p>
-<p>コンパイラの識別子は、バージョンに加えて、コンパイラを読み込んだ jar（またはクラスディレクトリ）のダイジェストを含みます。そのため、アップグレードやローカルで作り直した
-<code>onion.jar</code>、エフェクトテーブルのようなコンパイラのリソースの変更など、バージョンが同じでもコンパイラが変われば、次の <code>build</code> でプロジェクトが再ビルドされます。新しい診断やエフェクト検査が <code>onion clean</code> なしで走ります。jar のハッシュ計算はビルドのたびには行いません。ダイジェストはユーザーキャッシュディレクトリ（<code>-Donion.cache.dir</code>・<code>$ONION_CACHE_DIR</code>・プラットフォームの既定）に、jar のパス・サイズ・更新時刻をキーとしてキャッシュされます。</p>
-<p>リビルドに失敗しても、直前の成功した
-<code>target/classes</code> やビルド状態ファイルが壊れることはありません —
-新しい出力は一時領域にステージングされ、すべての成果物が正しく書き込まれた後にのみ昇格されます。</p>
-<h2 id="_9">エントリーポイントの規約<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>コンパイラはすべてのトップレベルソースに対してJVMの <code>main</code> を生成するため、クラスファイルだけでは本物のエントリーポイントとヘルパー用のソースを区別できません。そこでプロジェクトのビルドは、構文解析結果を直接見て次のように判定します。</p>
+<ul>
+<li><strong>すべてをコンパイルし直すのは、</strong> ソース・<code>onion.toml</code>・ライブラリ・Java のバージョン・Onion 自身のどれかが変わったときです。そのために <code>onion clean</code> をする必要はありません。</li>
+<li><strong>ビルドに失敗しても、</strong> 最後に成功したときのクラスは残ります。</li>
+</ul>
+<h2 id="_10">エントリーポイントの規約<a class="anchor" href="#_10" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion run</code> は、<code>src/</code> の中でプログラムになっているファイルを1つ起動します。</p>
 <ol>
-<li><code>src/main.on</code> は、トップレベルの文（裸の式や変数宣言を含む）を
-1つ以上持つ場合に候補となります。</li>
-<li>トップレベルに <code>main</code> という名前の関数を宣言しているプロダクションソースは、それだけで候補となります。</li>
-<li>トップレベルに <code>tool</code> を宣言し、<code>main</code> もトップレベルの文も持たないプロダクションソースは候補となります。これはちょうどコンパイラがそのソースにツールCLI用の <code>main</code>（スクリプトが得るものと同じ）を合成する条件なので、<code>run</code> はそれを通じて実行され、<code>--help</code>・
-<code>--contract</code>・<code>--plan</code> がすべて使えます。</li>
-<li>それ以外のコンパイラ生成の <code>main</code> はすべて無視されます。</li>
+<li><code>src/main.on</code>。<code>println("hi")</code> や <code>val n = 1</code> のような文がトップレベルにある場合です。</li>
+<li>トップレベルの関数 <code>main</code> を宣言しているファイル。</li>
+<li>トップレベルの <code>tool</code> を宣言していて、<code>main</code> もトップレベルの文もないファイル。</li>
 </ol>
-<p><code>run</code> は候補がちょうど1つであることを要求します。候補が0件の場合は
-<code>src/main.on</code> に実行可能なコードを追加するか、トップレベルの <code>main</code> を定義するか、トップレベルの <code>tool</code> を宣言するようヒントとともに失敗し、候補が2件以上の場合はすべての候補のソースと位置を列挙して失敗するため、あいまいさを解消できます。</p>
-<p><code>--</code> より後ろの引数はプログラムに渡されるので、ツールのプロジェクトはスクリプトの場合と同じように操作できます。</p>
+<p>そのようなファイルがないときや2つ以上あるときは、見つかったものを表示して止まります。</p>
+<p><code>--</code> の後の引数はプログラムに渡ります。<a href="../../guide/tools/">ツール</a>は、スクリプトのときと同じように答えます。</p>
 <div class="code"><pre tabindex="0"><code class="language-text">$ onion run -- --help
 usage: meeting-summary &lt;notes&gt; &lt;out&gt;
   ...
@@ -720,8 +753,8 @@ plan: `summarize` would
   write   derived from out = out.json
   ...
 </code></pre></div>
-<p>使い方の行には、スクリプトならファイル名が入るところにプロジェクトのパッケージ名（<code>[package].name</code>）が入ります。</p>
-<h2 id="_10">テスト<a class="anchor" href="#_10" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>使い方の行には、プロジェクトの名前が出ます。</p>
+<h2 id="_11">テスト<a class="anchor" href="#_11" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="onion">Onion で名前付きテストを書く<a class="anchor" href="#onion" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>次のコードを <code>tests/math_test.on</code> に保存し、<code>onion test</code> を実行します。標準ライブラリの <code>onion.test.FunSuite</code> だけでテストを書けます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
@@ -748,36 +781,32 @@ plan: `summarize` would
 <ul>
 <li><code>assert(条件)</code> には第2引数でメッセージを渡せます。<code>fail(メッセージ)</code> で明示的に失敗させられます。</li>
 <li><code>assertEquals(実際の値, 期待値)</code> と <code>assertNotEquals(実際の値, 期待値)</code> は配列の中身も比較します。</li>
+<li><code>skip("理由")</code> は、失敗にせずにテストを終えます。まとめの行と <code>--report-xml</code> では、スキップとして数えます。</li>
+<li><code>assertSnapshot("名前", 文字列)</code> は、テストのファイルの隣にある <code>snapshots/名前.txt</code> と比べます。<code>--update-snapshots</code> がそのファイルを書きます。</li>
+<li><code>assertClose(実際の値, 期待値, 許す差)</code> は数を、<code>timeout(ミリ秒) { ... }</code> は止まるかもしれない処理を調べます。</li>
 <li><code>intercept(例外型::class) { ... }</code> は該当する例外を返します。別の例外が出た場合や例外が出なかった場合は失敗します。</li>
 <li>全体の前後処理は <code>beforeAll()</code> と <code>afterAll()</code>、各テストの前後処理は <code>beforeEach()</code> と <code>afterEach()</code> をオーバーライドします。失敗時も後処理を実行します。</li>
 <li><code>evaluate()</code> は表示せずに各テストの結果を返します。通常の実行には <code>run()</code> を使います。</li>
 <li><code>onion tests/math_test.on</code> で単独実行すると、全件を実行した後に最初の失敗を再送出します。</li>
 <li>失敗したテストは、メッセージとソースの行を表示します。JVM のトレース全体を見るには <code>onion</code> に <code>--stacktrace</code> を渡します。</li>
 </ul>
-<h3 id="_11">ファイル単位のテスト<a class="anchor" href="#_11" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>test</code> はまずプロダクションソースを一度だけビルドし、その後、発見した各テストファイルをソート順に1つずつ、順番にコンパイル・実行します。</p>
-<div class="code"><pre tabindex="0"><code class="language-text">$ onion test
-test tests/main_test.on / MainSuite / addition ... ok
-
-1 tests, 1 passed, 0 failed
-</code></pre></div>
-<p>テストからは、プロジェクトのクラスとトップレベル関数を名前で呼べます。</p>
+<h3 id="_12">ファイル単位のテスト<a class="anchor" href="#_12" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>テストファイルには、スイートがなくてもかまいません。最後まで実行できれば成功です。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// src/main.on</span>
 <span class="k">def</span> <span class="f">twice</span>(n: <span class="t">Int</span>): <span class="t">Int</span> = n * <span class="n">2</span>
 
 <span class="c">// tests/main_test.on</span>
 <span class="t">Assert</span>::<span class="f">equals</span>(<span class="n">42</span>, <span class="f">twice</span>(<span class="n">21</span>))
 </code></pre></div>
+<p>テストからは、プロジェクトのクラスとトップレベル関数を名前で呼べます。</p>
 <ul>
 <li>テストファイル自身が宣言した関数は、プロジェクトの関数より優先されます。</li>
 <li>呼び出しに合う関数を2つのプロジェクトファイルが宣言していると、E0005 になります。</li>
 <li>プロジェクトのトップレベル文は、テストでは実行されません。そのため、呼び出した関数が読むトップレベルの <code>var</code> は <code>0</code>、<code>false</code>、<code>null</code> のままです。<code>val</code> も同じですが、<code>val limit = 10</code> のような定数は読めます。</li>
 <li>ほかのテストファイルの関数は見えません。</li>
 </ul>
-<p>各テストの <code>stdout</code>/<code>stderr</code> は、<code>--verbose</code> を指定しない限り失敗した場合にのみ表示されます。あるテストのコンパイル失敗・アサーション失敗・実行時例外・0以外の数値結果は、そのテスト単体の失敗として報告され、残りのテストはすべて実行され続けます。テストが1つも無いプロジェクトは
-<code>0 tests, 0 passed, 0 failed</code> というサマリーとともに成功します。</p>
-<p>アサーション失敗や実行時例外は、それを起こした行 —— <code>Assert::</code> の呼び出しなら、テスト内であれ、テストから到達したプロジェクトのソース内であれ、その呼び出しの行 ——
-で報告され、続けてその行が表示されます：</p>
+<p>ファイルは名前の順に1つずつ実行します。失敗しても、残りのテストは続けます。テストの出力は、失敗したときか
+<code>--verbose</code> を付けたときに表示します。失敗すると、その行を示します。</p>
 <div class="code"><pre tabindex="0"><code class="language-text">$ onion test
 test tests/summary_test.on ... FAILED
 
@@ -785,19 +814,24 @@ test tests/summary_test.on ... FAILED
 error: tests/summary_test.on:4: AssertionError: Expected true but was false
   4 | Assert::isTrue(words.size == 4)
 </code></pre></div>
-<p><code>onion script.on</code> でも、失敗したアサーションは同じように報告されます。</p>
-<h2 id="_12">クリーン<a class="anchor" href="#_12" aria-hidden="true" tabindex="-1">#</a></h2>
-<p><code>clean</code> はプロジェクトの正規の <code>target/</code> ディレクトリだけを削除します。</p>
+<h2 id="_13">クリーン<a class="anchor" href="#_13" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion clean</code> は、プロジェクトの <code>target/</code> ディレクトリだけを削除します。</p>
 <div class="code"><pre tabindex="0"><code class="language-text">$ onion clean
 Cleaned target
 </code></pre></div>
-<p>実行には有効な、発見済みのプロジェクトであることが前提となり、
-<code>target/</code> が存在するかどうかにかかわらず同じメッセージで成功します。また <code>target</code> 自体がシンボリックリンクである場合は、それをたどって削除するのではなく拒否します。</p>
+<p><code>target</code> がシンボリックリンクのときは、削除しません。</p>
 <h2 id="repl">スクリプト・REPLとの互換性<a class="anchor" href="#repl" aria-hidden="true" tabindex="-1">#</a></h2>
-<p><code>new</code>・<code>init</code>・<code>build</code>・<code>run</code>・<code>test</code>・<code>search</code>・<code>add</code>・<code>remove</code>・<code>outdated</code>・<code>update</code>・<code>generate</code>・<code>db:</code> のコマンド・<code>package</code>・<code>publish</code>・<code>clean</code> は、最初の引数と完全に一致する場合にのみ予約されます。それ以外——たとえば <code>build.on</code> という名前のファイルや <code>--</code> から始まるオプションなど——は既存のスクリプトランナーにそのまま渡され、<code>onion repl [オプション...]</code> も従来どおり対話シェルを起動します。</p>
-<h2 id="_13">対象外の機能<a class="anchor" href="#_13" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>このバージョンでは、実際の利用実績に基づく判断より先に <code>onion.toml</code> が巨大なビルド言語になってしまうのを避けるため、次の機能を意図的に対象外としています: オフライン解決、複数モジュール・ワークスペース、ソース・テスト・出力・エントリーポイントのパス変更、ファイル単位の差分コンパイルや並列コンパイル、プロジェクトのウォッチモード、テスト用アノテーションや新しいテストフレームワーク、リンター連携、ライフサイクルフックやマニフェストスクリプト、ターミナルの色付け。</p>
-<h2 id="_14">次のステップ<a class="anchor" href="#_14" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>コマンド名として扱うのは、最初の引数がその名前とまったく同じときだけです。<code>onion build.on</code> はスクリプト <code>build.on</code> を実行し、<code>onion repl</code> は <a href="../repl/">REPL</a> を起動します。</p>
+<h2 id="_14">対象外の機能<a class="anchor" href="#_14" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>プロジェクトでは、次のことはまだできません。</p>
+<ul>
+<li>1つのプロジェクトに複数のモジュールやワークスペースを置くこと。代わりに<a href="#_6">パス</a>を使います</li>
+<li><code>src/</code> と <code>tests/</code> 以外のディレクトリを使うこと</li>
+<li>変わったファイルだけをコンパイルすること</li>
+<li>ファイルが変わるたびに実行し直すこと。スクリプトなら <code>onion --watch</code> でできます</li>
+<li><code>onion.toml</code> にスクリプトやフックを書くこと</li>
+</ul>
+<h2 id="_15">次のステップ<a class="anchor" href="#_15" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../script-runner/">スクリプトランナー（onion）</a> - Onionファイルを1つ直接実行</li>
 <li><a href="../compiler/">コンパイラ（onionc）</a> - クラスファイルへコンパイル</li>
@@ -835,24 +869,25 @@ Cleaned target
 <li class="sub"><a href="#onion-fmt">onion fmt</a></li>
 <li class="sub"><a href="#onion-migrate">onion migrate</a></li>
 <li class="sub"><a href="#onion-doc">onion doc</a></li>
-<li><a href="#_4">マニフェスト</a></li>
+<li class="sub"><a href="#_4">コマンドを使える場所と終了コード</a></li>
+<li><a href="#_5">マニフェスト</a></li>
 <li class="sub"><a href="#dependencies">[dependencies]</a></li>
 <li class="sub"><a href="#test-dependencies">[test-dependencies]</a></li>
-<li class="sub"><a href="#_5">パスで別のプロジェクトを使う</a></li>
+<li class="sub"><a href="#_6">パスで別のプロジェクトを使う</a></li>
 <li class="sub"><a href="#git">gitのプロジェクトを使う</a></li>
 <li class="sub"><a href="#repositories">[[repositories]]</a></li>
-<li class="sub"><a href="#_6">まだ対応していないこと</a></li>
+<li class="sub"><a href="#_7">ライブラリの保存場所</a></li>
 <li class="sub"><a href="#onionlock">onion.lock</a></li>
-<li><a href="#_7">ソースレイアウト</a></li>
-<li><a href="#_8">ビルドキャッシュ</a></li>
-<li><a href="#_9">エントリーポイントの規約</a></li>
-<li><a href="#_10">テスト</a></li>
+<li><a href="#_8">ソースレイアウト</a></li>
+<li><a href="#_9">ビルドキャッシュ</a></li>
+<li><a href="#_10">エントリーポイントの規約</a></li>
+<li><a href="#_11">テスト</a></li>
 <li class="sub"><a href="#onion">Onion で名前付きテストを書く</a></li>
-<li class="sub"><a href="#_11">ファイル単位のテスト</a></li>
-<li><a href="#_12">クリーン</a></li>
+<li class="sub"><a href="#_12">ファイル単位のテスト</a></li>
+<li><a href="#_13">クリーン</a></li>
 <li><a href="#repl">スクリプト・REPLとの互換性</a></li>
-<li><a href="#_13">対象外の機能</a></li>
-<li><a href="#_14">次のステップ</a></li>
+<li><a href="#_14">対象外の機能</a></li>
+<li><a href="#_15">次のステップ</a></li>
 </ul></nav>
 </div>
 <dialog id="site-search" aria-label="検索">

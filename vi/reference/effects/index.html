@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hiệu ứng - Onion Programming Language</title>
+<meta name="description" content="Hiệu ứng là điều mà một lời gọi có thể làm với thế giới bên ngoài chương trình, chẳng hạn đọc tệp hoặc dùng mạng. Trình biên dịch tính ra hiệu ứng của mọi…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Hiệu ứng - Onion Programming Language">
+<meta property="og:description" content="Hiệu ứng là điều mà một lời gọi có thể làm với thế giới bên ngoài chương trình, chẳng hạn đọc tệp hoặc dùng mạng. Trình biên dịch tính ra hiệu ứng của mọi…">
+<link rel="canonical" href="https://onion-lang.org/vi/reference/effects/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/reference/effects/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/reference/effects/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/reference/effects/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/reference/effects/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/reference/effects/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/reference/effects/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/reference/effects/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/reference/effects/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/reference/effects/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/reference/effects/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/reference/effects/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/reference/effects/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/reference/effects/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/reference/effects/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Sao chép" data-copied="Đã sao chép" data-none="Không tìm thấy gì" data-results="kết quả" data-failed="Không tải được chỉ mục tìm kiếm" data-prefix="vi/">
+<a class="skip" href="#site-main">Đến nội dung</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Tìm kiếm</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Ngôn ngữ: Tiếng Việt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Tiếng Việt</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../reference/effects/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/reference/effects/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/reference/effects/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/reference/effects/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/reference/effects/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/reference/effects/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/reference/effects/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/reference/effects/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/reference/effects/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/reference/effects/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/reference/effects/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/reference/effects/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" aria-current="true" href="./">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/reference/effects/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Chuyển giữa sáng và tối"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Mục"><ul>
+<li><a href="../../">Trang chủ</a></li>
+<li><a href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a href="../../guide/overview/">Hướng dẫn ngôn ngữ</a></li>
+<li><a href="../../guide/testing/">Làm việc với Onion</a></li>
+<li><a href="../../examples/overview/">Ví dụ</a></li>
+<li><a href="../../tools/compiler/">Công cụ</a></li>
+<li><a href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a href="../specification/" class="open">Tham khảo</a></li>
+<li><a href="../../contributing/development/">Đóng góp</a></li>
+<li><a href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Trang chủ</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a class="tab" href="../../guide/overview/">Hướng dẫn ngôn ngữ</a></li>
+<li><a class="tab" href="../../guide/testing/">Làm việc với Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Ví dụ</a></li>
+<li><a class="tab" href="../../tools/compiler/">Công cụ</a></li>
+<li><a class="tab" href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li class="open"><a class="tab" href="../specification/">Tham khảo</a><ul>
+<li><a href="../specification/">Đặc tả ngôn ngữ</a></li>
+<li><a href="../stdlib/">Thư viện chuẩn</a></li>
+<li><a href="./" aria-current="page">Hiệu ứng</a></li>
+<li><a href="../../../api/index.html">Tài liệu API (oniondoc)</a></li>
+<li><a href="../compiler-architecture/">Kiến trúc trình biên dịch</a></li>
+<li><a href="../error-codes/">Mã lỗi</a></li>
+<li><a href="../../migration/pre-1.0/">Chuyển sang 1.0</a></li>
+<li><span class="group">Compiler Internals</span><ul>
+<li><a href="../../../compiler/tail-call-optimization/">Tail Call Optimization&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+</ul></li>
+<li><a class="tab" href="../../contributing/development/">Đóng góp</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="effects">Hiệu ứng<a class="anchor" href="#effects" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Trên trang này</summary><ul>
+<li><a href="#the-vocabulary">Từ vựng</a></li>
+<li><a href="#where-the-facts-come-from">Where the facts come from</a></li>
+<li><a href="#libraries-can-classify-their-own-calls">Thư viện có thể phân loại lời gọi của chính mình</a></li>
+<li><a href="#how-a-methods-set-is-computed">Cách tính tập hiệu ứng của một phương thức</a></li>
+<li><a href="#what-this-does-not-promise">Những điều không được hứa hẹn</a></li>
+</ul></details>
+<p class="partly">Các phần tiếng Anh là phần mới, hoặc đã thay đổi sau khi trang này được dịch.</p>
+<p>Hiệu ứng là điều mà một lời gọi có thể làm với thế giới bên ngoài chương trình, chẳng hạn đọc tệp hoặc dùng mạng. Trình biên dịch tính ra hiệu ứng của mọi phương thức, và <code>--effects</code> in chúng:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onionc --effects Report.on
+Report#main(java.lang.String[]): console,read
+Report#readCfg(java.lang.String): read
+Report#&lt;init&gt;(): pure
+</code></pre></div>
+<p><code>onionc --effects</code> biên dịch và in. <code>onion --effects</code> in, rồi chạy script.</p>
+<p>Trang này liệt kê các hiệu ứng, cho biết chúng đến từ đâu, và nói rõ phép phân tích hứa hẹn và không hứa hẹn điều gì. Một <code>tool</code> dùng chúng để khai báo những gì nó được làm: xem <a href="../../guide/tools/">hướng dẫn về tool</a>.</p>
+<h2 id="the-vocabulary">Từ vựng<a class="anchor" href="#the-vocabulary" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Một phương thức có một tập hiệu ứng. Tập rỗng được in là <code>pure</code>.</p>
+<div class="table" role="region" aria-label="Hiệu ứng / Lời gọi có thể làm gì" tabindex="0"><table>
+<thead><tr><th>Hiệu ứng</th><th>Lời gọi có thể làm gì</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read</code></td><td>Đọc hệ thống tệp</td></tr>
+<tr><td><code>write</code></td><td>Ghi hệ thống tệp. <code>Files::copy</code> có cả <code>read</code> lẫn <code>write</code></td></tr>
+<tr><td><code>net</code></td><td>Dùng mạng, theo bất kỳ chiều nào</td></tr>
+<tr><td><code>exec</code></td><td>Khởi động, thay thế hoặc kết thúc tiến trình: <code>Proc::run</code>, và cả <code>System::exit</code></td></tr>
+<tr><td><code>env</code></td><td>Đọc môi trường của tiến trình: biến môi trường, thuộc tính hệ thống, thư mục làm việc, số liệu thống kê JVM</td></tr>
+<tr><td><code>clock</code></td><td>Đọc đồng hồ hoặc chờ theo đồng hồ: <code>DateTime::now</code>, <code>Timing::sleep</code></td></tr>
+<tr><td><code>rand</code></td><td>Lấy giá trị từ một nguồn ngẫu nhiên</td></tr>
+<tr><td><code>console</code></td><td>Dùng stdin, stdout hoặc stderr</td></tr>
+<tr><td><code>unknown</code></td><td>Bất cứ điều gì: trình biên dịch không có thông tin về lời gọi này</td></tr>
+</tbody></table></div>
+<p>Phương thức Java chưa ai phân loại là <code>unknown</code>, không phải <code>pure</code>. Một <code>tool</code> có lời gọi như vậy phải cho phép <code>unknown</code> một cách tường minh.</p>
+<p>Còn một hiệu ứng nữa, <code>mutate</code>, là nội bộ. Nó có nghĩa là lời gọi ghi vào vùng nhớ tồn tại lâu hơn chính nó: một trường, một phần tử mảng, một collection, một <code>StringBuilder</code>. Nó nói về trạng thái của chính chương trình, nên <code>tool</code> không bao giờ khai báo nó (<code>requires { mutate }</code> là E0079). Biểu thức <a href="../specification/">hợp đồng</a> không được có nó.</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onionc --effects Counter.on
+Counter#set(int): mutate
+Counter#get(): pure
+Counter#&lt;init&gt;(int): pure
+</code></pre></div>
+<p>Hàm khởi tạo điền vào <code>this</code> của chính nó thì không làm biến đổi gì, vì chưa ai khác giữ đối tượng đó. Vì vậy <code>new Counter(1)</code> là <code>pure</code>.</p>
+<div class="english" lang="en">
+<h2 id="where-the-facts-come-from">Where the facts come from<a class="anchor" href="#where-the-facts-come-from" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The compiler ships with a table, <code>onion/effect-table.txt</code>. Each line classifies one method,
+or a whole class with <code>*</code>. A line for one method beats the line for its class:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">onion.DateTime#*=pure
+onion.DateTime#now=clock
+onion.Files#copy=read,write
+onion.Cli#parse=console,exec
+</code></pre></div>
+<p>The table covers:</p>
+<ul>
+<li><strong>The standard library, all of it.</strong> The classes with effects are <code>Files</code>, <code>FileWatcher</code>, <code>FileResource</code>, <code>Csv</code>,
+<code>Proc</code>, <code>Http</code>, <code>HttpResource</code>, <code>Config</code>, <code>IO</code>, <code>Terminal</code>, <code>Cli</code>, <code>DateTime</code>, <code>Timing</code>, <code>Bench</code>, <code>Rand</code>,
+<code>OnionMath</code>, <code>Archive</code>, <code>Db</code>, <code>Migration</code>, <code>Migrations</code>, <code>Schema</code>, <code>Seeds</code>, <code>Net</code>, <code>Server</code>,
+<code>WebApi</code>, <code>Sessions</code>, <code>RateLimit</code>, <code>Hash</code>, <code>Crypt</code>, <code>Jwt</code>, <code>Retry</code>, <code>Cache</code>, <code>Future</code>, <code>Concurrent</code>,
+<code>Cron</code>, <code>Mail</code>, <code>Log</code> and <code>ToolCli</code>. Among the built-in extension methods, <code>getOrPut</code> on a <code>Map</code>
+(<code>onion.prelude.Extension$Map_K_V</code>) is <code>mutate</code>.</li>
+<li><strong>Common JDK values and collections</strong>, and <code>java.time</code>, whose <code>now</code> methods are <code>clock</code>.</li>
+<li><strong>JDK file access</strong>: the file streams and <code>File</code> in <code>java.io</code>, and <code>java.nio.file.Files</code>.
+Wrappers such as <code>BufferedReader</code> stay <code>unknown</code>, because they may wrap a socket or <code>System.in</code>.</li>
+<li><strong>Well-known JDK calls with effects</strong>: <code>System::getenv</code>, <code>System::exit</code>, <code>Runtime::exec</code>,
+<code>Thread::sleep</code>, and <code>PrintStream</code>, the type of <code>System::out</code>.</li>
+</ul>
+<p>For classes that hold changeable state, such as <code>List</code>, <code>Map</code>, <code>Set</code>, <code>StringBuilder</code>,
+<code>Iterator</code>, <code>Matcher</code> and <code>StringJoiner</code>, the default is <code>mutate</code>. Only the methods known to
+leave the object alone are listed as <code>pure</code>, and so are the constructors. A method that a
+later JDK adds is therefore never <code>pure</code> by mistake.</p>
+<p>The table knows types, not objects. A <code>PrintStream</code> counts as <code>console</code> even when it writes
+to a file. When that matters, use <code>Files</code> and <code>IO</code>.</p>
+</div>
+<h2 id="libraries-can-classify-their-own-calls">Thư viện có thể phân loại lời gọi của chính mình<a class="anchor" href="#libraries-can-classify-their-own-calls" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Jar của thư viện có thể mang bảng riêng, cùng định dạng, tại:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">META-INF/onion/effect-table.txt
+</code></pre></div>
+<p>Trình biên dịch đọc nó từ mọi jar trên classpath biên dịch: <code>-classpath</code>, các dòng <code>//&gt; using dep</code> của script, và <code>[dependencies]</code> của dự án. Khi đó một <code>tool</code> gọi thư viện sẽ khai báo các hiệu ứng thật, như <code>requires { net, env }</code>, thay cho <code>unknown</code>.</p>
+<p>Một hiệu ứng có thể nêu một toán hạng cố định, <code>effect:operand</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text"># Class#method=effect[:operand][,effect[:operand]...]   or   Class#method=pure
+onion.llm.Claude#ask=net:api.anthropic.com,env:ANTHROPIC_API_KEY
+onion.llm.Llm#claude=pure
+</code></pre></div>
+<ul>
+<li>Toán hạng là mọi thứ từ dấu <code>:</code> đầu tiên đến dấu <code>,</code> tiếp theo, không kể khoảng trắng xung quanh.</li>
+<li>Nó không được rỗng, và <code>pure</code> cùng <code>unknown</code> không nhận toán hạng.</li>
+<li><code>--plan</code> hiển thị nó, và <code>--contract</code> liệt kê nó trong <code>staticOperands</code>, cho mọi lời gọi phương thức đó. Nó được thêm vào các toán hạng đọc từ chính lời gọi (xem <a href="../../guide/tools/#operands-the-source-spells-out">Toán hạng viết rõ trong mã nguồn</a>).</li>
+</ul>
+<p>Trình biên dịch áp dụng các quy tắc sau cho bảng của thư viện:</p>
+<ul>
+<li><strong>Chỉ các lớp của chính nó.</strong> Một dòng chỉ có hiệu lực nếu tệp của lớp nằm trong cùng jar. Các dòng khác bị bỏ qua, với một cảnh báo cho mỗi jar, <strong>W0018</strong>.</li>
+<li><strong>Bảng dựng sẵn thắng với <code>onion.*</code> và <code>java.*</code>.</strong> Thư viện vẫn có thể phân loại một lớp <code>onion.*</code> mà bảng dựng sẵn không bao gồm, như <code>onion.llm.Llm</code>.</li>
+<li><strong>Jar đầu tiên trên classpath sở hữu lớp.</strong> Khi hai jar phân loại cùng một lớp, chỉ các dòng của jar đầu tiên có hiệu lực.</li>
+<li><strong>Bảng sai định dạng bị bỏ qua toàn bộ.</strong> Cảnh báo <strong>W0017</strong> nêu jar và dòng. Các lời gọi vào jar đó lại là <code>unknown</code>, nên <code>tool</code> dùng nó thất bại với E0077.</li>
+</ul>
+<p>Trình biên dịch chỉ đọc các bảng này cho chương trình khai báo <code>tool</code>, hoặc với <code>--effects</code>. Nó không xem các thư mục trên classpath. <code>--Wno W0017,W0018</code> tắt cả hai cảnh báo.</p>
+<h2 id="how-a-methods-set-is-computed">Cách tính tập hiệu ứng của một phương thức<a class="anchor" href="#how-a-methods-set-is-computed" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Trình biên dịch xem mọi lời gọi trong phần thân và gộp hiệu ứng của chúng:</p>
+<ul>
+<li>Lời gọi đến thư viện lấy hiệu ứng từ bảng.</li>
+<li>Lời gọi đến phương thức hoặc hàm khởi tạo trong chương trình của bạn lấy các hiệu ứng đã tính cho nó, qua bao nhiêu lời gọi cũng được, kể cả đệ quy.</li>
+<li>Lời gọi mà cả hai đều không giải thích được là <code>unknown</code>.</li>
+</ul>
+<p>Hai trường hợp có thể làm bạn bất ngờ:</p>
+<ul>
+<li><strong>Lambda</strong> được tính cho phương thức tạo ra nó, không phải cho phương thức gọi nó.</li>
+<li><strong>Đối số mặc định</strong> được tính cho mỗi nơi gọi bỏ qua nó. Với <code>def f(n: Long = System::currentTimeMillis())</code>, <code>f</code> là <code>pure</code> còn nơi gọi <code>f()</code> có <code>clock</code>.</li>
+</ul>
+<p>Kết quả cho biết một phương thức <em>có thể</em> làm gì, chứ không phải nó sẽ làm gì trong một lần chạy. Nhánh không bao giờ chạy vẫn được tính. Câu hỏi là «tôi cho phép điều gì khi chạy cái này?», nên thừa một hiệu ứng thì vô hại, còn thiếu thì không.</p>
+<h2 id="what-this-does-not-promise">Những điều không được hứa hẹn<a class="anchor" href="#what-this-does-not-promise" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong>Đây không phải sandbox.</strong> Không có gì ngăn một chương trình chạy. Các hiệu ứng có mặt để bạn, hoặc một <code>tool</code>, quyết định nó có nên chạy hay không.</li>
+<li><strong>Reflection, class loader và mã gốc không được theo dõi.</strong> Lời gọi chạm đến chúng là <code>unknown</code>.</li>
+<li><strong>Bảng mô tả thư viện chuẩn như khi phát hành.</strong> Nếu bạn cung cấp lớp của riêng mình tên <code>onion.Files</code>, bảng vẫn trả lời thay cho nó.</li>
+<li><strong>Các toán hạng không đầy đủ.</strong> <code>--plan</code> cũng hiển thị các toán hạng nó đọc được trong mã nguồn: máy chủ của một URL literal, một lệnh <code>Proc</code>, tên truyền cho <code>System::getenv</code>, một đường dẫn literal. Toán hạng không phải literal được in là <code>(operand not statically known)</code>, và không bao giờ bị đoán.</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/vi/reference/effects.md">Sửa trang này</a></p>
+<nav class="turn" aria-label="Trước / Tiếp">
+<a class="previous" rel="prev" href="../stdlib/"><span>Trước</span>Thư viện chuẩn</a>
+<a class="next" rel="next" href="../compiler-architecture/"><span>Tiếp</span>Kiến trúc trình biên dịch</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Trên trang này"><p>Trên trang này</p><ul>
+<li><a href="#the-vocabulary">Từ vựng</a></li>
+<li><a href="#where-the-facts-come-from">Where the facts come from</a></li>
+<li><a href="#libraries-can-classify-their-own-calls">Thư viện có thể phân loại lời gọi của chính mình</a></li>
+<li><a href="#how-a-methods-set-is-computed">Cách tính tập hiệu ứng của một phương thức</a></li>
+<li><a href="#what-this-does-not-promise">Những điều không được hứa hẹn</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Tìm kiếm">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Tìm trong tài liệu" aria-label="Tìm trong tài liệu" aria-controls="site-results"><button type="submit" class="icon" aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

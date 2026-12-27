@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cơ sở dữ liệu - Onion Programming Language</title>
+<meta name="description" content="Db chạy SQL trên mọi cơ sở dữ liệu có driver JDBC và đọc các hàng thành record. Bạn tự viết SQL; không có cơ chế ánh xạ nào phải học.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Cơ sở dữ liệu - Onion Programming Language">
+<meta property="og:description" content="Db chạy SQL trên mọi cơ sở dữ liệu có driver JDBC và đọc các hàng thành record. Bạn tự viết SQL; không có cơ chế ánh xạ nào phải học.">
+<link rel="canonical" href="https://onion-lang.org/vi/guide/database/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/database/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/database/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/database/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/database/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/database/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/database/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/database/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/database/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/database/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/database/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/database/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/database/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/database/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/database/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Sao chép" data-copied="Đã sao chép" data-none="Không tìm thấy gì" data-results="kết quả" data-failed="Không tải được chỉ mục tìm kiếm" data-prefix="vi/">
+<a class="skip" href="#site-main">Đến nội dung</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Tìm kiếm</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Ngôn ngữ: Tiếng Việt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Tiếng Việt</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/database/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/database/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/database/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/database/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/database/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/database/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/database/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/database/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/database/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/database/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/database/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/database/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" aria-current="true" href="./">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/database/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Chuyển giữa sáng và tối"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Mục"><ul>
+<li><a href="../../">Trang chủ</a></li>
+<li><a href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a href="../overview/">Hướng dẫn ngôn ngữ</a></li>
+<li><a href="../testing/" class="open">Làm việc với Onion</a></li>
+<li><a href="../../examples/overview/">Ví dụ</a></li>
+<li><a href="../../tools/compiler/">Công cụ</a></li>
+<li><a href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a href="../../reference/specification/">Tham khảo</a></li>
+<li><a href="../../contributing/development/">Đóng góp</a></li>
+<li><a href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Trang chủ</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a class="tab" href="../overview/">Hướng dẫn ngôn ngữ</a></li>
+<li class="open"><a class="tab" href="../testing/">Làm việc với Onion</a><ul>
+<li><a href="../testing/">Kiểm thử</a></li>
+<li><a href="../debugging/">Gỡ lỗi</a></li>
+<li><a href="./" aria-current="page">Cơ sở dữ liệu</a></li>
+<li><a href="../production/">Chạy trong môi trường thực tế</a></li>
+<li><a href="../style/">Hướng dẫn phong cách</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/overview/">Ví dụ</a></li>
+<li><a class="tab" href="../../tools/compiler/">Công cụ</a></li>
+<li><a class="tab" href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a class="tab" href="../../reference/specification/">Tham khảo</a></li>
+<li><a class="tab" href="../../contributing/development/">Đóng góp</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="databases">Cơ sở dữ liệu<a class="anchor" href="#databases" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Trên trang này</summary><ul>
+<li><a href="#connect">Kết nối</a></li>
+<li><a href="#read-and-write">Đọc và ghi</a></li>
+<li><a href="#never-build-sql-from-values">Đừng bao giờ ghép giá trị vào SQL</a></li>
+<li><a href="#transactions">Giao dịch</a></li>
+<li><a href="#change-the-schema">Thay đổi schema</a></li>
+<li class="sub"><a href="#start-a-new-database">Tạo cơ sở dữ liệu mới</a></li>
+<li class="sub"><a href="#changes-without-an-opposite">Thay đổi không có thao tác ngược</a></li>
+<li><a href="#in-a-server">In a server</a></li>
+<li><a href="#test-it">Kiểm thử</a></li>
+<li><a href="#next-steps">Bước tiếp theo</a></li>
+</ul></details>
+<p class="partly">Các phần tiếng Anh là phần mới, hoặc đã thay đổi sau khi trang này được dịch.</p>
+<p><code>Db</code> chạy SQL trên mọi cơ sở dữ liệu có driver JDBC và đọc các hàng thành record. Bạn tự viết SQL; không có cơ chế ánh xạ nào phải học.</p>
+<h2 id="connect">Kết nối<a class="anchor" href="#connect" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Thêm driver của cơ sở dữ liệu vào dự án:</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion add org.postgresql:postgresql
+</code></pre></div>
+<p>Script thì nêu nó ở những dòng đầu tiên:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.postgresql:postgresql:42.7.15"</span>
+
+<span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:postgresql://localhost/app"</span>, <span class="s">"app"</span>, <span class="s">"secret"</span>)
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from users"</span>))
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="table" role="region" aria-label="Cơ sở dữ liệu / Driver / Địa chỉ" tabindex="0"><table>
+<thead><tr><th>Cơ sở dữ liệu</th><th>Driver</th><th>Địa chỉ</th></tr>
+</thead>
+<tbody>
+<tr><td>PostgreSQL</td><td><code>org.postgresql:postgresql</code></td><td><code>jdbc:postgresql://host/database</code></td></tr>
+<tr><td>MySQL</td><td><code>com.mysql:mysql-connector-j</code></td><td><code>jdbc:mysql://host/database</code></td></tr>
+<tr><td>SQLite</td><td><code>org.xerial:sqlite-jdbc</code></td><td><code>jdbc:sqlite:file.db</code></td></tr>
+<tr><td>H2, dùng cho kiểm thử</td><td><code>com.h2database:h2</code></td><td><code>jdbc:h2:mem:name</code></td></tr>
+</tbody></table></div>
+<h2 id="read-and-write">Đọc và ghi<a class="anchor" href="#read-and-write" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">record</span> <span class="t">User</span>(id: <span class="t">Long</span>, name: <span class="t">String</span>, age: <span class="t">Int</span>?)
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table users(id identity primary key, name varchar not null, age int)"</span>)
+
+<span class="k">val</span> id = db.<span class="f">insert</span>(<span class="s">"insert into users(name, age) values (?, ?)"</span>, <span class="s">"ann"</span>, <span class="n">31</span>)
+db.<span class="f">update</span>(<span class="s">"insert into users(name) values (?)"</span>, <span class="s">"bob"</span>)
+
+<span class="k">val</span> ann: <span class="t">User</span>? = db.<span class="f">queryOneAs</span>(<span class="t">User</span>::<span class="k">class</span>, <span class="s">"select * from users where id = ?"</span>, id)
+<span class="f">println</span>(ann?.<span class="f">name</span>() ?: <span class="s">"nobody"</span>)
+
+<span class="k">foreach</span> u <span class="k">in</span> db.<span class="f">queryAs</span>(<span class="t">User</span>::<span class="k">class</span>, <span class="s">"select * from users order by id"</span>) {
+  <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>u.<span class="f">name</span>()<span class="i">}</span><span class="s">: </span><span class="i">#{</span>u.<span class="f">age</span>()?.<span class="f">toString</span>() ?: <span class="s">"age unknown"</span><span class="i">}</span><span class="s">"</span>)
+}
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">ann
+ann: 31
+bob: age unknown
+</code></pre></div>
+<div class="table" role="region" aria-label="Lời gọi / Trả về" tabindex="0"><table>
+<thead><tr><th>Lời gọi</th><th>Trả về</th></tr>
+</thead>
+<tbody>
+<tr><td><code>queryAs(User::class, sql, ...)</code></td><td>a <code>List[User]</code></td></tr>
+<tr><td><code>queryOneAs(User::class, sql, ...)</code></td><td>hàng đầu tiên, hoặc null</td></tr>
+<tr><td><code>query(sql, ...)</code>, <code>queryOne(sql, ...)</code></td><td>các hàng dưới dạng <code>Map</code>, cho SQL mà bạn không biết trước</td></tr>
+<tr><td><code>queryValue(sql, ...)</code></td><td>cột đầu tiên của hàng đầu tiên</td></tr>
+<tr><td><code>update(sql, ...)</code></td><td>số hàng đã thay đổi</td></tr>
+<tr><td><code>insert(sql, ...)</code></td><td>khóa được sinh ra</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Một cột điền vào thành phần cùng tên.</strong> <code>created_at</code> điền vào <code>createdAt</code>.</li>
+<li><strong>Cột có thể là NULL</strong> cần một thành phần có <code>?</code>. NULL ở nơi khác là lỗi có nêu tên cột.</li>
+<li><strong>Thành phần không có cột</strong> cần giá trị mặc định: <code>tags: List[String] = []</code>.</li>
+</ul>
+<h2 id="never-build-sql-from-values">Đừng bao giờ ghép giá trị vào SQL<a class="anchor" href="#never-build-sql-from-values" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Hãy viết <code>?</code> và truyền giá trị. Driver gửi nó tách riêng khỏi SQL, nên không giá trị nào có thể thay đổi câu lệnh:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table users(name varchar)"</span>)
+
+<span class="k">val</span> name = <span class="s">"x'); drop table users; --"</span>
+db.<span class="f">update</span>(<span class="s">"insert into users values (?)"</span>, name)       <span class="c">// right</span>
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from users"</span>))
+<span class="c">// db.update("insert into users values ('#{name}')")  // wrong: the value becomes SQL</span>
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">1
+</code></pre></div>
+<p>Một List điền vào <code>in (?)</code>, dài bao nhiêu cũng được. Hằng enum được ghi bằng tên của nó:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">enum</span> <span class="t">Status</span> { <span class="t">OPEN</span>, <span class="t">PAID</span>, <span class="t">SHIPPED</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table orders(id int, status varchar(10))"</span>)
+db.<span class="f">update</span>(<span class="s">"insert into orders values (?, ?)"</span>, <span class="n">1</span>, <span class="t">Status</span>::<span class="t">OPEN</span>)
+db.<span class="f">update</span>(<span class="s">"insert into orders values (?, ?)"</span>, <span class="n">2</span>, <span class="t">Status</span>::<span class="t">SHIPPED</span>)
+
+<span class="k">val</span> wanted = [<span class="t">Status</span>::<span class="t">OPEN</span>, <span class="t">Status</span>::<span class="t">PAID</span>]
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from orders where status in (?)"</span>, wanted))
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">1
+</code></pre></div>
+<p>Tên bảng hoặc tên cột không thể là <code>?</code>. Nếu người dùng chọn nó, hãy tra trong danh sách của chính bạn.</p>
+<h2 id="transactions">Giao dịch<a class="anchor" href="#transactions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Mọi thứ trong khối đều xảy ra, hoặc không gì xảy ra cả:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table account(id int primary key, balance int check (balance &gt;= 0))"</span>)
+db.<span class="f">update</span>(<span class="s">"insert into account values (1, 50), (2, 0)"</span>)
+
+<span class="k">def</span> <span class="f">move</span>(db: <span class="t">Db</span>.<span class="t">Session</span>, amount: <span class="t">Int</span>): <span class="t">void</span> {
+  db.transaction { t -&gt;
+    t.<span class="f">update</span>(<span class="s">"update account set balance = balance + ? where id = 2"</span>, amount)
+    t.<span class="f">update</span>(<span class="s">"update account set balance = balance - ? where id = 1"</span>, amount)
+  }
+}
+
+<span class="f">move</span>(db, <span class="n">30</span>)
+<span class="k">try</span> { <span class="f">move</span>(db, <span class="n">30</span>) } <span class="k">catch</span> e: <span class="t">RuntimeException</span> { <span class="f">println</span>(<span class="s">"refused"</span>) }
+<span class="f">println</span>(db.<span class="f">query</span>(<span class="s">"select balance from account order by id"</span>).map { row -&gt; row[<span class="s">"balance"</span>] })
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">refused
+[20, 30]
+</code></pre></div>
+<ul>
+<li>Giao dịch được commit khi khối kết thúc và rollback khi khối ném ngoại lệ.</li>
+<li>Lời gọi trả về thứ mà khối trả về: <code>val id = db.transaction { t -&gt; t.insert("...") }</code>.</li>
+<li>Khối trả về <code>Result.Err</code> cũng bị rollback, và lời gọi trả về <code>Err</code> đó.</li>
+<li>Với mọi câu lệnh trong khối, hãy dùng kết nối mà khối nhận được, ở đây là <code>t</code>.</li>
+<li>Hãy giữ giao dịch ngắn. Đừng gọi dịch vụ khác khi giao dịch đang mở.</li>
+</ul>
+<h2 id="change-the-schema">Thay đổi schema<a class="anchor" href="#change-the-schema" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Migration là một thay đổi đối với các bảng, viết bằng Onion. Dự án giữ chúng trong <code>db/migrate</code>, và mỗi cơ sở dữ liệu chạy mỗi cái một lần. Nếu bạn biết Rails thì bạn đã biết những thứ này.</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion generate migration CreateUsers name:string! email:string:uniq
+Created db/migrate/20261223093000_create_users.on
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">CreateUsers</span> <span class="k">extends</span> <span class="t">Migration</span> {
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">change</span>(): <span class="t">void</span> {
+    <span class="f">createTable</span>(<span class="s">"users"</span>) { t -&gt;
+      t.<span class="f">string</span>(<span class="s">"name"</span>, nullable = <span class="k">false</span>)
+      t.<span class="f">string</span>(<span class="s">"email"</span>, unique = <span class="k">true</span>)
+      t.<span class="f">timestamps</span>()
+    }
+  }
+}
+</code></pre></div>
+<p>Cho biết là cơ sở dữ liệu nào, rồi chạy những gì nó chưa có:</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ <span class="k">export</span> DATABASE_URL=postgres://app:secret@localhost/app
+$ onion db:migrate
+== 20261223093000 CreateUsers: migrating ==
+-- createTable(<span class="s">"users"</span>)
+   -&gt; 0.0060s
+== 20261223093000 CreateUsers: migrated (0.0121s) ==
+</code></pre></div>
+<div class="table" role="region" aria-label="Lệnh / Tác dụng" tabindex="0"><table>
+<thead><tr><th>Lệnh</th><th>Tác dụng</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onion generate migration AddAgeToUsers age:integer</code></td><td>viết một migration mới</td></tr>
+<tr><td><code>onion db:migrate</code></td><td>chạy những cái mà cơ sở dữ liệu này chưa có</td></tr>
+<tr><td><code>onion db:rollback</code></td><td>hoàn tác cái cuối cùng; <code>--steps 3</code> hoàn tác ba cái</td></tr>
+<tr><td><code>onion db:migrate:redo</code></td><td>hoàn tác cái cuối cùng rồi chạy lại nó</td></tr>
+<tr><td><code>onion db:migrate:status</code></td><td>liệt kê chúng, kèm <code>up</code> hoặc <code>down</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Bạn chỉ viết chiều tiến.</strong> Khi rollback, thao tác ngược của từng lời gọi trong <code>change</code> được chạy, bắt đầu từ lời gọi cuối.</li>
+<li><strong>Migration mà người khác đã chạy thì giữ nguyên.</strong> Hãy viết cái mới cho thay đổi mới.</li>
+<li><strong>Trên môi trường thật</strong>, hãy gọi <code>db.migrate()</code> khi chương trình khởi động, hoặc chạy <code>onion db:migrate</code> khi triển khai. Jar do <code>onion package</code> tạo ra có chứa các migration. Trên PostgreSQL, MySQL, MariaDB và SQLite, nhiều máy chủ có thể khởi động cùng lúc.</li>
+</ul>
+<h3 id="start-a-new-database">Tạo cơ sở dữ liệu mới<a class="anchor" href="#start-a-new-database" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>onion db:migrate</code> cũng ghi <code>db/schema.on</code>: mọi bảng như hiện tại. Hãy commit nó. Cơ sở dữ liệu mới bắt đầu từ một tệp này mà không phải chạy mọi migration cũ.</p>
+<p>Các hàng mà nó cần nằm trong <code>db/seeds.on</code>, do <code>onion generate seeds</code> tạo ra:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">DbSeeds</span> <span class="k">extends</span> <span class="t">Seeds</span> {
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">run</span>(): <span class="t">void</span> {
+    <span class="f">insertOnce</span>(<span class="s">"roles"</span>, [<span class="s">"name"</span>: <span class="s">"admin"</span>])
+    <span class="f">insertOnce</span>(<span class="s">"users"</span>, [<span class="s">"email"</span>: <span class="s">"admin@example.com"</span>], [<span class="s">"name"</span>: <span class="s">"Admin"</span>])
+  }
+}
+</code></pre></div>
+<p><code>insertOnce</code> tìm một hàng theo các cột đầu tiên và chỉ thêm khi chưa có. Vì vậy seed có thể chạy lại.</p>
+<div class="table" role="region" aria-label="Lệnh / Tác dụng" tabindex="0"><table>
+<thead><tr><th>Lệnh</th><th>Tác dụng</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onion db:setup</code></td><td>tạo các bảng, rồi chạy seed</td></tr>
+<tr><td><code>onion db:schema:load</code></td><td>chỉ tạo các bảng</td></tr>
+<tr><td><code>onion db:seed</code></td><td>chỉ chạy seed</td></tr>
+</tbody></table></div>
+<p>Bài kiểm thử làm điều tương tự bằng <code>db.loadSchema()</code> và <code>db.seed()</code>.</p>
+<h3 id="changes-without-an-opposite">Thay đổi không có thao tác ngược<a class="anchor" href="#changes-without-an-opposite" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Một số thay đổi không có thao tác ngược, chẳng hạn SQL do bạn tự viết. Hãy nêu cả hai chiều bằng <code>reversible</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">class</span> <span class="t">CreateUsers</span> <span class="k">extends</span> <span class="t">Migration</span> {
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">change</span>(): <span class="t">void</span> {
+    <span class="f">createTable</span>(<span class="s">"users"</span>) { t -&gt; t.<span class="f">string</span>(<span class="s">"name"</span>) }
+    reversible { dir -&gt;
+      dir.up { <span class="f">execute</span>(<span class="s">"insert into users(name) values ('admin')"</span>) }
+      dir.down { <span class="f">execute</span>(<span class="s">"delete from users"</span>) }
+    }
+  }
+}
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+<span class="k">val</span> migrations = <span class="k">new</span> <span class="t">Migrations</span>(db, [<span class="s">"20261223093000_create_users"</span>: <span class="k">new</span> <span class="t">CreateUsers</span>()])
+<span class="f">println</span>(migrations.<span class="f">migrate</span>())
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select name from users"</span>))
+<span class="f">println</span>(migrations.<span class="f">rollback</span>())
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">[20261223093000_create_users]
+admin
+[20261223093000_create_users]
+</code></pre></div>
+<p>Đoạn này cũng cho thấy một script, vốn không có <code>db/migrate</code>, tự chứa các migration của mình như thế nào. <a href="../../reference/stdlib/#schema-migrations">Tài liệu tham khảo</a> liệt kê mọi lời gọi.</p>
+<div class="english" lang="en">
+<h2 id="in-a-server">In a server<a class="anchor" href="#in-a-server" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A server uses a pool, which lends a connection out for each call. A single connection does one thing at a
+time, so its threads wait for each other:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Db</span>
+  onion.<span class="t">Server</span>
+}
+
+<span class="k">record</span> <span class="t">User</span>(id: <span class="t">Long</span>, name: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">class</span> <span class="t">UserStore</span>(session: <span class="t">Db</span>.<span class="t">Session</span>) {
+  <span class="k">val</span> db: <span class="t">Db</span>.<span class="t">Session</span> = session
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">find</span>(id: <span class="t">Long</span>): <span class="t">User</span>? = db.<span class="f">queryOneAs</span>(<span class="t">User</span>::<span class="k">class</span>, <span class="s">"select id, name from users where id = ?"</span>, id)
+}
+
+<span class="k">def</span> <span class="f">main</span>(): <span class="t">void</span> {
+  <span class="k">val</span> url = <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_URL"</span>, <span class="s">"jdbc:postgresql://localhost/app"</span>)
+  <span class="k">val</span> pool = <span class="t">Db</span>::<span class="f">pool</span>(url, <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_USER"</span>, <span class="s">"app"</span>), <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_PASSWORD"</span>, <span class="s">""</span>), <span class="n">20</span>)
+  <span class="k">val</span> users = <span class="k">new</span> <span class="t">UserStore</span>(pool)
+
+  <span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(<span class="n">8080</span>)
+  server.<span class="f">api</span>(<span class="s">"/api"</span>).<span class="f">get</span>(<span class="s">"/users/:id"</span>).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req -&gt; users.<span class="f">find</span>(req.<span class="f">longParam</span>(<span class="s">"id"</span>)) }
+  server.<span class="f">await</span>()
+}
+</code></pre></div>
+<ul>
+<li><strong>The size</strong>, here 20, is the most connections at once. Together, all copies of your program must stay
+below what the database allows.</li>
+<li><strong>When all are in use</strong> for 30 seconds, a call fails. That is a sign of a slow query, or of a transaction
+that waits for something else.</li>
+<li><strong>The password</strong> comes from the environment, not from the source.</li>
+</ul>
+</div>
+<h2 id="test-it">Kiểm thử<a class="anchor" href="#test-it" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Hãy nhận một <code>Db.Session</code>, như <code>UserStore</code>. Cả kết nối lẫn pool đều là session, nên bài kiểm thử có thể truyền vào cơ sở dữ liệu trong bộ nhớ:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Db</span>
+  onion.test.<span class="t">FunSuite</span>
+}
+
+<span class="k">class</span> <span class="t">UserStore</span>(session: <span class="t">Db</span>.<span class="t">Session</span>) {
+  <span class="k">val</span> db: <span class="t">Db</span>.<span class="t">Session</span> = session
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">add</span>(name: <span class="t">String</span>): <span class="t">Long</span> = db.<span class="f">insert</span>(<span class="s">"insert into users(name) values (?)"</span>, name)
+  <span class="k">def</span> <span class="f">count</span>(): <span class="t">Long</span> = db.<span class="f">queryValue</span>(<span class="s">"select count(*) from users"</span>) <span class="k">as</span> <span class="t">JLong</span>
+}
+
+<span class="k">class</span> <span class="t">UserStoreSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+  <span class="k">var</span> db: <span class="t">Db</span>.<span class="t">Conn</span> = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">beforeEach</span>(): <span class="t">void</span> {
+    db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+    db.<span class="f">update</span>(<span class="s">"create table users(id identity primary key, name varchar not null)"</span>)
+  }
+  <span class="k">override</span> <span class="k">def</span> <span class="f">afterEach</span>(): <span class="t">void</span> { db.<span class="f">close</span>() }
+
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"counts what was added"</span>) {
+      <span class="k">val</span> store = <span class="k">new</span> <span class="t">UserStore</span>(db)
+      store.<span class="f">add</span>(<span class="s">"ann"</span>)
+      <span class="f">assertEquals</span>(store.<span class="f">count</span>(), <span class="n">1L</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">UserStoreSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<ul>
+<li><code>jdbc:h2:mem:</code> không có tên là một cơ sở dữ liệu mới, trống, cho mỗi kết nối.</li>
+<li>H2 chấp nhận phần lớn SQL của PostgreSQL với <code>jdbc:h2:mem:;MODE=PostgreSQL</code>, nhưng không phải tất cả. Hãy chạy bài kiểm thử cả với cơ sở dữ liệu thật trong CI, địa chỉ đặt trong một biến môi trường.</li>
+</ul>
+<h2 id="next-steps">Bước tiếp theo<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../../reference/stdlib/#db">Thư viện chuẩn: Db</a> - Mọi phương thức, và các kiểu mà một thành phần có thể có</li>
+<li><a href="../web-apps/">Ứng dụng web</a> - Phiên vẫn còn sau khi khởi động lại, và API có kiểu</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/vi/guide/database.md">Sửa trang này</a></p>
+<nav class="turn" aria-label="Trước / Tiếp">
+<a class="previous" rel="prev" href="../debugging/"><span>Trước</span>Gỡ lỗi</a>
+<a class="next" rel="next" href="../production/"><span>Tiếp</span>Chạy trong môi trường thực tế</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Trên trang này"><p>Trên trang này</p><ul>
+<li><a href="#connect">Kết nối</a></li>
+<li><a href="#read-and-write">Đọc và ghi</a></li>
+<li><a href="#never-build-sql-from-values">Đừng bao giờ ghép giá trị vào SQL</a></li>
+<li><a href="#transactions">Giao dịch</a></li>
+<li><a href="#change-the-schema">Thay đổi schema</a></li>
+<li class="sub"><a href="#start-a-new-database">Tạo cơ sở dữ liệu mới</a></li>
+<li class="sub"><a href="#changes-without-an-opposite">Thay đổi không có thao tác ngược</a></li>
+<li><a href="#in-a-server">In a server</a></li>
+<li><a href="#test-it">Kiểm thử</a></li>
+<li><a href="#next-steps">Bước tiếp theo</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Tìm kiếm">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Tìm trong tài liệu" aria-label="Tìm trong tài liệu" aria-controls="site-results"><button type="submit" class="icon" aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

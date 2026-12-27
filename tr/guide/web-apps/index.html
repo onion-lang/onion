@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web Uygulamaları - Onion Programming Language</title>
+<meta name="description" content="Onion, yalnızca standart kütüphaneyle tek sayfalık bir uygulamayı (SPA) ve arkasındaki JSON API'yi sunar. Sayfayı tarayıcı çizer. Sunucu record'larla çalışır.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Web Uygulamaları - Onion Programming Language">
+<meta property="og:description" content="Onion, yalnızca standart kütüphaneyle tek sayfalık bir uygulamayı (SPA) ve arkasındaki JSON API'yi sunar. Sayfayı tarayıcı çizer. Sunucu record'larla çalışır.">
+<link rel="canonical" href="https://onion-lang.org/tr/guide/web-apps/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/web-apps/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/web-apps/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/web-apps/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/web-apps/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/web-apps/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/web-apps/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/web-apps/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/web-apps/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/web-apps/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/web-apps/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/web-apps/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/web-apps/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/web-apps/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/web-apps/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopyala" data-copied="Kopyalandı" data-none="Hiçbir şey bulunamadı" data-results="sonuç" data-failed="Arama dizini yüklenemedi" data-prefix="tr/">
+<a class="skip" href="#site-main">İçeriğe geç</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Ara"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Ara</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Dil: Türkçe"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Türkçe</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/web-apps/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/web-apps/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/web-apps/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/web-apps/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/web-apps/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/web-apps/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/web-apps/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/web-apps/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/web-apps/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/web-apps/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/web-apps/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" aria-current="true" href="./">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/web-apps/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/web-apps/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Açık/koyu görünüm"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bölümler"><ul>
+<li><a href="../../">Ana Sayfa</a></li>
+<li><a href="../../getting-started/installation/">Başlarken</a></li>
+<li><a href="../overview/" class="open">Dil Kılavuzu</a></li>
+<li><a href="../testing/">Onion ile Çalışmak</a></li>
+<li><a href="../../examples/overview/">Örnekler</a></li>
+<li><a href="../../tools/compiler/">Araçlar</a></li>
+<li><a href="../../batteries/llm/">Ek Kütüphaneler</a></li>
+<li><a href="../../reference/specification/">Başvuru</a></li>
+<li><a href="../../contributing/development/">Katkıda Bulunma</a></li>
+<li><a href="../../../design/typed-boundaries/">Tasarım Notları</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Ana Sayfa</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Başlarken</a></li>
+<li class="open"><a class="tab" href="../overview/">Dil Kılavuzu</a><ul>
+<li><a href="../overview/">Genel Bakış</a></li>
+<li><a href="../basic-syntax/">Temel Sözdizimi</a></li>
+<li><a href="../variables-and-types/">Değişkenler ve Tipler</a></li>
+<li><a href="../control-flow/">Denetim Akışı</a></li>
+<li><a href="../functions/">Fonksiyonlar</a></li>
+<li><a href="../classes-and-objects/">Sınıflar ve Nesneler</a></li>
+<li><a href="../inheritance/">Kalıtım</a></li>
+<li><a href="../null-safety/">Null Güvenliği</a></li>
+<li><a href="../lambda-expressions/">Lambda İfadeleri</a></li>
+<li><a href="../collections/">Koleksiyonlar</a></li>
+<li><a href="../type-classes/">Tip Sınıfları</a></li>
+<li><a href="../shapes/">Shape'ler</a></li>
+<li><a href="../tools/">Tool'lar ve Yetkiler</a></li>
+<li><a href="../macros/">Makrolar</a></li>
+<li><a href="./" aria-current="page">Web Uygulamaları</a></li>
+<li><a href="../../tools/ai-agents/">Yapay Zekâ Ajanları</a></li>
+<li><a href="../scripting/">Betik Yazma</a></li>
+<li><a href="../java-interop/">Java ile Birlikte Çalışma</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Onion ile Çalışmak</a></li>
+<li><a class="tab" href="../../examples/overview/">Örnekler</a></li>
+<li><a class="tab" href="../../tools/compiler/">Araçlar</a></li>
+<li><a class="tab" href="../../batteries/llm/">Ek Kütüphaneler</a></li>
+<li><a class="tab" href="../../reference/specification/">Başvuru</a></li>
+<li><a class="tab" href="../../contributing/development/">Katkıda Bulunma</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Tasarım Notları</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="web-apps">Web Uygulamaları<a class="anchor" href="#web-apps" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Bu sayfada</summary><ul>
+<li><a href="#start-one">Bir tane başlatma</a></li>
+<li><a href="#a-complete-app">Eksiksiz bir uygulama</a></li>
+<li><a href="#routes">Yollar</a></li>
+<li><a href="#query-parameters">Sorgu parametreleri</a></li>
+<li><a href="#errors">Hatalar</a></li>
+<li><a href="#login">Giriş</a></li>
+<li class="sub"><a href="#limit-the-attempts">Denemeleri sınırlama</a></li>
+<li class="sub"><a href="#keep-sessions-over-a-restart">Oturumları yeniden başlatmadan sonra koruma</a></li>
+<li><a href="#typescript-react-vue-vite">TypeScript, React, Vue, Vite</a></li>
+<li><a href="#openapi">OpenAPI</a></li>
+<li><a href="#serving-the-page">Sayfayı sunma</a></li>
+<li><a href="#pushing-changes-to-the-page">Değişiklikleri sayfaya gönderme</a></li>
+<li class="sub"><a href="#rooms-and-who-is-there">Odalar ve içindekiler</a></li>
+<li class="sub"><a href="#messages-from-the-page">Sayfadan gelen iletiler</a></li>
+<li><a href="#filters">Süzgeçler</a></li>
+<li><a href="#cross-origin-requests">Kaynaklar arası istekler</a></li>
+</ul></details>
+<p class="partly">İngilizce bölümler yenidir veya bu sayfa çevrildikten sonra değişmiştir.</p>
+<p>Onion, yalnızca standart kütüphaneyle tek sayfalık bir uygulamayı (SPA) ve arkasındaki JSON API'yi sunar. Sayfayı tarayıcı çizer. Sunucu record'larla çalışır.</p>
+<p>HTML şablon dili yoktur. <strong>Sözleşme record'dur:</strong> geleni doğrular, gidene biçim verir ve sayfanın denetlendiği TypeScript tipi olur.</p>
+<h2 id="start-one">Bir tane başlatma<a class="anchor" href="#start-one" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion new --web shop
+cd shop
+onion run                  <span class="c"># http://localhost:8080/</span>
+onion test
+</code></pre></div>
+<p>Bu; <code>src/app.on</code>'da bir API, <code>web/</code>'de bir sayfa ve bir test oluşturur. <code>onion init --web</code> aynısını bulunduğunuz dizinde yapar.</p>
+<h2 id="a-complete-app">Eksiksiz bir uygulama<a class="anchor" href="#a-complete-app" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>todos.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Server</span>
+  java.util.concurrent.<span class="t">ConcurrentSkipListMap</span>
+  java.util.concurrent.atomic.<span class="t">AtomicLong</span>
+}
+
+<span class="k">record</span> <span class="t">Todo</span>(id: <span class="t">Long</span>, title: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+<span class="k">record</span> <span class="t">Draft</span>(title: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">val</span> todos = <span class="k">new</span> <span class="t">ConcurrentSkipListMap</span>[<span class="t">Long</span>, <span class="t">Todo</span>]()
+<span class="k">val</span> ids = <span class="k">new</span> <span class="t">AtomicLong</span>()
+
+<span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(<span class="s">"localhost"</span>, <span class="n">8080</span>)
+<span class="k">val</span> api = server.<span class="f">api</span>(<span class="s">"/api"</span>)
+
+api.<span class="f">get</span>(<span class="s">"/todos"</span>).<span class="f">returns</span>(<span class="t">Todo</span>::<span class="f">doc</span>().<span class="f">list</span>()) { req -&gt; todos.<span class="f">values</span>().toList }
+
+api.<span class="f">post</span>(<span class="s">"/todos"</span>).<span class="f">takes</span>(<span class="t">Draft</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">Todo</span>::<span class="f">doc</span>()) { req, draft -&gt;
+  <span class="k">val</span> todo = <span class="k">new</span> <span class="t">Todo</span>(ids.<span class="f">incrementAndGet</span>(), draft.<span class="f">title</span>())
+  todos.<span class="f">put</span>(todo.<span class="f">id</span>(), todo)
+  todo
+}
+
+api.<span class="f">delete</span>(<span class="s">"/todos/:id"</span>).runs { req -&gt;
+  <span class="k">if</span> todos.<span class="f">remove</span>(req.<span class="f">longParam</span>(<span class="s">"id"</span>)) == <span class="k">null</span> { <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">404</span>, <span class="s">"no such todo"</span>) }
+}
+
+server.<span class="f">spa</span>(<span class="s">"web"</span>)
+server.<span class="f">await</span>()
+</code></pre></div>
+<p><strong><code>web/index.html</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-html">&lt;!doctype html&gt;
+&lt;ul id="list"&gt;&lt;/ul&gt;
+&lt;script type="module"&gt;
+  import { api } from "/api/client.js";
+  await api.post("/todos", { body: { title: "milk" } });
+  const todos = await api.get("/todos");
+  document.querySelector("#list").append(...todos.map((todo) =&gt; {
+    const item = document.createElement("li");
+    item.textContent = todo.title;
+    return item;
+  }));
+&lt;/script&gt;
+</code></pre></div>
+<p>Sunucu <code>/api/client.js</code>'i kendisi üretir; bu yüzden Node.js veya derleme adımı gerekmez. Canlı güncellemeleri ve sayfa içi yönlendirmesi olan daha büyük bir örnek: <a href="https://github.com/onion-lang/onion/tree/main/dogfood/todo-spa"><code>dogfood/todo-spa</code></a>.</p>
+<h2 id="routes">Yollar<a class="anchor" href="#routes" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Bir yol, metodu ve adresiyle başlar, sonra ne okuduğunu ve ne yanıtladığını söyler:</p>
+<div class="table" role="region" aria-label="Adım / Anlamı" tabindex="0"><table>
+<thead><tr><th>Adım</th><th>Anlamı</th></tr>
+</thead>
+<tbody>
+<tr><td><code>.takes(shape)</code></td><td>gövde bu record'dur; işleyici onu ikinci parametresi olarak alır</td></tr>
+<tr><td><code>.returns(shape) { ... }</code></td><td>bu record ile 200; <code>null</code> ise 404</td></tr>
+<tr><td><code>.runs { ... }</code></td><td>gövdesiz 204</td></tr>
+</tbody></table></div>
+<ul>
+<li>Shape'ler JSON shape'leridir: record içinde <code>shape doc = json</code>. <code>Todo::doc().list()</code> onların bir dizisidir.</li>
+<li><code>case</code>'li bir enum'un da shape'i olabilir. İstemci, <code>type</code> ile ayırt edilen bir birleşim alır (<a href="../shapes/#one-of-several">shape'ler</a>).</li>
+<li><code>req.longParam("id")</code> adresten bir kimlik okur. Sayı olmayan metin 404'tür.</li>
+<li><code>req.setCookie(Server::cookie("sid", token))</code> yanıta bir çerez koyar.</li>
+<li><code>server.get(...)</code> gibi doğrudan sunucuya eklenen yollar API'nin yanında çalışır.</li>
+</ul>
+<h2 id="query-parameters">Sorgu parametreleri<a class="anchor" href="#query-parameters" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onları, gövde okur gibi bir record okur:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Search</span>(text: <span class="t">String</span>, page: <span class="t">Int</span>?, tags: <span class="t">List</span>[<span class="t">String</span>]) { <span class="k">shape</span> doc = json }
+
+api.<span class="f">get</span>(<span class="s">"/todos"</span>).<span class="f">query</span>(<span class="t">Search</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">Todo</span>::<span class="f">doc</span>().<span class="f">list</span>()) { req, search -&gt;
+  store.<span class="f">find</span>(search.<span class="f">text</span>(), search.<span class="f">page</span>() ?: <span class="n">1</span>, search.<span class="f">tags</span>())
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-javascript">await api.get(<span class="s">"/todos"</span>, { query: { text: <span class="s">"milk"</span>, tags: [<span class="s">"home"</span>, <span class="s">"today"</span>] } });
+</code></pre></div>
+<ul>
+<li>Alanlar skalerdir veya skaler listesidir. Liste, birden çok kez geçen bir addır: <code>?tags=a&amp;tags=b</code>.</li>
+<li><code>T?</code> ve varsayılanı olan bir alan verilmeyebilir. Verilmeyen liste boştur.</li>
+<li>Uymayan, her yanlış parametreyi belirten bir 422'dir.</li>
+<li>Başka her yolda <code>req.params(Search::doc())</code> aynı record'u okur.</li>
+</ul>
+<h2 id="errors">Hatalar<a class="anchor" href="#errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Durum / Ne zaman" tabindex="0"><table>
+<thead><tr><th>Durum</th><th>Ne zaman</th></tr>
+</thead>
+<tbody>
+<tr><td>400</td><td>gövde JSON değil veya nesne değil</td></tr>
+<tr><td>403</td><td>başka kaynaktan bir sayfa değişiklik istedi</td></tr>
+<tr><td>404</td><td>böyle bir yol yok veya işleyici <code>null</code> döndürdü</td></tr>
+<tr><td>415</td><td>gövde <code>application/json</code> olarak gönderilmedi</td></tr>
+<tr><td>422</td><td>bir alan yanlış; her yanlış alan belirtilir</td></tr>
+<tr><td>herhangi biri</td><td>işleyici <code>Server::failure(status, message)</code> fırlattı</td></tr>
+</tbody></table></div>
+<p>Yanıt problem JSON'dır (RFC 9457). İstemci onu <code>status</code>, <code>message</code> ve <code>errors</code> içeren bir <code>ApiError</code>'a çevirir.</p>
+<p>Kendi kuralınız record'a yazılır. Oradan gelen <code>IllegalArgumentException</code>, iletisiyle birlikte bir 422'dir:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Draft</span>(title: <span class="t">String</span>) {
+  <span class="k">shape</span> doc = json
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="k">if</span> title.<span class="f">isBlank</span>() { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"a todo needs a title"</span>) }
+  }
+}
+</code></pre></div>
+<h2 id="login">Giriş<a class="anchor" href="#login" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Login</span>(name: <span class="t">String</span>, password: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+<span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">val</span> logins = <span class="k">new</span> <span class="t">Sessions</span>[<span class="t">String</span>]()          <span class="c">// a session holds the user's name</span>
+
+api.<span class="f">post</span>(<span class="s">"/login"</span>).<span class="f">takes</span>(<span class="t">Login</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req, login -&gt;
+  <span class="k">if</span> !<span class="t">Hash</span>::<span class="f">checkPassword</span>(login.<span class="f">password</span>(), store.<span class="f">passwordOf</span>(login.<span class="f">name</span>())) {
+    <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">401</span>, <span class="s">"wrong name or password"</span>)
+  }
+  logins.<span class="f">start</span>(req, login.<span class="f">name</span>())
+  <span class="k">new</span> <span class="t">User</span>(login.<span class="f">name</span>())
+}
+api.<span class="f">get</span>(<span class="s">"/me"</span>).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req -&gt; <span class="k">new</span> <span class="t">User</span>(logins.<span class="f">require</span>(req)) }
+api.<span class="f">post</span>(<span class="s">"/logout"</span>).runs { req -&gt; logins.<span class="f">end</span>(req) }
+</code></pre></div>
+<ul>
+<li><code>require(req)</code> oturumun tuttuğunu verir veya 401 yanıtlar. <code>find(req)</code> bunun yerine <code>null</code> verir.</li>
+<li><code>Hash::password(text)</code>, yeni bir parola için saklanacak metni üretir. Bilerek yavaştır.</li>
+<li>Bilinmeyen bir ad için <code>checkPassword</code>'e <code>null</code> geçirin. Yanlış parola kadar sürer; böylece hangi adların var olduğunu kimse anlayamaz.</li>
+<li>Çerez, sayfa betiklerinden gizli, rastgele bir token tutar. HTTPS arkasında <code>Secure</code> olarak işaretlenir.</li>
+<li>Oturum, son kullanımından sonra iki hafta sürer. <code>lifetimeSeconds(n)</code> bunu değiştirir.</li>
+</ul>
+<h3 id="limit-the-attempts">Denemeleri sınırlama<a class="anchor" href="#limit-the-attempts" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>take</code> bir deneme sayar. Fazlası, ne kadar bekleneceğini söyleyen bir 429'dur:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> tries = <span class="k">new</span> <span class="t">RateLimit</span>(<span class="n">10</span>, <span class="n">900L</span>)          <span class="c">// 10 times in 15 minutes</span>
+
+api.<span class="f">post</span>(<span class="s">"/login"</span>).<span class="f">takes</span>(<span class="t">Login</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req, login -&gt;
+  <span class="k">val</span> who = req.<span class="f">clientAddress</span>() + <span class="s">" "</span> + login.<span class="f">name</span>()
+  tries.<span class="f">take</span>(who)
+  <span class="k">if</span> !<span class="t">Hash</span>::<span class="f">checkPassword</span>(login.<span class="f">password</span>(), store.<span class="f">passwordOf</span>(login.<span class="f">name</span>())) {
+    <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">401</span>, <span class="s">"wrong name or password"</span>)
+  }
+  tries.<span class="f">clear</span>(who)
+  logins.<span class="f">start</span>(req, login.<span class="f">name</span>())
+  <span class="k">new</span> <span class="t">User</span>(login.<span class="f">name</span>())
+}
+</code></pre></div>
+<ul>
+<li>Adres anahtarın parçasıdır; bu yüzden yabancı biri tahmin yürüterek bir kullanıcıyı dışarıda bırakamaz.</li>
+<li>Vekil sunucu arkasında <code>server.behindProxy(true)</code> çağırın. Yoksa her istemcinin adresi vekil sunucunun adresi olur.</li>
+<li>Sayım bellekte, her sunucuda ayrı ayrı tutulur.</li>
+</ul>
+<h3 id="keep-sessions-over-a-restart">Oturumları yeniden başlatmadan sonra koruma<a class="anchor" href="#keep-sessions-over-a-restart" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Oturumlar bellekte tutulur; bu yüzden yeniden başlatma herkesin oturumunu kapatır. Veritabanı onları korur:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> logins = <span class="k">new</span> <span class="t">Sessions</span>[<span class="t">String</span>](<span class="t">Sessions</span>::<span class="f">database</span>(<span class="t">Db</span>::<span class="f">pool</span>(<span class="s">"jdbc:h2:./app"</span>)))
+</code></pre></div>
+<ul>
+<li><code>onion_session</code> tablosu yoksa oluşturulur. Süresi dolmuş oturumlar silinir.</li>
+<li>Veritabanının sürücüsü, <code>Db</code>'nin her kullanımında olduğu gibi bir bağımlılıktır.</li>
+<li><code>Sessions::database(db, User::doc())</code> metin yerine record tutar.</li>
+</ul>
+<h2 id="typescript-react-vue-vite">TypeScript, React, Vue, Vite<a class="anchor" href="#typescript-react-vue-vite" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>api.typescript()</code> istemciyi tipli bir modül olarak döndürür. Onu uygulamanın kaynaklarına yazın:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="t">Files</span>::<span class="f">writeText</span>(<span class="s">"web/src/api.ts"</span>, api.<span class="f">typescript</span>())
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-javascript"><span class="k">import</span> { api } from <span class="s">"./api"</span>;
+
+const todos = await api.get(<span class="s">"/todos"</span>);                       <span class="c">// Todo[]</span>
+await api.post(<span class="s">"/todos"</span>, { body: { title: <span class="s">"milk"</span> } });       <span class="c">// checked against Draft</span>
+await api.delete(<span class="s">"/todos/:id"</span>, { params: { id: 3 } });
+await api.get(<span class="s">"/todo"</span>);                                      <span class="c">// does not compile</span>
+</code></pre></div>
+<p>Onion record'undaki bir alanın adını değiştirin, dosyayı yeniden yazın; TypeScript derleyicisi sayfada değişecek her yeri listeler.</p>
+<ul>
+<li><strong>Geliştirirken</strong> sayfayı Vite sunsun ve API çağrılarını iletsin: <code>vite.config.ts</code> içinde <code>server: { proxy: { "/api": { target: "http://localhost:8080", ws: true } } }</code>.</li>
+<li><code>npm create vite@latest web -- --template react-ts</code>'ten sonra Vite'ın gereksindiği tek değişiklik bu proxy satırıdır. Çerezler ve gönderilen değişiklikler oradan geçer.</li>
+<li><strong>Canlı ortamda</strong> onun derlediğini sunun: <code>server.spa("web/dist")</code>.</li>
+<li><code>Long</code>, sayfada bir <code>number</code>'dır ve 2^53'e kadar kesindir.</li>
+</ul>
+<div class="english" lang="en">
+<h2 id="openapi">OpenAPI<a class="anchor" href="#openapi" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>api.openapi(title, version)</code> describes the same routes as an OpenAPI 3.1 document. A page that shows the API,
+a client in another language, or a gateway reads it:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">server.<span class="f">get</span>(<span class="s">"/openapi.json"</span>) { req -&gt; <span class="t">Server</span>::<span class="f">json</span>(api.<span class="f">openapi</span>(<span class="s">"Todos"</span>, <span class="s">"1.0"</span>)) }
+</code></pre></div>
+<ul>
+<li>Each record and each enum is a schema under its own name.</li>
+<li><code>Search::doc().describe("text", "Words to look for")</code> puts a description in the document.</li>
+<li>An error is described as the problem JSON that the server sends.</li>
+<li>Everything that can reach the address reads the whole API. Add a check when it is not public.</li>
+</ul>
+</div>
+<h2 id="serving-the-page">Sayfayı sunma<a class="anchor" href="#serving-the-page" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>server.spa(directory)</code> uygulamanın dosyalarını, sayfanın kendi yönlendirdiği her adres için de <code>index.html</code>'i sunar. <code>/todos/7</code>'yi yeniden yüklemek çalışır.</p>
+<ul>
+<li><code>index.html</code>'i yalnızca sayfa yüklemeleri alır. Eksik bir betik ve bilinmeyen bir API adresi yine 404'tür.</li>
+<li><code>index.html</code>, <code>Cache-Control: no-cache</code> ile gönderilir; böylece yeni sürüm hemen görülür.</li>
+<li>Betikler ve stiller sıkıştırılmış gider; onlara zaten sahip olan tarayıcı 304 alır.</li>
+</ul>
+<h2 id="pushing-changes-to-the-page">Değişiklikleri sayfaya gönderme<a class="anchor" href="#pushing-changes-to-the-page" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> changes = api.<span class="f">events</span>(<span class="s">"/changes"</span>, <span class="t">Todo</span>::<span class="f">doc</span>())
+changes.<span class="f">send</span>(todo)               <span class="c">// to every page listening</span>
+</code></pre></div>
+<p>Kimin dinleyebileceğine bir denetim karar verir: <code>api.events("/changes", Todo::doc()) { req -&gt; logins.require(req) }</code>. Sorgu varsa denetim onu alır: <code>api.events("/changes", Todo::doc(), Search::doc()) { req, search -&gt; ... }</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-javascript">const stop = api.subscribe(<span class="s">"/changes"</span>, (todo) =&gt; show(todo), {
+  onOpen: async () =&gt; showAll(await api.get(<span class="s">"/todos"</span>)),
+});
+</code></pre></div>
+<ul>
+<li>WebSocket kullanır; bu yüzden uygulama istenen sayıda sekmede açık olabilir. Kopmadan sonra istemci yeniden bağlanır.</li>
+<li>Vekil sunucunun WebSocket geçirmediği yerde istemci onun yerine server-sent events kullanır. O zaman tarayıcı, düz HTTP üzerinden bir sunucuya tüm sekmeler birlikte en çok altı bağlantı açar. WebSocket'leri vekil sunucudan geçirin veya onun HTTP/2 konuşmasını sağlayın.</li>
+<li>Kopukluk sırasında gönderilen yeniden gönderilmez. Güncel durumu <code>onOpen</code> içinde yükleyin.</li>
+<li>Yetişemeyecek kadar yavaş bir sayfanın bağlantısı kesilir; diğerlerini asla bekletmez.</li>
+<li>Bağlantı koptuğunda, kullanıcıya bildirmek için <code>onLost</code> çağrılır.</li>
+</ul>
+<h3 id="rooms-and-who-is-there">Odalar ve içindekiler<a class="anchor" href="#rooms-and-who-is-there" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tek bir akış çok sayıda odaya hizmet eder. Odayı adreste belirtin ve bir değeri kimin alacağını söyleyin:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> changes = api.<span class="f">events</span>(<span class="s">"/rooms/:id/changes"</span>, <span class="t">Change</span>::<span class="f">doc</span>())
+changes.onOpen { page -&gt; page.<span class="f">send</span>(<span class="f">stateOf</span>(page.<span class="f">param</span>(<span class="s">"id"</span>))) }      <span class="c">// to this page only</span>
+changes.onClose { page -&gt; <span class="f">println</span>(<span class="s">"left "</span> + page.<span class="f">param</span>(<span class="s">"id"</span>)) }
+changes.<span class="f">send</span>(change) { page -&gt; page.<span class="f">param</span>(<span class="s">"id"</span>) == room }
+</code></pre></div>
+<ul>
+<li><code>onOpen</code> her kopmadan sonra da çalışır; bu yüzden durumunu orada alan bir sayfa başka istek gerektirmez.</li>
+<li>Hiçbir değişikliği kaçırmamak için <code>onOpen</code> içinde ve değişikliklerin yapılıp gönderildiği yerde aynı kilidi tutun.</li>
+<li><code>page.request()</code>, sayfanın dinlemek için kullandığı istektir; çerezleri veya sorgusu için kullanılır.</li>
+<li>Kapatılan bir sayfa hemen fark edilir. Ağı kopan bir sayfa yarım dakika içinde fark edilir.</li>
+</ul>
+<p>Birçok kişinin aynı anda düzenlediği bir hesap tablosu olan <a href="https://github.com/onion-lang/onion/tree/main/dogfood/sheet"><code>dogfood/sheet</code></a> bunun üzerine kuruludur.</p>
+<h3 id="messages-from-the-page">Sayfadan gelen iletiler<a class="anchor" href="#messages-from-the-page" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Sayfa, denetlenen ve yanıtlanan <code>api.post</code> ile gönderir. Bir oyunun veya var olan bir istemcininki gibi kendi protokolünüz için yalın WebSocket vardır:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">server.<span class="f">webSocket</span>(<span class="s">"/rooms/:id"</span>) { socket -&gt;
+  <span class="k">val</span> room = rooms.<span class="f">find</span>(socket.<span class="f">param</span>(<span class="s">"id"</span>))
+  room.<span class="f">add</span>(socket)
+  socket.onText { text -&gt; room.<span class="f">tell</span>(text) }
+  socket.onClose { room.<span class="f">remove</span>(socket) }
+}
+</code></pre></div>
+<p>Ayrıntılar <a href="../../reference/stdlib/#server">standart kütüphanedeki</a> <code>Server</code> bölümündedir.</p>
+<h2 id="filters">Süzgeçler<a class="anchor" href="#filters" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Süzgeç, günlük tutma veya erişim kuralları için her isteğin çevresinde çalışır:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">server.use { req, next -&gt;
+  <span class="k">if</span> req.<span class="f">path</span>().<span class="f">startsWith</span>(<span class="s">"/api/admin"</span>) &amp;&amp; !<span class="f">isAdmin</span>(req) {
+    <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">403</span>, <span class="s">"admins only"</span>)
+  }
+  next.<span class="f">handle</span>(req)
+}
+</code></pre></div>
+<p>İlk eklenen süzgeç en dıştakidir.</p>
+<h2 id="cross-origin-requests">Kaynaklar arası istekler<a class="anchor" href="#cross-origin-requests" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong>CSRF:</strong> API, başka bir sitenin sayfasının yaptığı <code>POST</code>, <code>PUT</code>, <code>PATCH</code> veya <code>DELETE</code>'i reddeder. İsteğin nereden geldiğini tarayıcı söyler; bu yüzden token gerekmez.</li>
+<li><strong>CORS:</strong> <code>api.allowOrigin("https://app.example.com")</code>, başka yerden sunulan bir uygulamaya izin verir. Sayfada <code>createClient({ baseUrl: "https://api.example.com" })</code> kullanın.</li>
+<li>Bu kurallar API'nin ön eki altındaki adresleri kapsar. Başka yerdeki yolları kapsamaz.</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/tr/guide/web-apps.md">Bu sayfayı düzenle</a></p>
+<nav class="turn" aria-label="Önceki / Sonraki">
+<a class="previous" rel="prev" href="../macros/"><span>Önceki</span>Makrolar</a>
+<a class="next" rel="next" href="../../tools/ai-agents/"><span>Sonraki</span>Yapay Zekâ Ajanları</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Bu sayfada"><p>Bu sayfada</p><ul>
+<li><a href="#start-one">Bir tane başlatma</a></li>
+<li><a href="#a-complete-app">Eksiksiz bir uygulama</a></li>
+<li><a href="#routes">Yollar</a></li>
+<li><a href="#query-parameters">Sorgu parametreleri</a></li>
+<li><a href="#errors">Hatalar</a></li>
+<li><a href="#login">Giriş</a></li>
+<li class="sub"><a href="#limit-the-attempts">Denemeleri sınırlama</a></li>
+<li class="sub"><a href="#keep-sessions-over-a-restart">Oturumları yeniden başlatmadan sonra koruma</a></li>
+<li><a href="#typescript-react-vue-vite">TypeScript, React, Vue, Vite</a></li>
+<li><a href="#openapi">OpenAPI</a></li>
+<li><a href="#serving-the-page">Sayfayı sunma</a></li>
+<li><a href="#pushing-changes-to-the-page">Değişiklikleri sayfaya gönderme</a></li>
+<li class="sub"><a href="#rooms-and-who-is-there">Odalar ve içindekiler</a></li>
+<li class="sub"><a href="#messages-from-the-page">Sayfadan gelen iletiler</a></li>
+<li><a href="#filters">Süzgeçler</a></li>
+<li><a href="#cross-origin-requests">Kaynaklar arası istekler</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Ara">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Belgelerde ara" aria-label="Belgelerde ara" aria-controls="site-results"><button type="submit" class="icon" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

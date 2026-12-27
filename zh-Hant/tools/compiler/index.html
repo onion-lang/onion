@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>編譯器 (onionc) - Onion Programming Language</title>
+<meta name="description" content="onionc 命令把 Onion 原始檔編譯成 JVM 類別檔。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="編譯器 (onionc) - Onion Programming Language">
+<meta property="og:description" content="onionc 命令把 Onion 原始檔編譯成 JVM 類別檔。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hant/tools/compiler/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/compiler/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/compiler/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/compiler/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/compiler/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/compiler/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/compiler/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/compiler/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/compiler/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/compiler/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/compiler/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/compiler/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/compiler/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/compiler/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/compiler/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="複製" data-copied="已複製" data-none="找不到結果" data-results="筆結果" data-failed="無法載入搜尋索引" data-prefix="zh-Hant/">
+<a class="skip" href="#site-main">跳到內容</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="選單" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜尋"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜尋</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="語言: 繁體中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>繁體中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/compiler/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/tools/compiler/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/compiler/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" aria-current="true" href="./">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/compiler/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/compiler/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/tools/compiler/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/compiler/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/compiler/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/compiler/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/tools/compiler/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/tools/compiler/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/tools/compiler/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/tools/compiler/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切換淺色/深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="章節"><ul>
+<li><a href="../../">首頁</a></li>
+<li><a href="../../getting-started/installation/">開始使用</a></li>
+<li><a href="../../guide/overview/">語言指南</a></li>
+<li><a href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">範例</a></li>
+<li><a href="./" class="open">工具</a></li>
+<li><a href="../../batteries/llm/">擴充套件</a></li>
+<li><a href="../../reference/specification/">參考資料</a></li>
+<li><a href="../../contributing/development/">參與貢獻</a></li>
+<li><a href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="選單"><ul>
+<li><a class="tab" href="../../">首頁</a></li>
+<li><a class="tab" href="../../getting-started/installation/">開始使用</a></li>
+<li><a class="tab" href="../../guide/overview/">語言指南</a></li>
+<li><a class="tab" href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">範例</a></li>
+<li class="open"><a class="tab" href="./">工具</a><ul>
+<li><a href="./" aria-current="page">編譯器 (onionc)</a></li>
+<li><a href="../script-runner/">腳本執行器 (onion)</a></li>
+<li><a href="../project-cli/">專案命令列</a></li>
+<li><a href="../repl/">REPL</a></li>
+<li><a href="../github-actions/">持續整合</a></li>
+<li><a href="../language-server/">語言伺服器</a></li>
+</ul></li>
+<li><a class="tab" href="../../batteries/llm/">擴充套件</a></li>
+<li><a class="tab" href="../../reference/specification/">參考資料</a></li>
+<li><a class="tab" href="../../contributing/development/">參與貢獻</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="compiler-onionc">編譯器（onionc）<a class="anchor" href="#compiler-onionc" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本頁內容</summary><ul>
+<li><a href="#usage">用法</a></li>
+<li><a href="#options">選項</a></li>
+<li class="sub"><a href="#-classpath-classpath">-classpath &lt;classpath&gt;</a></li>
+<li class="sub"><a href="#-encoding-encoding">-encoding &lt;encoding&gt;</a></li>
+<li class="sub"><a href="#-d-output-directory">-d &lt;output directory&gt;</a></li>
+<li class="sub"><a href="#-maxerrorreport-count">-maxErrorReport &lt;count&gt;</a></li>
+<li class="sub"><a href="#-super-super-class">-super &lt;super class&gt;</a></li>
+<li class="sub"><a href="#-verbose">--verbose</a></li>
+<li class="sub"><a href="#-dump-ast">--dump-ast</a></li>
+<li class="sub"><a href="#-dump-typed-ast">--dump-typed-ast</a></li>
+<li class="sub"><a href="#-profile-compile">--profile-compile</a></li>
+<li class="sub"><a href="#-profile-format-textjson">--profile-format &lt;text|json&gt;</a></li>
+<li class="sub"><a href="#-profile-output-target">--profile-output &lt;target&gt;</a></li>
+<li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
+<li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
+<li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-effects">--effects</a></li>
+<li class="sub"><a href="#-gnone">-g:none</a></li>
+<li class="sub"><a href="#-print-classpath">--print-classpath</a></li>
+<li><a href="#dependencies-using-dep">相依套件（//&gt; using dep）</a></li>
+<li><a href="#examples">範例</a></li>
+<li class="sub"><a href="#basic-compilation">基本編譯</a></li>
+<li class="sub"><a href="#multiple-files">多個檔案</a></li>
+<li class="sub"><a href="#with-output-directory">指定輸出目錄</a></li>
+<li class="sub"><a href="#with-classpath">指定類別路徑</a></li>
+<li class="sub"><a href="#complete-example">完整範例</a></li>
+<li><a href="#running-compiled-programs">執行已編譯的程式</a></li>
+<li><a href="#module-organization">模組的組織</a></li>
+<li><a href="#compilation-errors">編譯錯誤</a></li>
+<li><a href="#incremental-compilation">增量編譯</a></li>
+<li><a href="#build-integration">與建置工具整合</a></li>
+<li class="sub"><a href="#makefile-example">Makefile 範例</a></li>
+<li class="sub"><a href="#shell-script-example">Shell 腳本範例</a></li>
+<li><a href="#compiler-output">編譯器的輸出</a></li>
+<li class="sub"><a href="#successful-compilation">編譯成功</a></li>
+<li class="sub"><a href="#compilation-errors_1">編譯錯誤</a></li>
+<li><a href="#separate-compilation-and-linking">分開編譯與連結</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></details>
+<p class="partly">英文部分是新增的內容，或在本頁翻譯之後有所變更。</p>
+<p><code>onionc</code> 命令把 Onion 原始檔編譯成 JVM 類別檔。</p>
+<h2 id="usage">用法<a class="anchor" href="#usage" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc [options] source files...
+</code></pre></div>
+<h2 id="options">選項<a class="anchor" href="#options" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="-classpath-classpath"><code>-classpath &lt;classpath&gt;</code><a class="anchor" href="#-classpath-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>設定編譯時的類別路徑。程式碼參照外部的 Java 函式庫或其他已編譯的 Onion 類別時使用。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -classpath lib/mylib.jar:lib/other.jar MyProgram.on
+</code></pre></div>
+<h3 id="-encoding-encoding"><code>-encoding &lt;encoding&gt;</code><a class="anchor" href="#-encoding-encoding" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>指定原始檔的字元編碼。在所有平台和 JDK 上，預設都是 UTF-8（JDK 17 也一樣，它在日文 Windows 地區設定下的平台預設是 MS932）。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -encoding UTF-8 MyProgram.on
+</code></pre></div>
+<h3 id="-d-output-directory"><code>-d &lt;output directory&gt;</code><a class="anchor" href="#-d-output-directory" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>設定所產生類別檔的輸出目錄。沒有指定時，類別會寫到目前的目錄。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d build/classes MyProgram.on
+</code></pre></div>
+<p>類別檔依模組名稱整理：</p>
+<ul>
+<li>類 Unix 系統：<code>org/onion_lang/MyClass.class</code></li>
+<li>Windows：<code>org\onion_lang\MyClass.class</code></li>
+</ul>
+<h3 id="-maxerrorreport-count"><code>-maxErrorReport &lt;count&gt;</code><a class="anchor" href="#-maxerrorreport-count" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>限制回報的編譯錯誤數量。適合有許多錯誤的大型專案。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -maxErrorReport 10 MyProgram.on
+</code></pre></div>
+<h3 id="-super-super-class"><code>-super &lt;super class&gt;</code><a class="anchor" href="#-super-super-class" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>指定頂層腳本所合成的類別要擴充的類別。只有原始檔沒有明確宣告類別時才有意義。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -super java.lang.Object MyScript.on
+</code></pre></div>
+<h3 id="-verbose"><code>--verbose</code><a class="anchor" href="#-verbose" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>執行時顯示每個編譯階段（剖析、改寫、型別檢查、產生程式碼）所花的時間。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --verbose MyProgram.on
+</code></pre></div>
+<h3 id="-dump-ast"><code>--dump-ast</code><a class="anchor" href="#-dump-ast" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>把剖析後的 AST 印到 stderr。適合在除錯語法和剖析時使用。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --dump-ast MyProgram.on
+</code></pre></div>
+<h3 id="-dump-typed-ast"><code>--dump-typed-ast</code><a class="anchor" href="#-dump-typed-ast" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>把具有型別的 AST 摘要（類別、欄位、方法）印到 stderr。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --dump-typed-ast MyProgram.on
+</code></pre></div>
+<h3 id="-profile-compile"><code>--profile-compile</code><a class="anchor" href="#-profile-compile" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>輸出編譯的效能分析，包含各階段的時間、原始檔數量、類別路徑大小和產生的類別數量。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --profile-compile MyProgram.on
+</code></pre></div>
+<h3 id="-profile-format-textjson"><code>--profile-format &lt;text|json&gt;</code><a class="anchor" href="#-profile-format-textjson" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>選擇編譯效能分析的輸出格式。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --profile-compile --profile-format json MyProgram.on
+</code></pre></div>
+<h3 id="-profile-output-target"><code>--profile-output &lt;target&gt;</code><a class="anchor" href="#-profile-output-target" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>把編譯效能分析寫到 <code>stderr</code>、<code>stdout</code> 或檔案路徑。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --profile-compile --profile-format json \
+       --profile-output target/profile.json \
+       MyProgram.on
+</code></pre></div>
+<h3 id="-warn-offonerror"><code>--warn &lt;off|on|error&gt;</code><a class="anchor" href="#-warn-offonerror" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>控制警告的回報方式。<code>error</code> 會把警告視為編譯錯誤。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --warn error MyProgram.on
+</code></pre></div>
+<div class="english" lang="en">
+<h3 id="-wno-codes"><code>--Wno &lt;codes&gt;</code><a class="anchor" href="#-wno-codes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Suppress specific warning categories by code or name.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --Wno W0001,unused-parameter MyProgram.on
+</code></pre></div>
+<p>Every code accepts either its <code>W####</code> form or the <code>--Wno</code> name shown below. A
+description marked <strong>(reserved)</strong> names a code the compiler accepts here but never
+actually reports -- there is no pass yet that detects it, so suppressing it is a no-op.</p>
+<div class="table" role="region" aria-label="Code / Name / Description" tabindex="0"><table>
+<thead><tr><th>Code</th><th>Name</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>W0001</code></td><td><code>unused-variable</code></td><td>Unused variable</td></tr>
+<tr><td><code>W0002</code></td><td><code>unused-import</code></td><td>Unused import (reserved)</td></tr>
+<tr><td><code>W0003</code></td><td><code>unreachable-code</code></td><td>Unreachable code</td></tr>
+<tr><td><code>W0004</code></td><td><code>deprecated</code>, <code>deprecated-feature</code></td><td>Deprecated feature (reserved)</td></tr>
+<tr><td><code>W0005</code></td><td><code>shadowed-variable</code></td><td>Shadowed variable</td></tr>
+<tr><td><code>W0006</code></td><td><code>unused-parameter</code></td><td>Unused parameter (not in an empty method that a subclass can override)</td></tr>
+<tr><td><code>W0007</code></td><td><code>empty-block</code></td><td>Empty block (reserved)</td></tr>
+<tr><td><code>W0008</code></td><td><code>redundant-cast</code></td><td>Redundant cast (reserved)</td></tr>
+<tr><td><code>W0009</code></td><td><code>possible-null-deref</code>, <code>null-deref</code></td><td>Possible null dereference (reserved)</td></tr>
+<tr><td><code>W0010</code></td><td><code>unnecessary-conversion</code></td><td>Unnecessary type conversion (reserved)</td></tr>
+<tr><td><code>W0011</code></td><td><code>unchecked-cast</code></td><td>Unchecked cast: a cast whose type arguments the run-time check cannot test</td></tr>
+<tr><td><code>W0012</code></td><td><code>null-to-non-nullable</code></td><td>Null assigned to non-nullable type</td></tr>
+<tr><td><code>W0013</code></td><td><code>suspicious-interpolation</code></td><td>Suspicious string interpolation syntax</td></tr>
+<tr><td><code>W0014</code></td><td><code>discarded-toplevel</code></td><td>Top-level statements ignored because a main is defined</td></tr>
+<tr><td><code>W0015</code></td><td><code>platform-unboxing</code></td><td>Boxed platform value implicitly unboxed to a non-null primitive</td></tr>
+<tr><td><code>W0016</code></td><td><code>ineffective-tail-recursive</code></td><td><code>@TailRecursive</code> annotation present but the method or its mutual-recursion group could not be optimized</td></tr>
+<tr><td><code>W0017</code></td><td><code>malformed-effect-table</code></td><td>A library jar's effect table is malformed and was ignored</td></tr>
+<tr><td><code>W0018</code></td><td><code>foreign-effect-entry</code></td><td>A library jar's effect table names classes outside the jar; those entries were ignored</td></tr>
+<tr><td><code>W0019</code></td><td><code>discarded-builder-result</code></td><td>The result of an immutable builder method, or a changed copy such as <code>xs.sort()</code> or <code>s.trim()</code>, is discarded, so the call has no effect</td></tr>
+<tr><td><code>W0020</code></td><td><code>extension-method-shadowed</code></td><td>An extension method's name and arity exactly match an existing member, so the extension is never called</td></tr>
+<tr><td><code>W0021</code></td><td><code>history-not-proved</code></td><td>A method can break a history; the solver found a counterexample</td></tr>
+<tr><td><code>W0022</code></td><td><code>shape-not-sampled</code></td><td>The contract of a Shape was not checked: its value type cannot be sampled</td></tr>
+<tr><td><code>W0023</code></td><td><code>predicate-not-run</code></td><td>The build did not run a contract predicate or a Shape's round-trip check: it reaches the outside world, or it did not finish in time</td></tr>
+<tr><td><code>W0024</code></td><td><code>history-not-checked</code></td><td>A method writes a field that a history names, and no check settled whether the history still holds</td></tr>
+<tr><td><code>W0025</code></td><td><code>override-breaks-contract</code></td><td>An override can break the contract it inherits; the solver found a counterexample</td></tr>
+<tr><td><code>W0026</code></td><td><code>contract-not-enforced</code></td><td>A contract clause is not enforced at run time by <code>--contracts runtime</code></td></tr>
+<tr><td><code>W0028</code></td><td><code>ensures-not-proved</code></td><td>A method can break its <code>ensures</code>; the solver found a counterexample</td></tr>
+<tr><td><code>W0030</code></td><td><code>unmarked-nullable-overload</code></td><td>A method without <code>override</code> differs from an inherited one only by <code>?</code> or boxing, so it is an overload, not an override</td></tr>
+<tr><td><code>W0031</code></td><td><code>unknown-import-package</code></td><td>A wildcard import names a package that holds no class</td></tr>
+<tr><td><code>W0032</code></td><td><code>top-level-val-other-entry</code></td><td>No longer reported: a class that reads a top-level <code>val</code> finds it set</td></tr>
+<tr><td><code>W0033</code></td><td><code>function-type-spelling</code></td><td>A function type is written <code>Function1[A, B]</code>; write <code>A -&gt; B</code> (<code>onion migrate</code> rewrites it)</td></tr>
+<tr><td><code>W0034</code></td><td><code>split-by-pattern</code></td><td><code>split(".")</code> reads <code>.</code> as a regular expression; write <code>split(re"\.")</code></td></tr>
+<tr><td><code>W0035</code></td><td><code>mismatched-lookup</code></td><td><code>longs.contains(1)</code> never finds an <code>Int</code> in a <code>List[Long]</code>; write <code>contains(1L)</code></td></tr>
+<tr><td><code>W0036</code></td><td><code>empty-map-read</code></td><td><code>counts[w] += 1</code> on a map that is still empty throws; write <code>counts[w] = (counts[w] ?: 0) + 1</code></td></tr>
+<tr><td><code>W0037</code></td><td><code>written-twice</code></td><td>The same map key, <code>case</code>, <code>else if</code> condition or parameter name is written twice; only one of the two counts</td></tr>
+<tr><td><code>W0038</code></td><td><code>idle-statement</code></td><td>The statement does nothing: <code>x == 5</code> where <code>x = 5</code> was meant, or a line that starts with <code>-</code></td></tr>
+<tr><td><code>W0039</code></td><td><code>leading-zero</code></td><td><code>0755</code> is the decimal number 755; write <code>"755".toInt(8)</code> for an octal one</td></tr>
+<tr><td><code>W0040</code></td><td><code>throws-when-empty</code></td><td><code>xs.max ?: 0</code>: <code>max</code> throws for an empty list; write <code>xs.maxOrNull() ?: 0</code></td></tr>
+<tr><td><code>W0041</code></td><td><code>negative-index</code></td><td><code>xs[-1]</code> throws; write <code>xs[xs.size - 1]</code> or <code>xs.last</code></td></tr>
+<tr><td><code>W0042</code></td><td><code>shared-element</code></td><td><code>[[0] * 3] * 2</code> holds one row twice; write <code>(0..&lt;2).map { _ -&gt; [0] * 3 }</code></td></tr>
+<tr><td><code>W0043</code></td><td><code>idle-annotation</code></td><td>A bare <code>@Name</code> on a method has no effect; import the annotation or remove it</td></tr>
+<tr><td><code>W0044</code></td><td><code>hidden-override</code></td><td>A method marked <code>override</code> is private, so it overrides nothing; move it under <code>public:</code></td></tr>
+<tr><td><code>W0045</code></td><td><code>unreached-tool</code></td><td>A script declares a <code>tool</code>, but a statement at its top level runs instead; move the statement into a tool, or write a <code>main</code></td></tr>
+<tr><td><code>W0046</code></td><td><code>unwaited-server</code></td><td>A program starts a server and ends at once, because nothing waits; call <code>await()</code> on the server last</td></tr>
+<tr><td><code>W0047</code></td><td><code>list-becomes-text</code></td><td><code>names + name</code> with a text gives a text, not a longer list; write <code>names + [name]</code></td></tr>
+<tr><td><code>W0027</code></td><td><code>contract-trusted</code></td><td>A contract is relied on without being verified (<code>@Trusted</code>)</td></tr>
+</tbody></table></div>
+</div>
+<h3 id="-contract-seed-n-contract-samples-n"><code>--contract-seed &lt;n&gt;</code> / <code>--contract-samples &lt;n&gt;</code><a class="anchor" href="#-contract-seed-n-contract-samples-n" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>控制如何對有參數的述詞（寫有 <code>ensures result</code> 的 <code>static def</code>）取樣。失敗的樣本會回報產生它的設定，所以可以完全重現那次執行；增加樣本數會擴大搜尋範圍。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --contract-samples 500 MyProgram.on
+onionc --contract-seed 7 MyProgram.on
+</code></pre></div>
+<h3 id="-contracts-offcheckruntime"><code>--contracts &lt;off|check|runtime&gt;</code><a class="anchor" href="#-contracts-offcheckruntime" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>接受契約子句（方法上的 <code>requires</code> 和 <code>ensures</code>，類別中的 <code>invariant</code> 和 <code>history</code>）並進行靜態檢查。這是預覽功能（RFC #2557）。預設是 <code>check</code>。使用 <code>--contracts off</code> 時，子句會成為指出這個旗標的錯誤，所以契約絕不會被默默忽略。</p>
+<p><code>check</code> 會檢查子句的型別並執行靜態檢查。<strong>程式執行時不會強制任何東西。</strong><code>runtime</code> 也做同樣的事，並為每個 <code>requires</code> 子句保留一道防護：子句不成立時，方法會在主體執行之前拋出 <code>onion.ContractViolation</code>（一種 <code>AssertionError</code>），訊息中包含子句和方法。<code>ensures</code>、<code>invariant</code> 和 <code>history</code> 的防護尚未實作。<code>verify</code>（證明）是保留的名稱：在它真正檢查某些東西之前，命令列會拒絕它。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --contracts check MyProgram.on
+</code></pre></div>
+<h3 id="-effects"><code>--effects</code><a class="anchor" href="#-effects" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>把每個已編譯方法推論出的效果集合（<code>read write net exec env clock rand console unknown</code>；空的表示純粹）印到 stderr。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --effects MyProgram.on
+</code></pre></div>
+<h3 id="-gnone"><code>-g:none</code><a class="anchor" href="#-gnone" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>不在類別檔中寫入區域變數的名稱，讓檔案更小。除錯器仍然可以逐步執行原始碼，但不會顯示變數。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -g:none MyProgram.on
+</code></pre></div>
+<h3 id="-print-classpath"><code>--print-classpath</code><a class="anchor" href="#-print-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>印出執行已編譯類別所需的類別路徑，然後結束，不編譯任何東西。這一行會輸出到 stdout，以平台的路徑分隔符號（<code>:</code>，Windows 上是 <code>;</code>）分隔，並依下列順序包含各項目，每個只出現一次：</p>
+<ol>
+<li>輸出目錄：<code>-d</code> 的值，沒有時則是 <code>.</code>，因為 <code>onionc</code> 會把類別寫到那裡；</li>
+<li><code>-classpath</code> 的項目（有指定 <code>-classpath</code> 時）；</li>
+<li>所給檔案的 <code>//&gt; using dep</code> 指示詞解析出的 jar，包括間接相依的部分（請參閱下面的「相依套件」）。</li>
+</ol>
+<p>指示詞的解析方式與編譯時完全相同，也使用同一個快取，所以先查詢一次不會讓之後多花時間。下載進度和錯誤會輸出到 stderr；指示詞格式錯誤或檔案無法讀取時，會以非零代碼結束，不會印出類別路徑。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out Main.on
+java -cp <span class="s">"$(onionc --print-classpath -d out Main.on)"</span> Main
+</code></pre></div>
+<h2 id="dependencies-using-dep">相依套件（<code>//&gt; using dep</code>）<a class="anchor" href="#dependencies-using-dep" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onionc</code> 會讀取所編譯檔案中的 <code>//&gt; using dep</code> 和 <code>//&gt; using repository</code> 指示詞，方式與<a href="../script-runner/">腳本執行器</a>完全相同：同樣的剖析器、同樣的精確版本規則、同樣的解析器，以及同樣的類別路徑快取。解析出的 jar（包括間接相依的部分）會加在 <code>-classpath</code> 的項目之後，成為編譯的類別路徑。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "com.google.code.gson:gson:2.11.0"</span>
+
+<span class="k">import</span> { com.google.gson.<span class="t">Gson</span> }
+
+<span class="k">class</span> <span class="t">ToJson</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">of</span>(value: <span class="t">Object</span>): <span class="t">String</span> { <span class="k">return</span> <span class="k">new</span> <span class="t">Gson</span>().<span class="f">toJson</span>(value) }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out ToJson.on
+</code></pre></div>
+<p>一起編譯多個檔案時，它們的指示詞會<strong>合併</strong>：任何一個檔案宣告的函式庫，對所有檔案都在類別路徑上；儲存庫則依檔案和行的順序搜尋。同一個模組出現兩個版本是錯誤，不論兩個宣告在同一個檔案還是在兩個檔案中，錯誤都會指出兩個檔案。指示詞有錯誤時，<code>onionc</code> 會在編譯任何東西之前停止。</p>
+<p><code>onionc</code> 只負責編譯：要執行類別，同樣的 jar 必須在 <code>java</code> 的類別路徑上。<a href="#-print-classpath"><code>--print-classpath</code></a> 會印出那個類別路徑；<a href="../project-cli/">專案</a>（<code>onion run</code>）或腳本執行器則會幫您加上。</p>
+<h2 id="examples">範例<a class="anchor" href="#examples" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="basic-compilation">基本編譯<a class="anchor" href="#basic-compilation" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>編譯單一檔案：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc Hello.on
+</code></pre></div>
+<p>這會把類別檔寫到目前的目錄。宣告了 <code>class Hello</code> 的檔案會得到 <code>Hello.class</code>。直接包含陳述式的檔案會得到 <code>HelloMain.class</code>。</p>
+<h3 id="multiple-files">多個檔案<a class="anchor" href="#multiple-files" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>編譯多個原始檔：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc Person.on Employee.on Manager.on
+</code></pre></div>
+<h3 id="with-output-directory">指定輸出目錄<a class="anchor" href="#with-output-directory" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>整理輸出：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out/classes src/Main.on src/Utils.on
+</code></pre></div>
+<p>類別檔會出現在 <code>out/classes/</code>。</p>
+<h3 id="with-classpath">指定類別路徑<a class="anchor" href="#with-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>參照外部函式庫：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -classpath lib/gson-2.8.jar:lib/commons-lang.jar \
+       src/JsonParser.on
+</code></pre></div>
+<h3 id="complete-example">完整範例<a class="anchor" href="#complete-example" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc \
+  -d build/classes \
+  -classpath lib/external.jar \
+  -encoding UTF-8 \
+  -maxErrorReport 20 \
+  src/*.on
+</code></pre></div>
+<h2 id="running-compiled-programs">執行已編譯的程式<a class="anchor" href="#running-compiled-programs" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>編譯之後用 Java 執行。程式需要 <code>onion.jar</code>，它位於安裝 Onion 的目錄中。在 Windows 上請用 <code>;</code> 代替 <code>:</code>。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c"># Compile</span>
+onionc -d build Main.on
+
+<span class="c"># Run with Java</span>
+java -cp <span class="s">"/path/to/onion.jar:build"</span> Main
+</code></pre></div>
+<p>要提供一個能用 <code>java -jar</code> 執行的 JAR，請建立<a href="../project-cli/">專案</a>並使用 <code>onion package</code>。它會把函式庫和 Onion 執行階段放進 JAR。</p>
+<h2 id="module-organization">模組的組織<a class="anchor" href="#module-organization" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion 使用與 Java 類似的模組名稱（套件）：</p>
+<p><strong>MyClass.on：</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> com.example.myapp
+
+<span class="k">class</span> <span class="t">MyClass</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Hello"</span>)
+    }
+}
+</code></pre></div>
+<p>編譯：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d build MyClass.on
+</code></pre></div>
+<p>輸出：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">build/com/example/myapp/MyClass.class
+</code></pre></div>
+<p>執行：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp <span class="s">"/path/to/onion.jar:build"</span> com.example.myapp.MyClass
+</code></pre></div>
+<h2 id="compilation-errors">編譯錯誤<a class="anchor" href="#compilation-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>每個錯誤都會指出檔案、行、欄、代碼和原始碼那一行。通常還有提示：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onionc BadProgram.on
+BadProgram.on:5:18: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  5 |     val n: Int = "a"
+    |                  ~~~
+BadProgram.on:6:13: [E0002] local variable count is not found.
+  hint: `count` is a function. Call it with its arguments, or use it where a function type is written: `val f: A -&gt; B = count`, `xs.map(count)`.
+  6 |     println(count)
+    |             ~~~~~
+BadProgram.on:7:13: [E0005] a method applicable for P.getValue() is not found. Check spelling and argument types.
+  7 |     new P().getValue()
+    |             ~~~~~~~~~~
+3 errors. Start with the first one.
+</code></pre></div>
+<p><code>onion explain E0000</code> 會以範例說明代碼。另請參閱<a href="../../reference/error-codes/">錯誤代碼</a>。</p>
+<h2 id="incremental-compilation">增量編譯<a class="anchor" href="#incremental-compilation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onionc</code> 每次都會編譯所有指定的檔案。對於大型專案，可以考慮：</p>
+<ol>
+<li>把它做成<a href="../project-cli/">專案</a>：<code>onion build</code> 會自己找出原始檔和函式庫</li>
+<li>分開編譯各部分，如<a href="#separate-compilation-and-linking">下面所述</a></li>
+</ol>
+<h2 id="build-integration">與建置工具整合<a class="anchor" href="#build-integration" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="makefile-example">Makefile 範例<a class="anchor" href="#makefile-example" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-makefile">SRC_DIR = src
+OUT_DIR = build/classes
+SOURCES = $(wildcard $(SRC_DIR)/*.on)
+
+all: compile
+
+compile:
+    mkdir -p $(OUT_DIR)
+    onionc -d $(OUT_DIR) $(SOURCES)
+
+clean:
+    rm -rf $(OUT_DIR)
+
+run: compile
+    java -cp <span class="s">"/path/to/onion.jar:$(OUT_DIR)"</span> Main
+</code></pre></div>
+<h3 id="shell-script-example">Shell 腳本範例<a class="anchor" href="#shell-script-example" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c">#!/bin/bash</span>
+
+SRC_DIR=<span class="s">"src"</span>
+OUT_DIR=<span class="s">"build/classes"</span>
+LIBRARY=<span class="s">"lib/gson-2.11.0.jar"</span>
+ONION_JAR=<span class="s">"/path/to/onion.jar"</span>
+
+mkdir -p <span class="s">"$OUT_DIR"</span>
+
+echo <span class="s">"Compiling Onion sources..."</span>
+onionc -d <span class="s">"$OUT_DIR"</span> -classpath <span class="s">"$LIBRARY"</span> <span class="s">"$SRC_DIR"</span>/*.on
+
+<span class="k">if</span> [ $? -eq 0 ]; <span class="k">then</span>
+    echo <span class="s">"Compilation successful"</span>
+    echo <span class="s">"Running program..."</span>
+    java -cp <span class="s">"$ONION_JAR:$OUT_DIR:$LIBRARY"</span> Main
+<span class="k">else</span>
+    echo <span class="s">"Compilation failed"</span>
+    exit 1
+<span class="k">fi</span>
+</code></pre></div>
+<h2 id="compiler-output">編譯器的輸出<a class="anchor" href="#compiler-output" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="successful-compilation">編譯成功<a class="anchor" href="#successful-compilation" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>沒有輸出通常表示成功：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onionc Hello.on
+$ ls
+HelloMain.class  Hello.on
+</code></pre></div>
+<h3 id="compilation-errors_1">編譯錯誤<a class="anchor" href="#compilation-errors_1" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>錯誤和警告會寫到標準錯誤，結束代碼不是 0。有錯誤時，不會寫出任何類別檔。</p>
+<h2 id="separate-compilation-and-linking">分開編譯與連結<a class="anchor" href="#separate-compilation-and-linking" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion 的各單元可以獨立編譯，並在載入時透過類別路徑連結，不必在同一次 <code>onionc</code> 呼叫中提供所有原始檔。先編譯函式庫，再用產生的 <code>.class</code> 檔編譯使用它的程式。</p>
+<p>先編譯函式庫：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// greeter/Greeter.on</span>
+<span class="k">class</span> <span class="t">Greeter</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"Hello, "</span> + name
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out/lib greeter/Greeter.on
+</code></pre></div>
+<p>接著把函式庫的輸出放到類別路徑上，編譯使用它的程式：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// app/Main.on</span>
+<span class="k">class</span> <span class="t">Main</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+    <span class="t">IO</span>::<span class="f">println</span>((<span class="k">new</span> <span class="t">Greeter</span>()).<span class="f">greet</span>(<span class="s">"Onion"</span>))
+  }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out/app -classpath out/lib app/Main.on
+</code></pre></div>
+<p>連結是 JVM 的工作。執行時，請把每個輸出目錄（以及執行階段所需的 <code>onion.jar</code>）都放到類別路徑上：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp onion.jar:out/lib:out/app Main   <span class="c"># prints: Hello, Onion</span>
+</code></pre></div>
+<p>類別、介面、記錄、列舉、繼承、靜態成員<strong>以及泛型型別</strong>都能跨越單元的界線。泛型型別會保留它的型別參數，因為 <code>onionc</code> 會把 JVM 泛型簽章寫進 <code>.class</code> 檔：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out/lib Container.on            <span class="c"># class Container[T]</span>
+onionc -d out/app -classpath out/lib App.on   <span class="c"># new Container[String](x) resolves</span>
+</code></pre></div>
+<p>請依相依順序編譯各單元（單元必須在它所參照的單元之後編譯）。這裡沒有增量建置快取，所以單元的公開 API 改變時，請重新編譯相依於它的單元。</p>
+<h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../script-runner/">腳本執行器</a> - 直接執行 Onion 腳本</li>
+<li><a href="../repl/">REPL 殼層</a> - 互動式程式設計</li>
+<li><a href="../../contributing/building/">從原始碼建置</a> - 建置編譯器</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hant/tools/compiler.md">編輯此頁</a></p>
+<nav class="turn" aria-label="上一頁 / 下一頁">
+<a class="previous" rel="prev" href="../../examples/error-handling/"><span>上一頁</span>錯誤處理</a>
+<a class="next" rel="next" href="../script-runner/"><span>下一頁</span>腳本執行器 (onion)</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本頁內容"><p>本頁內容</p><ul>
+<li><a href="#usage">用法</a></li>
+<li><a href="#options">選項</a></li>
+<li class="sub"><a href="#-classpath-classpath">-classpath &lt;classpath&gt;</a></li>
+<li class="sub"><a href="#-encoding-encoding">-encoding &lt;encoding&gt;</a></li>
+<li class="sub"><a href="#-d-output-directory">-d &lt;output directory&gt;</a></li>
+<li class="sub"><a href="#-maxerrorreport-count">-maxErrorReport &lt;count&gt;</a></li>
+<li class="sub"><a href="#-super-super-class">-super &lt;super class&gt;</a></li>
+<li class="sub"><a href="#-verbose">--verbose</a></li>
+<li class="sub"><a href="#-dump-ast">--dump-ast</a></li>
+<li class="sub"><a href="#-dump-typed-ast">--dump-typed-ast</a></li>
+<li class="sub"><a href="#-profile-compile">--profile-compile</a></li>
+<li class="sub"><a href="#-profile-format-textjson">--profile-format &lt;text|json&gt;</a></li>
+<li class="sub"><a href="#-profile-output-target">--profile-output &lt;target&gt;</a></li>
+<li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
+<li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
+<li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-effects">--effects</a></li>
+<li class="sub"><a href="#-gnone">-g:none</a></li>
+<li class="sub"><a href="#-print-classpath">--print-classpath</a></li>
+<li><a href="#dependencies-using-dep">相依套件（//&gt; using dep）</a></li>
+<li><a href="#examples">範例</a></li>
+<li class="sub"><a href="#basic-compilation">基本編譯</a></li>
+<li class="sub"><a href="#multiple-files">多個檔案</a></li>
+<li class="sub"><a href="#with-output-directory">指定輸出目錄</a></li>
+<li class="sub"><a href="#with-classpath">指定類別路徑</a></li>
+<li class="sub"><a href="#complete-example">完整範例</a></li>
+<li><a href="#running-compiled-programs">執行已編譯的程式</a></li>
+<li><a href="#module-organization">模組的組織</a></li>
+<li><a href="#compilation-errors">編譯錯誤</a></li>
+<li><a href="#incremental-compilation">增量編譯</a></li>
+<li><a href="#build-integration">與建置工具整合</a></li>
+<li class="sub"><a href="#makefile-example">Makefile 範例</a></li>
+<li class="sub"><a href="#shell-script-example">Shell 腳本範例</a></li>
+<li><a href="#compiler-output">編譯器的輸出</a></li>
+<li class="sub"><a href="#successful-compilation">編譯成功</a></li>
+<li class="sub"><a href="#compilation-errors_1">編譯錯誤</a></li>
+<li><a href="#separate-compilation-and-linking">分開編譯與連結</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜尋">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜尋文件" aria-label="搜尋文件" aria-controls="site-results"><button type="submit" class="icon" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

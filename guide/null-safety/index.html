@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/null-safety/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/null-safety/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/null-safety/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/null-safety/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/null-safety/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/null-safety/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/null-safety/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/null-safety/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/null-safety/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/null-safety/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/null-safety/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/null-safety/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/null-safety/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/null-safety/">
 <link rel="icon" href="../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" aria-current="true" href="./">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../ja/guide/null-safety/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/guide/null-safety/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/guide/null-safety/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../es/guide/null-safety/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/guide/null-safety/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../ko/guide/null-safety/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../fr/guide/null-safety/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../de/guide/null-safety/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../ru/guide/null-safety/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/guide/null-safety/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/guide/null-safety/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/guide/null-safety/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/guide/null-safety/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -107,7 +117,10 @@
 <li class="sub"><a href="#elvis-with-a-control-expression-on-the-right">Elvis with a Control Expression on the Right</a></li>
 <li><a href="#null-checking-with-if">Null Checking with if</a></li>
 <li class="sub"><a href="#negated-conditions">Negated Conditions</a></li>
+<li class="sub"><a href="#call-with-a-value">Calling a Function Only When There Is a Value</a></li>
+<li class="sub"><a href="#missing-or-blank-text">Missing or Blank Text</a></li>
 <li class="sub"><a href="#smart-casting-nullable-fields">Smart-Casting Nullable Fields</a></li>
+<li class="sub"><a href="#checking-a-value-inside-another-value">Checking a value inside another value</a></li>
 <li class="sub"><a href="#where-a-null-check-narrows">Where a null check narrows</a></li>
 <li><a href="#return-type-of-safe-calls">Return Type of Safe Calls</a></li>
 <li><a href="#complete-example">Complete Example</a></li>
@@ -123,6 +136,7 @@
 <li class="sub"><a href="#t-extends-b-opts-back-into-nullable-with-a-bound">[T extends B?] opts back into nullable with a bound</a></li>
 <li class="sub"><a href="#inference">Inference</a></li>
 <li class="sub"><a href="#unboxing-a-value-that-may-be-null-w0015">Unboxing a value that may be null (W0015)</a></li>
+<li class="sub"><a href="#counting-in-an-empty-map-w0036">Counting in an empty map (W0036)</a></li>
 <li class="sub"><a href="#library-calls-that-can-return-null">Library calls that can return null</a></li>
 <li><a href="#next-steps">Next Steps</a></li>
 </ul></details>
@@ -224,6 +238,8 @@ receiver is <code>null</code>:</p>
 <code>Outcome</code> or a <code>Future</code>.</li>
 <li>An empty literal takes the type of the value: <code>m[key] ?: []</code> on a <code>Map[String, List[Int]]</code> is a <code>List[Int]</code>.</li>
 <li>Two types that share only <code>Object</code> are an error: E0001 for <code>?:</code>, E0005 for a method.</li>
+<li>Inside a string, any type will do: <code>"age: #{age ?: "unknown"}"</code> with <code>age</code> an <code>Int?</code>. So it is where an
+<code>Object</code> is declared: <code>val cell: Object = age ?: "unknown"</code>.</li>
 </ul>
 <h3 id="elvis-with-a-control-expression-on-the-right">Elvis with a Control Expression on the Right<a class="anchor" href="#elvis-with-a-control-expression-on-the-right" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>The right-hand side of <code>?:</code> can be any expression, including control-flow
@@ -239,6 +255,22 @@ fast or exit early when a value is missing:</p>
   <span class="c">// If s is null, return early from the method</span>
   <span class="k">val</span> v: <span class="t">String</span> = s ?: <span class="k">return</span> default
   <span class="k">return</span> v.<span class="f">length</span>()
+}
+</code></pre></div>
+<p>In a loop, <code>continue</code> skips a missing value and <code>break</code> ends the loop:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">total</span>(prices: <span class="t">List</span>[<span class="t">Int</span>?]): <span class="t">Int</span> {
+  <span class="k">var</span> sum = <span class="n">0</span>
+  <span class="k">foreach</span> p <span class="k">in</span> prices {
+    <span class="k">val</span> price = p ?: <span class="k">continue</span>
+    sum += price
+  }
+  <span class="k">return</span> sum
+}
+</code></pre></div>
+<p>When the fallback takes several steps, write a block. Its last expression is the value:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">port</span>(given: <span class="t">Int</span>?, env: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">String</span>]): <span class="t">Int</span> = given ?: {
+  <span class="k">val</span> text = env[<span class="s">"PORT"</span>] ?: <span class="s">"8080"</span>
+  text.<span class="f">toIntOrNull</span>() ?: <span class="n">8080</span>
 }
 </code></pre></div>
 <h2 id="null-checking-with-if">Null Checking with <code>if</code><a class="anchor" href="#null-checking-with-if" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -264,6 +296,21 @@ fast or exit early when a value is missing:</p>
 
 <span class="k">if</span> !(o <span class="k">is</span> <span class="t">String</span>) { <span class="k">return</span> <span class="s">"not a string"</span> }
 </code></pre></div>
+<h3 id="call-with-a-value">Calling a Function Only When There Is a Value<a class="anchor" href="#call-with-a-value" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>x?.let(f)</code> is <code>f(x)</code>, or null when <code>x</code> is null:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">label</span>(port: <span class="t">Int</span>): <span class="t">String</span> = <span class="s">"port "</span> + port
+
+<span class="k">val</span> port: <span class="t">Int</span>? = <span class="s">"8080"</span>.<span class="f">toIntOrNull</span>()
+<span class="k">val</span> a = port?.<span class="f">let</span>(label)                          <span class="c">// String?</span>
+<span class="k">val</span> b = port?.let { p -&gt; p + <span class="n">1</span> } ?: <span class="n">80</span>            <span class="c">// Int</span>
+</code></pre></div>
+<h3 id="missing-or-blank-text">Missing or Blank Text<a class="anchor" href="#missing-or-blank-text" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>isNullOrBlank()</code> and <code>isNullOrEmpty()</code> work on a <code>String?</code>. Past the check, the text is a <code>String</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>?): <span class="t">String</span> {
+  <span class="k">if</span> name.<span class="f">isNullOrBlank</span>() { <span class="k">return</span> <span class="s">"Hello, guest"</span> }
+  <span class="k">return</span> <span class="s">"Hello, "</span> + name.<span class="f">trim</span>()   <span class="c">// name is a String here</span>
+}
+</code></pre></div>
 <h3 id="smart-casting-nullable-fields">Smart-Casting Nullable Fields<a class="anchor" href="#smart-casting-nullable-fields" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>A null check narrows not only local variables but also immutable (<code>val</code>)
 nullable fields. Inside an <code>if field != null { ... }</code> block, a <code>val</code> field of
@@ -285,7 +332,7 @@ type <code>T?</code> is treated as <code>T</code>, so you can call methods on it
 <span class="f">println</span>(<span class="k">new</span> <span class="t">Person</span>(<span class="k">null</span>).<span class="f">nameLength</span>())     <span class="c">// -1</span>
 </code></pre></div>
 <p>A mutable (<code>var</code>) field is <strong>not</strong> narrowed, because its value could change
-between the check and the use (E0041 if you try). Snapshot it into a local
+between the check and the use (E0070 if you try). Snapshot it into a local
 <code>val</code> first — locals are always narrowed:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
   <span class="k">var</span> label: <span class="t">String</span>?
@@ -320,23 +367,64 @@ elsewhere, still narrows where it matters:</p>
   <span class="k">return</span> <span class="s">"(none)"</span>
 }
 </code></pre></div>
-<p>Inside the checked branch the narrowing lasts until the variable is reassigned.
-A statement that may reassign it (a nested <code>if</code>, a loop) ends the narrowing for
-what follows:</p>
-<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> shortest: <span class="t">String</span>? = <span class="k">null</span>
-<span class="k">foreach</span> s: <span class="t">String</span> <span class="k">in</span> words {
-  <span class="k">if</span> shortest == <span class="k">null</span> {
-    shortest = s
-  } <span class="k">else</span> {
-    <span class="k">if</span> shortest.<span class="f">length</span>() &gt; s.<span class="f">length</span>() { shortest = s }   <span class="c">// narrowed in the condition</span>
-    <span class="c">// shortest is String? again here: the `if` above may have reassigned it</span>
-  }
+<p>An assignment narrows too. Once <code>x = new Node(1)</code> has run, <code>x</code> is a <code>Node</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Node</span>(<span class="k">val</span> value: <span class="t">Int</span>) {}
+
+<span class="k">def</span> <span class="f">valueOf</span>(given: <span class="t">Node</span>?): <span class="t">Int</span> {
+  <span class="k">var</span> node = given
+  <span class="k">if</span> node == <span class="k">null</span> { node = <span class="k">new</span> <span class="t">Node</span>(<span class="n">1</span>) }
+  <span class="k">return</span> node.value       <span class="c">// not null on either way here</span>
 }
+
+<span class="f">println</span>(<span class="f">valueOf</span>(<span class="k">null</span>))    <span class="c">// 1</span>
+</code></pre></div>
+<ul>
+<li>After an <code>if</code>, what holds at the end of every branch still holds. A branch that ends in
+<code>return</code> or <code>throw</code> does not count.</li>
+<li>Assigning <code>null</code>, or a value that may be null, ends the narrowing.</li>
+<li>A loop, a <code>try</code> or a <code>match</code> that assigns the variable ends it too, since that part may not have run.</li>
+<li>It works for a top-level <code>var</code> as well, unless a function or a lambda assigns that <code>var</code>.</li>
+</ul>
+<p>A type test narrows a <code>var</code> in the same way, so a loop can walk down a structure:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Tree</span> {}
+<span class="k">record</span> <span class="t">Leaf</span>(value: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Tree</span>
+<span class="k">record</span> <span class="t">Branch</span>(left: <span class="t">Tree</span>, right: <span class="t">Tree</span>) <span class="k">conforms</span> <span class="t">Tree</span>
+
+<span class="k">def</span> <span class="f">leftmost</span>(root: <span class="t">Tree</span>): <span class="t">Int</span> {
+  <span class="k">var</span> tree = root
+  <span class="k">while</span> tree <span class="k">is</span> <span class="t">Branch</span> { tree = tree.<span class="f">left</span>() }   <span class="c">// a Branch on the right side</span>
+  <span class="k">return</span> (tree <span class="k">as</span> <span class="t">Leaf</span>).<span class="f">value</span>()
+}
+
+<span class="f">println</span>(<span class="f">leftmost</span>(<span class="k">new</span> <span class="t">Branch</span>(<span class="k">new</span> <span class="t">Leaf</span>(<span class="n">1</span>), <span class="k">new</span> <span class="t">Leaf</span>(<span class="n">2</span>))))   <span class="c">// 1</span>
 </code></pre></div>
 <p>This also covers the read-loop idiom <code>while (line = next()) != null { ... }</code>,
 where <code>line</code> is narrowed at the top of the loop body. A reassignment <em>after</em> the
 use does not undo the narrowing, but a <code>var</code> captured by a closure stays nullable
 inside the closure, since the closure may run after the variable has changed.</p>
+<h3 id="checking-a-value-inside-another-value">Checking a value inside another value<a class="anchor" href="#checking-a-value-inside-another-value" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A check also holds for a component of a record, and for a <code>val</code> field, reached through values
+that cannot change:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Address</span>(city: <span class="t">String</span>?)
+<span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>, address: <span class="t">Address</span>?)
+
+<span class="k">def</span> <span class="f">label</span>(u: <span class="t">User</span>): <span class="t">String</span> {
+  <span class="k">if</span> u.<span class="f">address</span>()?.<span class="f">city</span>() != <span class="k">null</span> {
+    <span class="k">return</span> u.<span class="f">address</span>().<span class="f">city</span>().<span class="f">toUpperCase</span>()   <span class="c">// neither is null here</span>
+  }
+  <span class="k">return</span> <span class="s">"unknown"</span>
+}
+
+<span class="f">println</span>(<span class="f">label</span>(<span class="k">new</span> <span class="t">User</span>(<span class="s">"Ann"</span>, <span class="k">new</span> <span class="t">Address</span>(<span class="s">"Oslo"</span>))))   <span class="c">// OSLO</span>
+<span class="f">println</span>(<span class="f">label</span>(<span class="k">new</span> <span class="t">User</span>(<span class="s">"Bob"</span>, <span class="k">null</span>)))                  <span class="c">// unknown</span>
+</code></pre></div>
+<ul>
+<li><code>x?.a() != null</code> tells that <code>x</code> is not null either.</li>
+<li><code>is</code> works the same way: after <code>if e.left() is Num</code>, <code>e.left()</code> is a <code>Num</code>.</li>
+<li>The path starts at a local that is never reassigned, at <code>this</code>, or at a top-level <code>val</code>.</li>
+<li>A <code>var</code> on the way, or a method you wrote, ends it, since the second read may differ. Store the
+value in a <code>val</code> and check that.</li>
+</ul>
 <h3 id="where-a-null-check-narrows">Where a null check narrows<a class="anchor" href="#where-a-null-check-narrows" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>A null check narrows wherever the checked value is guaranteed non-null by
 control flow — not just the <code>then</code> branch of an <code>if</code>. All of these narrow <code>x</code>:</p>
@@ -355,8 +443,29 @@ it from that point:</p>
   cur = cur.next     <span class="c">// advance; narrowing cleared past this point</span>
 }
 </code></pre></div>
+<p>A check before a loop holds inside it, when every turn leaves the variable non-null again:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Node</span>(<span class="k">val</span> value: <span class="t">Int</span>) { <span class="k">public</span>: <span class="k">var</span> next: <span class="t">Node</span>? = <span class="k">null</span> }
+<span class="k">def</span> <span class="f">lastOf</span>(head: <span class="t">Node</span>?): <span class="t">Int</span> {
+  <span class="k">var</span> cur = head
+  <span class="k">if</span> cur == <span class="k">null</span> { <span class="k">return</span> -<span class="n">1</span> }
+  <span class="k">while</span> <span class="k">true</span> {
+    <span class="k">val</span> after = cur.next          <span class="c">// cur is a Node</span>
+    <span class="k">if</span> after == <span class="k">null</span> { <span class="k">return</span> cur.value }
+    cur = after                   <span class="c">// so it is one in the next turn, too</span>
+  }
+}
+</code></pre></div>
+<p>It ends when some way back to the top of the loop, <code>continue</code> included, may leave a null.</p>
+<p>A safe call with a default, or a comparison with a literal, settles it too:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">initial</span>(name: <span class="t">String</span>?): <span class="t">String</span> {
+  <span class="k">if</span> name?.<span class="f">isEmpty</span>() ?: <span class="k">true</span> { <span class="k">return</span> <span class="s">"?"</span> }
+  <span class="k">return</span> name.<span class="f">substring</span>(<span class="n">0</span>, <span class="n">1</span>)          <span class="c">// name is a String here</span>
+}
+
+<span class="k">def</span> <span class="f">isShort</span>(name: <span class="t">String</span>?): <span class="t">Boolean</span> = name?.length == <span class="n">3</span> &amp;&amp; name.<span class="f">startsWith</span>(<span class="s">"A"</span>)
+</code></pre></div>
 <p>Guarding with <code>if x == null || cond { return }</code> narrows <code>x</code> on the fall-through,
-so an early-return guard leaves <code>x</code> non-null afterwards.</p>
+so an early-return guard leaves <code>x</code> non-null afterwards. For a <code>var</code>, that lasts until its next assignment.</p>
 <h2 id="return-type-of-safe-calls">Return Type of Safe Calls<a class="anchor" href="#return-type-of-safe-calls" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>The return type of a safe call expression is always nullable (<code>T?</code>), since it can return <code>null</code> when the target is <code>null</code>:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s: <span class="t">String</span>? = <span class="s">"hello"</span>
@@ -481,6 +590,8 @@ null-check is needed first:</strong></p>
 <p>Output:</p>
 <div class="code"><pre tabindex="0"><code class="language-text">no match
 </code></pre></div>
+<p>Two numbers are compared by value, whatever their types. A <code>Long?</code> that holds <code>3L</code> equals <code>3</code>, and so
+does an <code>Object</code> that holds it, such as a number read from JSON.</p>
 <p>The same holds when the type does not say <code>?</code>. A <code>Map</code> gives <code>null</code> for an absent key, and so may a
 Java method:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> ages: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [<span class="s">"ann"</span>: <span class="n">30</span>]
@@ -494,6 +605,7 @@ Java method:</p>
 chains with <code>?.</code>:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> xs: <span class="t">List</span>[<span class="t">String</span>]? = <span class="f">loadOrNull</span>()
 <span class="k">val</span> first = xs?[<span class="n">0</span>]
+<span class="k">val</span> rest = xs?[<span class="n">1</span>..]       <span class="c">// a slice works the same way</span>
 <span class="k">val</span> len = names?[<span class="n">0</span>]?.<span class="f">length</span>()
 </code></pre></div>
 <p><code>expr!!</code> asserts the value is not null: the static type loses one level
@@ -582,15 +694,34 @@ collection it was read from:</p>
 </code></pre></div>
 <ul>
 <li>Always warned: a lookup that answers null for "nothing here" (<code>map[k]</code>, <code>Map.get</code>, <code>Deque.poll()</code>).</li>
+<li>A check on the key settles <code>map[k]</code>: <code>if k in map { f(map[k]) }</code>, <code>map.containsKey(k)</code> or <code>map[k] != null</code>.
+The map and the key must not be reassigned.</li>
 <li>An element read (<code>xs[i]</code>, <code>List.get</code>, <code>Iterator.next</code>, <code>Map.Entry.getValue</code>)
 follows the collection. An annotation does not change that:
 <code>val l: List[Int] = Arrays::asList(..)</code> is still a Java-made list.</li>
 <li>A parameter, a field or a method result declared <code>List[Int]</code> is trusted when an
 element is read straight from it. Check a Java list before you pass it on.</li>
+<li>A generic function or class written in Onion is trusted when it hands on what it was given:
+<code>def locked[T](body: () -&gt; T): T = body()</code> gives no warning for <code>locked { 1 }</code>. One that may return <code>null</code> or
+<code>map[k]</code> still warns. Declare its result <code>T?</code>.</li>
 <li>A check settles a local. Read a field or a top-level <code>var</code> into a <code>val</code> first.</li>
 <li><code>xs.add(null)</code> on a <code>List[Int]</code> does not compile. Java code that is handed the
 list can still put a null in it, and a read from <code>xs</code> does not warn about that.</li>
 </ul>
+<h3 id="counting-in-an-empty-map-w0036">Counting in an empty map (W0036)<a class="anchor" href="#counting-in-an-empty-map-w0036" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>counts[w] += 1</code> reads the old value first. On a new key there is none, so it throws:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> counts: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [:]
+<span class="k">foreach</span> w <span class="k">in</span> [<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"a"</span>] {
+  counts[w] = (counts[w] ?: <span class="n">0</span>) + <span class="n">1</span>     <span class="c">// `counts[w] += 1` is W0036</span>
+}
+
+<span class="k">val</span> groups: <span class="t">Map</span>[<span class="t">Int</span>, <span class="t">List</span>[<span class="t">String</span>]] = [:]
+<span class="k">foreach</span> w <span class="k">in</span> [<span class="s">"a"</span>, <span class="s">"bb"</span>] {
+  groups.<span class="f">getOrPut</span>(w.length) { [] } &lt;&lt; w     <span class="c">// `groups[w.length] &lt;&lt; w` is W0036</span>
+}
+</code></pre></div>
+<p><code>words.countBy { w -&gt; w }</code> and <code>words.groupBy { w -&gt; w.length }</code> do the same in one call.
+The warning appears only where nothing else has touched the map yet.</p>
 <h3 id="library-calls-that-can-return-null">Library calls that can return null<a class="anchor" href="#library-calls-that-can-return-null" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>A standard library call that answers null for "nothing here" has a nullable type.
 Using its result unchecked is E0070:</p>
@@ -636,7 +767,10 @@ Using its result unchecked is E0070:</p>
 <li class="sub"><a href="#elvis-with-a-control-expression-on-the-right">Elvis with a Control Expression on the Right</a></li>
 <li><a href="#null-checking-with-if">Null Checking with if</a></li>
 <li class="sub"><a href="#negated-conditions">Negated Conditions</a></li>
+<li class="sub"><a href="#call-with-a-value">Calling a Function Only When There Is a Value</a></li>
+<li class="sub"><a href="#missing-or-blank-text">Missing or Blank Text</a></li>
 <li class="sub"><a href="#smart-casting-nullable-fields">Smart-Casting Nullable Fields</a></li>
+<li class="sub"><a href="#checking-a-value-inside-another-value">Checking a value inside another value</a></li>
 <li class="sub"><a href="#where-a-null-check-narrows">Where a null check narrows</a></li>
 <li><a href="#return-type-of-safe-calls">Return Type of Safe Calls</a></li>
 <li><a href="#complete-example">Complete Example</a></li>
@@ -652,6 +786,7 @@ Using its result unchecked is E0070:</p>
 <li class="sub"><a href="#t-extends-b-opts-back-into-nullable-with-a-bound">[T extends B?] opts back into nullable with a bound</a></li>
 <li class="sub"><a href="#inference">Inference</a></li>
 <li class="sub"><a href="#unboxing-a-value-that-may-be-null-w0015">Unboxing a value that may be null (W0015)</a></li>
+<li class="sub"><a href="#counting-in-an-empty-map-w0036">Counting in an empty map (W0036)</a></li>
 <li class="sub"><a href="#library-calls-that-can-return-null">Library calls that can return null</a></li>
 <li><a href="#next-steps">Next Steps</a></li>
 </ul></nav>

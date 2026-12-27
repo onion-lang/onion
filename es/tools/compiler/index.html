@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compilador (onionc) - Onion Programming Language</title>
+<meta name="description" content="El comando onionc compila archivos fuente de Onion en archivos de clase de la JVM.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Compilador (onionc) - Onion Programming Language">
+<meta property="og:description" content="El comando onionc compila archivos fuente de Onion en archivos de clase de la JVM.">
+<link rel="canonical" href="https://onion-lang.org/es/tools/compiler/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/compiler/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/compiler/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/compiler/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/compiler/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/compiler/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/compiler/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/compiler/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/compiler/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/compiler/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/compiler/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/compiler/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/compiler/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/compiler/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/compiler/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="No se encontró nada" data-results="resultados" data-failed="No se pudo cargar el índice de búsqueda" data-prefix="es/">
+<a class="skip" href="#site-main">Ir al contenido</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menú" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Español"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Español</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/compiler/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/tools/compiler/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/compiler/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/tools/compiler/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" aria-current="true" href="./">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/compiler/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/tools/compiler/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/compiler/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/compiler/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/compiler/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/tools/compiler/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/tools/compiler/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/tools/compiler/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/tools/compiler/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Cambiar entre claro y oscuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Secciones"><ul>
+<li><a href="../../">Inicio</a></li>
+<li><a href="../../getting-started/installation/">Primeros pasos</a></li>
+<li><a href="../../guide/overview/">Guía del lenguaje</a></li>
+<li><a href="../../guide/testing/">Trabajar con Onion</a></li>
+<li><a href="../../examples/overview/">Ejemplos</a></li>
+<li><a href="./" class="open">Herramientas</a></li>
+<li><a href="../../batteries/llm/">Baterías</a></li>
+<li><a href="../../reference/specification/">Referencia</a></li>
+<li><a href="../../contributing/development/">Contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de diseño</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menú"><ul>
+<li><a class="tab" href="../../">Inicio</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeros pasos</a></li>
+<li><a class="tab" href="../../guide/overview/">Guía del lenguaje</a></li>
+<li><a class="tab" href="../../guide/testing/">Trabajar con Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Ejemplos</a></li>
+<li class="open"><a class="tab" href="./">Herramientas</a><ul>
+<li><a href="./" aria-current="page">Compilador (onionc)</a></li>
+<li><a href="../script-runner/">Ejecutor de scripts (onion)</a></li>
+<li><a href="../project-cli/">CLI de proyectos</a></li>
+<li><a href="../repl/">REPL</a></li>
+<li><a href="../github-actions/">Integración continua</a></li>
+<li><a href="../language-server/">Servidor de lenguaje</a></li>
+</ul></li>
+<li><a class="tab" href="../../batteries/llm/">Baterías</a></li>
+<li><a class="tab" href="../../reference/specification/">Referencia</a></li>
+<li><a class="tab" href="../../contributing/development/">Contribuir</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de diseño</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="compiler-onionc">Compilador (onionc)<a class="anchor" href="#compiler-onionc" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>En esta página</summary><ul>
+<li><a href="#usage">Uso</a></li>
+<li><a href="#options">Opciones</a></li>
+<li class="sub"><a href="#-classpath-classpath">-classpath &lt;classpath&gt;</a></li>
+<li class="sub"><a href="#-encoding-encoding">-encoding &lt;encoding&gt;</a></li>
+<li class="sub"><a href="#-d-output-directory">-d &lt;output directory&gt;</a></li>
+<li class="sub"><a href="#-maxerrorreport-count">-maxErrorReport &lt;count&gt;</a></li>
+<li class="sub"><a href="#-super-super-class">-super &lt;super class&gt;</a></li>
+<li class="sub"><a href="#-verbose">--verbose</a></li>
+<li class="sub"><a href="#-dump-ast">--dump-ast</a></li>
+<li class="sub"><a href="#-dump-typed-ast">--dump-typed-ast</a></li>
+<li class="sub"><a href="#-profile-compile">--profile-compile</a></li>
+<li class="sub"><a href="#-profile-format-textjson">--profile-format &lt;text|json&gt;</a></li>
+<li class="sub"><a href="#-profile-output-target">--profile-output &lt;target&gt;</a></li>
+<li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
+<li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
+<li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-effects">--effects</a></li>
+<li class="sub"><a href="#-gnone">-g:none</a></li>
+<li class="sub"><a href="#-print-classpath">--print-classpath</a></li>
+<li><a href="#dependencies-using-dep">Dependencias (//&gt; using dep)</a></li>
+<li><a href="#examples">Ejemplos</a></li>
+<li class="sub"><a href="#basic-compilation">Compilación básica</a></li>
+<li class="sub"><a href="#multiple-files">Varios archivos</a></li>
+<li class="sub"><a href="#with-output-directory">Con directorio de salida</a></li>
+<li class="sub"><a href="#with-classpath">Con classpath</a></li>
+<li class="sub"><a href="#complete-example">Ejemplo completo</a></li>
+<li><a href="#running-compiled-programs">Ejecutar programas compilados</a></li>
+<li><a href="#module-organization">Organización en módulos</a></li>
+<li><a href="#compilation-errors">Errores de compilación</a></li>
+<li><a href="#incremental-compilation">Compilación incremental</a></li>
+<li><a href="#build-integration">Integración con herramientas de compilación</a></li>
+<li class="sub"><a href="#makefile-example">Ejemplo de Makefile</a></li>
+<li class="sub"><a href="#shell-script-example">Ejemplo de script del shell</a></li>
+<li><a href="#compiler-output">Salida del compilador</a></li>
+<li class="sub"><a href="#successful-compilation">Compilación correcta</a></li>
+<li class="sub"><a href="#compilation-errors_1">Errores de compilación</a></li>
+<li><a href="#separate-compilation-and-linking">Compilación separada y enlace</a></li>
+<li><a href="#next-steps">Próximos pasos</a></li>
+</ul></details>
+<p class="partly">Las partes en inglés son nuevas o han cambiado desde que se tradujo esta página.</p>
+<p>El comando <code>onionc</code> compila archivos fuente de Onion en archivos de clase de la JVM.</p>
+<h2 id="usage">Uso<a class="anchor" href="#usage" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc [options] source files...
+</code></pre></div>
+<h2 id="options">Opciones<a class="anchor" href="#options" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="-classpath-classpath"><code>-classpath &lt;classpath&gt;</code><a class="anchor" href="#-classpath-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Define el classpath de compilación. Se usa cuando tu código hace referencia a bibliotecas de Java externas o a otras clases de Onion ya compiladas.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -classpath lib/mylib.jar:lib/other.jar MyProgram.on
+</code></pre></div>
+<h3 id="-encoding-encoding"><code>-encoding &lt;encoding&gt;</code><a class="anchor" href="#-encoding-encoding" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Indica la codificación de caracteres de los archivos fuente. Por defecto es UTF-8 en todas las plataformas y JDK (también en JDK 17, cuya codificación por defecto es MS932 en un Windows configurado en japonés).</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -encoding UTF-8 MyProgram.on
+</code></pre></div>
+<h3 id="-d-output-directory"><code>-d &lt;output directory&gt;</code><a class="anchor" href="#-d-output-directory" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Define el directorio de salida de los archivos de clase. Si no se indica, las clases se escriben en el directorio actual.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d build/classes MyProgram.on
+</code></pre></div>
+<p>Los archivos de clase se organizan por nombre de módulo:</p>
+<ul>
+<li>Tipo Unix: <code>org/onion_lang/MyClass.class</code></li>
+<li>Windows: <code>org\onion_lang\MyClass.class</code></li>
+</ul>
+<h3 id="-maxerrorreport-count"><code>-maxErrorReport &lt;count&gt;</code><a class="anchor" href="#-maxerrorreport-count" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Limita el número de errores de compilación que se muestran. Útil en proyectos grandes con muchos errores.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -maxErrorReport 10 MyProgram.on
+</code></pre></div>
+<h3 id="-super-super-class"><code>-super &lt;super class&gt;</code><a class="anchor" href="#-super-super-class" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Indica la clase que extiende la clase sintetizada de un script de nivel superior. Solo tiene sentido cuando el archivo no declara ninguna clase.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -super java.lang.Object MyScript.on
+</code></pre></div>
+<h3 id="-verbose"><code>--verbose</code><a class="anchor" href="#-verbose" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Muestra el tiempo de cada fase de la compilación (análisis, reescritura, comprobación de tipos, generación de código) mientras se ejecuta.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --verbose MyProgram.on
+</code></pre></div>
+<h3 id="-dump-ast"><code>--dump-ast</code><a class="anchor" href="#-dump-ast" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Escribe en stderr el AST analizado. Útil para depurar la sintaxis y el análisis.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --dump-ast MyProgram.on
+</code></pre></div>
+<h3 id="-dump-typed-ast"><code>--dump-typed-ast</code><a class="anchor" href="#-dump-typed-ast" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Escribe en stderr un resumen del AST con tipos (clases, campos, métodos).</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --dump-typed-ast MyProgram.on
+</code></pre></div>
+<h3 id="-profile-compile"><code>--profile-compile</code><a class="anchor" href="#-profile-compile" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Emite un perfil de la compilación con el tiempo por fase, el número de archivos fuente, el tamaño del classpath y el número de clases generadas.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --profile-compile MyProgram.on
+</code></pre></div>
+<h3 id="-profile-format-textjson"><code>--profile-format &lt;text|json&gt;</code><a class="anchor" href="#-profile-format-textjson" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Elige el formato del perfil de compilación.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --profile-compile --profile-format json MyProgram.on
+</code></pre></div>
+<h3 id="-profile-output-target"><code>--profile-output &lt;target&gt;</code><a class="anchor" href="#-profile-output-target" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Escribe el perfil de compilación en <code>stderr</code>, en <code>stdout</code> o en un archivo.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --profile-compile --profile-format json \
+       --profile-output target/profile.json \
+       MyProgram.on
+</code></pre></div>
+<h3 id="-warn-offonerror"><code>--warn &lt;off|on|error&gt;</code><a class="anchor" href="#-warn-offonerror" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Controla las advertencias. <code>error</code> las trata como errores de compilación.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --warn error MyProgram.on
+</code></pre></div>
+<div class="english" lang="en">
+<h3 id="-wno-codes"><code>--Wno &lt;codes&gt;</code><a class="anchor" href="#-wno-codes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Suppress specific warning categories by code or name.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --Wno W0001,unused-parameter MyProgram.on
+</code></pre></div>
+<p>Every code accepts either its <code>W####</code> form or the <code>--Wno</code> name shown below. A
+description marked <strong>(reserved)</strong> names a code the compiler accepts here but never
+actually reports -- there is no pass yet that detects it, so suppressing it is a no-op.</p>
+<div class="table" role="region" aria-label="Code / Name / Description" tabindex="0"><table>
+<thead><tr><th>Code</th><th>Name</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td><code>W0001</code></td><td><code>unused-variable</code></td><td>Unused variable</td></tr>
+<tr><td><code>W0002</code></td><td><code>unused-import</code></td><td>Unused import (reserved)</td></tr>
+<tr><td><code>W0003</code></td><td><code>unreachable-code</code></td><td>Unreachable code</td></tr>
+<tr><td><code>W0004</code></td><td><code>deprecated</code>, <code>deprecated-feature</code></td><td>Deprecated feature (reserved)</td></tr>
+<tr><td><code>W0005</code></td><td><code>shadowed-variable</code></td><td>Shadowed variable</td></tr>
+<tr><td><code>W0006</code></td><td><code>unused-parameter</code></td><td>Unused parameter (not in an empty method that a subclass can override)</td></tr>
+<tr><td><code>W0007</code></td><td><code>empty-block</code></td><td>Empty block (reserved)</td></tr>
+<tr><td><code>W0008</code></td><td><code>redundant-cast</code></td><td>Redundant cast (reserved)</td></tr>
+<tr><td><code>W0009</code></td><td><code>possible-null-deref</code>, <code>null-deref</code></td><td>Possible null dereference (reserved)</td></tr>
+<tr><td><code>W0010</code></td><td><code>unnecessary-conversion</code></td><td>Unnecessary type conversion (reserved)</td></tr>
+<tr><td><code>W0011</code></td><td><code>unchecked-cast</code></td><td>Unchecked cast: a cast whose type arguments the run-time check cannot test</td></tr>
+<tr><td><code>W0012</code></td><td><code>null-to-non-nullable</code></td><td>Null assigned to non-nullable type</td></tr>
+<tr><td><code>W0013</code></td><td><code>suspicious-interpolation</code></td><td>Suspicious string interpolation syntax</td></tr>
+<tr><td><code>W0014</code></td><td><code>discarded-toplevel</code></td><td>Top-level statements ignored because a main is defined</td></tr>
+<tr><td><code>W0015</code></td><td><code>platform-unboxing</code></td><td>Boxed platform value implicitly unboxed to a non-null primitive</td></tr>
+<tr><td><code>W0016</code></td><td><code>ineffective-tail-recursive</code></td><td><code>@TailRecursive</code> annotation present but the method or its mutual-recursion group could not be optimized</td></tr>
+<tr><td><code>W0017</code></td><td><code>malformed-effect-table</code></td><td>A library jar's effect table is malformed and was ignored</td></tr>
+<tr><td><code>W0018</code></td><td><code>foreign-effect-entry</code></td><td>A library jar's effect table names classes outside the jar; those entries were ignored</td></tr>
+<tr><td><code>W0019</code></td><td><code>discarded-builder-result</code></td><td>The result of an immutable builder method, or a changed copy such as <code>xs.sort()</code> or <code>s.trim()</code>, is discarded, so the call has no effect</td></tr>
+<tr><td><code>W0020</code></td><td><code>extension-method-shadowed</code></td><td>An extension method's name and arity exactly match an existing member, so the extension is never called</td></tr>
+<tr><td><code>W0021</code></td><td><code>history-not-proved</code></td><td>A method can break a history; the solver found a counterexample</td></tr>
+<tr><td><code>W0022</code></td><td><code>shape-not-sampled</code></td><td>The contract of a Shape was not checked: its value type cannot be sampled</td></tr>
+<tr><td><code>W0023</code></td><td><code>predicate-not-run</code></td><td>The build did not run a contract predicate or a Shape's round-trip check: it reaches the outside world, or it did not finish in time</td></tr>
+<tr><td><code>W0024</code></td><td><code>history-not-checked</code></td><td>A method writes a field that a history names, and no check settled whether the history still holds</td></tr>
+<tr><td><code>W0025</code></td><td><code>override-breaks-contract</code></td><td>An override can break the contract it inherits; the solver found a counterexample</td></tr>
+<tr><td><code>W0026</code></td><td><code>contract-not-enforced</code></td><td>A contract clause is not enforced at run time by <code>--contracts runtime</code></td></tr>
+<tr><td><code>W0028</code></td><td><code>ensures-not-proved</code></td><td>A method can break its <code>ensures</code>; the solver found a counterexample</td></tr>
+<tr><td><code>W0030</code></td><td><code>unmarked-nullable-overload</code></td><td>A method without <code>override</code> differs from an inherited one only by <code>?</code> or boxing, so it is an overload, not an override</td></tr>
+<tr><td><code>W0031</code></td><td><code>unknown-import-package</code></td><td>A wildcard import names a package that holds no class</td></tr>
+<tr><td><code>W0032</code></td><td><code>top-level-val-other-entry</code></td><td>No longer reported: a class that reads a top-level <code>val</code> finds it set</td></tr>
+<tr><td><code>W0033</code></td><td><code>function-type-spelling</code></td><td>A function type is written <code>Function1[A, B]</code>; write <code>A -&gt; B</code> (<code>onion migrate</code> rewrites it)</td></tr>
+<tr><td><code>W0034</code></td><td><code>split-by-pattern</code></td><td><code>split(".")</code> reads <code>.</code> as a regular expression; write <code>split(re"\.")</code></td></tr>
+<tr><td><code>W0035</code></td><td><code>mismatched-lookup</code></td><td><code>longs.contains(1)</code> never finds an <code>Int</code> in a <code>List[Long]</code>; write <code>contains(1L)</code></td></tr>
+<tr><td><code>W0036</code></td><td><code>empty-map-read</code></td><td><code>counts[w] += 1</code> on a map that is still empty throws; write <code>counts[w] = (counts[w] ?: 0) + 1</code></td></tr>
+<tr><td><code>W0037</code></td><td><code>written-twice</code></td><td>The same map key, <code>case</code>, <code>else if</code> condition or parameter name is written twice; only one of the two counts</td></tr>
+<tr><td><code>W0038</code></td><td><code>idle-statement</code></td><td>The statement does nothing: <code>x == 5</code> where <code>x = 5</code> was meant, or a line that starts with <code>-</code></td></tr>
+<tr><td><code>W0039</code></td><td><code>leading-zero</code></td><td><code>0755</code> is the decimal number 755; write <code>"755".toInt(8)</code> for an octal one</td></tr>
+<tr><td><code>W0040</code></td><td><code>throws-when-empty</code></td><td><code>xs.max ?: 0</code>: <code>max</code> throws for an empty list; write <code>xs.maxOrNull() ?: 0</code></td></tr>
+<tr><td><code>W0041</code></td><td><code>negative-index</code></td><td><code>xs[-1]</code> throws; write <code>xs[xs.size - 1]</code> or <code>xs.last</code></td></tr>
+<tr><td><code>W0042</code></td><td><code>shared-element</code></td><td><code>[[0] * 3] * 2</code> holds one row twice; write <code>(0..&lt;2).map { _ -&gt; [0] * 3 }</code></td></tr>
+<tr><td><code>W0043</code></td><td><code>idle-annotation</code></td><td>A bare <code>@Name</code> on a method has no effect; import the annotation or remove it</td></tr>
+<tr><td><code>W0044</code></td><td><code>hidden-override</code></td><td>A method marked <code>override</code> is private, so it overrides nothing; move it under <code>public:</code></td></tr>
+<tr><td><code>W0045</code></td><td><code>unreached-tool</code></td><td>A script declares a <code>tool</code>, but a statement at its top level runs instead; move the statement into a tool, or write a <code>main</code></td></tr>
+<tr><td><code>W0046</code></td><td><code>unwaited-server</code></td><td>A program starts a server and ends at once, because nothing waits; call <code>await()</code> on the server last</td></tr>
+<tr><td><code>W0047</code></td><td><code>list-becomes-text</code></td><td><code>names + name</code> with a text gives a text, not a longer list; write <code>names + [name]</code></td></tr>
+<tr><td><code>W0027</code></td><td><code>contract-trusted</code></td><td>A contract is relied on without being verified (<code>@Trusted</code>)</td></tr>
+</tbody></table></div>
+</div>
+<h3 id="-contract-seed-n-contract-samples-n"><code>--contract-seed &lt;n&gt;</code> / <code>--contract-samples &lt;n&gt;</code><a class="anchor" href="#-contract-seed-n-contract-samples-n" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Controla cómo se generan muestras para un predicado con parámetros (un <code>static def</code> que declara <code>ensures result</code>). Una muestra que falla informa de los ajustes que la produjeron, así que la ejecución se puede repetir con exactitud; aumentar el número de muestras amplía la búsqueda.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --contract-samples 500 MyProgram.on
+onionc --contract-seed 7 MyProgram.on
+</code></pre></div>
+<h3 id="-contracts-offcheckruntime"><code>--contracts &lt;off|check|runtime&gt;</code><a class="anchor" href="#-contracts-offcheckruntime" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Acepta las cláusulas de contrato (<code>requires</code> y <code>ensures</code> en un método, <code>invariant</code> y <code>history</code> en una clase) y las comprueba estáticamente. Es una característica preliminar (RFC #2557). El valor por defecto es <code>check</code>. Con <code>--contracts off</code>, una cláusula es un error que nombra esta opción, así que un contrato nunca se ignora en silencio.</p>
+<p><code>check</code> comprueba los tipos de las cláusulas y ejecuta las comprobaciones estáticas. <strong>Nada se exige cuando se ejecuta el programa.</strong> <code>runtime</code> hace lo mismo y además conserva una guarda para cada cláusula <code>requires</code>: cuando una es falsa, el método lanza <code>onion.ContractViolation</code> (un <code>AssertionError</code>) antes de ejecutar su cuerpo, con la cláusula y el método en el mensaje. Todavía no hay guardas para <code>ensures</code>, <code>invariant</code> y <code>history</code>. <code>verify</code> (demostraciones) es un nombre reservado: la línea de comandos lo rechaza hasta que compruebe algo.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --contracts check MyProgram.on
+</code></pre></div>
+<h3 id="-effects"><code>--effects</code><a class="anchor" href="#-effects" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Escribe en stderr el conjunto de efectos inferido de cada método compilado (<code>read write net exec env clock rand console unknown</code>; vacío significa puro).</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --effects MyProgram.on
+</code></pre></div>
+<h3 id="-gnone"><code>-g:none</code><a class="anchor" href="#-gnone" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Omite los nombres de las variables locales en los archivos de clase, para que ocupen menos. Un depurador puede seguir avanzando paso a paso por el código, pero no muestra variables.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -g:none MyProgram.on
+</code></pre></div>
+<h3 id="-print-classpath"><code>--print-classpath</code><a class="anchor" href="#-print-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Imprime el classpath con el que ejecutar las clases compiladas y termina sin compilar nada. La línea va a stdout, separada con el separador de rutas de la plataforma (<code>:</code>, o <code>;</code> en Windows), y contiene, en este orden y una sola vez cada entrada:</p>
+<ol>
+<li>el directorio de salida: el valor de <code>-d</code>, o <code>.</code> si no hay ninguno, ya que ahí escribe <code>onionc</code> las clases;</li>
+<li>las entradas de <code>-classpath</code>, si se indicó;</li>
+<li>los jars a los que resuelven las directivas <code>//&gt; using dep</code> de los archivos dados, incluidos los transitivos (consulta Dependencias más abajo).</li>
+</ol>
+<p>Las directivas se resuelven igual que al compilar y con la misma caché, así que consultarlo no añade coste después. El progreso de las descargas y los errores van a stderr; una directiva mal formada o un archivo ilegible terminan con un código distinto de cero y sin imprimir el classpath.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out Main.on
+java -cp <span class="s">"$(onionc --print-classpath -d out Main.on)"</span> Main
+</code></pre></div>
+<h2 id="dependencies-using-dep">Dependencias (<code>//&gt; using dep</code>)<a class="anchor" href="#dependencies-using-dep" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onionc</code> lee las directivas <code>//&gt; using dep</code> y <code>//&gt; using repository</code> de los archivos que compila, exactamente como el <a href="../script-runner/">ejecutor de scripts</a>: el mismo analizador, la misma regla de versiones exactas, la misma resolución y la misma caché del classpath. Los jars resueltos, incluidos los transitivos, se añaden al classpath de compilación después de las entradas de <code>-classpath</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "com.google.code.gson:gson:2.11.0"</span>
+
+<span class="k">import</span> { com.google.gson.<span class="t">Gson</span> }
+
+<span class="k">class</span> <span class="t">ToJson</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">of</span>(value: <span class="t">Object</span>): <span class="t">String</span> { <span class="k">return</span> <span class="k">new</span> <span class="t">Gson</span>().<span class="f">toJson</span>(value) }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out ToJson.on
+</code></pre></div>
+<p>Cuando se compilan varios archivos juntos, sus directivas se <strong>unen</strong>: una biblioteca que declare cualquiera de ellos está en el classpath de todos, y los repositorios se consultan en el orden en que los nombran los archivos y sus líneas. El mismo módulo en dos versiones es un error, estén las dos declaraciones en un archivo o en dos, y el error nombra ambos archivos. Un error en una directiva detiene <code>onionc</code> antes de compilar nada.</p>
+<p><code>onionc</code> solo compila: para ejecutar las clases, los mismos jars deben estar en el classpath de <code>java</code>. <a href="#-print-classpath"><code>--print-classpath</code></a> imprime ese classpath; un <a href="../project-cli/">proyecto</a> (<code>onion run</code>) o el ejecutor de scripts lo ponen por ti.</p>
+<h2 id="examples">Ejemplos<a class="anchor" href="#examples" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="basic-compilation">Compilación básica<a class="anchor" href="#basic-compilation" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Compilar un solo archivo:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc Hello.on
+</code></pre></div>
+<p>El archivo de clase se escribe en el directorio actual. Un archivo que declara <code>class Hello</code> produce <code>Hello.class</code>. Un archivo con sentencias propias produce <code>HelloMain.class</code>.</p>
+<h3 id="multiple-files">Varios archivos<a class="anchor" href="#multiple-files" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Compilar varios archivos fuente:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc Person.on Employee.on Manager.on
+</code></pre></div>
+<h3 id="with-output-directory">Con directorio de salida<a class="anchor" href="#with-output-directory" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Organizar la salida:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out/classes src/Main.on src/Utils.on
+</code></pre></div>
+<p>Los archivos de clase aparecen en <code>out/classes/</code>.</p>
+<h3 id="with-classpath">Con classpath<a class="anchor" href="#with-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Hacer referencia a bibliotecas externas:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -classpath lib/gson-2.8.jar:lib/commons-lang.jar \
+       src/JsonParser.on
+</code></pre></div>
+<h3 id="complete-example">Ejemplo completo<a class="anchor" href="#complete-example" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc \
+  -d build/classes \
+  -classpath lib/external.jar \
+  -encoding UTF-8 \
+  -maxErrorReport 20 \
+  src/*.on
+</code></pre></div>
+<h2 id="running-compiled-programs">Ejecutar programas compilados<a class="anchor" href="#running-compiled-programs" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Después de compilar, ejecuta con Java. El programa necesita <code>onion.jar</code>, que está en el directorio donde se instaló Onion. En Windows, escribe <code>;</code> en lugar de <code>:</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c"># Compile</span>
+onionc -d build Main.on
+
+<span class="c"># Run with Java</span>
+java -cp <span class="s">"/path/to/onion.jar:build"</span> Main
+</code></pre></div>
+<p>Para entregar un solo JAR que se ejecute con <code>java -jar</code>, crea un <a href="../project-cli/">proyecto</a> y usa <code>onion package</code>. Incluye en el JAR las bibliotecas y el entorno de ejecución de Onion.</p>
+<h2 id="module-organization">Organización en módulos<a class="anchor" href="#module-organization" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion usa nombres de módulo (paquetes) parecidos a los de Java:</p>
+<p><strong>MyClass.on:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> com.example.myapp
+
+<span class="k">class</span> <span class="t">MyClass</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Hello"</span>)
+    }
+}
+</code></pre></div>
+<p>Compilar:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d build MyClass.on
+</code></pre></div>
+<p>Salida:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">build/com/example/myapp/MyClass.class
+</code></pre></div>
+<p>Ejecutar:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp <span class="s">"/path/to/onion.jar:build"</span> com.example.myapp.MyClass
+</code></pre></div>
+<h2 id="compilation-errors">Errores de compilación<a class="anchor" href="#compilation-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Cada error indica el archivo, la línea y la columna, su código y la línea del programa. A menudo hay una pista:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onionc BadProgram.on
+BadProgram.on:5:18: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  5 |     val n: Int = "a"
+    |                  ~~~
+BadProgram.on:6:13: [E0002] local variable count is not found.
+  hint: `count` is a function. Call it with its arguments, or use it where a function type is written: `val f: A -&gt; B = count`, `xs.map(count)`.
+  6 |     println(count)
+    |             ~~~~~
+BadProgram.on:7:13: [E0005] a method applicable for P.getValue() is not found. Check spelling and argument types.
+  7 |     new P().getValue()
+    |             ~~~~~~~~~~
+3 errors. Start with the first one.
+</code></pre></div>
+<p><code>onion explain E0000</code> explica un código con un ejemplo. Consulta también los <a href="../../reference/error-codes/">códigos de error</a>.</p>
+<h2 id="incremental-compilation">Compilación incremental<a class="anchor" href="#incremental-compilation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onionc</code> compila todos los archivos indicados cada vez. En proyectos grandes, considera:</p>
+<ol>
+<li>Convertirlo en un <a href="../project-cli/">proyecto</a>: <code>onion build</code> encuentra por sí mismo los archivos fuente y las bibliotecas</li>
+<li>Compilar las partes por separado, como <a href="#separate-compilation-and-linking">se describe más abajo</a></li>
+</ol>
+<h2 id="build-integration">Integración con herramientas de compilación<a class="anchor" href="#build-integration" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="makefile-example">Ejemplo de Makefile<a class="anchor" href="#makefile-example" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-makefile">SRC_DIR = src
+OUT_DIR = build/classes
+SOURCES = $(wildcard $(SRC_DIR)/*.on)
+
+all: compile
+
+compile:
+    mkdir -p $(OUT_DIR)
+    onionc -d $(OUT_DIR) $(SOURCES)
+
+clean:
+    rm -rf $(OUT_DIR)
+
+run: compile
+    java -cp <span class="s">"/path/to/onion.jar:$(OUT_DIR)"</span> Main
+</code></pre></div>
+<h3 id="shell-script-example">Ejemplo de script del shell<a class="anchor" href="#shell-script-example" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c">#!/bin/bash</span>
+
+SRC_DIR=<span class="s">"src"</span>
+OUT_DIR=<span class="s">"build/classes"</span>
+LIBRARY=<span class="s">"lib/gson-2.11.0.jar"</span>
+ONION_JAR=<span class="s">"/path/to/onion.jar"</span>
+
+mkdir -p <span class="s">"$OUT_DIR"</span>
+
+echo <span class="s">"Compiling Onion sources..."</span>
+onionc -d <span class="s">"$OUT_DIR"</span> -classpath <span class="s">"$LIBRARY"</span> <span class="s">"$SRC_DIR"</span>/*.on
+
+<span class="k">if</span> [ $? -eq 0 ]; <span class="k">then</span>
+    echo <span class="s">"Compilation successful"</span>
+    echo <span class="s">"Running program..."</span>
+    java -cp <span class="s">"$ONION_JAR:$OUT_DIR:$LIBRARY"</span> Main
+<span class="k">else</span>
+    echo <span class="s">"Compilation failed"</span>
+    exit 1
+<span class="k">fi</span>
+</code></pre></div>
+<h2 id="compiler-output">Salida del compilador<a class="anchor" href="#compiler-output" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="successful-compilation">Compilación correcta<a class="anchor" href="#successful-compilation" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Que no haya salida suele significar que todo fue bien:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onionc Hello.on
+$ ls
+HelloMain.class  Hello.on
+</code></pre></div>
+<h3 id="compilation-errors_1">Errores de compilación<a class="anchor" href="#compilation-errors_1" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Los errores y las advertencias se escriben en la salida de error estándar, y el código de salida no es 0. Si hay un error, no se escribe ningún archivo de clase.</p>
+<h2 id="separate-compilation-and-linking">Compilación separada y enlace<a class="anchor" href="#separate-compilation-and-linking" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Las unidades de Onion se pueden compilar por separado y enlazar al cargarlas mediante el classpath: no hace falta pasar todos los archivos en una sola llamada a <code>onionc</code>. Compila una biblioteca y después sus clientes contra los archivos <code>.class</code> generados.</p>
+<p>Compila primero la biblioteca:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// greeter/Greeter.on</span>
+<span class="k">class</span> <span class="t">Greeter</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"Hello, "</span> + name
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out/lib greeter/Greeter.on
+</code></pre></div>
+<p>Después compila un cliente, poniendo la salida de la biblioteca en el classpath:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// app/Main.on</span>
+<span class="k">class</span> <span class="t">Main</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+    <span class="t">IO</span>::<span class="f">println</span>((<span class="k">new</span> <span class="t">Greeter</span>()).<span class="f">greet</span>(<span class="s">"Onion"</span>))
+  }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out/app -classpath out/lib app/Main.on
+</code></pre></div>
+<p>Enlazar es trabajo de la JVM: ejecuta con todos los directorios de salida (y <code>onion.jar</code> como entorno de ejecución) en el classpath:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp onion.jar:out/lib:out/app Main   <span class="c"># prints: Hello, Onion</span>
+</code></pre></div>
+<p>Clases, interfaces, registros, enums, herencia, miembros estáticos <strong>y tipos genéricos</strong> cruzan los límites entre unidades. Un tipo genérico conserva sus parámetros de tipo, porque <code>onionc</code> escribe firmas genéricas de la JVM en el archivo <code>.class</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d out/lib Container.on            <span class="c"># class Container[T]</span>
+onionc -d out/app -classpath out/lib App.on   <span class="c"># new Container[String](x) resolves</span>
+</code></pre></div>
+<p>Compila las unidades en orden de dependencia (una unidad debe compilarse después de las que menciona). No hay caché de compilación incremental: vuelve a compilar las unidades dependientes cuando cambie la API pública de una.</p>
+<h2 id="next-steps">Próximos pasos<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../script-runner/">Ejecutor de scripts</a> - Ejecutar scripts de Onion directamente</li>
+<li><a href="../repl/">REPL</a> - Programación interactiva</li>
+<li><a href="../../contributing/building/">Compilar desde el código fuente</a> - Construir el compilador</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/es/tools/compiler.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Siguiente">
+<a class="previous" rel="prev" href="../../examples/error-handling/"><span>Anterior</span>Manejo de errores</a>
+<a class="next" rel="next" href="../script-runner/"><span>Siguiente</span>Ejecutor de scripts (onion)</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="En esta página"><p>En esta página</p><ul>
+<li><a href="#usage">Uso</a></li>
+<li><a href="#options">Opciones</a></li>
+<li class="sub"><a href="#-classpath-classpath">-classpath &lt;classpath&gt;</a></li>
+<li class="sub"><a href="#-encoding-encoding">-encoding &lt;encoding&gt;</a></li>
+<li class="sub"><a href="#-d-output-directory">-d &lt;output directory&gt;</a></li>
+<li class="sub"><a href="#-maxerrorreport-count">-maxErrorReport &lt;count&gt;</a></li>
+<li class="sub"><a href="#-super-super-class">-super &lt;super class&gt;</a></li>
+<li class="sub"><a href="#-verbose">--verbose</a></li>
+<li class="sub"><a href="#-dump-ast">--dump-ast</a></li>
+<li class="sub"><a href="#-dump-typed-ast">--dump-typed-ast</a></li>
+<li class="sub"><a href="#-profile-compile">--profile-compile</a></li>
+<li class="sub"><a href="#-profile-format-textjson">--profile-format &lt;text|json&gt;</a></li>
+<li class="sub"><a href="#-profile-output-target">--profile-output &lt;target&gt;</a></li>
+<li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
+<li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
+<li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-effects">--effects</a></li>
+<li class="sub"><a href="#-gnone">-g:none</a></li>
+<li class="sub"><a href="#-print-classpath">--print-classpath</a></li>
+<li><a href="#dependencies-using-dep">Dependencias (//&gt; using dep)</a></li>
+<li><a href="#examples">Ejemplos</a></li>
+<li class="sub"><a href="#basic-compilation">Compilación básica</a></li>
+<li class="sub"><a href="#multiple-files">Varios archivos</a></li>
+<li class="sub"><a href="#with-output-directory">Con directorio de salida</a></li>
+<li class="sub"><a href="#with-classpath">Con classpath</a></li>
+<li class="sub"><a href="#complete-example">Ejemplo completo</a></li>
+<li><a href="#running-compiled-programs">Ejecutar programas compilados</a></li>
+<li><a href="#module-organization">Organización en módulos</a></li>
+<li><a href="#compilation-errors">Errores de compilación</a></li>
+<li><a href="#incremental-compilation">Compilación incremental</a></li>
+<li><a href="#build-integration">Integración con herramientas de compilación</a></li>
+<li class="sub"><a href="#makefile-example">Ejemplo de Makefile</a></li>
+<li class="sub"><a href="#shell-script-example">Ejemplo de script del shell</a></li>
+<li><a href="#compiler-output">Salida del compilador</a></li>
+<li class="sub"><a href="#successful-compilation">Compilación correcta</a></li>
+<li class="sub"><a href="#compilation-errors_1">Errores de compilación</a></li>
+<li><a href="#separate-compilation-and-linking">Compilación separada y enlace</a></li>
+<li><a href="#next-steps">Próximos pasos</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar en la documentación" aria-label="Buscar en la documentación" aria-controls="site-results"><button type="submit" class="icon" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

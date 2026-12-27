@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM-Batterie (onion-llm) - Onion Programming Language</title>
+<meta name="description" content="onion-llm ist Onions erste Batterie: eine optionale Bibliothek, die als eigenes Maven-Artefakt neben onion.jar veröffentlicht wird und nicht darin steckt. Sie…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="LLM-Batterie (onion-llm) - Onion Programming Language">
+<meta property="og:description" content="onion-llm ist Onions erste Batterie: eine optionale Bibliothek, die als eigenes Maven-Artefakt neben onion.jar veröffentlicht wird und nicht darin steckt. Sie…">
+<link rel="canonical" href="https://onion-lang.org/de/batteries/llm/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/batteries/llm/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/batteries/llm/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/batteries/llm/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/batteries/llm/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/batteries/llm/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/batteries/llm/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/batteries/llm/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/batteries/llm/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/batteries/llm/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/batteries/llm/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/batteries/llm/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/batteries/llm/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/batteries/llm/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/batteries/llm/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopieren" data-copied="Kopiert" data-none="Nichts gefunden" data-results="Treffer" data-failed="Der Suchindex konnte nicht geladen werden" data-prefix="de/">
+<a class="skip" href="#site-main">Zum Inhalt springen</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Suchen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Suchen</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Sprache: Deutsch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Deutsch</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../batteries/llm/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/batteries/llm/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/batteries/llm/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/batteries/llm/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/batteries/llm/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/batteries/llm/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/batteries/llm/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/batteries/llm/">Français</a></li>
+<li><a lang="de" hreflang="de" aria-current="true" href="./">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/batteries/llm/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/batteries/llm/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/batteries/llm/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/batteries/llm/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/batteries/llm/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Zwischen Hell und Dunkel wechseln"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bereiche"><ul>
+<li><a href="../../">Startseite</a></li>
+<li><a href="../../getting-started/installation/">Erste Schritte</a></li>
+<li><a href="../../guide/overview/">Sprachführer</a></li>
+<li><a href="../../guide/testing/">Arbeiten mit Onion</a></li>
+<li><a href="../../examples/overview/">Beispiele</a></li>
+<li><a href="../../tools/compiler/">Werkzeuge</a></li>
+<li><a href="./" class="open">Batterien</a></li>
+<li><a href="../../reference/specification/">Referenz</a></li>
+<li><a href="../../contributing/development/">Mitwirken</a></li>
+<li><a href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Startseite</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Erste Schritte</a></li>
+<li><a class="tab" href="../../guide/overview/">Sprachführer</a></li>
+<li><a class="tab" href="../../guide/testing/">Arbeiten mit Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Beispiele</a></li>
+<li><a class="tab" href="../../tools/compiler/">Werkzeuge</a></li>
+<li class="open"><a class="tab" href="./">Batterien</a><ul>
+<li><a href="./" aria-current="page">LLM-Batterie (onion-llm)</a></li>
+</ul></li>
+<li><a class="tab" href="../../reference/specification/">Referenz</a></li>
+<li><a class="tab" href="../../contributing/development/">Mitwirken</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="llm-battery-onion-llm">LLM-Batterie (<code>onion-llm</code>)<a class="anchor" href="#llm-battery-onion-llm" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Auf dieser Seite</summary><ul>
+<li><a href="#install">Installation</a></li>
+<li class="sub"><a href="#an-unreleased-build">Ein unveröffentlichter Build</a></li>
+<li><a href="#the-api">Die API</a></li>
+<li class="sub"><a href="#defaults">Vorgaben</a></li>
+<li class="sub"><a href="#how-a-response-is-read">Wie eine Antwort gelesen wird</a></li>
+<li><a href="#errors">Fehler</a></li>
+<li><a href="#effects-and-plan">Effekte und --plan</a></li>
+<li><a href="#testing-without-an-api-key">Testen ohne API-Schlüssel</a></li>
+<li><a href="#building-the-battery">Die Batterie bauen</a></li>
+</ul></details>
+<p><code>onion-llm</code> ist Onions erste <em>Batterie</em>: eine optionale Bibliothek, die als eigenes Maven-Artefakt neben <code>onion.jar</code> veröffentlicht wird und nicht darin steckt. Sie ruft Claude über die Messages API von Anthropic auf und liest die Antwort als typisierten Record ein, mit demselben <code>Shape</code>, der schon Ihre JSON-Dateien liest:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.onion-lang:onion-llm:&lt;version&gt;"</span>
+<span class="k">import</span> { onion.llm.<span class="t">Llm</span>; onion.llm.<span class="t">LlmError</span> }
+
+<span class="k">record</span> <span class="t">Action</span>(owner: <span class="t">String</span>, task: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+<span class="k">record</span> <span class="t">Summary</span>(title: <span class="t">String</span>, actions: <span class="t">List</span>[<span class="t">Action</span>], risk: <span class="t">Int</span>?) { <span class="k">shape</span> doc = json }
+
+<span class="k">val</span> claude = <span class="t">Llm</span>::<span class="f">claude</span>().<span class="f">effort</span>(<span class="s">"low"</span>).<span class="f">system</span>(<span class="s">"You summarize meetings."</span>)
+<span class="k">val</span> r: <span class="t">Result</span>[<span class="t">Summary</span>, <span class="t">LlmError</span>] = claude.<span class="f">ask</span>(<span class="t">Summary</span>::<span class="f">doc</span>(), <span class="s">"Summarize: "</span> + notes)
+r <span class="k">match</span> {
+  <span class="k">case</span> ok: <span class="t">Result</span>.<span class="t">Ok</span> =&gt; <span class="f">println</span>(ok.<span class="f">value</span>().<span class="f">title</span>())
+  <span class="k">case</span> err: <span class="t">Result</span>.<span class="t">Err</span> =&gt;
+    err.<span class="f">error</span>() <span class="k">match</span> {
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Refusal</span> =&gt; <span class="f">println</span>(<span class="s">"declined: "</span> + e.<span class="f">category</span>())
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Invalid</span> =&gt; <span class="k">foreach</span> d: <span class="t">Defect</span> <span class="k">in</span> e.<span class="f">defects</span>() { <span class="f">println</span>(d.<span class="f">describe</span>()) }
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Truncated</span> =&gt; <span class="f">println</span>(<span class="s">"output cut at max_tokens"</span>)
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Api</span> =&gt; <span class="f">println</span>(<span class="s">"api "</span> + e.<span class="f">status</span>() + <span class="s">": "</span> + e.<span class="f">message</span>())
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Transport</span> =&gt; <span class="f">println</span>(<span class="s">"network: "</span> + e.<span class="f">message</span>())
+    }
+}
+
+<span class="k">val</span> t: <span class="t">Result</span>[<span class="t">String</span>, <span class="t">LlmError</span>] = claude.<span class="f">text</span>(<span class="s">"Say hi in Japanese"</span>)
+</code></pre></div>
+<p>Der Record ist die einzige Beschreibung der Antwort. <code>Summary::doc().jsonSchema()</code> wird als Format der strukturierten Ausgabe gesendet, das Modell ist also an diese Form gebunden. <code>Summary::doc().parse(...)</code> liest die Antwort. Was dann immer noch nicht passt, kommt als Liste von Defekten mit Pfaden wie <code>actions[1].owner</code> zurück, nicht als Exception.</p>
+<h2 id="install">Installation<a class="anchor" href="#install" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Releases erscheinen auf Maven Central als <code>org.onion-lang:onion-llm</code>, mit derselben Versionsnummer wie Onion selbst. Ein Skript braucht nur die Zeile <code>//&gt; using dep</code> (siehe <a href="../../tools/script-runner/">Skriptstarter</a>):</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.onion-lang:onion-llm:&lt;version&gt;"</span>
+</code></pre></div>
+<p>Ein Projekt führt sie in <code>onion.toml</code> auf:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
+<span class="s">"org.onion-lang:onion-llm"</span> = <span class="s">"&lt;version&gt;"</span>
+</code></pre></div>
+<div class="table" role="region" aria-label="/" tabindex="0"><table>
+<thead><tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td>Koordinaten</td><td><code>org.onion-lang:onion-llm:&lt;version&gt;</code></td></tr>
+<tr><td>Paket</td><td><code>onion.llm</code> (<code>Llm</code>, <code>Claude</code>, <code>LlmError</code>)</td></tr>
+<tr><td>Hängt ab von</td><td><code>com.anthropic:anthropic-java</code> 2.68.0 (das offizielle Java-SDK)</td></tr>
+<tr><td>Onion-Laufzeit</td><td><code>org.onion-lang:onion</code>, <code>provided</code>: Skripte laufen bereits mit <code>onion.jar</code>, die Batterie bringt also keine zweite Kopie mit</td></tr>
+</tbody></table></div>
+<p>Die Onion-Laufzeit ist absichtlich <code>provided</code>. <code>//&gt; using dep</code> und <code>[dependencies]</code> legen alle transitiven Abhängigkeiten in den Klassenpfad. Eine normale Abhängigkeit würde daher neben dem Compiler, der das Skript ausführt, einen zweiten laden (samt ASM, JLine und LSP4J), womöglich in einer anderen Version. Ein Java- oder Kotlin-Programm, das die Batterie direkt verwendet, deklariert <code>org.onion-lang:onion</code> selbst, in derselben Version.</p>
+<h3 id="an-unreleased-build">Ein unveröffentlichter Build<a class="anchor" href="#an-unreleased-build" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Um eine noch nicht veröffentlichte Batterie auszuprobieren, bauen Sie aus einem Checkout von Onion ein Maven-Repository:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on maven --version 0.135.0-local
+</code></pre></div>
+<p>Dabei laufen auch die Tests der Batterie. Das Repository liegt im Checkout unter <code>target/standalone/maven</code> und enthält nur die Version, die Sie angeben.</p>
+<p>Geben Sie dieses Repository dann neben der Abhängigkeit an, als absolute <code>file:</code>-URL. Verwenden Sie <code>//&gt; using repository</code> in einem Skript oder <code>[[repositories]]</code> in <code>onion.toml</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.onion-lang:onion-llm:0.135.0-local"</span>
+<span class="c">//&gt; using repository "file:///home/you/onion/target/standalone/maven"</span>
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
+<span class="s">"org.onion-lang:onion-llm"</span> = <span class="s">"0.135.0-local"</span>
+
+<span class="k">[[repositories]</span>]
+url = <span class="s">"file:///home/you/onion/target/standalone/maven"</span>
+</code></pre></div>
+<p>Unter Windows sieht die URL so aus: <code>file:///C:/Users/you/onion/target/standalone/maven</code>.</p>
+<p><code>onion.jar</code> selbst ändert sich nicht: Die Batterie und das SDK liegen nur im Klassenpfad der Skripte und Projekte, die sie anfordern.</p>
+<h2 id="the-api">Die API<a class="anchor" href="#the-api" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Llm::claude()</code> gibt einen <code>Claude</code> zurück: die unveränderliche Beschreibung eines Clients. Jeder Builder-Schritt gibt einen neuen <code>Claude</code> zurück und lässt den alten, wie er war. So können Sie einen Basis-Client gemeinsam nutzen und anpassen. Das Bauen hat keine Effekte; nur <code>ask</code> und <code>text</code> rufen die API auf.</p>
+<div class="table" role="region" aria-label="Methode / Bedeutung" tabindex="0"><table>
+<thead><tr><th>Methode</th><th>Bedeutung</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Llm::claude()</code></td><td>Die Vorgaben von unten</td></tr>
+<tr><td><code>Llm::claude(model)</code></td><td>Die Vorgaben mit einem anderen Modell</td></tr>
+<tr><td><code>.model(id)</code></td><td>Die Modell-ID, z. B. <code>"claude-sonnet-5-5"</code></td></tr>
+<tr><td><code>.effort(level)</code></td><td><code>output_config.effort</code>: <code>"low"</code>, <code>"medium"</code>, <code>"high"</code>, <code>"xhigh"</code>, <code>"max"</code></td></tr>
+<tr><td><code>.maxTokens(n)</code></td><td><code>max_tokens</code>, die Obergrenze der Ausgabe</td></tr>
+<tr><td><code>.system(text)</code></td><td>Der System-Prompt (<code>null</code> entfernt ihn)</td></tr>
+<tr><td><code>.fallbacks(on)</code></td><td>Das serverseitige Ausweichmodell bei Ablehnungen, standardmäßig an</td></tr>
+<tr><td><code>.baseUrl(url)</code></td><td>Sendet Anfragen woandershin: an ein Gateway, einen Proxy, einen lokalen Ersatzserver in Tests</td></tr>
+<tr><td><code>.apiKey(key)</code></td><td>Verwendet diesen Schlüssel, statt einen aus der Umgebung zu ermitteln</td></tr>
+<tr><td><code>.ask(shape, prompt)</code></td><td><code>Result[T, LlmError]</code>: eine Antwort, gelesen mit einem <code>json</code>-Shape</td></tr>
+<tr><td><code>.text(prompt)</code></td><td><code>Result[String, LlmError]</code>: eine Antwort als freier Text</td></tr>
+</tbody></table></div>
+<p>Ein Builder-Schritt mit einem falschen Wert (<code>effort("extreme")</code>, <code>maxTokens(0)</code>, eine relative <code>baseUrl</code>) wirft <code>IllegalArgumentException</code> dort, wo er steht. Das tut auch <code>ask</code> bei einem Shape ohne JSON Schema: Nur ein Shape der Form <code>shape name = json</code> hat eines (<code>Shape.hasJsonSchema()</code>), und einen Regex- oder config-Shape zu übergeben ist ein Programmierfehler, den man nicht erst an einer Antwort bemerken sollte. Für den Builder von <code>Http::request</code> gelten dieselben Regeln.</p>
+<h3 id="defaults">Vorgaben<a class="anchor" href="#defaults" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="table" role="region" aria-label="Einstellung / Vorgabe / Ändern mit" tabindex="0"><table>
+<thead><tr><th>Einstellung</th><th>Vorgabe</th><th>Ändern mit</th></tr>
+</thead>
+<tbody>
+<tr><td>Modell</td><td><code>claude-opus-5-5</code></td><td><code>.model(...)</code></td></tr>
+<tr><td>Aufwand (effort)</td><td><code>"medium"</code></td><td><code>.effort(...)</code></td></tr>
+<tr><td><code>max_tokens</code></td><td>16000</td><td><code>.maxTokens(...)</code></td></tr>
+<tr><td>Ausweichen bei Ablehnung</td><td><strong>an</strong>: <code>fallbacks: "default"</code> mit dem Beta-Header <code>server-side-fallback-2026-07-01</code></td><td><code>.fallbacks(false)</code></td></tr>
+<tr><td>Zugangsdaten</td><td><code>ANTHROPIC_API_KEY</code> oder ein Profil von <code>ant auth login</code></td><td><code>.apiKey(...)</code></td></tr>
+<tr><td>Wiederholungen</td><td>die des SDK: 2 Wiederholungen mit wachsenden Pausen bei 429, 5xx und Verbindungsfehlern</td><td>—</td></tr>
+</tbody></table></div>
+<p>Das Ausweichen bei Ablehnung ist standardmäßig an. Wenn ein Sicherheitsklassifikator eine Anfrage ablehnt, führt die API sie serverseitig mit dem Ausweichmodell erneut aus, das Anthropic für diese Kategorie empfiehlt, statt Ihnen die Ablehnung zurückzugeben. <code>LlmError.Refusal</code> sehen Sie nur, wenn jedes Modell der Kette abgelehnt hat. <code>.fallbacks(false)</code> sendet weder das Feld <code>fallbacks</code> noch den Beta-Header; eine abgelehnte Anfrage kommt dann direkt als Ablehnung zurück.</p>
+<p>Die Batterie sendet nie einen Parameter <code>thinking</code>. Claude Opus 5.5 denkt immer nach und beantwortet sowohl <code>thinking: {type: "disabled"}</code> als auch ein Token-Budget mit 400. Gesteuert wird über den Aufwand: Weniger Aufwand bedeutet weniger Nachdenken. Anfragen verwenden kein Streaming.</p>
+<p>Zugangsdaten werden wie bei <code>fromEnv()</code> des SDK ermittelt: <code>ANTHROPIC_API_KEY</code> (oder <code>ANTHROPIC_AUTH_TOKEN</code>), sonst ein Profil von <code>ant auth login</code>. <code>ANTHROPIC_BASE_URL</code> wird beachtet, und <code>.baseUrl(...)</code> hat Vorrang davor. Ganz ohne Zugangsdaten geht die Anfrage trotzdem hinaus, nicht authentifiziert, und kommt als <code>LlmError.Api</code> 401 <code>authentication_error</code> zurück.</p>
+<h3 id="how-a-response-is-read">Wie eine Antwort gelesen wird<a class="anchor" href="#how-a-response-is-read" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Jeder Aufruf prüft die Antwort in einer festen Reihenfolge:</p>
+<ol>
+<li><code>stop_reason: "refusal"</code> wird zu <code>LlmError.Refusal</code>, mit Kategorie und Erklärung aus <code>stop_details</code>, sofern die API sie liefert. Eine Ablehnung ist ein HTTP 200; deshalb wird sie geprüft, bevor irgendetwas den Inhalt liest.</li>
+<li><code>stop_reason: "max_tokens"</code> (oder <code>"model_context_window_exceeded"</code>) wird zu <code>LlmError.Truncated</code> und behält den Teiltext.</li>
+<li>Andernfalls ist die Antwort der Text der Textblöcke; Denkblöcke werden übersprungen. <code>text</code> gibt ihn zurück. <code>ask</code> liest ihn mit <code>shape.parse</code>, und ein <code>Outcome.Bad</code> wird zu <code>LlmError.Invalid</code> mit allen Defekten und dem Rohtext.</li>
+</ol>
+<h2 id="errors">Fehler<a class="anchor" href="#errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>LlmError</code> ist ein versiegeltes Interface mit fünf verschachtelten Records. Ein Muster nennt einen verschachtelten Typ mit einem Punkt, und ein <code>match</code> über einen versiegelten Typ wird auf Vollständigkeit geprüft. Das <code>match</code> am Anfang dieser Seite braucht also kein <code>case _</code>, und ein vergessener Fall ist ein Kompilierfehler (E0042).</p>
+<div class="table" role="region" aria-label="Fall / Komponenten / Wann" tabindex="0"><table>
+<thead><tr><th>Fall</th><th>Komponenten</th><th>Wann</th></tr>
+</thead>
+<tbody>
+<tr><td><code>LlmError.Transport</code></td><td><code>message()</code>, <code>cause()</code></td><td>Keine HTTP-Antwort: Die Verbindung schlug fehl oder brach ab, die Antwort war nicht lesbar, oder eine konfigurierte Quelle für Zugangsdaten ließ sich nicht auflösen</td></tr>
+<tr><td><code>LlmError.Api</code></td><td><code>status()</code>, <code>errorType()</code>, <code>message()</code>, <code>retryable()</code></td><td>Die API antwortete mit einem Fehlerstatus. <code>errorType()</code> ist der Fehlertyp der API (<code>"invalid_request_error"</code>, <code>"rate_limit_error"</code>, <code>"overloaded_error"</code>, ...). <code>retryable()</code> ist true bei 429 und 5xx; das SDK hat diese bereits wiederholt</td></tr>
+<tr><td><code>LlmError.Refusal</code></td><td><code>category()</code>, <code>explanation()</code></td><td><code>stop_reason: "refusal"</code>. Beide Komponenten können null sein</td></tr>
+<tr><td><code>LlmError.Truncated</code></td><td><code>stopReason()</code>, <code>partialText()</code></td><td>Die Ausgabe hat <code>max_tokens</code> erreicht: Erhöhen Sie <code>.maxTokens(...)</code></td></tr>
+<tr><td><code>LlmError.Invalid</code></td><td><code>defects()</code>, <code>rawText()</code></td><td>Die Antwort lässt sich mit dem Shape nicht lesen</td></tr>
+</tbody></table></div>
+<p>Jeder Fall hat außerdem <code>describe()</code>, eine einzeilige Beschreibung.</p>
+<p>Der Typ des API-Fehlers heißt <code>errorType()</code>, nicht <code>type()</code>: <code>type</code> ist in Onion ein reserviertes Wort, <code>e.type()</code> ließe sich also nicht parsen.</p>
+<p>Fehler sind Werte: <code>ask</code> und <code>text</code> geben sie in einem <code>Err</code> zurück und werfen sie nie. Ausnahmen sind die oben genannten Programmierfehler (<code>IllegalArgumentException</code>) und ein unterbrochener Thread.</p>
+<h2 id="effects-and-plan">Effekte und <code>--plan</code><a class="anchor" href="#effects-and-plan" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Das Jar der Batterie enthält unter <code>META-INF/onion/effect-table.txt</code> eine Effekttabelle:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">onion.llm.Llm#*=pure
+onion.llm.Claude#*=pure
+onion.llm.Claude#ask=net:api.anthropic.com,env:ANTHROPIC_API_KEY
+onion.llm.Claude#text=net:api.anthropic.com,env:ANTHROPIC_API_KEY
+onion.llm.LlmError#*=pure
+</code></pre></div>
+<p>Einen Client zu bauen ist <code>pure</code>. <code>ask</code> und <code>text</code> sind <code>net</code> (zu <code>api.anthropic.com</code>) und <code>env</code> (sie lesen <code>ANTHROPIC_API_KEY</code>). Die Fehlerwerte sind <code>pure</code>.</p>
+<p>Der Compiler liest diese Tabelle aus dem Jar im Klassenpfad (siehe <a href="../../reference/effects/">Effektreferenz</a>). Ein <code>tool</code>, das Claude aufruft, deklariert also die echten Effekte, und <code>net</code> oder <code>env</code> wegzulassen ist ein Fehler (E0077):</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">summarize</span>(notes: <span class="t">String</span>, out: <span class="t">String</span>): <span class="t">Int</span>
+  <span class="k">requires</span> { <span class="f">read</span>(notes), <span class="f">write</span>(out), net, env, console } {
+  <span class="t">Llm</span>::<span class="f">claude</span>().<span class="f">ask</span>(<span class="t">Summary</span>::<span class="f">doc</span>(), <span class="t">Files</span>::<span class="f">readText</span>(notes)) <span class="k">match</span> {
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Ok</span>(s) =&gt; <span class="t">Files</span>::<span class="f">writeText</span>(out, s.<span class="f">title</span>()); <span class="k">return</span> <span class="n">0</span>
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Err</span>(e) =&gt; <span class="f">println</span>(e.<span class="f">describe</span>()); <span class="k">return</span> <span class="n">1</span>
+  }
+}
+</code></pre></div>
+<p><code>--plan</code> zeigt, was das Tool berühren würde, ohne die API aufzurufen:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion summarize.on --plan notes.txt summary.txt
+plan: `summarize` would
+  read    derived from notes = notes.txt
+  write   derived from out = summary.txt
+  net     api.anthropic.com
+  env     ANTHROPIC_API_KEY
+  console
+</code></pre></div>
+<h2 id="testing-without-an-api-key">Testen ohne API-Schlüssel<a class="anchor" href="#testing-without-an-api-key" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Richten Sie den Client auf einen lokalen Server, der wie die Messages API antwortet. Dafür gibt es <code>baseUrl</code> und <code>apiKey</code>. Ein Test, der nie ins Netz gehen soll, kann einen <code>onion.Server</code> starten, eine vorbereitete Antwort ausliefern und ihn danach beenden:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.llm.<span class="t">Llm</span>; onion.llm.<span class="t">Claude</span>; onion.llm.<span class="t">LlmError</span> }
+
+<span class="k">def</span> <span class="f">summarizeAgainst</span>(fixture: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">Summary</span>, <span class="t">LlmError</span>] {
+  <span class="k">val</span> body = <span class="t">Files</span>::<span class="f">readText</span>(<span class="s">"tests/fixtures/"</span> + fixture)
+  <span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(<span class="s">"127.0.0.1"</span>, <span class="n">0</span>).handleAll { req -&gt;
+    <span class="t">Server</span>::<span class="f">status</span>(<span class="n">200</span>, body).<span class="f">withHeader</span>(<span class="s">"Content-Type"</span>, <span class="s">"application/json"</span>)
+  }
+  <span class="k">try</span> {
+    <span class="k">val</span> claude: <span class="t">Claude</span> = <span class="t">Llm</span>::<span class="f">claude</span>().<span class="f">baseUrl</span>(<span class="s">"http://127.0.0.1:"</span> + server.<span class="f">port</span>()).<span class="f">apiKey</span>(<span class="s">"test-key"</span>)
+    <span class="k">return</span> claude.<span class="f">ask</span>(<span class="t">Summary</span>::<span class="f">doc</span>(), <span class="s">"notes"</span>)
+  } <span class="k">finally</span> {
+    server.<span class="f">stop</span>()
+  }
+}
+</code></pre></div>
+<p>Eine vorbereitete Antwort hat die Form der Messages API: <code>content</code> mit einem Denkblock und danach einem Textblock, dazu ein <code>stop_reason</code>. Bei einer Ablehnung ist <code>content</code> leer, <code>stop_reason</code> ist <code>"refusal"</code>, und <code>stop_details</code> enthält <code>category</code> und <code>explanation</code>.</p>
+<h2 id="building-the-battery">Die Batterie bauen<a class="anchor" href="#building-the-battery" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Die Batterie liegt in <code>batteries/llm</code>. Sie ist nie Teil von <code>onion.jar</code>. Eine einzige Aufgabe baut und testet sie:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on test-llm   <span class="c"># writes target/standalone/onion-llm.jar</span>
+</code></pre></div>
+<p>Die Tests gehen nie ins Netz. Sie richten den Client auf einen lokalen <code>com.sun.net.httpserver.HttpServer</code>, der vorbereitetes JSON der Messages API zurückgibt und jede Anfrage aufzeichnet. So können sie prüfen, was gesendet wurde: das Modell, <code>output_config.effort</code>, das JSON Schema des Shapes als <code>output_config.format</code>, <code>fallbacks: "default"</code> und den Beta-Header.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/de/batteries/llm.md">Diese Seite bearbeiten</a></p>
+<nav class="turn" aria-label="Zurück / Weiter">
+<a class="previous" rel="prev" href="../../tools/language-server/"><span>Zurück</span>Language Server</a>
+<a class="next" rel="next" href="../../reference/specification/"><span>Weiter</span>Sprachspezifikation</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Auf dieser Seite"><p>Auf dieser Seite</p><ul>
+<li><a href="#install">Installation</a></li>
+<li class="sub"><a href="#an-unreleased-build">Ein unveröffentlichter Build</a></li>
+<li><a href="#the-api">Die API</a></li>
+<li class="sub"><a href="#defaults">Vorgaben</a></li>
+<li class="sub"><a href="#how-a-response-is-read">Wie eine Antwort gelesen wird</a></li>
+<li><a href="#errors">Fehler</a></li>
+<li><a href="#effects-and-plan">Effekte und --plan</a></li>
+<li><a href="#testing-without-an-api-key">Testen ohne API-Schlüssel</a></li>
+<li><a href="#building-the-battery">Die Batterie bauen</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Suchen">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Dokumentation durchsuchen" aria-label="Dokumentation durchsuchen" aria-controls="site-results"><button type="submit" class="icon" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

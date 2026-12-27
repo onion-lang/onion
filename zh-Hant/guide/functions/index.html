@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>函式 - Onion Programming Language</title>
+<meta name="description" content="Onion 的函式讓您封裝可重複使用的程式碼。Onion 支援具名函式（方法）與匿名函式（lambda）。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="函式 - Onion Programming Language">
+<meta property="og:description" content="Onion 的函式讓您封裝可重複使用的程式碼。Onion 支援具名函式（方法）與匿名函式（lambda）。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hant/guide/functions/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/functions/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/functions/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/functions/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/functions/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/functions/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/functions/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/functions/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/functions/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/functions/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/functions/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/functions/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/functions/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/functions/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/functions/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="複製" data-copied="已複製" data-none="找不到結果" data-results="筆結果" data-failed="無法載入搜尋索引" data-prefix="zh-Hant/">
+<a class="skip" href="#site-main">跳到內容</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="選單" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜尋"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜尋</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="語言: 繁體中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>繁體中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/functions/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/functions/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/functions/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" aria-current="true" href="./">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/functions/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/functions/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/functions/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/functions/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/functions/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/functions/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/functions/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/functions/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/functions/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/functions/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切換淺色/深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="章節"><ul>
+<li><a href="../../">首頁</a></li>
+<li><a href="../../getting-started/installation/">開始使用</a></li>
+<li><a href="../overview/" class="open">語言指南</a></li>
+<li><a href="../testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">範例</a></li>
+<li><a href="../../tools/compiler/">工具</a></li>
+<li><a href="../../batteries/llm/">擴充套件</a></li>
+<li><a href="../../reference/specification/">參考資料</a></li>
+<li><a href="../../contributing/development/">參與貢獻</a></li>
+<li><a href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="選單"><ul>
+<li><a class="tab" href="../../">首頁</a></li>
+<li><a class="tab" href="../../getting-started/installation/">開始使用</a></li>
+<li class="open"><a class="tab" href="../overview/">語言指南</a><ul>
+<li><a href="../overview/">總覽</a></li>
+<li><a href="../basic-syntax/">基本語法</a></li>
+<li><a href="../variables-and-types/">變數與型別</a></li>
+<li><a href="../control-flow/">流程控制</a></li>
+<li><a href="./" aria-current="page">函式</a></li>
+<li><a href="../classes-and-objects/">類別與物件</a></li>
+<li><a href="../inheritance/">繼承</a></li>
+<li><a href="../null-safety/">Null 安全</a></li>
+<li><a href="../lambda-expressions/">Lambda 運算式</a></li>
+<li><a href="../collections/">集合</a></li>
+<li><a href="../type-classes/">型別類別</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">tool 與權能</a></li>
+<li><a href="../macros/">巨集</a></li>
+<li><a href="../web-apps/">網頁應用程式</a></li>
+<li><a href="../../tools/ai-agents/">AI 代理</a></li>
+<li><a href="../scripting/">腳本撰寫</a></li>
+<li><a href="../java-interop/">Java 互通</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">範例</a></li>
+<li><a class="tab" href="../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../batteries/llm/">擴充套件</a></li>
+<li><a class="tab" href="../../reference/specification/">參考資料</a></li>
+<li><a class="tab" href="../../contributing/development/">參與貢獻</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="functions">函式<a class="anchor" href="#functions" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本頁內容</summary><ul>
+<li><a href="#function-definitions">函式定義</a></li>
+<li class="sub"><a href="#basic-function">基本函式</a></li>
+<li class="sub"><a href="#function-with-a-body-of-several-lines">Function with a Body of Several Lines</a></li>
+<li class="sub"><a href="#function-with-multiple-parameters">有多個參數的函式</a></li>
+<li class="sub"><a href="#function-with-no-parameters">沒有參數的函式</a></li>
+<li class="sub"><a href="#function-with-no-return-value">沒有傳回值的函式</a></li>
+<li class="sub"><a href="#default-parameter-values-and-named-arguments">預設參數值與具名引數</a></li>
+<li class="sub"><a href="#varargs">Varargs</a></li>
+<li class="sub"><a href="#extension-methods">Extension Methods</a></li>
+<li><a href="#return-statements">Return 陳述式</a></li>
+<li class="sub"><a href="#explicit-return">明確的 Return</a></li>
+<li class="sub"><a href="#expression-body">運算式主體</a></li>
+<li><a href="#local-functions">區域函式</a></li>
+<li class="sub"><a href="#local-functions-that-call-each-other">互相呼叫的區域函式</a></li>
+<li><a href="#lambda-expressions">Lambda 運算式</a></li>
+<li class="sub"><a href="#lambda-syntax">Lambda 語法</a></li>
+<li class="sub"><a href="#lambda-with-multiple-parameters">有多個參數的 Lambda</a></li>
+<li class="sub"><a href="#lambda-with-no-parameters">沒有參數的 Lambda</a></li>
+<li class="sub"><a href="#lambda-that-calls-itself">呼叫自己的 Lambda</a></li>
+<li><a href="#closures">閉包</a></li>
+<li class="sub"><a href="#capturing-loop-variables">捕捉迴圈變數</a></li>
+<li><a href="#function-types">函式型別</a></li>
+<li><a href="#higher-order-functions">高階函式</a></li>
+<li><a href="#recursive-functions">遞迴函式</a></li>
+<li class="sub"><a href="#tail-recursion">尾端遞迴</a></li>
+<li class="sub"><a href="#mutual-recursion">相互遞迴</a></li>
+<li><a href="#method-overloading">方法多載</a></li>
+<li><a href="#static-methods">靜態方法</a></li>
+<li><a href="#function-examples">函式範例</a></li>
+<li class="sub"><a href="#filter-function">Filter 函式</a></li>
+<li class="sub"><a href="#map-function">Map 函式</a></li>
+<li><a href="#best-practices">最佳做法</a></li>
+<li class="sub"><a href="#single-responsibility">單一職責</a></li>
+<li class="sub"><a href="#descriptive-names">描述性的名稱</a></li>
+<li class="sub"><a href="#keep-functions-short">讓函式保持簡短</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></details>
+<p class="partly">英文部分是新增的內容，或在本頁翻譯之後有所變更。</p>
+<p>Onion 的函式讓您封裝可重複使用的程式碼。Onion 支援具名函式（方法）與匿名函式（lambda）。</p>
+<h2 id="function-definitions">函式定義<a class="anchor" href="#function-definitions" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="basic-function">基本函式<a class="anchor" href="#basic-function" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>用 <code>def</code> 關鍵字定義函式：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"Hello, "</span> + name + <span class="s">"!"</span>
+
+<span class="k">val</span> message: <span class="t">String</span> = <span class="f">greet</span>(<span class="s">"Alice"</span>)
+<span class="f">println</span>(message)  <span class="c">// "Hello, Alice!"</span>
+</code></pre></div>
+<div class="english" lang="en">
+<h3 id="function-with-a-body-of-several-lines">Function with a Body of Several Lines<a class="anchor" href="#function-with-a-body-of-several-lines" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>The last expression of the body is the value of the function, as in a lambda. <code>return</code> gives one earlier:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">grade</span>(points: <span class="t">Int</span>): <span class="t">String</span> {
+  <span class="k">if</span> points &lt; <span class="n">0</span> { <span class="k">return</span> <span class="s">"invalid"</span> }
+  <span class="k">val</span> percent = points * <span class="n">100</span> / <span class="n">40</span>
+  <span class="k">if</span> percent &gt;= <span class="n">80</span> { <span class="s">"good"</span> } <span class="k">else</span> { <span class="s">"fair"</span> }
+}
+
+<span class="f">println</span>(<span class="f">grade</span>(<span class="n">35</span>))  <span class="c">// good</span>
+</code></pre></div>
+<ul>
+<li>An <code>if</code> with an <code>else</code>, a <code>match</code> and a <code>try</code> give the last expression of the block that ran.</li>
+<li>A path that ends without a value, such as an <code>if</code> without an <code>else</code>, is E0067.</li>
+</ul>
+</div>
+<h3 id="function-with-multiple-parameters">有多個參數的函式<a class="anchor" href="#function-with-multiple-parameters" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">add</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> = a + b
+
+<span class="k">val</span> sum: <span class="t">Int</span> = <span class="f">add</span>(<span class="n">5</span>, <span class="n">3</span>)
+<span class="f">println</span>(sum)  <span class="c">// 8</span>
+</code></pre></div>
+<p>很長的參數列可以換行：在 <code>(</code> 之後、<code>,</code> 之後，以及 <code>)</code> 之前。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">volume</span>(
+  width: <span class="t">Int</span>,
+  height: <span class="t">Int</span>,
+  depth: <span class="t">Int</span>
+): <span class="t">Int</span> = width * height * depth
+
+<span class="f">println</span>(<span class="f">volume</span>(<span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>))  <span class="c">// 24</span>
+</code></pre></div>
+<h3 id="function-with-no-parameters">沒有參數的函式<a class="anchor" href="#function-with-no-parameters" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> getCurrentTime: <span class="t">String</span> = <span class="s">"</span><span class="i">#{</span><span class="t">System</span>::<span class="f">currentTimeMillis</span>()<span class="i">}</span><span class="s">"</span>
+
+<span class="f">println</span>(<span class="f">getCurrentTime</span>())
+</code></pre></div>
+<h3 id="function-with-no-return-value">沒有傳回值的函式<a class="anchor" href="#function-with-no-return-value" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>不傳回值的函式，傳回型別是 <code>void</code>：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">printMessage</span>(msg: <span class="t">String</span>): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="s">"Message: "</span> + msg)
+}
+
+<span class="f">printMessage</span>(<span class="s">"Hello"</span>)
+</code></pre></div>
+<h3 id="default-parameter-values-and-named-arguments">預設參數值與具名引數<a class="anchor" href="#default-parameter-values-and-named-arguments" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>參數可以宣告預設值；呼叫時可以省略，或以名稱傳入引數（順序不拘）。兩者都適用於方法與建構子：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>, greeting: <span class="t">String</span> = <span class="s">"Hello"</span>): <span class="t">String</span> {
+  <span class="k">return</span> greeting + <span class="s">", "</span> + name
+}
+
+<span class="f">greet</span>(<span class="s">"kota"</span>)                  <span class="c">// Hello, kota</span>
+<span class="f">greet</span>(<span class="s">"kota"</span>, <span class="s">"Yo"</span>)            <span class="c">// Yo, kota</span>
+<span class="f">greet</span>(greeting = <span class="s">"Hi"</span>, name = <span class="s">"kota"</span>)
+</code></pre></div>
+<p>每次省略引數時，預設值都在被呼叫的方法中求值。它可以使用：</p>
+<ul>
+<li>在它之前宣告的參數：<code>def range(from: Int, to: Int = from + 10)</code></li>
+<li>接收者的欄位與方法，包括私有的：<code>def f(n: Int, m: Int = this.limit)</code></li>
+</ul>
+<p>預設值若引用自己或後面的參數，就是 <code>E0002</code>。</p>
+<p>預設值屬於編譯時該呼叫所解析到的方法，而不是執行時物件的類別：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">def</span> <span class="f">f</span>(n: <span class="t">Int</span> = <span class="n">5</span>): <span class="t">Int</span> = n
+}
+<span class="k">class</span> <span class="t">B</span> <span class="k">extends</span> <span class="t">A</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">override</span> <span class="k">def</span> <span class="f">f</span>(n: <span class="t">Int</span> = <span class="n">9</span>): <span class="t">Int</span> = n * <span class="n">100</span>
+}
+
+<span class="k">val</span> b = <span class="k">new</span> <span class="t">B</span>()
+<span class="k">val</span> a: <span class="t">A</span> = b
+a.<span class="f">f</span>()   <span class="c">// 500: A's default (5), then B's f</span>
+b.<span class="f">f</span>()   <span class="c">// 900: B's default (9)</span>
+</code></pre></div>
+<p>子類別的同名方法絕不會取代繼承來的預設值。</p>
+<div class="english" lang="en">
+<h3 id="varargs">Varargs<a class="anchor" href="#varargs" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A trailing <code>Type...</code> parameter collects extra arguments into an array.
+<code>xs...</code> hands over the elements of a list you already have:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">join</span>(parts: <span class="t">String</span>...): <span class="t">String</span> {
+  <span class="k">var</span> r = <span class="s">""</span>
+  <span class="k">foreach</span> p: <span class="t">String</span> <span class="k">in</span> parts { r = r + p }
+  <span class="k">return</span> r
+}
+
+<span class="k">val</span> rest = [<span class="s">"b"</span>, <span class="s">"c"</span>]
+<span class="f">join</span>(<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>)   <span class="c">// "abc"</span>
+<span class="f">join</span>(<span class="s">"a"</span>, rest...)    <span class="c">// "abc"</span>
+</code></pre></div>
+<ul>
+<li><code>xs...</code> is the last argument. <code>xs</code> is a <code>List</code>, a <code>Set</code>, a range, any other <code>Iterable</code>, or an array.</li>
+<li>It works with every <code>T...</code> parameter: a constructor's, an extension method's, or a Java method's, such as
+<code>String::format("%s-%s", parts...)</code>.</li>
+<li>Where there is no <code>T...</code> parameter, it is E0133.</li>
+</ul>
+<p>A parameter before the <code>T...</code> may have a default. It is used when the call ends before it:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">log</span>(text: <span class="t">String</span>, level: <span class="t">Int</span> = <span class="n">1</span>, tags: <span class="t">String</span>...): <span class="t">String</span> = <span class="s">"</span><span class="i">#{</span>level<span class="i">}</span><span class="s"> </span><span class="i">#{</span>text<span class="i">}</span><span class="s"> </span><span class="i">#{</span>tags.length<span class="i">}</span><span class="s">"</span>
+
+<span class="f">log</span>(<span class="s">"up"</span>)                  <span class="c">// "1 up 0"</span>
+<span class="f">log</span>(<span class="s">"up"</span>, <span class="n">2</span>, <span class="s">"net"</span>, <span class="s">"db"</span>)  <span class="c">// "2 up 2"</span>
+</code></pre></div>
+<p>A lambda in a varargs position converts to the element type, as anywhere else:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">runAll</span>(tasks: <span class="t">Runnable</span>...): <span class="t">void</span> {
+  <span class="k">foreach</span> t: <span class="t">Runnable</span> <span class="k">in</span> tasks { t.<span class="f">run</span>() }
+}
+
+<span class="f">runAll</span>(() -&gt; <span class="f">println</span>(<span class="s">"first"</span>), () -&gt; <span class="f">println</span>(<span class="s">"second"</span>))
+</code></pre></div>
+</div>
+<div class="english" lang="en">
+<h3 id="extension-methods">Extension Methods<a class="anchor" href="#extension-methods" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>extension</code> blocks add methods to existing types — including Java
+classes — resolved statically at the call site:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">extension</span> <span class="t">String</span> {
+  <span class="k">def</span> <span class="f">shout</span>(): <span class="t">String</span> { <span class="k">return</span> <span class="k">this</span>.<span class="f">toUpperCase</span>() + <span class="s">"!"</span> }
+}
+
+<span class="f">println</span>(<span class="s">"hello"</span>.<span class="f">shout</span>())   <span class="c">// HELLO!</span>
+</code></pre></div>
+<p><code>this.</code> may be left out: <code>toUpperCase() + "!"</code> means the same. A local variable or a function of that name comes first.</p>
+<p>A block declares its own type parameters after the keyword. They are in scope for the
+receiver type and for every method, and a call infers them from the receiver:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">extension</span>[<span class="t">K</span>, <span class="t">V</span>] <span class="t">Map</span>[<span class="t">K</span>, <span class="t">V</span>] {
+  <span class="k">def</span> <span class="f">firstKey</span>(): <span class="t">K</span>? {
+    <span class="k">foreach</span> e <span class="k">in</span> <span class="k">this</span>.<span class="f">entrySet</span>() { <span class="k">return</span> e.<span class="f">getKey</span>() }
+    <span class="k">return</span> <span class="k">null</span>
+  }
+}
+
+<span class="k">val</span> ages: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [<span class="s">"ann"</span>: <span class="n">31</span>]
+<span class="k">val</span> name: <span class="t">String</span>? = ages.<span class="f">firstKey</span>()   <span class="c">// K is String</span>
+</code></pre></div>
+<ul>
+<li>A bound is written as in a class: <code>extension[T extends Comparable[T]] List[T]</code>.</li>
+<li>A method may add its own: <code>def pairWith[U](u: U): Map[T, U]</code>.</li>
+<li><code>extension[T] List[T]</code> beside <code>extension List[Int]</code> makes a call on a <code>List[Int]</code>
+ambiguous (E0006), as <code>extension List</code> beside it does.</li>
+<li>A library's extensions arrive with its module: <code>import { geo.text.* }</code>. A project's tests see
+those of its <code>src/</code> without an import, unless <code>src/</code> declares a module.</li>
+</ul>
+<p>A receiver that is a type parameter stands for every value. One written with <code>?</code> also takes a null:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">extension</span>[<span class="t">T</span>] <span class="t">T</span> {
+  <span class="k">def</span> <span class="f">also</span>(act: (<span class="t">T</span>) -&gt; <span class="t">void</span>): <span class="t">T</span> { <span class="f">act</span>(<span class="k">this</span>); <span class="k">return</span> <span class="k">this</span> }
+}
+<span class="k">extension</span> <span class="t">String</span>? {
+  <span class="k">def</span> <span class="f">orText</span>(text: <span class="t">String</span>): <span class="t">String</span> = <span class="k">if</span> <span class="k">this</span> == <span class="k">null</span> { text } <span class="k">else</span> { <span class="s">""</span> + <span class="k">this</span> }
+}
+
+<span class="k">val</span> sorted = [<span class="n">3</span>, <span class="n">1</span>].also { xs -&gt; xs.<span class="f">sort</span>() }.size   <span class="c">// still a List[Int] after `also`</span>
+<span class="k">val</span> nick: <span class="t">String</span>? = <span class="k">null</span>
+<span class="f">println</span>(nick.<span class="f">orText</span>(<span class="s">"none"</span>))                        <span class="c">// none</span>
+</code></pre></div>
+<ul>
+<li>A bound narrows the values: <code>extension[C extends Comparable[C]] C</code>. With <code>[T extends Object]</code>, a
+value that may be null needs its check first.</li>
+<li>A method that the class has itself wins, and still needs the null check.</li>
+</ul>
+<p>A method named like an operator (<code>plus</code>, <code>minus</code>, <code>times</code>, <code>div</code>, <code>rem</code>) backs that operator, also for
+a number on the left:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Vec</span>(x: <span class="t">Double</span>, y: <span class="t">Double</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">times</span>(k: <span class="t">Double</span>): <span class="t">Vec</span> = <span class="k">new</span> <span class="t">Vec</span>(x * k, y * k)
+}
+<span class="k">extension</span> <span class="t">Double</span> {
+  <span class="k">def</span> <span class="f">times</span>(v: <span class="t">Vec</span>): <span class="t">Vec</span> = v * <span class="k">this</span>
+}
+
+<span class="f">println</span>(<span class="n">2.0</span> * <span class="k">new</span> <span class="t">Vec</span>(<span class="n">1.0</span>, <span class="n">3.0</span>))   <span class="c">// Vec(x=2.0, y=6.0)</span>
+</code></pre></div>
+<p><code>2 * v</code> finds the same method, as an <code>Int</code> is taken for a <code>Double</code>.</p>
+<p>These extension methods ship with Onion and need no import. They are written in Onion
+(<code>src/main/onion/onion/prelude/Prelude.on</code>):</p>
+<div class="table" role="region" aria-label="Call / Result" tabindex="0"><table>
+<thead><tr><th>Call</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td><code>(0..&lt;10).step(3)</code></td><td><code>[0, 3, 6, 9]</code>: every n-th value of a range</td></tr>
+<tr><td><code>m.toList</code> on a <code>Map[K, V]</code></td><td><code>List[Map.Entry[K, V]]</code>, in the map's order</td></tr>
+<tr><td><code>arr.toList</code> on an <code>Int[]</code>, <code>Double[]</code>, ...</td><td><code>List[Int]</code>, <code>List[Double]</code>, ...</td></tr>
+<tr><td><code>m.mapValues { ... }</code>, <code>m.filter { k, v -&gt; ... }</code>, ... on a <code>Map[K, V]</code></td><td>see <a href="../../reference/stdlib/#map-methods">Map Methods</a></td></tr>
+<tr><td><code>xs.groupBy { ... }</code>, <code>xs.countBy { ... }</code> on a <code>List[T]</code></td><td>a <code>Map</code> from each key to its elements, or to their count</td></tr>
+<tr><td><code>a.union(b)</code>, <code>a.filter { ... }</code>, ... on a <code>Set[T]</code></td><td>see <a href="../../reference/stdlib/#set-methods">Set Methods</a></td></tr>
+<tr><td><code>(1..5).map { ... }</code>, <code>it.foldl(0) { acc, x -&gt; ... }</code>, ... on an <code>Iterable[T]</code></td><td>see <a href="../../reference/stdlib/#iterable-methods">Iterable Methods</a></td></tr>
+</tbody></table></div>
+<p>An <code>extension</code> of your own with the same name takes precedence over them.</p>
+</div>
+<h2 id="return-statements">Return 陳述式<a class="anchor" href="#return-statements" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="explicit-return">明確的 Return<a class="anchor" href="#explicit-return" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>用 <code>return</code> 提早離開函式：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">max</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> {
+  <span class="k">if</span> a &gt; b {
+    <span class="k">return</span> a
+  }
+  <span class="k">return</span> b
+}
+</code></pre></div>
+<h3 id="expression-body">運算式主體<a class="anchor" href="#expression-body" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>簡短的函式建議用 <code>=</code> 寫成運算式主體：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">square</span>(x: <span class="t">Int</span>): <span class="t">Int</span> = x * x
+</code></pre></div>
+<h2 id="local-functions">區域函式<a class="anchor" href="#local-functions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>在方法或任何區塊中的 <code>def</code>，會宣告只有該區塊看得到的函式：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">total</span>(xs: <span class="t">List</span>[<span class="t">Int</span>]): <span class="t">Int</span> {
+  <span class="k">var</span> sum = <span class="n">0</span>
+  <span class="k">def</span> <span class="f">add</span>(x: <span class="t">Int</span>): <span class="t">void</span> { sum += x }
+  <span class="k">def</span> <span class="f">fact</span>(k: <span class="t">Int</span>): <span class="t">Int</span> {
+    <span class="k">if</span> k &lt;= <span class="n">1</span> { <span class="k">return</span> <span class="n">1</span> }
+    <span class="k">return</span> k * <span class="f">fact</span>(k - <span class="n">1</span>)
+  }
+  <span class="k">foreach</span> x <span class="k">in</span> xs { <span class="f">add</span>(<span class="f">fact</span>(x)) }
+  <span class="k">return</span> sum
+}
+</code></pre></div>
+<ul>
+<li>它可以讀取並指派周圍的區域變數（上例的 <code>sum</code>）。</li>
+<li>它可以呼叫自己。從宣告處到區塊結尾都看得到它。</li>
+<li>緊接著宣告的函式可以用任何順序互相呼叫（<a href="#local-functions-that-call-each-other">範例</a>）。</li>
+<li>在區塊中，它會遮蔽同名的函式或方法。傳入它無法接受的引數是編譯錯誤，不會改試外層的函式。</li>
+<li>它是函式值，因此可以傳遞：<code>val f: (Int) -&gt; Int = fact</code>。</li>
+<li>括號是必要的，沒有參數時也一樣：<code>def now(): Long = ...</code>。</li>
+<li>最後幾個參數可以有預設值：<code>def log(text: String, level: Int = 1): void { ... }</code>。每次省略該參數的呼叫都會重新計算預設值。</li>
+<li>引數依順序給出，不能以名稱給出。它不接受可變參數，也沒有型別參數，但可以使用外層方法的型別參數。</li>
+<li>在返回位置呼叫自己會變成<a href="#tail-recursion">迴圈</a>，和方法一樣，不會讓堆疊增長。</li>
+</ul>
+<h3 id="local-functions-that-call-each-other">互相呼叫的區域函式<a class="anchor" href="#local-functions-that-call-each-other" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>sum</code> 呼叫在它之後宣告的 <code>atom</code>：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">value</span>(s: <span class="t">String</span>): <span class="t">Int</span> {
+  <span class="k">var</span> at = <span class="n">0</span>
+  <span class="k">def</span> <span class="f">sum</span>(): <span class="t">Int</span> {
+    <span class="k">var</span> n = <span class="f">atom</span>()
+    <span class="k">while</span> at &lt; s.<span class="f">length</span>() &amp;&amp; s[at] == <span class="s">'+'</span> { at++; n += <span class="f">atom</span>() }
+    <span class="k">return</span> n
+  }
+  <span class="k">def</span> <span class="f">atom</span>(): <span class="t">Int</span> {
+    <span class="k">if</span> s[at] == <span class="s">'('</span> { at++; <span class="k">val</span> n = <span class="f">sum</span>(); at++; <span class="k">return</span> n }
+    at++
+    <span class="k">return</span> s[at - <span class="n">1</span>] - <span class="s">'0'</span>
+  }
+  <span class="k">return</span> <span class="f">sum</span>()
+}
+
+<span class="f">println</span>(<span class="f">value</span>(<span class="s">"1+(2+3)+4"</span>))   <span class="c">// 10</span>
+</code></pre></div>
+<p>這適用於緊接著宣告的函式。中間若有其他陳述式，例如 <code>val</code>，這一組就到此為止：上面的函式看不到下面的函式。</p>
+<h2 id="lambda-expressions">Lambda 運算式<a class="anchor" href="#lambda-expressions" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="lambda-syntax">Lambda 語法<a class="anchor" href="#lambda-syntax" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>匿名函式使用 <code>(params) -&gt; { body }</code> 語法。呼叫函式值和呼叫任何函式一樣，寫成 <code>f(args)</code>：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> double: (<span class="t">Int</span>) -&gt; <span class="t">Int</span> = (x: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x * <span class="n">2</span>; }
+
+<span class="k">val</span> result: <span class="t">Int</span> = <span class="f">double</span>(<span class="n">5</span>)  <span class="c">// 10</span>
+</code></pre></div>
+<p>已知目標函式型別時，可以省略參數型別：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> double: (<span class="t">Int</span>) -&gt; <span class="t">Int</span> = (x) -&gt; { <span class="k">return</span> x * <span class="n">2</span>; }
+</code></pre></div>
+<p>沒有明確寫出函式型別時，會推論傳回型別：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> upper = (s: <span class="t">String</span>) -&gt; { <span class="k">return</span> s.<span class="f">toUpperCase</span>(); }
+</code></pre></div>
+<h3 id="lambda-with-multiple-parameters">有多個參數的 Lambda<a class="anchor" href="#lambda-with-multiple-parameters" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> add: (<span class="t">Int</span>, <span class="t">Int</span>) -&gt; <span class="t">Int</span> = (x: <span class="t">Int</span>, y: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x + y; }
+
+<span class="k">val</span> sum: <span class="t">Int</span> = <span class="f">add</span>(<span class="n">3</span>, <span class="n">7</span>)  <span class="c">// 10</span>
+</code></pre></div>
+<h3 id="lambda-with-no-parameters">沒有參數的 Lambda<a class="anchor" href="#lambda-with-no-parameters" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> sayHello: () -&gt; <span class="t">String</span> = () -&gt; { <span class="f">println</span>(<span class="s">"Hello!"</span>); <span class="k">return</span> <span class="s">"done"</span>; }
+
+<span class="f">sayHello</span>()
+</code></pre></div>
+<h3 id="lambda-that-calls-itself">呼叫自己的 Lambda<a class="anchor" href="#lambda-that-calls-itself" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>具有函式型別的 <code>val</code> 可以在 lambda 中使用自己的名稱：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> fact: (<span class="t">Int</span>) -&gt; <span class="t">Int</span> = n -&gt; <span class="k">if</span> n &lt;= <span class="n">1</span> { <span class="n">1</span> } <span class="k">else</span> { n * <span class="f">fact</span>(n - <span class="n">1</span>) }
+
+<span class="f">println</span>(<span class="f">fact</span>(<span class="n">5</span>))  <span class="c">// 120</span>
+</code></pre></div>
+<p>型別是必要的。如果已經有名為 <code>fact</code> 的函式可用，呼叫的就是那個函式。</p>
+<h2 id="closures">閉包<a class="anchor" href="#closures" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Lambda 可以捕捉外層作用域的變數：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">makeCounter</span>(): () -&gt; <span class="t">Int</span> {
+  <span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+  <span class="k">return</span> () -&gt; {
+    count = count + <span class="n">1</span>
+    <span class="k">return</span> count;
+  };
+}
+
+<span class="k">val</span> counter: () -&gt; <span class="t">Int</span> = <span class="f">makeCounter</span>()
+<span class="f">println</span>(<span class="f">counter</span>())  <span class="c">// 1</span>
+<span class="f">println</span>(<span class="f">counter</span>())  <span class="c">// 2</span>
+<span class="f">println</span>(<span class="f">counter</span>())  <span class="c">// 3</span>
+</code></pre></div>
+<h3 id="capturing-loop-variables">捕捉迴圈變數<a class="anchor" href="#capturing-loop-variables" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">val</span> filter: (<span class="t">String</span>) -&gt; <span class="t">String</span> = (line: <span class="t">String</span>) -&gt; {
+  i = i + <span class="n">1</span>
+  <span class="k">return</span> line + <span class="s">" (line "</span> + i + <span class="s">")"</span>;
+}
+
+<span class="f">println</span>(<span class="f">filter</span>(<span class="s">"First"</span>))   <span class="c">// "First (line 1)"</span>
+<span class="f">println</span>(<span class="f">filter</span>(<span class="s">"Second"</span>))  <span class="c">// "Second (line 2)"</span>
+</code></pre></div>
+<h2 id="function-types">函式型別<a class="anchor" href="#function-types" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>您可以使用 <code>Function0</code> 到 <code>Function10</code> 介面，或箭頭型別語法 <code>(A, B) -&gt; R</code>（只有一個參數時可省略括號：<code>A -&gt; R</code>）：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Function with 1 parameter</span>
+<span class="k">val</span> func1: <span class="t">Int</span> -&gt; <span class="t">Int</span> = (x: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x * <span class="n">2</span>; }
+
+<span class="c">// Function with 2 parameters</span>
+<span class="k">val</span> func2: (<span class="t">Int</span>, <span class="t">Int</span>) -&gt; <span class="t">Int</span> = (x: <span class="t">Int</span>, y: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x + y; }
+
+<span class="c">// Function with no parameters</span>
+<span class="k">val</span> func0: () -&gt; <span class="t">Int</span> = () -&gt; { <span class="k">return</span> <span class="n">42</span>; }
+</code></pre></div>
+<p>數字表示參數個數：</p>
+<ul>
+<li><code>Function0</code> - 沒有參數</li>
+<li><code>Function1</code> - 一個參數</li>
+<li><code>Function2</code> - 兩個參數</li>
+<li>……一直到 <code>Function10</code> - 十個參數</li>
+</ul>
+<h2 id="higher-order-functions">高階函式<a class="anchor" href="#higher-order-functions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>接受或傳回其他函式的函式：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">applyTwice</span>(f: (<span class="t">Int</span>) -&gt; <span class="t">Int</span>, value: <span class="t">Int</span>): <span class="t">Int</span> {
+  <span class="k">val</span> temp: <span class="t">Int</span> = <span class="f">f</span>(value)
+  <span class="k">return</span> <span class="f">f</span>(temp)
+}
+
+<span class="k">val</span> increment: (<span class="t">Int</span>) -&gt; <span class="t">Int</span> = (x: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x + <span class="n">1</span>; }
+<span class="k">val</span> result: <span class="t">Int</span> = <span class="f">applyTwice</span>(increment, <span class="n">5</span>)  <span class="c">// 7</span>
+</code></pre></div>
+<h2 id="recursive-functions">遞迴函式<a class="anchor" href="#recursive-functions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>函式可以呼叫自己：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">factorial</span>(n: <span class="t">Int</span>): <span class="t">Int</span> {
+  <span class="k">if</span> n &lt;= <span class="n">1</span> {
+    <span class="k">return</span> <span class="n">1</span>
+  }
+  <span class="k">return</span> n * <span class="f">factorial</span>(n - <span class="n">1</span>)
+}
+
+<span class="f">println</span>(<span class="f">factorial</span>(<span class="n">5</span>))  <span class="c">// 120</span>
+</code></pre></div>
+<h3 id="tail-recursion">尾端遞迴<a class="anchor" href="#tail-recursion" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>尾端呼叫最佳化：</strong> Onion 會自動把尾端遞迴函式轉成迴圈，避免很深的遞迴造成堆疊溢位。</p>
+<p>以 <code>--verbose</code> 編譯時，編譯器會記錄哪些方法套用了尾端遞迴最佳化。</p>
+<p>尾端遞迴函式可以處理很深的遞迴而不會堆疊溢位：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Tail-recursive factorial with accumulator</span>
+<span class="k">def</span> <span class="f">factorialTail</span>(n: <span class="t">Int</span>, acc: <span class="t">Int</span>): <span class="t">Int</span> {
+  <span class="k">if</span> (n &lt;= <span class="n">1</span>) {
+    <span class="k">return</span> acc
+  }
+  <span class="k">return</span> <span class="f">factorialTail</span>(n - <span class="n">1</span>, n * acc)  <span class="c">// Tail call - optimized to loop</span>
+}
+
+<span class="k">def</span> <span class="f">factorial</span>(n: <span class="t">Int</span>): <span class="t">Int</span> {
+  <span class="k">return</span> <span class="f">factorialTail</span>(n, <span class="n">1</span>)
+}
+
+<span class="f">println</span>(<span class="f">factorial</span>(<span class="n">5</span>))     <span class="c">// 120</span>
+<span class="f">println</span>(<span class="f">factorial</span>(<span class="n">1000</span>))  <span class="c">// Works without stack overflow!</span>
+</code></pre></div>
+<p><strong>什麼是尾端遞迴？</strong> 遞迴呼叫若是返回前的最後一個動作，就位於「尾端位置」。編譯器會自動偵測這種模式，把遞迴轉成有效率的迴圈。</p>
+<p><strong>好處：</strong></p>
+<ul>
+<li>避免很深的遞迴造成 <code>StackOverflowError</code></li>
+<li>堆疊用量固定</li>
+<li>效能與迴圈相當</li>
+</ul>
+<p><strong>限制：</strong></p>
+<ul>
+<li>直接的自我遞迴會自動最佳化；相互遞迴（兩個以上的方法在尾端位置互相呼叫）<em>不會</em>自動偵測</li>
+<li>遞迴呼叫必須位於返回位置（呼叫之後沒有其他運算）</li>
+<li><a href="#local-functions">區域函式</a>也會最佳化，<a href="#lambda-that-calls-itself">呼叫自己的 lambda</a> 也是</li>
+</ul>
+<h3 id="mutual-recursion">相互遞迴<a class="anchor" href="#mutual-recursion" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>兩個互相尾端呼叫的方法不會被上述的自動偵測找到，因為每個呼叫的目標都是<em>另一個</em>方法，看起來不像「方法呼叫自己」。把這一組的每個方法都標上 <code>@TailRecursive</code> 即可啟用；編譯器會把它們合併成單一的狀態機方法，而不是迴圈：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Parity</span> {
+<span class="k">private</span>:
+  <span class="a">@TailRecursive</span>
+  <span class="k">def</span> <span class="f">isEven</span>(n: <span class="t">Int</span>): <span class="t">Boolean</span> {
+    <span class="k">if</span> n == <span class="n">0</span> { <span class="k">return</span> <span class="k">true</span> }
+    <span class="k">return</span> <span class="f">isOdd</span>(n - <span class="n">1</span>)
+  }
+
+  <span class="a">@TailRecursive</span>
+  <span class="k">def</span> <span class="f">isOdd</span>(n: <span class="t">Int</span>): <span class="t">Boolean</span> {
+    <span class="k">if</span> n == <span class="n">0</span> { <span class="k">return</span> <span class="k">false</span> }
+    <span class="k">return</span> <span class="f">isEven</span>(n - <span class="n">1</span>)
+  }
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">check</span>(n: <span class="t">Int</span>): <span class="t">Boolean</span> = <span class="f">isEven</span>(n)
+}
+
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Parity</span>().<span class="f">check</span>(<span class="n">100000</span>))  <span class="c">// true, no stack overflow</span>
+</code></pre></div>
+<p>只有當每個成員都是 <code>private</code>、傳回型別與參數型別都相同，而且組內的每個尾端呼叫都以組內另一個成員為目標時，這一組才會最佳化。標註了卻不符合條件並不是錯誤，標註只是沒有作用；編譯器會在編譯時發出警告 <code>W0016</code>，而不是讓您日後遇到 <code>StackOverflowError</code>。完整條件請見<a href="../../../compiler/tail-call-optimization/#mutual-recursion-with-tailrecursive">尾端呼叫最佳化</a>。</p>
+<h2 id="method-overloading">方法多載<a class="anchor" href="#method-overloading" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>類別可以有多個同名但參數型別不同的方法：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Calculator</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="f">add</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> = a + b
+
+    <span class="k">def</span> <span class="f">add</span>(a: <span class="t">Double</span>, b: <span class="t">Double</span>): <span class="t">Double</span> = a + b
+
+    <span class="k">def</span> <span class="f">add</span>(a: <span class="t">String</span>, b: <span class="t">String</span>): <span class="t">String</span> = a + b
+}
+
+<span class="k">val</span> calc: <span class="t">Calculator</span> = <span class="k">new</span> <span class="t">Calculator</span>
+<span class="f">println</span>(calc.<span class="f">add</span>(<span class="n">5</span>, <span class="n">3</span>))           <span class="c">// 8</span>
+<span class="f">println</span>(calc.<span class="f">add</span>(<span class="n">2.5</span>, <span class="n">3.7</span>))       <span class="c">// 6.2</span>
+<span class="f">println</span>(calc.<span class="f">add</span>(<span class="s">"Hello"</span>, <span class="s">"!"</span>))   <span class="c">// "Hello!"</span>
+</code></pre></div>
+<h2 id="static-methods">靜態方法<a class="anchor" href="#static-methods" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>方法可以是靜態的（屬於類別），而不屬於實例：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MathUtils</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">square</span>(x: <span class="t">Int</span>): <span class="t">Int</span> = x * x
+
+    <span class="k">static</span> <span class="k">def</span> <span class="f">cube</span>(x: <span class="t">Int</span>): <span class="t">Int</span> = x * x * x
+}
+
+<span class="c">// Call static methods with ::</span>
+<span class="f">println</span>(<span class="t">MathUtils</span>::<span class="f">square</span>(<span class="n">5</span>))  <span class="c">// 25</span>
+<span class="f">println</span>(<span class="t">MathUtils</span>::<span class="f">cube</span>(<span class="n">3</span>))    <span class="c">// 27</span>
+</code></pre></div>
+<h2 id="function-examples">函式範例<a class="anchor" href="#function-examples" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="filter-function">Filter 函式<a class="anchor" href="#filter-function" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">ArrayList</span>;
+  java.util.<span class="t">List</span>;
+}
+
+<span class="k">def</span> <span class="f">filterLines</span>(lines: <span class="t">List</span>[<span class="t">String</span>], predicate: (<span class="t">String</span>) -&gt; <span class="t">Boolean</span>): <span class="t">List</span>[<span class="t">String</span>] {
+  <span class="k">val</span> result: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+
+  <span class="k">foreach</span> line: <span class="t">String</span> <span class="k">in</span> lines {
+    <span class="k">if</span> <span class="f">predicate</span>(line) {
+      result &lt;&lt; line
+    }
+  }
+
+  <span class="k">return</span> result
+}
+
+<span class="k">val</span> startsWithError: (<span class="t">String</span>) -&gt; <span class="t">Boolean</span> = (line: <span class="t">String</span>) -&gt; { <span class="k">return</span> line.<span class="f">startsWith</span>(<span class="s">"ERROR"</span>); }
+
+<span class="k">val</span> lines: <span class="t">List</span>[<span class="t">String</span>] = [<span class="s">"INFO: OK"</span>, <span class="s">"ERROR: Failed"</span>, <span class="s">"ERROR: Timeout"</span>]
+<span class="k">val</span> errors: <span class="t">List</span>[<span class="t">String</span>] = <span class="f">filterLines</span>(lines, startsWithError)
+</code></pre></div>
+<h3 id="map-function">Map 函式<a class="anchor" href="#map-function" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">ArrayList</span>;
+  java.util.<span class="t">List</span>;
+}
+
+<span class="k">def</span> <span class="f">mapLines</span>(lines: <span class="t">List</span>[<span class="t">String</span>], transform: (<span class="t">String</span>) -&gt; <span class="t">String</span>): <span class="t">List</span>[<span class="t">String</span>] {
+  <span class="k">val</span> result: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+
+  <span class="k">foreach</span> line: <span class="t">String</span> <span class="k">in</span> lines {
+    result &lt;&lt; <span class="f">transform</span>(line)
+  }
+
+  <span class="k">return</span> result
+}
+
+<span class="k">val</span> toUpper: (<span class="t">String</span>) -&gt; <span class="t">String</span> = (s: <span class="t">String</span>) -&gt; { <span class="k">return</span> s.<span class="f">toUpperCase</span>(); }
+
+<span class="k">val</span> lines: <span class="t">List</span>[<span class="t">String</span>] = [<span class="s">"hello"</span>, <span class="s">"world"</span>]
+<span class="k">val</span> upper: <span class="t">List</span>[<span class="t">String</span>] = <span class="f">mapLines</span>(lines, toUpper)
+</code></pre></div>
+<h2 id="best-practices">最佳做法<a class="anchor" href="#best-practices" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="single-responsibility">單一職責<a class="anchor" href="#single-responsibility" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>每個函式應該只做好一件事：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Good: Each function has a single purpose</span>
+<span class="k">def</span> <span class="f">readFile</span>(path: <span class="t">String</span>): <span class="t">String</span> { ... }
+<span class="k">def</span> <span class="f">parseData</span>(content: <span class="t">String</span>): <span class="t">Data</span> { ... }
+<span class="k">def</span> <span class="f">validateData</span>(data: <span class="t">Data</span>): <span class="t">Boolean</span> { ... }
+
+<span class="c">// Bad: Function does too much</span>
+<span class="k">def</span> <span class="f">processFile</span>(path: <span class="t">String</span>): <span class="t">Boolean</span> {
+  <span class="c">// Reads, parses, validates, and saves</span>
+  ...
+}
+</code></pre></div>
+<h3 id="descriptive-names">描述性的名稱<a class="anchor" href="#descriptive-names" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>使用清楚、具描述性的函式名稱：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Good</span>
+<span class="k">def</span> <span class="f">calculateTotalPrice</span>(items: <span class="t">Item</span>[]): <span class="t">Double</span> { ... }
+<span class="k">def</span> <span class="f">isValidEmail</span>(email: <span class="t">String</span>): <span class="t">Boolean</span> { ... }
+
+<span class="c">// Bad</span>
+<span class="k">def</span> <span class="f">calc</span>(arr: <span class="t">Item</span>[]): <span class="t">Double</span> { ... }
+<span class="k">def</span> <span class="f">check</span>(s: <span class="t">String</span>): <span class="t">Boolean</span> { ... }
+</code></pre></div>
+<h3 id="keep-functions-short">讓函式保持簡短<a class="anchor" href="#keep-functions-short" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>盡量讓函式能放進一個畫面：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">processOrder</span>(order: <span class="t">Order</span>): <span class="t">Boolean</span> {
+  <span class="k">if</span> !<span class="f">validateOrder</span>(order) {
+    <span class="k">return</span> <span class="k">false</span>
+  }
+
+  <span class="k">if</span> !<span class="f">chargePayment</span>(order) {
+    <span class="k">return</span> <span class="k">false</span>
+  }
+
+  <span class="k">if</span> !<span class="f">shipOrder</span>(order) {
+    <span class="k">return</span> <span class="k">false</span>
+  }
+
+  <span class="k">true</span>
+}
+</code></pre></div>
+<h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../classes-and-objects/">類別與物件</a> - 類別中的方法</li>
+<li><a href="../lambda-expressions/">Lambda 運算式</a> - 深入了解 lambda</li>
+<li><a href="../../examples/functional/">範例</a> - 函數式程式設計範例</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hant/guide/functions.md">編輯此頁</a></p>
+<nav class="turn" aria-label="上一頁 / 下一頁">
+<a class="previous" rel="prev" href="../control-flow/"><span>上一頁</span>流程控制</a>
+<a class="next" rel="next" href="../classes-and-objects/"><span>下一頁</span>類別與物件</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本頁內容"><p>本頁內容</p><ul>
+<li><a href="#function-definitions">函式定義</a></li>
+<li class="sub"><a href="#basic-function">基本函式</a></li>
+<li class="sub"><a href="#function-with-a-body-of-several-lines">Function with a Body of Several Lines</a></li>
+<li class="sub"><a href="#function-with-multiple-parameters">有多個參數的函式</a></li>
+<li class="sub"><a href="#function-with-no-parameters">沒有參數的函式</a></li>
+<li class="sub"><a href="#function-with-no-return-value">沒有傳回值的函式</a></li>
+<li class="sub"><a href="#default-parameter-values-and-named-arguments">預設參數值與具名引數</a></li>
+<li class="sub"><a href="#varargs">Varargs</a></li>
+<li class="sub"><a href="#extension-methods">Extension Methods</a></li>
+<li><a href="#return-statements">Return 陳述式</a></li>
+<li class="sub"><a href="#explicit-return">明確的 Return</a></li>
+<li class="sub"><a href="#expression-body">運算式主體</a></li>
+<li><a href="#local-functions">區域函式</a></li>
+<li class="sub"><a href="#local-functions-that-call-each-other">互相呼叫的區域函式</a></li>
+<li><a href="#lambda-expressions">Lambda 運算式</a></li>
+<li class="sub"><a href="#lambda-syntax">Lambda 語法</a></li>
+<li class="sub"><a href="#lambda-with-multiple-parameters">有多個參數的 Lambda</a></li>
+<li class="sub"><a href="#lambda-with-no-parameters">沒有參數的 Lambda</a></li>
+<li class="sub"><a href="#lambda-that-calls-itself">呼叫自己的 Lambda</a></li>
+<li><a href="#closures">閉包</a></li>
+<li class="sub"><a href="#capturing-loop-variables">捕捉迴圈變數</a></li>
+<li><a href="#function-types">函式型別</a></li>
+<li><a href="#higher-order-functions">高階函式</a></li>
+<li><a href="#recursive-functions">遞迴函式</a></li>
+<li class="sub"><a href="#tail-recursion">尾端遞迴</a></li>
+<li class="sub"><a href="#mutual-recursion">相互遞迴</a></li>
+<li><a href="#method-overloading">方法多載</a></li>
+<li><a href="#static-methods">靜態方法</a></li>
+<li><a href="#function-examples">函式範例</a></li>
+<li class="sub"><a href="#filter-function">Filter 函式</a></li>
+<li class="sub"><a href="#map-function">Map 函式</a></li>
+<li><a href="#best-practices">最佳做法</a></li>
+<li class="sub"><a href="#single-responsibility">單一職責</a></li>
+<li class="sub"><a href="#descriptive-names">描述性的名稱</a></li>
+<li class="sub"><a href="#keep-functions-short">讓函式保持簡短</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜尋">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜尋文件" aria-label="搜尋文件" aria-controls="site-results"><button type="submit" class="icon" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

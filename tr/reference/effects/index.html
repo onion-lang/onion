@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Etkiler - Onion Programming Language</title>
+<meta name="description" content="Etki, bir çağrının programın dışındaki dünyaya yapabileceği bir şeydir; örneğin dosya okumak veya ağı kullanmak. Derleyici her metodun etkilerini hesaplar,…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Etkiler - Onion Programming Language">
+<meta property="og:description" content="Etki, bir çağrının programın dışındaki dünyaya yapabileceği bir şeydir; örneğin dosya okumak veya ağı kullanmak. Derleyici her metodun etkilerini hesaplar,…">
+<link rel="canonical" href="https://onion-lang.org/tr/reference/effects/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/reference/effects/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/reference/effects/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/reference/effects/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/reference/effects/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/reference/effects/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/reference/effects/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/reference/effects/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/reference/effects/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/reference/effects/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/reference/effects/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/reference/effects/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/reference/effects/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/reference/effects/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/reference/effects/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopyala" data-copied="Kopyalandı" data-none="Hiçbir şey bulunamadı" data-results="sonuç" data-failed="Arama dizini yüklenemedi" data-prefix="tr/">
+<a class="skip" href="#site-main">İçeriğe geç</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Ara"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Ara</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Dil: Türkçe"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Türkçe</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../reference/effects/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/reference/effects/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/reference/effects/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/reference/effects/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/reference/effects/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/reference/effects/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/reference/effects/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/reference/effects/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/reference/effects/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/reference/effects/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/reference/effects/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" aria-current="true" href="./">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/reference/effects/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/reference/effects/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Açık/koyu görünüm"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bölümler"><ul>
+<li><a href="../../">Ana Sayfa</a></li>
+<li><a href="../../getting-started/installation/">Başlarken</a></li>
+<li><a href="../../guide/overview/">Dil Kılavuzu</a></li>
+<li><a href="../../guide/testing/">Onion ile Çalışmak</a></li>
+<li><a href="../../examples/overview/">Örnekler</a></li>
+<li><a href="../../tools/compiler/">Araçlar</a></li>
+<li><a href="../../batteries/llm/">Ek Kütüphaneler</a></li>
+<li><a href="../specification/" class="open">Başvuru</a></li>
+<li><a href="../../contributing/development/">Katkıda Bulunma</a></li>
+<li><a href="../../../design/typed-boundaries/">Tasarım Notları</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Ana Sayfa</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Başlarken</a></li>
+<li><a class="tab" href="../../guide/overview/">Dil Kılavuzu</a></li>
+<li><a class="tab" href="../../guide/testing/">Onion ile Çalışmak</a></li>
+<li><a class="tab" href="../../examples/overview/">Örnekler</a></li>
+<li><a class="tab" href="../../tools/compiler/">Araçlar</a></li>
+<li><a class="tab" href="../../batteries/llm/">Ek Kütüphaneler</a></li>
+<li class="open"><a class="tab" href="../specification/">Başvuru</a><ul>
+<li><a href="../specification/">Dil Belirtimi</a></li>
+<li><a href="../stdlib/">Standart Kütüphane</a></li>
+<li><a href="./" aria-current="page">Etkiler</a></li>
+<li><a href="../../../api/index.html">API Belgeleri (oniondoc)</a></li>
+<li><a href="../compiler-architecture/">Derleyici Mimarisi</a></li>
+<li><a href="../error-codes/">Hata Kodları</a></li>
+<li><a href="../../migration/pre-1.0/">1.0'a Geçiş</a></li>
+<li><span class="group">Compiler Internals</span><ul>
+<li><a href="../../../compiler/tail-call-optimization/">Tail Call Optimization&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+</ul></li>
+<li><a class="tab" href="../../contributing/development/">Katkıda Bulunma</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Tasarım Notları</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="effects">Etkiler<a class="anchor" href="#effects" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Bu sayfada</summary><ul>
+<li><a href="#the-vocabulary">Etki sözcükleri</a></li>
+<li><a href="#where-the-facts-come-from">Where the facts come from</a></li>
+<li><a href="#libraries-can-classify-their-own-calls">Kütüphaneler kendi çağrılarını sınıflandırabilir</a></li>
+<li><a href="#how-a-methods-set-is-computed">Bir metodun kümesi nasıl hesaplanır</a></li>
+<li><a href="#what-this-does-not-promise">Bunun garanti etmedikleri</a></li>
+</ul></details>
+<p class="partly">İngilizce bölümler yenidir veya bu sayfa çevrildikten sonra değişmiştir.</p>
+<p>Etki, bir çağrının programın dışındaki dünyaya yapabileceği bir şeydir; örneğin dosya okumak veya ağı kullanmak. Derleyici her metodun etkilerini hesaplar, <code>--effects</code> ise onları yazdırır:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onionc --effects Report.on
+Report#main(java.lang.String[]): console,read
+Report#readCfg(java.lang.String): read
+Report#&lt;init&gt;(): pure
+</code></pre></div>
+<p><code>onionc --effects</code> derler ve yazdırır. <code>onion --effects</code> yazdırır, sonra betiği çalıştırır.</p>
+<p>Bu sayfa etkileri listeler, nereden geldiklerini anlatır ve çözümlemenin neyi garanti edip neyi etmediğini söyler. Bir <code>tool</code>, ne yapabileceğini bildirmek için onları kullanır: bkz. <a href="../../guide/tools/">tool kılavuzu</a>.</p>
+<h2 id="the-vocabulary">Etki sözcükleri<a class="anchor" href="#the-vocabulary" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Bir metodun bir etki kümesi vardır. Boş küme <code>pure</code> olarak yazdırılır.</p>
+<div class="table" role="region" aria-label="Etki / Çağrının yapabileceği" tabindex="0"><table>
+<thead><tr><th>Etki</th><th>Çağrının yapabileceği</th></tr>
+</thead>
+<tbody>
+<tr><td><code>read</code></td><td>Dosya sistemini okumak</td></tr>
+<tr><td><code>write</code></td><td>Dosya sistemine yazmak. <code>Files::copy</code> hem <code>read</code> hem <code>write</code> etkisine sahiptir</td></tr>
+<tr><td><code>net</code></td><td>Ağı, iki yönden herhangi birinde kullanmak</td></tr>
+<tr><td><code>exec</code></td><td>Bir süreci başlatmak, değiştirmek veya bitirmek: <code>Proc::run</code>, ayrıca <code>System::exit</code></td></tr>
+<tr><td><code>env</code></td><td>Süreç ortamını okumak: ortam değişkenleri, sistem özellikleri, çalışma dizini, JVM istatistikleri</td></tr>
+<tr><td><code>clock</code></td><td>Saati okumak veya beklemek: <code>DateTime::now</code>, <code>Timing::sleep</code></td></tr>
+<tr><td><code>rand</code></td><td>Rastgele bir kaynaktan değer almak</td></tr>
+<tr><td><code>console</code></td><td>stdin, stdout veya stderr kullanmak</td></tr>
+<tr><td><code>unknown</code></td><td>Her şey: derleyicinin bu çağrı hakkında bilgisi yok</td></tr>
+</tbody></table></div>
+<p>Kimsenin sınıflandırmadığı bir Java metodu <code>pure</code> değil, <code>unknown</code> olur. Böyle bir çağrı yapan bir <code>tool</code>, <code>unknown</code> etkisine açıkça izin vermelidir.</p>
+<p>Bir etki daha, <code>mutate</code>, içseldir. Çağrının, kendisinden uzun yaşayan belleğe yazdığı anlamına gelir: bir alan, bir dizi öğesi, bir koleksiyon, bir <code>StringBuilder</code>. Programın kendi durumuyla ilgilidir; bu yüzden bir <code>tool</code> onu asla bildirmez (<code>requires { mutate }</code> E0079 olur). Bir <a href="../specification/">sözleşme</a> ifadesinde bulunmamalıdır.</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onionc --effects Counter.on
+Counter#set(int): mutate
+Counter#get(): pure
+Counter#&lt;init&gt;(int): pure
+</code></pre></div>
+<p>Kendi <code>this</code> nesnesini dolduran bir kurucu hiçbir şeyi değiştirmiş sayılmaz, çünkü nesne henüz başka kimsenin elinde değildir. Bu yüzden <code>new Counter(1)</code> <code>pure</code> sayılır.</p>
+<div class="english" lang="en">
+<h2 id="where-the-facts-come-from">Where the facts come from<a class="anchor" href="#where-the-facts-come-from" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The compiler ships with a table, <code>onion/effect-table.txt</code>. Each line classifies one method,
+or a whole class with <code>*</code>. A line for one method beats the line for its class:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">onion.DateTime#*=pure
+onion.DateTime#now=clock
+onion.Files#copy=read,write
+onion.Cli#parse=console,exec
+</code></pre></div>
+<p>The table covers:</p>
+<ul>
+<li><strong>The standard library, all of it.</strong> The classes with effects are <code>Files</code>, <code>FileWatcher</code>, <code>FileResource</code>, <code>Csv</code>,
+<code>Proc</code>, <code>Http</code>, <code>HttpResource</code>, <code>Config</code>, <code>IO</code>, <code>Terminal</code>, <code>Cli</code>, <code>DateTime</code>, <code>Timing</code>, <code>Bench</code>, <code>Rand</code>,
+<code>OnionMath</code>, <code>Archive</code>, <code>Db</code>, <code>Migration</code>, <code>Migrations</code>, <code>Schema</code>, <code>Seeds</code>, <code>Net</code>, <code>Server</code>,
+<code>WebApi</code>, <code>Sessions</code>, <code>RateLimit</code>, <code>Hash</code>, <code>Crypt</code>, <code>Jwt</code>, <code>Retry</code>, <code>Cache</code>, <code>Future</code>, <code>Concurrent</code>,
+<code>Cron</code>, <code>Mail</code>, <code>Log</code> and <code>ToolCli</code>. Among the built-in extension methods, <code>getOrPut</code> on a <code>Map</code>
+(<code>onion.prelude.Extension$Map_K_V</code>) is <code>mutate</code>.</li>
+<li><strong>Common JDK values and collections</strong>, and <code>java.time</code>, whose <code>now</code> methods are <code>clock</code>.</li>
+<li><strong>JDK file access</strong>: the file streams and <code>File</code> in <code>java.io</code>, and <code>java.nio.file.Files</code>.
+Wrappers such as <code>BufferedReader</code> stay <code>unknown</code>, because they may wrap a socket or <code>System.in</code>.</li>
+<li><strong>Well-known JDK calls with effects</strong>: <code>System::getenv</code>, <code>System::exit</code>, <code>Runtime::exec</code>,
+<code>Thread::sleep</code>, and <code>PrintStream</code>, the type of <code>System::out</code>.</li>
+</ul>
+<p>For classes that hold changeable state, such as <code>List</code>, <code>Map</code>, <code>Set</code>, <code>StringBuilder</code>,
+<code>Iterator</code>, <code>Matcher</code> and <code>StringJoiner</code>, the default is <code>mutate</code>. Only the methods known to
+leave the object alone are listed as <code>pure</code>, and so are the constructors. A method that a
+later JDK adds is therefore never <code>pure</code> by mistake.</p>
+<p>The table knows types, not objects. A <code>PrintStream</code> counts as <code>console</code> even when it writes
+to a file. When that matters, use <code>Files</code> and <code>IO</code>.</p>
+</div>
+<h2 id="libraries-can-classify-their-own-calls">Kütüphaneler kendi çağrılarını sınıflandırabilir<a class="anchor" href="#libraries-can-classify-their-own-calls" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Bir kütüphanenin jar'ı, aynı biçimde kendi tablosunu şurada taşıyabilir:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">META-INF/onion/effect-table.txt
+</code></pre></div>
+<p>Derleyici onu derleme sınıf yolundaki her jar'dan okur: <code>-classpath</code>, bir betiğin <code>//&gt; using dep</code> satırları ve bir projenin <code>[dependencies]</code> bölümü. Böylece kütüphaneyi çağıran bir <code>tool</code>, <code>unknown</code> yerine <code>requires { net, env }</code> gibi gerçek etkileri bildirir.</p>
+<p>Bir etki sabit bir işlenen belirtebilir, <code>effect:operand</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text"># Class#method=effect[:operand][,effect[:operand]...]   or   Class#method=pure
+onion.llm.Claude#ask=net:api.anthropic.com,env:ANTHROPIC_API_KEY
+onion.llm.Llm#claude=pure
+</code></pre></div>
+<ul>
+<li>İşlenen, çevresindeki boşluklar hariç, ilk <code>:</code> ile sonraki <code>,</code> arasındaki her şeydir.</li>
+<li>Boş olamaz; <code>pure</code> ve <code>unknown</code> işlenen kabul etmez.</li>
+<li>O metodun her çağrısı için <code>--plan</code> onu gösterir, <code>--contract</code> ise <code>staticOperands</code> içinde listeler. Çağrının kendisinden okunan işlenenlere eklenir (bkz. <a href="../../guide/tools/#operands-the-source-spells-out">Kaynakta açıkça yazılan işlenenler</a>).</li>
+</ul>
+<p>Derleyici bir kütüphanenin tablosuna şu kuralları uygular:</p>
+<ul>
+<li><strong>Yalnızca kendi sınıfları.</strong> Bir satır ancak sınıfın dosyası aynı jar'daysa sayılır. Diğer satırlar, jar başına bir uyarıyla, <strong>W0018</strong>, yok sayılır.</li>
+<li><strong><code>onion.*</code> ve <code>java.*</code> için yerleşik tablo kazanır.</strong> Bir kütüphane yine de <code>onion.llm.Llm</code> gibi, yerleşik tablonun kapsamadığı bir <code>onion.*</code> sınıfını sınıflandırabilir.</li>
+<li><strong>Bir sınıf, sınıf yolundaki ilk jar'a aittir.</strong> İki jar aynı sınıfı sınıflandırdığında yalnızca ilkinin satırları sayılır.</li>
+<li><strong>Bozuk bir tablo tümüyle yok sayılır.</strong> <strong>W0017</strong> uyarısı jar'ı ve satırı belirtir. Jar'a yapılan çağrılar yeniden <code>unknown</code> olur; bu yüzden onu kullanan bir <code>tool</code> E0077 ile başarısız olur.</li>
+</ul>
+<p>Derleyici bu tabloları yalnızca <code>tool</code> bildiren bir program için veya <code>--effects</code> ile okur. Sınıf yolundaki dizinlere bakmaz. <code>--Wno W0017,W0018</code> iki uyarıyı da susturur.</p>
+<h2 id="how-a-methods-set-is-computed">Bir metodun kümesi nasıl hesaplanır<a class="anchor" href="#how-a-methods-set-is-computed" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Derleyici gövdedeki her çağrıya bakar ve etkilerini birleştirir:</p>
+<ul>
+<li>Bir kütüphane çağrısı, etkilerini tablodan alır.</li>
+<li>Programınızdaki bir metoda veya kurucuya yapılan çağrı, özyineleme dahil kaç çağrıdan geçerse geçsin, onun için hesaplanan etkileri alır.</li>
+<li>İkisinin de açıklamadığı bir çağrı <code>unknown</code> olur.</li>
+</ul>
+<p>İki durum sizi şaşırtabilir:</p>
+<ul>
+<li><strong>Bir lambda</strong>, onu çağıran metoda değil, onu oluşturan metoda sayılır.</li>
+<li><strong>Varsayılan bir argüman</strong>, onu yazmayan her çağırana sayılır. <code>def f(n: Long = System::currentTimeMillis())</code> için <code>f</code> <code>pure</code> olur, <code>f()</code> çağıran ise <code>clock</code> etkisine sahiptir.</li>
+</ul>
+<p>Sonuç, bir metodun tek bir çalıştırmada ne yapacağını değil, ne <em>yapabileceğini</em> söyler. Hiç çalışmayan bir dal da sayılır. Soru «bunu çalıştırdığımda neye izin veriyorum?» sorusudur; bu yüzden fazladan bir etki zararsızdır, eksik bir etki ise değildir.</p>
+<h2 id="what-this-does-not-promise">Bunun garanti etmedikleri<a class="anchor" href="#what-this-does-not-promise" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong>Bir korumalı alan (sandbox) değildir.</strong> Hiçbir şey bir programın çalışmasını engellemez. Etkiler, çalışması gerekip gerekmediğine sizin veya bir <code>tool</code>'un karar verebilmesi için vardır.</li>
+<li><strong>Yansıma (reflection), sınıf yükleyiciler ve yerel kod izlenmez.</strong> Onlara ulaşan çağrı <code>unknown</code> olur.</li>
+<li><strong>Tablo, standart kütüphaneyi dağıtıldığı hâliyle tanımlar.</strong> <code>onion.Files</code> adında kendi sınıfınızı sağlarsanız onun için yine tablo yanıt verir.</li>
+<li><strong>İşlenenler eksiktir.</strong> <code>--plan</code>, kaynakta okuyabildiği işlenenleri de gösterir: sabit bir URL'nin sunucusu, bir <code>Proc</code> komutu, <code>System::getenv</code> çağrısına verilen ad, sabit bir yol. Sabit olmayan bir işlenen <code>(operand not statically known)</code> olarak yazdırılır, asla tahmin edilmez.</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/tr/reference/effects.md">Bu sayfayı düzenle</a></p>
+<nav class="turn" aria-label="Önceki / Sonraki">
+<a class="previous" rel="prev" href="../stdlib/"><span>Önceki</span>Standart Kütüphane</a>
+<a class="next" rel="next" href="../compiler-architecture/"><span>Sonraki</span>Derleyici Mimarisi</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Bu sayfada"><p>Bu sayfada</p><ul>
+<li><a href="#the-vocabulary">Etki sözcükleri</a></li>
+<li><a href="#where-the-facts-come-from">Where the facts come from</a></li>
+<li><a href="#libraries-can-classify-their-own-calls">Kütüphaneler kendi çağrılarını sınıflandırabilir</a></li>
+<li><a href="#how-a-methods-set-is-computed">Bir metodun kümesi nasıl hesaplanır</a></li>
+<li><a href="#what-this-does-not-promise">Bunun garanti etmedikleri</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Ara">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Belgelerde ara" aria-label="Belgelerde ara" aria-controls="site-results"><button type="submit" class="icon" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

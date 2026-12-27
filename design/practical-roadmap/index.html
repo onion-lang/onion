@@ -28,12 +28,17 @@
 <li><a lang="en" hreflang="en" aria-current="true" href="../../">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../ja/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -382,9 +387,70 @@ keeps what the language offers in one file.</p>
 <li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Retry</code> tries again with growing waits; <code>Cache</code> keeps slow results, loaded once across threads.</li>
 <li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Crypt</code> encrypts with a key; <code>Hash::hmacSha256</code> signs; <code>Rand::token()</code> makes a secret.</li>
 <li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Toml</code> reads and writes TOML; <code>shape doc = toml</code> reads it into records.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A <code>json</code>, <code>yaml</code> or <code>toml</code> shape reads dates, money (<code>BigDecimal</code>), enums, <code>UUID</code> and <code>Map[String, T]</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Files::withTempDir</code>, <code>Files::replaceText</code> (all or nothing), <code>join</code> with a prefix and a suffix.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A null check holds for a <code>var</code> that a lambda declares and changes itself.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>case null =&gt;</code> in a <code>match</code> on a <code>T?</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>class Parser(private val src: String)</code>, and <code>def this { ... }</code> beside a primary constructor.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A record is a Java record: Jackson and other libraries read and write it.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Event.Added</code> names a case of <code>enum Event</code>, and a bare <code>Closed</code> is answered with <code>new Closed()</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A field that holds a function is called like a method: <code>parser.run(text)</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Files::watch("src") { changes -&gt; .. }</code> runs when files change.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>xs.toMap { x -&gt; new Pair(k, v) }</code> makes a map in one step.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> An override of a Java method may return <code>T?</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Http::webSocket(url)</code> opens a WebSocket: <code>send</code>, <code>receive</code>, <code>eachText</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>s[2..]</code> and <code>s[..2]</code>; <code>s.replaceAll(re"..") { m -&gt; .. }</code>, <code>s.findAll(re"..")</code>, <code>s.map { c -&gt; .. }</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A regex inside a list or record pattern; <code>[a, b] match { .. }</code> covers two values at once.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Csv::parseEach</code> keeps the good rows beside the bad ones; <code>timeout * 2</code> on a <code>Duration</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> No false W0015 for the parts of a <code>Pair</code>, a map entry or a parameter's elements.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Url</code>: addresses by their parts; <code>Format::parseDuration("1h30m")</code>, also in a document's <code>Duration</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>xs.filterIsInstance(Circle::class)</code>; <code>reversed</code>, <code>removeLast</code> and <code>addFirst</code> on Java 17 too.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>adder(1)(2)</code> and <code>steps[0](x)</code> call the function an expression gives.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>2.9.toInt()</code>; <code>m.maxBy { k, v -&gt; v }</code>, <code>minBy</code>, <code>sumBy</code>, <code>sortedBy</code> on a map.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A comma after the last element of a list, a map, arguments or parameters.</li>
 <li class="task"><input type="checkbox" disabled checked aria-label="done"> A file with only imports or comments runs, and does nothing.</li>
 <li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>user.toJson()</code> on a <code>derive!(Json)</code> record; <code>pairs.toMap()</code>, <code>scan</code>, <code>"abc".take(2)</code>.</li>
 <li class="task"><input type="checkbox" disabled checked aria-label="done"> Every Onion example in the documentation compiles, and a test keeps it so.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>case Bin("+" | "-", l, r) =&gt;</code>: several values for one part of a record or list pattern.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> After <code>if shape is Closeable</code>, <code>shape</code> is still a <code>Shape</code>; <code>tree is Node</code> keeps the type arguments.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A <code>T?</code> in a generic interface implemented for a number: <code>record User(id: Long?) conforms Entity[Long]</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>case WEEKLY if n &gt; 1 =&gt;</code> on an enum constant; a <code>match</code> statement whose cases end in unlike branches.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>2.0 * v</code> through an <code>extension Double</code>; <code>val x: Object = if c { true } else { 1.5 }</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A call settles the types of the calls and lambdas inside its arguments: <code>show(xs.fold([]) { ... })</code>,
+<code>chain(f, retrying(3), memo())</code>; <code>set + [3]</code>, <code>removeSurrounding</code>, <code>toLocalDate</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> No false W0015 for <code>foreach x in xs</code> over a <code>List[Int]</code> field or a record's list.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A runtime error names the right line for a top-level <code>var</code> and a field, and the top-level statement that began it.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A <code>Set[T]</code> in a record read from JSON, YAML or TOML; <code>m[k] ?: [].toSet</code>; <code>as</code> between a boxed number and <code>Char</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>compose([(req, next) -&gt; ..., log], req -&gt; "ok")</code>: a list or map of lambdas beside a lambda; <code>handlers &lt;&lt; { e -&gt; ... }</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>q.add(Option::none())</code> inside a generic class or function; <code>val m: Map[String, Int] = new TreeMap()</code>,
+also at the end of a lambda: <code>rooms.getOrPut(name) { new TreeMap() }</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>case xs: List[_]</code>; text in a date format, <code>#{at:yyyyMMdd'T'HHmmss'Z'}</code>; a hint for <code>{ [a, b] -&gt; ... }</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>filters[name] ?: s -&gt; s</code>: a lambda beside a function value needs no types, nor does <code>new Spec("a", i -&gt; i &gt; 0)</code> as an argument; <code>m.map { k, v -&gt; ... }</code> on a <code>Map[Int, ?]</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> An error on a call with a lambda says which argument is wrong; a failed local <code>val</code> hides the outer one.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>events.fold(new Empty()) { s, e -&gt; evolve(s, e) }</code> with a wider state; a default before a <code>T...</code>; <code>"\u{1F600}"</code>; <code>file"C:\users\x"</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A null in a covered <code>match</code> throws; <code>is</code> narrows a <code>var</code>; <code>Option::of(s)</code> and <code>collect(Collectors::toList())</code> find their type; a function of the project before a default import.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>s.isNullOrBlank()</code> on a <code>String?</code>, which is a <code>String</code> past the check; <code>var state = State::IDLE</code> and <code>val pool = Executors::newFixedThreadPool(4)</code> as fields; hints for <code>a ??= b</code>, <code>Regex::compile</code> and lists beside arrays.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Hints for <code>xs.append(4)</code>, <code>runCatching { }</code>, <code>x: Int | String</code>, <code>enum A { X = 1 }</code> and a dozen more; <code>foreach i in xs.reversed()</code> without a false W0015.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>retry(3, load)</code> and <code>val f: () -&gt; Int = load</code> for a function without parameters.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A <code>val path = "tasks.json"</code> beside <code>tool</code>s: the script is still a command-line program (W0045 where it is not).</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>new L { def name() = "a" }</code>: the return type comes from <code>L</code>; W0046 for a server the program does not wait for.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>case Add(l, r) | Sub(l, r) =&gt;</code>: alternatives that bind the same names.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>f.andThen(g)</code>, <code>xs.join(", ") { x -&gt; ... }</code>, <code>val n: Int? = f { null }</code>, extension blocks for several function types.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>extension String { def shout(): String = toUpperCase() + "!" }</code>: the receiver's members without <code>this.</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>val r: Result[Int, String] = xs.fold(Result::ok(0)) { ... }</code> and <code>val b: Box[List[Int]]? = new Box([])</code>: the declared type fills what the arguments leave open.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>case v @ TVar(id) =&gt;</code>: a name for the whole value beside the names of its parts.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>port?.let { p -&gt; open(p) }</code>: a function called only when there is a value.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>override def area() = w * h</code>: a method takes its return type from the one it overrides or implements.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>new R(new TreeMap(), [])</code> for a <code>Set</code> is E0021, not a crash at run time; W0047 warns of <code>names + name</code>, which gives a text.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Yaml::stringify</code> writes what PyYAML and other YAML 1.1 tools read back unchanged: <code>"no"</code>, <code>"0x1F"</code>, control characters.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Collectors::toMap(Emp::name, Emp::pay, (a, b) -&gt; a + b)</code>: Java's collectors take functions by their names.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>map.compute(k, (key, n) -&gt; (n ?: 0) + 1)</code>: a lambda copes with the null that Java passes for a number.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>counts.sortedByDescending { word, n -&gt; n }.take(3)</code>, <code>m - ["a"]</code>, <code>m.join("&amp;") { k, v -&gt; .. }</code> and more on a <code>Map</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Text::tableOf(people)</code> prints records, or the rows of <code>db.query(..)</code>, as a table.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>while true { .. at = next }</code>: a variable that every turn leaves non-null keeps what was checked before the loop.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>f()</code> calls the parameter <code>f</code> that holds a function, before a function of the file with that name.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>==</code> compares two <code>BigDecimal</code> values by value, so a balance of <code>0.00</code> is <code>BigDecimal::ZERO</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>[1, 2.5]</code> is a <code>List[Double]</code>, and a <code>Result[Int, String]</code> beside a <code>Result[User, String]</code> a list of results; <code>if s?.isEmpty() ?: true { return }</code> settles that <code>s</code> is there; <code>val seen: Set[N] = [].toSet</code>.</li>
 </ul>
 <h2 id="not-planned">Not planned<a class="anchor" href="#not-planned" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>

@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/inheritance/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/inheritance/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/inheritance/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/inheritance/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/inheritance/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/inheritance/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/inheritance/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/inheritance/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/inheritance/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/inheritance/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/inheritance/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/inheritance/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/inheritance/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/inheritance/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/inheritance/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/inheritance/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/inheritance/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/inheritance/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/inheritance/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/inheritance/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/inheritance/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/inheritance/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/inheritance/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/inheritance/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/inheritance/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/inheritance/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/inheritance/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="../overview/" class="open">언어 가이드</a></li>
 <li><a href="../testing/">실무에서 쓰기</a></li>
 <li><a href="../../examples/overview/">예제</a></li>
-<li><a href="../../../tools/compiler/">도구</a></li>
-<li><a href="../../../batteries/llm/">배터리</a></li>
-<li><a href="../../../reference/specification/">레퍼런스</a></li>
-<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../tools/compiler/">도구</a></li>
+<li><a href="../../batteries/llm/">배터리</a></li>
+<li><a href="../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../contributing/development/">기여하기</a></li>
 <li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
 </ul></nav>
 </header>
@@ -86,10 +96,10 @@
 </ul></li>
 <li><a class="tab" href="../testing/">실무에서 쓰기</a></li>
 <li><a class="tab" href="../../examples/overview/">예제</a></li>
-<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
-<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
-<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
-<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../contributing/development/">기여하기</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
@@ -98,12 +108,12 @@
 <li><a href="#extending-classes">클래스 확장하기</a></li>
 <li class="sub"><a href="#basic-inheritance">기본 상속</a></li>
 <li class="sub"><a href="#calling-parent-constructor">부모 생성자 호출</a></li>
-<li class="sub"><a href="#method-overriding">메서드 재정의</a></li>
+<li class="sub"><a href="#method-overriding">Method Overriding</a></li>
 <li><a href="#implementing-interfaces">인터페이스 구현하기</a></li>
 <li class="sub"><a href="#single-interface">인터페이스 하나</a></li>
 <li class="sub"><a href="#default-methods">기본 메서드</a></li>
 <li class="sub"><a href="#multiple-interfaces">인터페이스 여러 개</a></li>
-<li class="sub"><a href="#implementing-on-the-spot">그 자리에서 구현하기</a></li>
+<li class="sub"><a href="#implementing-on-the-spot">Implementing on the Spot</a></li>
 <li><a href="#combining-inheritance-and-interfaces">상속과 인터페이스 함께 쓰기</a></li>
 <li><a href="#delegation-pattern">위임 패턴</a></li>
 <li class="sub"><a href="#forward-directive">forward 지시어</a></li>
@@ -119,6 +129,7 @@
 <li class="sub"><a href="#override-consistently">일관되게 재정의하기</a></li>
 <li><a href="#next-steps">다음 단계</a></li>
 </ul></details>
+<p class="partly">영어로 된 부분은 새로 생겼거나 번역한 뒤에 바뀐 내용입니다.</p>
 <p>Onion은 클래스 상속과 인터페이스 구현을 모두 지원하므로 계층적인 타입 체계를 만들 수 있습니다.</p>
 <h2 id="extending-classes">클래스 확장하기<a class="anchor" href="#extending-classes" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="basic-inheritance">기본 상속<a class="anchor" href="#basic-inheritance" aria-hidden="true" tabindex="-1">#</a></h3>
@@ -156,8 +167,9 @@
 
 <span class="k">class</span> <span class="t">Car</span>(b: <span class="t">String</span>, <span class="k">val</span> model: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Vehicle</span>(b) { }
 </code></pre></div>
-<h3 id="method-overriding">메서드 재정의<a class="anchor" href="#method-overriding" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>자식 클래스는 부모의 메서드를 재정의할 수 있습니다.</p>
+<div class="english" lang="en">
+<h3 id="method-overriding">Method Overriding<a class="anchor" href="#method-overriding" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Child classes can override parent methods:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Shape</span> {
   <span class="k">public</span>:
     <span class="k">def</span> area: <span class="t">Double</span> = <span class="n">0.0</span>
@@ -178,6 +190,20 @@
     <span class="k">def</span> describe: <span class="t">String</span> = <span class="s">"A circle with radius "</span> + <span class="k">this</span>.radius  <span class="c">// Override</span>
 }
 </code></pre></div>
+<p>A method that overrides or implements another may leave out its return type. It then has the
+type of the method above it, whatever its body gives:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Priced</span> { <span class="k">def</span> <span class="f">price</span>(): <span class="t">Double</span> }
+
+<span class="k">class</span> <span class="t">Book</span>(title: <span class="t">String</span>, cost: <span class="t">Double</span>) <span class="k">conforms</span> <span class="t">Priced</span> {
+  <span class="k">val</span> title = title
+  <span class="k">val</span> cost = cost
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">price</span>() = cost * <span class="n">1.1</span>          <span class="c">// Double, from Priced</span>
+  <span class="k">def</span> <span class="f">toString</span>() = <span class="s">"Book: "</span> + title <span class="c">// String, from Object</span>
+}
+</code></pre></div>
+<p>A method that overrides nothing still needs its return type (E0051).</p>
+</div>
 <h2 id="implementing-interfaces">인터페이스 구현하기<a class="anchor" href="#implementing-interfaces" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="single-interface">인터페이스 하나<a class="anchor" href="#single-interface" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>인터페이스를 구현하려면 <code>conforms</code>를 씁니다.</p>
@@ -248,8 +274,10 @@
     }
 }
 </code></pre></div>
-<h3 id="implementing-on-the-spot">그 자리에서 구현하기<a class="anchor" href="#implementing-on-the-spot" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>new L { ... }</code>은 객체를 만드는 자리에서 인터페이스를 구현하거나 클래스를 확장합니다. 구현이 한 번만 필요하고 람다로는 부족할 때, 즉 메서드가 여러 개이거나 상태가 필요할 때 쓰세요.</p>
+<div class="english" lang="en">
+<h3 id="implementing-on-the-spot">Implementing on the Spot<a class="anchor" href="#implementing-on-the-spot" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>new L { ... }</code> implements an interface, or extends a class, where the object is made. Use it
+when the implementation is needed once and a lambda is not enough: several methods, or state.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Counter</span> {
   <span class="k">def</span> <span class="f">add</span>(n: <span class="t">Int</span>): <span class="t">void</span>
   <span class="k">def</span> <span class="f">total</span>(): <span class="t">Int</span>
@@ -266,16 +294,20 @@ c.<span class="f">add</span>(<span class="n">5</span>)
 <span class="f">println</span>(c.<span class="f">total</span>())   <span class="c">// 15</span>
 </code></pre></div>
 <ul>
-<li>본문에는 <code>def</code>, <code>override def</code>, <code>val</code>, <code>var</code> 멤버를 둡니다. 모두 공개이고, 모든 메서드에 본문이 있어야 합니다.</li>
-<li>본문은 바깥의 지역 변수를 읽고 대입할 수 있으며, 바깥 클래스의 비공개 멤버도 쓸 수 있습니다.</li>
-<li><code>this</code>는 새 객체입니다. 바깥 객체를 가리키려면 먼저 이름을 붙이세요. <code>val outer = this</code></li>
-<li>클래스에는 생성자 인자를 넘깁니다. <code>new Thread("worker") { override def run(): void { ... } }</code></li>
-<li>타입 인자는 기대 타입에서 옵니다. <code>val it: Iterator[Int] = new Iterator { ... }</code></li>
-<li>값의 타입은 <code>L</code>이므로 <code>L</code>에 선언되지 않은 메서드는 본문 안에서만 보입니다.</li>
-<li><code>if</code>, <code>while</code>, <code>foreach</code>, <code>match</code> 뒤에서는 식을 괄호로 감싸세요. 그러지 않으면 <code>{</code>가 블록의 시작이 됩니다.</li>
-<li>필드 이름은 바깥 지역 변수와 같을 수 없습니다(E0007). 다른 패키지에 있는 클래스의 <code>protected</code> 필드에는 접근할 수 없습니다(E0014).</li>
+<li>The body holds <code>def</code>, <code>override def</code>, <code>val</code> and <code>var</code> members. They are public, and every method has a body.</li>
+<li>The body reads and assigns the locals around it, and uses the private members of the class around it.</li>
+<li><code>this</code> is the new object. To reach the object around it, name that one first: <code>val outer = this</code>.</li>
+<li>A class takes its constructor arguments: <code>new Thread("worker") { override def run(): void { ... } }</code>.</li>
+<li>A method that <code>L</code> declares may leave out its return type: <code>new Comparator[String] { def compare(a: String, b: String) = a.length() - b.length() }</code>.</li>
+<li>Type arguments come from the expected type: <code>val it: Iterator[Int] = new Iterator { ... }</code>.</li>
+<li>The value has the type <code>L</code>, so a method that <code>L</code> does not declare is visible only in the body.</li>
+<li>After <code>if</code>, <code>while</code>, <code>foreach</code> or <code>match</code>, put the expression in parentheses, or its <code>{</code> starts the block.</li>
+<li>A field cannot have the name of a local around it (E0007). A <code>protected</code> field of a class from another package is out of reach (E0014).</li>
 </ul>
-<p>추상 메서드가 하나뿐인 인터페이스라면 람다가 더 짧습니다.</p>
+<p>For an interface with one abstract method, a lambda is shorter.</p>
+<p>A <code>{</code> followed by parameters and an arrow is a lambda instead: the last argument of the constructor.
+<code>new Handler("log") { event -&gt; println(event) }</code> means <code>new Handler("log", (event) -&gt; println(event))</code>.</p>
+</div>
 <h2 id="combining-inheritance-and-interfaces">상속과 인터페이스 함께 쓰기<a class="anchor" href="#combining-inheritance-and-interfaces" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>extends</code>(클래스 확장)와 <code>conforms</code>(인터페이스 구현)를 함께 쓸 수 있습니다.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
@@ -541,12 +573,12 @@ Vehicle
 <li><a href="#extending-classes">클래스 확장하기</a></li>
 <li class="sub"><a href="#basic-inheritance">기본 상속</a></li>
 <li class="sub"><a href="#calling-parent-constructor">부모 생성자 호출</a></li>
-<li class="sub"><a href="#method-overriding">메서드 재정의</a></li>
+<li class="sub"><a href="#method-overriding">Method Overriding</a></li>
 <li><a href="#implementing-interfaces">인터페이스 구현하기</a></li>
 <li class="sub"><a href="#single-interface">인터페이스 하나</a></li>
 <li class="sub"><a href="#default-methods">기본 메서드</a></li>
 <li class="sub"><a href="#multiple-interfaces">인터페이스 여러 개</a></li>
-<li class="sub"><a href="#implementing-on-the-spot">그 자리에서 구현하기</a></li>
+<li class="sub"><a href="#implementing-on-the-spot">Implementing on the Spot</a></li>
 <li><a href="#combining-inheritance-and-interfaces">상속과 인터페이스 함께 쓰기</a></li>
 <li><a href="#delegation-pattern">위임 패턴</a></li>
 <li class="sub"><a href="#forward-directive">forward 지시어</a></li>

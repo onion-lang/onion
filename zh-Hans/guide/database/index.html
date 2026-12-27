@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/database/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/database/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/database/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/database/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/database/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/database/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/database/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/database/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/database/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/database/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/database/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/database/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/database/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/database/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/database/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/database/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/database/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/database/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/database/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/database/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/database/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/database/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/database/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/database/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/database/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/database/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/database/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="../overview/">语言指南</a></li>
 <li><a href="../testing/" class="open">用 Onion 工作</a></li>
 <li><a href="../../examples/overview/">示例</a></li>
-<li><a href="../../../tools/compiler/">工具</a></li>
-<li><a href="../../../batteries/llm/">扩展库</a></li>
-<li><a href="../../../reference/specification/">参考</a></li>
-<li><a href="../../../contributing/development/">参与贡献</a></li>
+<li><a href="../../tools/compiler/">工具</a></li>
+<li><a href="../../batteries/llm/">扩展库</a></li>
+<li><a href="../../reference/specification/">参考</a></li>
+<li><a href="../../contributing/development/">参与贡献</a></li>
 <li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
 </ul></nav>
 </header>
@@ -73,10 +83,10 @@
 <li><a href="../style/">代码风格</a></li>
 </ul></li>
 <li><a class="tab" href="../../examples/overview/">示例</a></li>
-<li><a class="tab" href="../../../tools/compiler/">工具</a></li>
-<li><a class="tab" href="../../../batteries/llm/">扩展库</a></li>
-<li><a class="tab" href="../../../reference/specification/">参考</a></li>
-<li><a class="tab" href="../../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../contributing/development/">参与贡献</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
@@ -89,10 +99,11 @@
 <li><a href="#change-the-schema">修改表结构</a></li>
 <li class="sub"><a href="#start-a-new-database">建立新数据库</a></li>
 <li class="sub"><a href="#changes-without-an-opposite">没有相反操作的修改</a></li>
-<li><a href="#in-a-server">在服务器中</a></li>
+<li><a href="#in-a-server">In a server</a></li>
 <li><a href="#test-it">测试</a></li>
 <li><a href="#next-steps">下一步</a></li>
 </ul></details>
+<p class="partly">英文部分是新增的，或在翻译之后有过改动。</p>
 <p><code>Db</code> 可以在任何有 JDBC 驱动的数据库上执行 SQL，并把行读成记录。SQL 由你来写，不需要学习任何映射规则。</p>
 <h2 id="connect">连接<a class="anchor" href="#connect" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>把你所用数据库的驱动添加到项目中：</p>
@@ -153,6 +164,7 @@ bob: age unknown
 <ul>
 <li><strong>列会填入同名的组件。</strong><code>created_at</code> 填入 <code>createdAt</code>。</li>
 <li><strong>可能为 NULL 的列</strong>需要带 <code>?</code> 的组件。其他地方出现 NULL 就是错误，错误信息会指出列名。</li>
+<li><strong>没有对应列的组件</strong>需要默认值：<code>tags: List[String] = []</code>。</li>
 </ul>
 <h2 id="never-build-sql-from-values">绝不要用值拼接 SQL<a class="anchor" href="#never-build-sql-from-values" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>写 <code>?</code> 并传入值。驱动会把值与 SQL 分开发送，所以任何值都无法改变语句：</p>
@@ -165,6 +177,22 @@ db.<span class="f">update</span>(<span class="s">"create table users(name varcha
 db.<span class="f">update</span>(<span class="s">"insert into users values (?)"</span>, name)       <span class="c">// right</span>
 <span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from users"</span>))
 <span class="c">// db.update("insert into users values ('#{name}')")  // wrong: the value becomes SQL</span>
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">1
+</code></pre></div>
+<p>List 可以填充 <code>in (?)</code>，长度不限。枚举常量按其名称写入：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">enum</span> <span class="t">Status</span> { <span class="t">OPEN</span>, <span class="t">PAID</span>, <span class="t">SHIPPED</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table orders(id int, status varchar(10))"</span>)
+db.<span class="f">update</span>(<span class="s">"insert into orders values (?, ?)"</span>, <span class="n">1</span>, <span class="t">Status</span>::<span class="t">OPEN</span>)
+db.<span class="f">update</span>(<span class="s">"insert into orders values (?, ?)"</span>, <span class="n">2</span>, <span class="t">Status</span>::<span class="t">SHIPPED</span>)
+
+<span class="k">val</span> wanted = [<span class="t">Status</span>::<span class="t">OPEN</span>, <span class="t">Status</span>::<span class="t">PAID</span>]
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from orders where status in (?)"</span>, wanted))
 db.<span class="f">close</span>()
 </code></pre></div>
 <div class="code"><pre tabindex="0"><code class="language-text">1
@@ -196,6 +224,7 @@ db.<span class="f">close</span>()
 <ul>
 <li>块结束时提交，抛出异常时回滚。</li>
 <li>调用返回块所返回的值：<code>val id = db.transaction { t -&gt; t.insert("...") }</code>。</li>
+<li>返回 <code>Result.Err</code> 的代码块也会回滚，调用返回该 <code>Err</code>。</li>
 <li>块中的每条语句都要使用传给块的连接，这里是 <code>t</code>。</li>
 <li>保持简短。事务打开期间不要调用其他服务。</li>
 </ul>
@@ -285,9 +314,11 @@ db.<span class="f">close</span>()
 admin
 [20261223093000_create_users]
 </code></pre></div>
-<p>这个例子也展示了没有 <code>db/migrate</code> 的脚本如何自己保存迁移。<a href="../../../reference/stdlib/#schema-migrations">参考</a>列出了所有调用。</p>
-<h2 id="in-a-server">在服务器中<a class="anchor" href="#in-a-server" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>一个连接只属于一个线程。服务器使用连接池，每次调用时借出一个连接：</p>
+<p>这个例子也展示了没有 <code>db/migrate</code> 的脚本如何自己保存迁移。<a href="../../reference/stdlib/#schema-migrations">参考</a>列出了所有调用。</p>
+<div class="english" lang="en">
+<h2 id="in-a-server">In a server<a class="anchor" href="#in-a-server" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A server uses a pool, which lends a connection out for each call. A single connection does one thing at a
+time, so its threads wait for each other:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
   onion.<span class="t">Db</span>
   onion.<span class="t">Server</span>
@@ -312,10 +343,13 @@ admin
 }
 </code></pre></div>
 <ul>
-<li><strong>大小</strong>（这里是 20）是同时存在的连接数的上限。你的程序的所有副本加起来，必须低于数据库允许的数量。</li>
-<li><strong>当所有连接都被占用</strong>达到 30 秒时，调用会失败。这说明有查询很慢，或者有事务在等待别的东西。</li>
-<li><strong>密码</strong>来自环境变量，而不是源代码。</li>
+<li><strong>The size</strong>, here 20, is the most connections at once. Together, all copies of your program must stay
+below what the database allows.</li>
+<li><strong>When all are in use</strong> for 30 seconds, a call fails. That is a sign of a slow query, or of a transaction
+that waits for something else.</li>
+<li><strong>The password</strong> comes from the environment, not from the source.</li>
 </ul>
+</div>
 <h2 id="test-it">测试<a class="anchor" href="#test-it" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>像 <code>UserStore</code> 那样接收 <code>Db.Session</code>。连接和连接池都是 <code>Db.Session</code>，所以测试可以传入内存中的数据库：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
@@ -356,7 +390,7 @@ admin
 </ul>
 <h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
-<li><a href="../../../reference/stdlib/#db">标准库：Db</a> - 每个方法，以及组件可以使用的类型</li>
+<li><a href="../../reference/stdlib/#db">标准库：Db</a> - 每个方法，以及组件可以使用的类型</li>
 <li><a href="../web-apps/">Web 应用</a> - 重启后仍然有效的会话，以及带类型的 API</li>
 </ul>
 <footer class="page-end">
@@ -375,7 +409,7 @@ admin
 <li><a href="#change-the-schema">修改表结构</a></li>
 <li class="sub"><a href="#start-a-new-database">建立新数据库</a></li>
 <li class="sub"><a href="#changes-without-an-opposite">没有相反操作的修改</a></li>
-<li><a href="#in-a-server">在服务器中</a></li>
+<li><a href="#in-a-server">In a server</a></li>
 <li><a href="#test-it">测试</a></li>
 <li><a href="#next-steps">下一步</a></li>
 </ul></nav>

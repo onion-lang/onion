@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/from-python/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/from-python/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/from-python/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/from-python/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/from-python/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/from-python/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/from-python/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/from-python/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/from-python/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/from-python/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/from-python/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/from-python/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/from-python/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/from-python/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -38,12 +43,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/from-python/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/from-python/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/from-python/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/from-python/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/from-python/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/from-python/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/from-python/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/from-python/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/from-python/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/from-python/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/from-python/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/from-python/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/from-python/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -130,6 +140,8 @@ and: 2
 <tr><td><code>and</code>, <code>or</code>, <code>not</code></td><td><code>&amp;&amp;</code>, <code>||</code>, <code>!</code></td></tr>
 <tr><td><code>f"{name}: {n}"</code></td><td><code>"#{name}: #{n}"</code></td></tr>
 <tr><td><code>[1, 2]</code>, <code>{"a": 1}</code>, <code>{}</code></td><td><code>[1, 2]</code>, <code>["a": 1]</code>, <code>[:]</code></td></tr>
+<tr><td><code>x in xs</code>、<code>x not in xs</code></td><td><code>x in xs</code>、<code>x !in xs</code></td></tr>
+<tr><td><code>(f(x) for x in xs)</code>, <code>itertools.count(1)</code></td><td><code>xs.lazy.map { x -&gt; f(x) }</code>, <code>Lazy::iterate(1) { n -&gt; n + 1 }</code></td></tr>
 <tr><td><code>[x * 2 for x in xs if x &gt; 1]</code></td><td><code>xs.filter { x -&gt; x &gt; 1 }.map { x -&gt; x * 2 }</code></td></tr>
 <tr><td><code>lambda x: x * 2</code></td><td><code>x -&gt; x * 2</code></td></tr>
 <tr><td><code>s[1:4]</code>, <code>len(s)</code></td><td><code>s[1..&lt;4]</code>, <code>s.length</code></td></tr>
@@ -149,7 +161,7 @@ and: 2
 <tbody>
 <tr><td><code>Path(p).read_text()</code></td><td><code>file(p).text()</code></td></tr>
 <tr><td><code>for line in open(p):</code></td><td><code>Files::eachLine(p) { line -&gt; ... }</code></td></tr>
-<tr><td><code>csv.DictReader(open(p))</code></td><td><code>file(p).csvRows()</code></td></tr>
+<tr><td><code>csv.DictReader(open(p))</code></td><td><code>file(p).csvRows()</code>。レコードとして読むなら <code>file(p).csv(Order::doc())</code>。大きなファイルは <code>Csv::withRecords(p) { rows -&gt; ... }</code></td></tr>
 <tr><td><code>json.loads(s)</code></td><td><code>Json::parse(s)</code>、または <code>shape doc = json</code> を持つレコード</td></tr>
 <tr><td><code>requests.get(url).text</code></td><td><code>Http::get(url)</code></td></tr>
 <tr><td><code>subprocess.run([...])</code></td><td><code>Proc::run("git", "status")</code></td></tr>
@@ -212,7 +224,7 @@ ANN
 <tr><td><code>venv</code></td><td>不要。使うライブラリはプロジェクトごとに書きます</td></tr>
 <tr><td>PyPI</td><td><a href="https://central.sonatype.com">Maven Central</a>。Onion のライブラリは <code>onion search</code> で探せます</td></tr>
 <tr><td><code>pytest</code></td><td><code>onion test</code>。<a href="../testing/">テスト</a>を参照</td></tr>
-<tr><td><code>black</code></td><td><code>onion fmt</code>。変えるのは空白だけです</td></tr>
+<tr><td><code>black</code></td><td><code>onion fmt</code>。改行は動かしません</td></tr>
 <tr><td><code>pdb</code></td><td>JVM のデバッガ。<a href="../debugging/">デバッグ</a>を参照</td></tr>
 </tbody></table></div>
 <h2 id="_6">次のステップ<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>

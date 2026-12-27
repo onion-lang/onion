@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>개발 가이드 - Onion Programming Language</title>
+<meta name="description" content="컴파일러, 라이브러리, 문서를 바꾸는 방법과 바꾼 것을 확인하는 방법을 설명합니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="개발 가이드 - Onion Programming Language">
+<meta property="og:description" content="컴파일러, 라이브러리, 문서를 바꾸는 방법과 바꾼 것을 확인하는 방법을 설명합니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/contributing/development/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/contributing/development/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/contributing/development/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/contributing/development/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/contributing/development/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/contributing/development/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/contributing/development/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/contributing/development/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/contributing/development/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/contributing/development/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/contributing/development/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/contributing/development/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/contributing/development/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/contributing/development/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/contributing/development/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../contributing/development/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/contributing/development/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/contributing/development/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/contributing/development/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/contributing/development/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/contributing/development/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/contributing/development/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/contributing/development/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/contributing/development/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/contributing/development/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/contributing/development/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/contributing/development/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/contributing/development/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../../guide/overview/">언어 가이드</a></li>
+<li><a href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../tools/compiler/">도구</a></li>
+<li><a href="../../batteries/llm/">배터리</a></li>
+<li><a href="../../reference/specification/">레퍼런스</a></li>
+<li><a href="./" class="open">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li><a class="tab" href="../../guide/overview/">언어 가이드</a></li>
+<li><a class="tab" href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../reference/specification/">레퍼런스</a></li>
+<li class="open"><a class="tab" href="./">기여하기</a><ul>
+<li><a href="./" aria-current="page">개발 가이드</a></li>
+<li><a href="../building/">소스에서 빌드하기</a></li>
+<li><a href="../syntax-highlighting/">구문 강조</a></li>
+<li><a href="../../../RELEASING/">Releasing&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="development-guide">개발 가이드<a class="anchor" href="#development-guide" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#getting-started">시작하기</a></li>
+<li class="sub"><a href="#prerequisites">준비물</a></li>
+<li class="sub"><a href="#clone-the-repository">저장소 복제하기</a></li>
+<li class="sub"><a href="#build-the-project">프로젝트 빌드하기</a></li>
+<li><a href="#project-structure">프로젝트 구조</a></li>
+<li><a href="#development-workflow">개발 흐름</a></li>
+<li class="sub"><a href="#1-create-a-feature-branch">1. 기능 브랜치 만들기</a></li>
+<li class="sub"><a href="#2-make-changes">2. 변경하기</a></li>
+<li class="sub"><a href="#3-build">3. 빌드하기</a></li>
+<li class="sub"><a href="#4-run-tests">4. 테스트 실행하기</a></li>
+<li class="sub"><a href="#5-test-manually">5. 직접 확인하기</a></li>
+<li class="sub"><a href="#6-match-the-style">6. 스타일 맞추기</a></li>
+<li class="sub"><a href="#7-commit-changes">7. 변경 사항 커밋하기</a></li>
+<li class="sub"><a href="#8-push-and-create-pr">8. 푸시하고 PR 만들기</a></li>
+<li><a href="#common-development-tasks">자주 하는 개발 작업</a></li>
+<li class="sub"><a href="#modifying-the-parser">파서 수정하기</a></li>
+<li class="sub"><a href="#adding-a-language-feature">언어 기능 추가하기</a></li>
+<li class="sub"><a href="#adding-a-test">테스트 추가하기</a></li>
+<li class="sub"><a href="#debugging-the-compiler">컴파일러 디버깅하기</a></li>
+<li><a href="#code-organization">코드 구성</a></li>
+<li><a href="#testing-strategy">테스트 전략</a></li>
+<li><a href="#documentation">문서</a></li>
+<li class="sub"><a href="#code-documentation">코드 문서</a></li>
+<li class="sub"><a href="#user-documentation">사용자 문서</a></li>
+<li class="sub"><a href="#translations">번역</a></li>
+<li><a href="#commits-and-pull-requests">커밋과 Pull Request</a></li>
+<li><a href="#release-process">릴리스 절차</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></details>
+<p>컴파일러, 라이브러리, 문서를 바꾸는 방법과 바꾼 것을 확인하는 방법을 설명합니다.</p>
+<h2 id="getting-started">시작하기<a class="anchor" href="#getting-started" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="prerequisites">준비물<a class="anchor" href="#prerequisites" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li>JDK 17 이상</li>
+<li>Git</li>
+<li>텍스트 편집기. <code>vscode-onion/</code>에 있는 VS Code 확장이 <code>.on</code> 파일을 강조해 줍니다</li>
+</ul>
+<h3 id="clone-the-repository">저장소 복제하기<a class="anchor" href="#clone-the-repository" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">git clone https://github.com/onion-lang/onion.git
+cd onion
+</code></pre></div>
+<h3 id="build-the-project">프로젝트 빌드하기<a class="anchor" href="#build-the-project" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on build
+</code></pre></div>
+<p>의존 라이브러리를 내려받고 컴파일러를 <code>target/standalone/dist</code>에 빌드합니다. Windows에서는 <code>java -jar bootstrap/seed/onion-seed.jar build.on build</code>를 실행합니다. 모든 작업은 <a href="../building/">소스에서 빌드하기</a>에 있습니다.</p>
+<h2 id="project-structure">프로젝트 구조<a class="anchor" href="#project-structure" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-text">onion/
+├── build.on                 # The build, an Onion script
+├── bootstrap/seed/          # The compiler that starts the build
+├── src/
+│   ├── main/
+│   │   ├── onion/           # Trees, scanner, standard library and other early sources
+│   │   └── onion-late/      # Compiler phases, CLI entry points and other late sources
+│   └── test/
+│       ├── onion/
+│       │   ├── src/         # Shared test helpers
+│       │   └── tests/       # Test suites, *_test.on
+│       └── run/             # Programs the tests use
+├── batteries/               # Optional libraries
+├── tools/site/              # The documentation site generator
+├── run/                     # Example Onion programs
+└── docs/                    # Documentation
+</code></pre></div>
+<h2 id="development-workflow">개발 흐름<a class="anchor" href="#development-workflow" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="1-create-a-feature-branch">1. 기능 브랜치 만들기<a class="anchor" href="#1-create-a-feature-branch" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">git checkout -b feature/my-new-feature
+</code></pre></div>
+<h3 id="2-make-changes">2. 변경하기<a class="anchor" href="#2-make-changes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>컴파일러 변경과 테스트는 Onion으로 작성합니다. 변경이 없으면 실패하는 테스트를 추가하세요.</p>
+<h3 id="3-build">3. 빌드하기<a class="anchor" href="#3-build" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on build
+</code></pre></div>
+<h3 id="4-run-tests">4. 테스트 실행하기<a class="anchor" href="#4-run-tests" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>작업하는 동안에는 <a href="../building/#one-suite">관련된 스위트만 실행</a>하세요. PR을 열기 전에는 전부 실행하세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on test
+</code></pre></div>
+<h3 id="5-test-manually">5. 직접 확인하기<a class="anchor" href="#5-test-manually" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c"># Run a script</span>
+target/standalone/dist/bin/onion run/Hello.on
+
+<span class="c"># Or compile it to class files</span>
+target/standalone/dist/bin/onionc -d /tmp run/Hello.on
+</code></pre></div>
+<h3 id="6-match-the-style">6. 스타일 맞추기<a class="anchor" href="#6-match-the-style" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>주변 코드를 따릅니다. 들여쓰기는 공백 2칸, 한 줄은 120자 이하입니다.</p>
+<h3 id="7-commit-changes">7. 변경 사항 커밋하기<a class="anchor" href="#7-commit-changes" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">git add .
+git commit -m <span class="s">"fix(server): answer HEAD for a file"</span>
+</code></pre></div>
+<h3 id="8-push-and-create-pr">8. 푸시하고 PR 만들기<a class="anchor" href="#8-push-and-create-pr" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">git push origin feature/my-new-feature
+</code></pre></div>
+<p>그다음 GitHub에서 Pull Request를 만듭니다.</p>
+<h2 id="common-development-tasks">자주 하는 개발 작업<a class="anchor" href="#common-development-tasks" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="modifying-the-parser">파서 수정하기<a class="anchor" href="#modifying-the-parser" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>src/main/onion-late/onion/compiler/parser/</code>에서 해당 규칙이 있는 파일을 고칩니다. 그다음 빌드하고 <code>FastPathParserParity_test.on</code>과 <code>ErrorRecoveryParity_test.on</code>을 실행합니다.</p>
+<h3 id="adding-a-language-feature">언어 기능 추가하기<a class="anchor" href="#adding-a-language-feature" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li><code>parser/</code>에서 해당 규칙이 있는 파일을 고칩니다.</li>
+<li><code>AST.on</code>을 고치고, 필요하면 <code>TypedAST.on</code>도 고칩니다.</li>
+<li><code>Typing.on</code>과 <code>typing/</code>의 타입 검사를 고칩니다.</li>
+<li><code>backend/BytecodeGenerationPhase.on</code>과 <code>backend/asm/</code>의 바이트코드 생성을 고칩니다.</li>
+<li>테스트를 추가하고 <code>./build.on test-bootstrap</code>을 실행합니다.</li>
+</ol>
+<p>새 구문을 컴파일러 자체에 쓰기 전에, 그 구문을 지원하는 컴파일러를 빌드하고 <code>./build.on update-seed</code>로 시드를 갱신하세요.</p>
+<h3 id="adding-a-test">테스트 추가하기<a class="anchor" href="#adding-a-test" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>src/test/onion/tests/MyFeature_test.on</code>을 만듭니다. 빌드는 그 디렉터리의 <code>*_test.on</code> 파일을 모두 실행합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { regression.<span class="t">ShellSuite</span> }
+
+<span class="k">class</span> <span class="t">MyFeatureSpec</span> <span class="k">extends</span> <span class="t">ShellSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"returns the result of main"</span>) {
+      <span class="k">val</span> source = <span class="s">"""
+class Answer {
+public:
+  static def main(args: String[]): Int = 42
+}
+"""</span>
+      <span class="f">assertSuccess</span>(<span class="n">42</span>, <span class="f">runScript</span>(source, <span class="s">"Answer.on"</span>))
+    }
+
+    <span class="f">test</span>(<span class="s">"rejects a String where an Int is expected"</span>) {
+      <span class="k">val</span> codes = <span class="f">errorCodes</span>(<span class="s">"val x: Int = </span><span class="e">\"</span><span class="s">hello</span><span class="e">\"</span><span class="s">"</span>, <span class="s">"Wrong.on"</span>, <span class="n">10</span>)
+      <span class="f">assert</span>(codes.<span class="f">contains</span>(<span class="s">"E0000"</span>), codes.<span class="f">toString</span>())
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">MyFeatureSpec</span>().<span class="f">run</span>()
+</code></pre></div>
+<p>컴파일러를 빌드한 다음 테스트를 실행합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">cd src/test/onion
+bin=../../../target/standalone/dist/bin
+$bin/onionc -d ../../../target/test-helpers src/*.on
+$bin/onion -classpath ../../../target/test-helpers tests/MyFeature_test.on
+</code></pre></div>
+<h3 id="debugging-the-compiler">컴파일러 디버깅하기<a class="anchor" href="#debugging-the-compiler" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>각 단계가 만든 결과를 살펴보세요.</p>
+<div class="table" role="region" aria-label="명령 / 보여 주는 것" tabindex="0"><table>
+<thead><tr><th>명령</th><th>보여 주는 것</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onionc --dump-ast file.on</code></td><td>구문 분석 직후의 트리</td></tr>
+<tr><td><code>onionc --dump-typed-ast file.on</code></td><td>타입 검사 후 트리의 요약</td></tr>
+<tr><td><code>onionc --profile-compile file.on</code></td><td>단계마다 걸린 시간</td></tr>
+<tr><td><code>javap -c -p Name.class</code></td><td>바이트코드</td></tr>
+</tbody></table></div>
+<p>코드가 <code>I0000</code>인 오류는 컴파일러의 버그입니다. 메시지에 실패한 단계의 이름이 나옵니다.</p>
+<p>JVM 디버거를 연결할 수도 있습니다. 다음 명령은 포트 5005에서 연결을 기다립니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_JAVA_OPTS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5005 \
+  target/standalone/dist/bin/onionc -d /tmp run/Hello.on
+</code></pre></div>
+<h2 id="code-organization">코드 구성<a class="anchor" href="#code-organization" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><a href="../../reference/compiler-architecture/">컴파일러 구조</a>에서 단계를 하나씩 설명하고 각 단계의 파일을 알려 줍니다.</p>
+<h2 id="testing-strategy">테스트 전략<a class="anchor" href="#testing-strategy" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>테스트는 <code>onion.test.FunSuite</code>를 바탕으로 한 Onion 클래스입니다. <code>src/test/onion/src</code>의 도우미가 이를 확장합니다.</p>
+<div class="table" role="region" aria-label="확장할 클래스 / 테스트 대상" tabindex="0"><table>
+<thead><tr><th>확장할 클래스</th><th>테스트 대상</th></tr>
+</thead>
+<tbody>
+<tr><td><code>ShellSuite</code></td><td>프로그램이 반환하는 값(<code>runScript</code>)이나 출력하는 내용(<code>captureScript</code>)</td></tr>
+<tr><td><code>CompilerSuite</code></td><td>진단 메시지: <code>errorCodes</code>, <code>errorMessages</code>, <code>errors</code></td></tr>
+<tr><td><code>HintSuite</code></td><td>영어와 일본어 메시지에 있는 힌트</td></tr>
+<tr><td><code>CliSuite</code></td><td>명령줄 도구</td></tr>
+<tr><td><code>CorpusSuite</code></td><td><code>run/</code>, <code>docs/</code> 등 이 저장소의 파일</td></tr>
+</tbody></table></div>
+<p>오류 메시지는 로캘을 따르며, CI는 영어와 일본어로 스위트를 실행합니다. 메시지 문구가 아니라 <code>E0000</code> 같은 오류 코드를 검사하세요.</p>
+<p>전체 실행에서는 예제 프로그램과 문서의 예제도 컴파일합니다.</p>
+<h2 id="documentation">문서<a class="anchor" href="#documentation" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="code-documentation">코드 문서<a class="anchor" href="#code-documentation" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>공개된 Onion API에는 문서 주석을 다세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">/** Return generated classes or diagnostics for the given files. */</span>
+<span class="k">def</span> <span class="f">compile</span>(fileNames: <span class="t">String</span>[]): <span class="t">CompilationOutcome</span> = <span class="f">compileDetailed</span>(fileNames).<span class="f">toOutcome</span>()
+</code></pre></div>
+<h3 id="user-documentation">사용자 문서<a class="anchor" href="#user-documentation" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>docs/</code>의 페이지와 <code>docs/ja/</code>의 일본어 페이지를 같은 PR에서 바꾸세요. 도움이 되는 곳에는 코드 예제를 넣으세요. 테스트가 예제를 컴파일합니다.</p>
+<h3 id="translations">번역<a class="anchor" href="#translations" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>영어와 일본어 페이지만 편집하고 다른 언어는 그대로 두세요. 다른 언어는 절 단위로 영어를 따라갑니다.</p>
+<ul>
+<li>번역된 절에는 원본이 된 영어 텍스트가 표시되어 있습니다: <code>&lt;!-- en: 0123456789 --&gt;</code>.</li>
+<li>영어 절이 바뀌면 사이트는 그 자리에 새 영어 텍스트를 보여 줍니다.</li>
+<li>그래서 번역이 낡은 채로 보이는 일도, 여러분의 PR을 막는 일도 없습니다.</li>
+</ul>
+<p>사이트 도구를 한 번 컴파일한 다음 <code>translate</code> 명령을 사용합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp bootstrap/seed/onion-seed.jar onion.tools.CompilerFrontend -d target/site-tool tools/site/src/*.on
+alias site=<span class="s">'java -cp bootstrap/seed/onion-seed.jar:target/site-tool onion.site.Main'</span>
+site translate                                <span class="c"># what is left to translate, by language</span>
+site translate es                             <span class="c"># put the new English text into the Spanish pages</span>
+site translate es guide/shapes.md             <span class="c"># start a new page</span>
+site build                                    <span class="c"># check and write the site</span>
+</code></pre></div>
+<ol>
+<li><code>translate</code>는 번역할 절마다 <code>todo</code>를 표시합니다: <code>&lt;!-- en: 0123456789 todo --&gt;</code>.</li>
+<li>표시 아래의 텍스트를 번역한 다음 <code>todo</code>라는 단어를 지웁니다. 표시의 나머지는 그대로 둡니다.</li>
+<li>코드, 링크, 제목 수준은 그대로 두세요. 코드의 주석은 번역해도 됩니다. 그 밖의 차이는 <code>site build</code>가 알려 줍니다.</li>
+</ol>
+<p><strong>새 언어</strong>에는 세 가지가 필요합니다. <code>docs/site.json</code>의 <code>translations</code>에 넣을 언어 코드, 언어 이름과 메뉴 문구와 페이지 제목을 담은 <code>docs/&lt;code&gt;/language.json</code>, 그리고 <code>docs/&lt;code&gt;/index.md</code>입니다.</p>
+<h2 id="commits-and-pull-requests">커밋과 Pull Request<a class="anchor" href="#commits-and-pull-requests" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>커밋 이름을 짓는 방법, Pull Request에 필요한 것, 그 뒤의 과정은 <a href="https://github.com/onion-lang/onion/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>에 있습니다. 보안 문제는 이슈에 올리지 말고 <a href="https://github.com/onion-lang/onion/blob/main/SECURITY.md">SECURITY.md</a>에 적힌 대로 알려 주세요.</p>
+<h2 id="release-process">릴리스 절차<a class="anchor" href="#release-process" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>절차는 <a href="../../../RELEASING/">RELEASING.md</a>에 있습니다.</p>
+<h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../building/">소스에서 빌드하기</a> - 자세한 빌드 방법</li>
+<li><a href="../../reference/compiler-architecture/">컴파일러 구조</a> - 컴파일러의 내부</li>
+<li><a href="../../reference/specification/">언어 명세</a> - 언어의 세부 사항</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/contributing/development.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../../migration/pre-1.0/"><span>이전</span>1.0으로 옮기기</a>
+<a class="next" rel="next" href="../building/"><span>다음</span>소스에서 빌드하기</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#getting-started">시작하기</a></li>
+<li class="sub"><a href="#prerequisites">준비물</a></li>
+<li class="sub"><a href="#clone-the-repository">저장소 복제하기</a></li>
+<li class="sub"><a href="#build-the-project">프로젝트 빌드하기</a></li>
+<li><a href="#project-structure">프로젝트 구조</a></li>
+<li><a href="#development-workflow">개발 흐름</a></li>
+<li class="sub"><a href="#1-create-a-feature-branch">1. 기능 브랜치 만들기</a></li>
+<li class="sub"><a href="#2-make-changes">2. 변경하기</a></li>
+<li class="sub"><a href="#3-build">3. 빌드하기</a></li>
+<li class="sub"><a href="#4-run-tests">4. 테스트 실행하기</a></li>
+<li class="sub"><a href="#5-test-manually">5. 직접 확인하기</a></li>
+<li class="sub"><a href="#6-match-the-style">6. 스타일 맞추기</a></li>
+<li class="sub"><a href="#7-commit-changes">7. 변경 사항 커밋하기</a></li>
+<li class="sub"><a href="#8-push-and-create-pr">8. 푸시하고 PR 만들기</a></li>
+<li><a href="#common-development-tasks">자주 하는 개발 작업</a></li>
+<li class="sub"><a href="#modifying-the-parser">파서 수정하기</a></li>
+<li class="sub"><a href="#adding-a-language-feature">언어 기능 추가하기</a></li>
+<li class="sub"><a href="#adding-a-test">테스트 추가하기</a></li>
+<li class="sub"><a href="#debugging-the-compiler">컴파일러 디버깅하기</a></li>
+<li><a href="#code-organization">코드 구성</a></li>
+<li><a href="#testing-strategy">테스트 전략</a></li>
+<li><a href="#documentation">문서</a></li>
+<li class="sub"><a href="#code-documentation">코드 문서</a></li>
+<li class="sub"><a href="#user-documentation">사용자 문서</a></li>
+<li class="sub"><a href="#translations">번역</a></li>
+<li><a href="#commits-and-pull-requests">커밋과 Pull Request</a></li>
+<li><a href="#release-process">릴리스 절차</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

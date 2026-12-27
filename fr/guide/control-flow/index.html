@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/control-flow/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/control-flow/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/control-flow/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/control-flow/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/control-flow/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/control-flow/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/control-flow/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/control-flow/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/control-flow/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/control-flow/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/control-flow/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/control-flow/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/control-flow/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/control-flow/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/control-flow/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/control-flow/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/control-flow/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/control-flow/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/control-flow/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/control-flow/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/control-flow/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" aria-current="true" href="./">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/control-flow/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/control-flow/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/control-flow/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/control-flow/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/control-flow/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/control-flow/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Basculer entre clair et sombre"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="../overview/" class="open">Guide du langage</a></li>
 <li><a href="../testing/">Travailler avec Onion</a></li>
 <li><a href="../../examples/overview/">Exemples</a></li>
-<li><a href="../../../tools/compiler/">Outils</a></li>
-<li><a href="../../../batteries/llm/">Batteries</a></li>
-<li><a href="../../../reference/specification/">Référence</a></li>
-<li><a href="../../../contributing/development/">Contribuer</a></li>
+<li><a href="../../tools/compiler/">Outils</a></li>
+<li><a href="../../batteries/llm/">Batteries</a></li>
+<li><a href="../../reference/specification/">Référence</a></li>
+<li><a href="../../contributing/development/">Contribuer</a></li>
 <li><a href="../../../design/typed-boundaries/">Notes de conception</a></li>
 </ul></nav>
 </header>
@@ -86,17 +96,17 @@
 </ul></li>
 <li><a class="tab" href="../testing/">Travailler avec Onion</a></li>
 <li><a class="tab" href="../../examples/overview/">Exemples</a></li>
-<li><a class="tab" href="../../../tools/compiler/">Outils</a></li>
-<li><a class="tab" href="../../../batteries/llm/">Batteries</a></li>
-<li><a class="tab" href="../../../reference/specification/">Référence</a></li>
-<li><a class="tab" href="../../../contributing/development/">Contribuer</a></li>
+<li><a class="tab" href="../../tools/compiler/">Outils</a></li>
+<li><a class="tab" href="../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../reference/specification/">Référence</a></li>
+<li><a class="tab" href="../../contributing/development/">Contribuer</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">Notes de conception</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
 <h1 id="control-flow">Structures de contrôle<a class="anchor" href="#control-flow" aria-hidden="true" tabindex="-1">#</a></h1>
 <details class="contents-small"><summary>Sur cette page</summary><ul>
 <li><a href="#conditional-statements">Instructions conditionnelles</a></li>
-<li class="sub"><a href="#control-flow-as-expressions">Les structures de contrôle sont des expressions</a></li>
+<li class="sub"><a href="#control-flow-as-expressions">Control Flow as Expressions</a></li>
 <li class="sub"><a href="#if-else">if-else</a></li>
 <li class="sub"><a href="#if-else-if-else">if-else if-else</a></li>
 <li class="sub"><a href="#assignment-in-conditions">Affectation dans une condition</a></li>
@@ -104,14 +114,16 @@
 <li class="sub"><a href="#while-loop">Boucle while</a></li>
 <li class="sub"><a href="#for-loop">Boucle for</a></li>
 <li class="sub"><a href="#do-while-loop">Boucle do-while</a></li>
-<li class="sub"><a href="#foreach-loop">Boucle foreach</a></li>
+<li class="sub"><a href="#foreach-loop">Foreach Loop</a></li>
 <li><a href="#pattern-matching">Filtrage par motif</a></li>
 <li class="sub"><a href="#match">match</a></li>
 <li class="sub"><a href="#ranges">Intervalles</a></li>
+<li class="sub"><a href="#values-that-may-be-null">Values That May Be Null</a></li>
 <li class="sub"><a href="#multiple-values-per-case">Plusieurs valeurs par cas</a></li>
 <li class="sub"><a href="#match-with-expressions">match avec des expressions</a></li>
-<li class="sub"><a href="#type-patterns-destructuring-and-guards">Motifs de type, déstructuration et gardes</a></li>
-<li class="sub"><a href="#matching-nested-java-types">Filtrer sur des types Java imbriqués</a></li>
+<li class="sub"><a href="#type-patterns-destructuring-and-guards">Type Patterns, Destructuring and Guards</a></li>
+<li class="sub"><a href="#matching-nested-java-types">Matching Nested Java Types</a></li>
+<li class="sub"><a href="#list-patterns">List Patterns</a></li>
 <li class="sub"><a href="#regex-patterns">Motifs d'expression régulière</a></li>
 <li><a href="#do-notation-monadic-composition">Notation do (composition monadique)</a></li>
 <li class="sub"><a href="#basic-syntax">Syntaxe de base</a></li>
@@ -137,17 +149,21 @@
 <li class="sub"><a href="#avoid-deep-nesting">Éviter l'imbrication profonde</a></li>
 <li><a href="#next-steps">Étapes suivantes</a></li>
 </ul></details>
+<p class="partly">Les parties en anglais sont nouvelles ou ont changé depuis la traduction de cette page.</p>
 <p>Onion propose plusieurs structures de contrôle pour les conditions, les boucles et le filtrage par motif.</p>
 <h2 id="conditional-statements">Instructions conditionnelles<a class="anchor" href="#conditional-statements" aria-hidden="true" tabindex="-1">#</a></h2>
-<h3 id="control-flow-as-expressions">Les structures de contrôle sont des expressions<a class="anchor" href="#control-flow-as-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Les structures de contrôle sont des expressions. Un bloc vaut sa dernière expression, et <code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code> ont le type vide (ils ne produisent jamais de valeur). Les boucles valent <code>void</code>.</p>
+<div class="english" lang="en">
+<h3 id="control-flow-as-expressions">Control Flow as Expressions<a class="anchor" href="#control-flow-as-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Control-flow forms are expressions. Blocks evaluate to the last expression, and <code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code> are typed as bottom (they never produce a value). Loops evaluate to <code>void</code>.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> label: <span class="t">String</span> = <span class="k">if</span> age &gt;= <span class="n">18</span> { <span class="s">"Adult"</span> } <span class="k">else</span> { <span class="s">"Minor"</span> }
+<span class="k">val</span> fare: <span class="t">Int</span> = <span class="n">100</span> + <span class="k">if</span> age &gt;= <span class="n">18</span> { <span class="n">50</span> } <span class="k">else</span> { <span class="n">0</span> }   <span class="c">// an operand too; in a condition, parenthesize it</span>
 
 <span class="k">val</span> word: <span class="t">String</span> = {
   <span class="k">val</span> base = <span class="s">"a"</span>
   base + <span class="s">"!"</span>
 }
 </code></pre></div>
+</div>
 <h3 id="if-else">if-else<a class="anchor" href="#if-else" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Exécution conditionnelle simple :</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> age: <span class="t">Int</span> = <span class="n">18</span>
@@ -220,15 +236,16 @@ Count: 4
   i = i + <span class="n">1</span>
 } <span class="k">while</span> i &lt; <span class="n">3</span>
 </code></pre></div>
-<h3 id="foreach-loop">Boucle foreach<a class="anchor" href="#foreach-loop" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Parcourt une liste, un tableau, les caractères d'une String ou tout objet doté d'un <code>iterator()</code> :</p>
+<div class="english" lang="en">
+<h3 id="foreach-loop">Foreach Loop<a class="anchor" href="#foreach-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Walk a list, an array, the characters of a String, or anything with an <code>iterator()</code>:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> fruits = [<span class="s">"apple"</span>, <span class="s">"banana"</span>, <span class="s">"cherry"</span>]
 
 <span class="k">foreach</span> fruit: <span class="t">String</span> <span class="k">in</span> fruits {
   <span class="f">println</span>(<span class="s">"Fruit: "</span> + fruit)
 }
 </code></pre></div>
-<p>Avec des collections :</p>
+<p>With collections:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
 
 <span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
@@ -240,7 +257,8 @@ list &lt;&lt; <span class="s">"Third"</span>
   <span class="f">println</span>((item <span class="k">as</span> <span class="t">String</span>))
 }
 </code></pre></div>
-<p>Les intervalles se parcourent sans créer de tableau (<code>a..b</code> inclut la fin, <code>a..&lt;b</code> l'exclut), et les maps se décomposent en paires clé-valeur :</p>
+<p>Ranges iterate without building an array — <code>a..b</code> is inclusive,
+<code>a..&lt;b</code> exclusive — and maps destructure into key/value pairs:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">foreach</span> i: <span class="t">Int</span> <span class="k">in</span> <span class="n">0</span>..&lt;<span class="n">5</span> { <span class="f">println</span>(<span class="s">""</span> + i) }     <span class="c">// 0 1 2 3 4</span>
 
 <span class="k">val</span> ages = [<span class="s">"alice"</span>: <span class="n">30</span>, <span class="s">"bob"</span>: <span class="n">25</span>]
@@ -248,11 +266,19 @@ list &lt;&lt; <span class="s">"Third"</span>
   <span class="f">println</span>(name + <span class="s">" is "</span> + age)
 }
 </code></pre></div>
-<p>Les autres éléments se décomposent aussi, s'il s'agit d'enregistrements, d'entrées, de listes ou de tableaux :</p>
+<p>Dates, <code>Long</code>s and characters have ranges as well, and <code>in</code> asks whether a value lies in one:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> from = java.time.<span class="t">LocalDate</span>::<span class="f">of</span>(<span class="n">2026</span>, <span class="n">1</span>, <span class="n">30</span>)
+<span class="k">foreach</span> day <span class="k">in</span> from..from.<span class="f">plusDays</span>(<span class="n">2</span>) { <span class="f">println</span>(day) }   <span class="c">// 2026-01-30, 2026-01-31, 2026-02-01</span>
+<span class="k">foreach</span> c <span class="k">in</span> <span class="s">'a'</span>..<span class="s">'e'</span> { <span class="f">print</span>(c) }                       <span class="c">// abcde</span>
+<span class="f">println</span>(<span class="n">0.5</span> <span class="k">in</span> <span class="n">0.0</span>..&lt;<span class="n">1.0</span>)                                <span class="c">// true</span>
+</code></pre></div>
+<p>Other elements are taken apart too, when they are records, entries, lists or arrays:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>, z: <span class="t">Int</span>)
 <span class="k">foreach</span> (x, y, z) <span class="k">in</span> [<span class="k">new</span> <span class="t">Point</span>(<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>)] { <span class="f">println</span>(x + y + z) }   <span class="c">// 6</span>
 <span class="k">foreach</span> (key, value) <span class="k">in</span> [<span class="s">"a=1"</span>, <span class="s">"b=2"</span>].map { s -&gt; s.<span class="f">split</span>(<span class="s">"="</span>) } { <span class="f">println</span>(key) }
+<span class="k">foreach</span> (i, (key, value)) <span class="k">in</span> [<span class="s">"a"</span>: <span class="n">1</span>, <span class="s">"b"</span>: <span class="n">2</span>].toList.withIndex { <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>i<span class="i">}</span><span class="s"> </span><span class="i">#{</span>key<span class="i">}</span><span class="s">"</span>) }
 </code></pre></div>
+</div>
 <h2 id="pattern-matching">Filtrage par motif<a class="anchor" href="#pattern-matching" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="match">match<a class="anchor" href="#match" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Un filtrage par motif dans le style de switch, avec plusieurs valeurs par cas :</p>
@@ -304,6 +330,30 @@ day <span class="k">match</span> {
 <li>Un <code>null</code> n'est dans aucun intervalle.</li>
 <li>Les intervalles ne couvrent aucun type en entier : un <code>match</code> utilisé comme valeur a donc toujours besoin de <code>case _ =&gt;</code>.</li>
 </ul>
+<div class="english" lang="en">
+<h3 id="values-that-may-be-null">Values That May Be Null<a class="anchor" href="#values-that-may-be-null" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>case null =&gt;</code> takes the null of a <code>T?</code>. The other cases have to cover the rest, as for a <code>T</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">label</span>(n: <span class="t">Int</span>?): <span class="t">String</span> = n <span class="k">match</span> {
+  <span class="k">case</span> <span class="k">null</span> =&gt; <span class="s">"none"</span>
+  <span class="k">case</span> <span class="n">0</span> =&gt; <span class="s">"zero"</span>
+  <span class="k">case</span> k =&gt; <span class="s">"</span><span class="i">#{</span>k + <span class="n">1</span><span class="i">}</span><span class="s">"</span>      <span class="c">// k is an Int here, not an Int?</span>
+}
+
+<span class="k">def</span> <span class="f">show</span>(p: <span class="t">Pair</span>[<span class="t">Int</span>, <span class="t">String</span>]?): <span class="t">String</span> = p <span class="k">match</span> {
+  <span class="k">case</span> <span class="k">null</span> =&gt; <span class="s">"none"</span>
+  <span class="k">case</span> <span class="t">Pair</span>(id, name) =&gt; <span class="s">"</span><span class="i">#{</span>id<span class="i">}</span><span class="s">: </span><span class="i">#{</span>name.<span class="f">trim</span>()<span class="i">}</span><span class="s">"</span>
+}
+</code></pre></div>
+<p>The same holds inside a record, once an earlier case without a guard has taken the null there:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">order</span>(p: <span class="t">Pair</span>[<span class="t">String</span>?, <span class="t">String</span>?]): <span class="t">Int</span> = p <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Pair</span>(<span class="k">null</span>, <span class="k">null</span>) =&gt; <span class="n">0</span>
+  <span class="k">case</span> <span class="t">Pair</span>(<span class="k">null</span>, _) =&gt; -<span class="n">1</span>
+  <span class="k">case</span> <span class="t">Pair</span>(_, <span class="k">null</span>) =&gt; <span class="n">1</span>
+  <span class="k">case</span> <span class="t">Pair</span>(a, b) =&gt; a.<span class="f">compareTo</span>(b)      <span class="c">// both are String, not String?</span>
+}
+</code></pre></div>
+<p>Without <code>case null =&gt;</code> or <code>case _ =&gt;</code>, a <code>match</code> on a <code>T?</code> is E0070.</p>
+</div>
 <h3 id="multiple-values-per-case">Plusieurs valeurs par cas<a class="anchor" href="#multiple-values-per-case" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Regroupez plusieurs valeurs dans un seul cas :</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> num: <span class="t">Int</span> = (<span class="t">Math</span>::<span class="f">random</span>() * <span class="n">10</span>) <span class="k">as</span> <span class="t">Int</span>
@@ -336,15 +386,18 @@ score <span class="k">match</span> {
 
 <span class="f">println</span>(<span class="s">"Grade: "</span> + grade)
 </code></pre></div>
-<h3 id="type-patterns-destructuring-and-guards">Motifs de type, déstructuration et gardes<a class="anchor" href="#type-patterns-destructuring-and-guards" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>match</code> porte aussi sur les types et sur la structure des enregistrements. Un motif de type introduit un nouveau nom qui possède, dans sa branche, le type plus précis :</p>
+<div class="english" lang="en">
+<h3 id="type-patterns-destructuring-and-guards">Type Patterns, Destructuring and Guards<a class="anchor" href="#type-patterns-destructuring-and-guards" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>match</code> also matches on types and record structure. A type pattern
+binds a new name with the narrowed type in its branch:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion">o <span class="k">match</span> {
   <span class="k">case</span> s: <span class="t">String</span> =&gt; <span class="f">println</span>(<span class="s">"string of length "</span> + s.<span class="f">length</span>())
   <span class="k">case</span> i: <span class="t">Integer</span> =&gt; <span class="f">println</span>(<span class="s">"int "</span> + i)
   <span class="k">case</span> _ =&gt; <span class="f">println</span>(<span class="s">"something else"</span>)
 }
 </code></pre></div>
-<p>Les enregistrements se déstructurent selon la position (<code>_</code> ignore un composant), et <code>if</code> ajoute une garde à n'importe quel motif :</p>
+<p>Records destructure positionally (<code>_</code> ignores a component), and <code>if</code>
+adds a guard to any pattern:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> {}
 <span class="k">record</span> <span class="t">Circle</span>(r: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
 <span class="k">record</span> <span class="t">Rect</span>(w: <span class="t">Int</span>, h: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
@@ -356,7 +409,8 @@ shape <span class="k">match</span> {
   <span class="k">case</span> <span class="t">Rect</span>(w, _) =&gt; <span class="f">println</span>(<span class="s">"rect of width "</span> + w)
 }
 </code></pre></div>
-<p>Les motifs s'imbriquent, y compris les motifs de type : le type d'un composant peut donc être précisé sur place, et le composant utilisé avec ce type :</p>
+<p>Patterns nest, including type patterns, so a component can be narrowed in
+place and used at the narrowed type:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">E</span> {}
 <span class="k">record</span> <span class="t">Num</span>(v: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">E</span>
 <span class="k">record</span> <span class="t">Add</span>(l: <span class="t">E</span>, r: <span class="t">E</span>) <span class="k">conforms</span> <span class="t">E</span>
@@ -375,7 +429,17 @@ w <span class="k">match</span> {
   <span class="k">case</span> <span class="t">Wrap</span>(o) =&gt; <span class="f">println</span>(<span class="s">"not a string"</span>)
 }
 </code></pre></div>
-<p>Un composant peut aussi être une valeur, comparée avec <code>==</code> : un littéral, <code>null</code>, <code>Color::RED</code> ou une expression comme <code>limit + 1</code> :</p>
+<p>A primitive works the same way, and the type of a component may be written for the reader:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Line</span>(name: <span class="t">String</span>, count: <span class="t">Int</span>)
+
+<span class="k">def</span> <span class="f">show</span>(line: <span class="t">Line</span>): <span class="t">String</span> = line <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Line</span>(_, <span class="n">0</span>) =&gt; <span class="s">"none"</span>
+  <span class="k">case</span> <span class="t">Line</span>(name: <span class="t">String</span>, n: <span class="t">Int</span>) =&gt; name + <span class="s">" x"</span> + n
+}
+</code></pre></div>
+<p>A type that can never match, such as <code>n: Long</code> for an <code>Int</code>, is E0000.</p>
+<p>A component can also be a value, compared with <code>==</code>: a literal, <code>null</code>,
+<code>Color::RED</code>, or an expression such as <code>limit + 1</code>:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Expr</span> {}
 <span class="k">record</span> <span class="t">Lit</span>(n: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Expr</span>
 <span class="k">record</span> <span class="t">Bin</span>(op: <span class="t">String</span>, l: <span class="t">Expr</span>, r: <span class="t">Expr</span>) <span class="k">conforms</span> <span class="t">Expr</span>
@@ -388,27 +452,104 @@ w <span class="k">match</span> {
 }
 </code></pre></div>
 <ul>
-<li>Un tel cas ne couvre pas son enregistrement : sans le dernier <code>case</code>, ce <code>match</code> donne E0042.</li>
-<li>Plusieurs cas peuvent couvrir ensemble un enregistrement : <code>F(true, _)</code>, <code>F(false, true)</code> et <code>F(false, false)</code> se passent de <code>case _</code>.</li>
-<li>Un nom seul crée toujours une variable ; écrivez donc une constante avec sa classe : <code>Color::RED</code>.</li>
+<li>Such a case does not cover its record: without the last <code>case</code>, this <code>match</code> is E0042.</li>
+<li>Cases may cover a record together: <code>F(true, _)</code>, <code>F(false, true)</code> and <code>F(false, false)</code> need no <code>case _</code>.</li>
+<li>Give several values for one part with <code>|</code>: <code>case Bin("+" | "-", l, r) =&gt;</code>. A choice binds no name.</li>
+<li>Name the value a pattern takes with <code>@</code>: <code>case all @ Bin(_, l, _) =&gt;</code>. <code>all</code> is a <code>Bin</code> there. Put several choices in
+parentheses: <code>case Bin(op @ ("+" | "-"), l, r) =&gt;</code>.</li>
+<li>Join whole patterns with <code>|</code> when they bind the same names: <code>case Add(l, r) | Sub(l, r) =&gt; [l, r]</code>.</li>
+<li>A name with a capital letter is compared too, when a constant, a value or a case has it: <code>case Paint(RED, n) =&gt;</code>.
+A name that starts with a small letter, or that nothing has, is a new variable.</li>
 </ul>
-<p>Quand le type de la valeur est une interface <code>sealed</code>, le compilateur vérifie que tous les cas sont couverts (E0042) et énumère les sous-types manquants. Un <code>case _</code> est inutile dès que tous les cas sont traités.</p>
-<h3 id="matching-nested-java-types">Filtrer sur des types Java imbriqués<a class="anchor" href="#matching-nested-java-types" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Un motif de type peut nommer une classe Java imbriquée avec des points, comme dans du code Java : <code>Result.Ok</code>, <code>onion.Result.Ok</code>, <code>Map.Entry</code>. C'est ainsi que l'on distingue les cas des types somme de la bibliothèque standard : <code>onion.Result</code> (<code>Ok</code>/<code>Err</code>), <code>onion.Outcome</code> (<code>Ok</code>/<code>Bad</code>) et <code>onion.Option</code> (<code>Some</code>/<code>None</code>) :</p>
+<p>When the matched value's type is a <code>sealed</code> interface, the compiler
+checks exhaustiveness (E0042) and lists any uncovered subtypes — a
+<code>case _</code> is unnecessary once every case is handled.</p>
+<p>A Map without the key, or a Java method, can still give <code>null</code> there. Such a <code>match</code> then throws a
+<code>NullPointerException</code> when its value is used. Write <code>case null =&gt;</code> where a value may be missing:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> { <span class="k">record</span> <span class="t">Circle</span>(r: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>; <span class="k">record</span> <span class="t">Square</span>(s: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span> }
+<span class="k">val</span> shapes: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Shape</span>] = [<span class="s">"a"</span>: <span class="k">new</span> <span class="t">Shape</span>.<span class="t">Circle</span>(<span class="n">1</span>)]
+
+<span class="k">def</span> <span class="f">width</span>(name: <span class="t">String</span>): <span class="t">Int</span> = shapes[name] <span class="k">match</span> {
+  <span class="k">case</span> <span class="k">null</span> =&gt; <span class="n">0</span>
+  <span class="k">case</span> <span class="t">Circle</span>(r) =&gt; r * <span class="n">2</span>
+  <span class="k">case</span> <span class="t">Square</span>(s) =&gt; s
+}
+</code></pre></div>
+</div>
+<div class="english" lang="en">
+<h3 id="matching-nested-java-types">Matching Nested Java Types<a class="anchor" href="#matching-nested-java-types" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A type pattern can name a nested Java class with dots, the way Java source
+does: <code>Result.Ok</code>, <code>onion.Result.Ok</code>, <code>Map.Entry</code>. That is how the standard
+library's own sum types are matched by case: <code>onion.Result</code> (<code>Ok</code>/<code>Err</code>),
+<code>onion.Outcome</code> (<code>Ok</code>/<code>Bad</code>) and <code>onion.Option</code> (<code>Some</code>/<code>None</code>):</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">describe</span>(r: <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>]): <span class="t">String</span> = r <span class="k">match</span> {
   <span class="k">case</span> o: <span class="t">Result</span>.<span class="t">Ok</span> =&gt; <span class="s">"ok "</span> + (o.<span class="f">value</span>() + <span class="n">1</span>)    <span class="c">// o: Result.Ok[Int, String]</span>
   <span class="k">case</span> e: <span class="t">Result</span>.<span class="t">Err</span> =&gt; <span class="s">"failed: "</span> + e.<span class="f">error</span>()
 }
 </code></pre></div>
-<p>La variable retrouve les arguments de type de la valeur filtrée, comme pour un <code>enum</code> d'Onion : <code>o.value()</code> est donc un <code>Int</code> et <code>e.error()</code> une <code>String</code>. Ces trois interfaces sont des interfaces Java <code>sealed</code>, et la vérification lit aussi la liste <code>permits</code> d'une classe Java : sans le <code>Result.Err</code> ci-dessus, le match donne E0042 ; avec les deux cas, <code>case _</code> est inutile. Il en va de même pour une hiérarchie scellée d'un jar à vous.</p>
-<p>Une classe imbriquée peut aussi être importée par son nom à points, avec ou sans alias, puis utilisée par son nom simple :</p>
+<p>The binding recovers the scrutinee's type arguments, just as it does for an
+Onion <code>enum</code>, so <code>o.value()</code> is an <code>Int</code> and <code>e.error()</code> a <code>String</code>. The three
+interfaces are <code>sealed</code> Java interfaces, and the exhaustiveness check reads a
+Java class's <code>permits</code> list too: leave out <code>Result.Err</code> above and the match is
+E0042, with no <code>case _</code> needed once both cases are there. The same holds for a
+sealed hierarchy in a jar of your own.</p>
+<p>A nested class can also be imported by its dotted name, with or without an
+alias, and then used by its simple name:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
   onion.<span class="t">Result</span>.<span class="t">Ok</span>
   onion.<span class="t">Result</span>.<span class="t">Err</span> <span class="k">as</span> <span class="t">Failed</span>
 }
 </code></pre></div>
-<p>Un nom à points se lit comme en Java : le plus long préfixe qui désigne une classe de premier niveau l'emporte, et le reste désigne des classes membres à l'intérieur. Ainsi, <code>a.b.C.D</code> est d'abord <code>D</code> dans la classe <code>a.b.C</code>, puis <code>C.D</code> dans la classe <code>a.b</code>. Un membre inconnu (<code>Result.Okk</code>) donne E0003, avec une suggestion tirée des membres de la classe englobante (<code>did you mean: Result.Ok</code>).</p>
-<p>La déstructuration accepte tout enregistrement, y compris celui d'une bibliothèque compilée, écrit avec son nom à points : <code>case Result.Ok(v) =&gt; v</code>.</p>
+<p>A dotted name is read the way Java reads it: the longest prefix that names a
+top-level class wins, and the rest are member classes inside it, so
+<code>a.b.C.D</code> is <code>D</code> inside class <code>a.b.C</code> before it is <code>C.D</code> inside class <code>a.b</code>.
+An unknown member (<code>Result.Okk</code>) is E0003 with a suggestion from the outer
+class's members (<code>did you mean: Result.Ok</code>).</p>
+<p>Destructuring takes any record, including one from a compiled library, written with its
+dotted name: <code>case Result.Ok(v) =&gt; v</code>.</p>
+<p>In a <code>match</code>, the matched type says which <code>Ok</code> is meant, so its own cases need no qualifier:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">show</span>(r: <span class="t">Result</span>[<span class="t">Option</span>[<span class="t">Int</span>], <span class="t">String</span>]): <span class="t">String</span> = r <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Ok</span>(<span class="t">Some</span>(n)) =&gt; <span class="s">"found "</span> + n
+  <span class="k">case</span> <span class="t">Ok</span>(<span class="t">None</span>) =&gt; <span class="s">"nothing"</span>
+  <span class="k">case</span> <span class="t">Err</span>(message) =&gt; message
+}
+</code></pre></div>
+<ul>
+<li>This works for the types nested in the matched type, and for the fields of a record pattern.</li>
+<li>A type of that name in scope is taken instead when it is a case of the matched type.</li>
+<li>A case without fields may stand alone, also inside a record pattern: <code>case None =&gt;</code>, <code>case Ok(None) =&gt;</code>.
+Its full name works too: <code>case Option.None =&gt;</code>.</li>
+</ul>
+</div>
+<div class="english" lang="en">
+<h3 id="list-patterns">List Patterns<a class="anchor" href="#list-patterns" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>[...]</code> takes a list or an array apart. <code>rest...</code> holds the elements that are left, as a new list:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">run</span>(words: <span class="t">List</span>[<span class="t">String</span>]): <span class="t">String</span> = words <span class="k">match</span> {
+  <span class="k">case</span> [] =&gt; <span class="s">"nothing to do"</span>
+  <span class="k">case</span> [<span class="s">"add"</span>, name] =&gt; <span class="s">"adding "</span> + name
+  <span class="k">case</span> [<span class="s">"remove"</span>, names...] =&gt; <span class="s">"removing "</span> + names.size
+  <span class="k">case</span> [command, _...] =&gt; <span class="s">"unknown command: "</span> + command
+}
+
+<span class="f">println</span>(<span class="f">run</span>(<span class="s">"add milk"</span>.<span class="f">split</span>(<span class="s">" "</span>).toList))  <span class="c">// adding milk</span>
+
+<span class="k">def</span> <span class="f">sum</span>(xs: <span class="t">List</span>[<span class="t">Int</span>]): <span class="t">Int</span> = xs <span class="k">match</span> {
+  <span class="k">case</span> [] =&gt; <span class="n">0</span>
+  <span class="k">case</span> [first, rest...] =&gt; first + <span class="f">sum</span>(rest)
+}
+</code></pre></div>
+<ul>
+<li>Without <code>...</code> the number of elements has to fit.</li>
+<li><code>...</code> may stand once, anywhere: <code>case [first, middle..., last] =&gt;</code>. Write <code>_...</code> for elements you do not need.</li>
+<li>An element is any pattern: a value, <code>_</code>, <code>n: Int</code>, a record, a regex, another list. A name with a small letter is a new
+variable; <code>`limit`</code> compares.</li>
+<li>A regex names its groups there too: <code>case ["get", re"id=(\d+)" (id)] =&gt;</code>.</li>
+<li>The compiler knows which lengths are left out. <code>[]</code> and <code>[_, _...]</code> together need no <code>case _</code>.</li>
+<li>To match on two values at once, put them in a list: <code>[a, b] match { case [true, _] =&gt; ...; case [_, _] =&gt; ... }</code>. Only that
+length counts. Use <code>new Pair(a, b)</code> with <code>case Pair(x, y) =&gt;</code> when their types differ.</li>
+<li>For an <code>Object</code>, the case holds when the value is a list or an array.</li>
+</ul>
+</div>
 <h3 id="regex-patterns">Motifs d'expression régulière<a class="anchor" href="#regex-patterns" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Un littéral d'expression régulière est un motif à part entière : <code>case re"..." (g1, g2)</code> compare une <code>String</code> à une expression régulière <strong>ancrée</strong> (la chaîne entière doit correspondre) et associe ses groupes de capture à des variables locales <code>String</code>. Les gardes peuvent utiliser ces groupes :</p>
 <div class="code"><pre tabindex="0"><code class="language-onion">request <span class="k">match</span> {
@@ -689,7 +830,7 @@ w <span class="k">match</span> {
 </main>
 <nav class="contents" aria-label="Sur cette page"><p>Sur cette page</p><ul>
 <li><a href="#conditional-statements">Instructions conditionnelles</a></li>
-<li class="sub"><a href="#control-flow-as-expressions">Les structures de contrôle sont des expressions</a></li>
+<li class="sub"><a href="#control-flow-as-expressions">Control Flow as Expressions</a></li>
 <li class="sub"><a href="#if-else">if-else</a></li>
 <li class="sub"><a href="#if-else-if-else">if-else if-else</a></li>
 <li class="sub"><a href="#assignment-in-conditions">Affectation dans une condition</a></li>
@@ -697,14 +838,16 @@ w <span class="k">match</span> {
 <li class="sub"><a href="#while-loop">Boucle while</a></li>
 <li class="sub"><a href="#for-loop">Boucle for</a></li>
 <li class="sub"><a href="#do-while-loop">Boucle do-while</a></li>
-<li class="sub"><a href="#foreach-loop">Boucle foreach</a></li>
+<li class="sub"><a href="#foreach-loop">Foreach Loop</a></li>
 <li><a href="#pattern-matching">Filtrage par motif</a></li>
 <li class="sub"><a href="#match">match</a></li>
 <li class="sub"><a href="#ranges">Intervalles</a></li>
+<li class="sub"><a href="#values-that-may-be-null">Values That May Be Null</a></li>
 <li class="sub"><a href="#multiple-values-per-case">Plusieurs valeurs par cas</a></li>
 <li class="sub"><a href="#match-with-expressions">match avec des expressions</a></li>
-<li class="sub"><a href="#type-patterns-destructuring-and-guards">Motifs de type, déstructuration et gardes</a></li>
-<li class="sub"><a href="#matching-nested-java-types">Filtrer sur des types Java imbriqués</a></li>
+<li class="sub"><a href="#type-patterns-destructuring-and-guards">Type Patterns, Destructuring and Guards</a></li>
+<li class="sub"><a href="#matching-nested-java-types">Matching Nested Java Types</a></li>
+<li class="sub"><a href="#list-patterns">List Patterns</a></li>
 <li class="sub"><a href="#regex-patterns">Motifs d'expression régulière</a></li>
 <li><a href="#do-notation-monadic-composition">Notation do (composition monadique)</a></li>
 <li class="sub"><a href="#basic-syntax">Syntaxe de base</a></li>

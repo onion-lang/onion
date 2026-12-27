@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/from-java/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/from-java/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/from-java/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/from-java/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/from-java/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/from-java/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/from-java/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/from-java/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/from-java/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/from-java/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/from-java/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/from-java/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/from-java/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/from-java/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/from-java/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/from-java/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/from-java/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/from-java/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/from-java/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/from-java/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/from-java/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/from-java/">Français</a></li>
 <li><a lang="de" hreflang="de" aria-current="true" href="./">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/from-java/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/from-java/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/from-java/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/from-java/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/from-java/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Zwischen Hell und Dunkel wechseln"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="../overview/">Sprachführer</a></li>
 <li><a href="../testing/">Arbeiten mit Onion</a></li>
 <li><a href="../../examples/overview/">Beispiele</a></li>
-<li><a href="../../../tools/compiler/">Werkzeuge</a></li>
-<li><a href="../../../batteries/llm/">Batterien</a></li>
-<li><a href="../../../reference/specification/">Referenz</a></li>
-<li><a href="../../../contributing/development/">Mitwirken</a></li>
+<li><a href="../../tools/compiler/">Werkzeuge</a></li>
+<li><a href="../../batteries/llm/">Batterien</a></li>
+<li><a href="../../reference/specification/">Referenz</a></li>
+<li><a href="../../contributing/development/">Mitwirken</a></li>
 <li><a href="../../../design/typed-boundaries/">Designnotizen</a></li>
 </ul></nav>
 </header>
@@ -74,23 +84,24 @@
 <li><a class="tab" href="../overview/">Sprachführer</a></li>
 <li><a class="tab" href="../testing/">Arbeiten mit Onion</a></li>
 <li><a class="tab" href="../../examples/overview/">Beispiele</a></li>
-<li><a class="tab" href="../../../tools/compiler/">Werkzeuge</a></li>
-<li><a class="tab" href="../../../batteries/llm/">Batterien</a></li>
-<li><a class="tab" href="../../../reference/specification/">Referenz</a></li>
-<li><a class="tab" href="../../../contributing/development/">Mitwirken</a></li>
+<li><a class="tab" href="../../tools/compiler/">Werkzeuge</a></li>
+<li><a class="tab" href="../../batteries/llm/">Batterien</a></li>
+<li><a class="tab" href="../../reference/specification/">Referenz</a></li>
+<li><a class="tab" href="../../contributing/development/">Mitwirken</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">Designnotizen</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
 <h1 id="onion-for-java-programmers">Onion für Java-Entwickler<a class="anchor" href="#onion-for-java-programmers" aria-hidden="true" tabindex="-1">#</a></h1>
 <details class="contents-small"><summary>Auf dieser Seite</summary><ul>
 <li><a href="#the-same-program">Dasselbe Programm</a></li>
-<li><a href="#spelling">Schreibweise</a></li>
+<li><a href="#spelling">Spelling</a></li>
 <li><a href="#classes">Klassen</a></li>
 <li><a href="#what-will-surprise-you">Was Sie überraschen wird</a></li>
 <li><a href="#using-java-libraries">Java-Bibliotheken verwenden</a></li>
 <li><a href="#your-tools">Ihre Werkzeuge</a></li>
 <li><a href="#next-steps">Nächste Schritte</a></li>
 </ul></details>
+<p class="partly">Die englischen Teile sind neu oder haben sich seit der Übersetzung dieser Seite geändert.</p>
 <p>Onion kompiliert zu denselben Klassendateien wie Java und ruft Java-Bibliotheken direkt auf. Diese Seite zeigt, was man anders schreibt und was Sie überraschen wird.</p>
 <h2 id="the-same-program">Dasselbe Programm<a class="anchor" href="#the-same-program" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Order</span>(customer: <span class="t">String</span>, amount: <span class="t">Int</span>)
@@ -110,7 +121,8 @@
 bob: 5
 </code></pre></div>
 <p>Es gibt kein <code>public static void main</code>, kein Semikolon und keine Klasse drumherum. Speichern Sie es als <code>totals.on</code> und starten Sie es mit <code>onion totals.on</code>.</p>
-<h2 id="spelling">Schreibweise<a class="anchor" href="#spelling" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="english" lang="en">
+<h2 id="spelling">Spelling<a class="anchor" href="#spelling" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="table" role="region" aria-label="Java / Onion" tabindex="0"><table>
 <thead><tr><th>Java</th><th>Onion</th></tr>
 </thead>
@@ -128,13 +140,15 @@ bob: 5
 <tr><td><code>animal instanceof Dog</code></td><td><code>animal is Dog</code></td></tr>
 <tr><td><code>Math.max(1, 2)</code>, <code>System.out</code></td><td><code>Math::max(1, 2)</code>, <code>System::out</code></td></tr>
 <tr><td><code>String.class</code></td><td><code>String::class</code></td></tr>
-<tr><td><code>String::trim</code> als Funktion</td><td><code>String::trim</code></td></tr>
-<tr><td><code>"a" + x + "b"</code></td><td>genauso, oder <code>"a#{x}b"</code></td></tr>
+<tr><td><code>String::trim</code> as a function</td><td><code>String::trim</code></td></tr>
+<tr><td><code>log::add</code>, <code>this::add</code></td><td><code>log::add</code>, <code>this::add</code></td></tr>
+<tr><td><code>"a" + x + "b"</code></td><td>the same, or <code>"a#{x}b"</code></td></tr>
 <tr><td><code>import java.util.*;</code></td><td><code>import { java.util.* }</code></td></tr>
 <tr><td><code>catch (IOException e)</code></td><td><code>catch e: IOException</code></td></tr>
 <tr><td><code>try (var in = open()) { ... }</code></td><td><code>try (val in = open()) { ... }</code></td></tr>
 <tr><td><code>class A extends B implements C</code></td><td><code>class A extends B conforms C</code></td></tr>
 </tbody></table></div>
+</div>
 <h2 id="classes">Klassen<a class="anchor" href="#classes" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Greeter</span> {
   <span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>): <span class="t">String</span>
@@ -226,7 +240,7 @@ pool.<span class="f">shutdown</span>()
 <tr><td>Maven oder Gradle</td><td><code>onion.toml</code> mit <code>onion build</code>, <code>onion test</code>, <code>onion package</code></td></tr>
 <tr><td><code>mvn dependency:tree</code>, ein Lock-Plugin</td><td><code>onion.lock</code>, vom Build geschrieben</td></tr>
 <tr><td>JUnit</td><td><code>onion.test.FunSuite</code>. Siehe <a href="../testing/">Testen</a></td></tr>
-<tr><td>Eine IDE</td><td><a href="../../../tools/language-server/">Der Language Server</a></td></tr>
+<tr><td>Eine IDE</td><td><a href="../../tools/language-server/">Der Language Server</a></td></tr>
 <tr><td>Ein Debugger</td><td>Jeder JVM-Debugger. Siehe <a href="../debugging/">Debuggen</a></td></tr>
 </tbody></table></div>
 <h2 id="next-steps">Nächste Schritte<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -245,7 +259,7 @@ pool.<span class="f">shutdown</span>()
 </main>
 <nav class="contents" aria-label="Auf dieser Seite"><p>Auf dieser Seite</p><ul>
 <li><a href="#the-same-program">Dasselbe Programm</a></li>
-<li><a href="#spelling">Schreibweise</a></li>
+<li><a href="#spelling">Spelling</a></li>
 <li><a href="#classes">Klassen</a></li>
 <li><a href="#what-will-surprise-you">Was Sie überraschen wird</a></li>
 <li><a href="#using-java-libraries">Java-Bibliotheken verwenden</a></li>

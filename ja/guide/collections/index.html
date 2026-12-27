@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/collections/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/collections/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/collections/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/collections/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/collections/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/collections/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/collections/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/collections/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/collections/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/collections/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/collections/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/collections/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/collections/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/collections/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -38,12 +43,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/collections/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/collections/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/collections/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/collections/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/collections/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/collections/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/collections/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/collections/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/collections/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/collections/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/collections/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/collections/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/collections/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -98,12 +108,14 @@
 <details class="contents-small"><summary>このページの内容</summary><ul>
 <li><a href="#_2">リストリテラル</a></li>
 <li><a href="#_3">マップリテラル</a></li>
-<li><a href="#_4">空リテラル</a></li>
-<li><a href="#_5">パイプライン</a></li>
+<li><a href="#_4">セット</a></li>
+<li><a href="#_5">空リテラル</a></li>
+<li><a href="#_6">パイプライン</a></li>
+<li><a href="#_7">含まれるかを調べる</a></li>
 <li><a href="#range">範囲（Range）</a></li>
-<li><a href="#_6">ソート</a></li>
-<li><a href="#_7">マップのイテレーション</a></li>
-<li><a href="#_8">次のステップ</a></li>
+<li><a href="#_8">ソート</a></li>
+<li><a href="#_9">マップのイテレーション</a></li>
+<li><a href="#_10">次のステップ</a></li>
 </ul></details>
 <p>OnionはJavaのコレクションクラスをそのまま使用し、リテラル構文・パイプライン・範囲イテレーションを追加しています。</p>
 <h2 id="_2">リストリテラル<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -113,6 +125,8 @@ xs[<span class="n">0</span>]                 <span class="c">// インデック�
 xs[<span class="n">1</span>] = <span class="n">42</span>            <span class="c">// インデックス書き込み</span>
 xs[<span class="n">2</span>] += <span class="n">1</span>            <span class="c">// 複合代入</span>
 xs + [<span class="n">4</span>, <span class="n">5</span>]           <span class="c">// 新しいリスト。xs 自身は変わらない</span>
+[<span class="n">0</span>] * <span class="n">9</span>               <span class="c">// 0 が 9 個並んだ新しいリスト</span>
+xs &lt;&lt; <span class="n">6</span> &lt;&lt; <span class="n">7</span>          <span class="c">// xs 自身に 2 つとも加える</span>
 </code></pre></div>
 <p><code>+</code> は部分型のリストも受け取ります。<code>List[Shape]</code> と <code>List[Circle]</code> を足すと <code>List[Shape]</code> になります。
 <code>List[Circle]</code> と <code>List[Square]</code> を足すと、共通の親のリスト、つまり <code>List[Shape]</code> になります。</p>
@@ -120,7 +134,25 @@ xs + [<span class="n">4</span>, <span class="n">5</span>]           <span class=
 <code>["a", 1]</code> のように、共通なのが <code>Object</code> か Java の型だけなら、<code>List[Object]</code> になります。</p>
 <p>並べたリテラルは、要素の型を共有します。<code>[["a", 1], ["b", null]]</code> は <code>List[List[Object?]]</code> なので、<code>xs[1].size</code> と書けます。変数に入ったリストは、元の型のままです。</p>
 <p>型を宣言すると、中の数値も広い型に変わります。<code>val xs: List[Double] = [1, 2.5]</code> の中身は <code>1.0</code> と <code>2.5</code> です。
-<code>xs.add(3)</code> は <code>3.0</code> を加えます。宣言がなければ、<code>[1, 2.5]</code> は <code>List[Object]</code> です。</p>
+<code>xs.add(3)</code> は <code>3.0</code> を加えます。宣言がないときは、次のようになります。</p>
+<ul>
+<li>整数のリテラルは、並んだ数の型に合わせます。<code>[1, 2.5]</code> は <code>List[Double]</code> です。</li>
+<li>変数は元の型のままです。<code>val n = 1</code> のとき、<code>[n, 2.5]</code> は <code>List[Object]</code> です。<code>["lines": 1, "total": 2.5]</code> のような Map の値も同じです。</li>
+<li><code>Result[Int, String]</code> と <code>Result[User, String]</code> を並べると、<code>List[Result[Object, String]]</code> になります。
+<code>Option</code>、<code>Outcome</code>、<code>Future</code>、<code>Pair</code> も同じです。</li>
+</ul>
+<p>最後の要素の後にもカンマを書けます。複数行に分けたとき、どの行も同じ形になり、1 行の追加が 1 行の差分で済みます。引数、パラメータ、レコードの成分、マップの項目、型引数でも同じです。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Server</span>(
+  host: <span class="t">String</span>,
+  port: <span class="t">Int</span> = <span class="n">80</span>,
+)
+
+<span class="k">val</span> servers = [
+  <span class="k">new</span> <span class="t">Server</span>(<span class="s">"a"</span>),
+  <span class="k">new</span> <span class="t">Server</span>(<span class="s">"b"</span>, port = <span class="n">8080</span>),
+]
+<span class="f">println</span>(servers.size)   <span class="c">// 2</span>
+</code></pre></div>
 <h2 id="_3">マップリテラル<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> ages = [<span class="s">"alice"</span>: <span class="n">12</span>, <span class="s">"bob"</span>: <span class="n">34</span>]   <span class="c">// 挿入順を保持する LinkedHashMap</span>
 <span class="k">val</span> none = [:]                        <span class="c">// 空マップ</span>
@@ -130,7 +162,15 @@ ages[<span class="s">"carol"</span>] = <span class="n">9</span>                 
 ages[<span class="s">"alice"</span>] += <span class="n">1</span>                    <span class="c">// 添字を介した複合代入</span>
 <span class="k">foreach</span> k: <span class="t">String</span> <span class="k">in</span> ages.<span class="f">keySet</span>() { <span class="f">println</span>(k) }
 </code></pre></div>
-<h2 id="_4">空リテラル<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_4">セット<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>セットは、リストに <code>toSet</code> を付けて書きます。要素の型は、セットに期待される型に合わせます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> primes = [<span class="n">2</span>, <span class="n">3</span>, <span class="n">5</span>].toSet          <span class="c">// Set[Int]。この順序を保つ</span>
+<span class="k">val</span> ids: <span class="t">Set</span>[<span class="t">Long</span>] = [<span class="n">1</span>, <span class="n">2</span>].toSet
+<span class="k">val</span> seen: <span class="t">Set</span>[<span class="t">String</span>] = [].toSet      <span class="c">// 空のセット。後から追加できる</span>
+seen &lt;&lt; <span class="s">"a"</span>
+<span class="f">println</span>(<span class="n">3</span> <span class="k">in</span> primes)                  <span class="c">// true</span>
+</code></pre></div>
+<h2 id="_5">空リテラル<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>[]</code> と <code>[:]</code> は自身の要素型を持たないため、コンパイラは周囲の文脈から型を決定します。これは <code>val</code> 宣言・戻り値・フィールド初期化子ではすでに機能していましたが、<strong>引数位置</strong>でも動作するようになりました。期待される引数の型が要素型を与えます：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
   java.util.<span class="t">List</span>
@@ -151,8 +191,24 @@ ages[<span class="s">"alice"</span>] += <span class="n">1</span>                
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> doubled = [<span class="n">1</span>, <span class="n">2</span>].<span class="f">fold</span>([]) { acc, x -&gt; acc + [x * <span class="n">2</span>] }                 <span class="c">// List[Int]</span>
 <span class="k">val</span> sizes = [<span class="s">"a"</span>, <span class="s">"bc"</span>].<span class="f">fold</span>([:]) { acc, w -&gt; acc + [w: w.<span class="f">length</span>()] }    <span class="c">// Map[String, Int]</span>
 </code></pre></div>
+<p>sealed な型の1つのケースからも始められます。結果は、ラムダが返す型になります：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">State</span> { <span class="k">record</span> <span class="t">Empty</span>() <span class="k">conforms</span> <span class="t">State</span>; <span class="k">record</span> <span class="t">Total</span>(n: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">State</span> }
+<span class="k">def</span> <span class="f">add</span>(s: <span class="t">State</span>, n: <span class="t">Int</span>): <span class="t">State</span> = s <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">State</span>.<span class="t">Empty</span>() =&gt; <span class="k">new</span> <span class="t">State</span>.<span class="t">Total</span>(n)
+  <span class="k">case</span> <span class="t">State</span>.<span class="t">Total</span>(k) =&gt; <span class="k">new</span> <span class="t">State</span>.<span class="t">Total</span>(k + n)
+}
+<span class="k">val</span> end = [<span class="n">1</span>, <span class="n">2</span>].<span class="f">fold</span>(<span class="k">new</span> <span class="t">State</span>.<span class="t">Empty</span>()) { s, n -&gt; <span class="f">add</span>(s, n) }    <span class="c">// State</span>
+</code></pre></div>
+<p><code>Result::ok(0)</code> から始めると、エラーの型は決まりません。結果の型を宣言すると、その型で補われます：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">digit</span>(s: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] =
+  <span class="k">if</span> s.<span class="f">matches</span>(<span class="s">"[0-9]"</span>) { <span class="t">Result</span>::<span class="f">ok</span>(s.<span class="f">toInt</span>()) } <span class="k">else</span> { <span class="t">Result</span>::<span class="f">err</span>(<span class="s">"not a digit: "</span> + s) }
+
+<span class="k">val</span> sum: <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] = [<span class="s">"1"</span>, <span class="s">"2"</span>].<span class="f">fold</span>(<span class="t">Result</span>::<span class="f">ok</span>(<span class="n">0</span>)) { acc, s -&gt;
+  acc.flatMap { n -&gt; <span class="f">digit</span>(s).map { d -&gt; n + d } }
+}
+</code></pre></div>
 <p><code>acc.add(x)</code> のように <code>acc</code> のメソッドを呼ぶだけのラムダからは決まりません。その場合は型を宣言してください。</p>
-<h2 id="_5">パイプライン<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_6">パイプライン<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>java.util.List</code> と <code>java.lang.Iterable</code> にはヘルパーメソッド（組み込み。import は不要）が追加されており、トレイリングラムダでチェインできます：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> lines = [<span class="s">"alpha beta"</span>, <span class="s">"gamma"</span>, <span class="s">"alpha delta"</span>]
 
@@ -166,6 +222,18 @@ nums.<span class="f">chunked</span>(<span class="n">3</span>)      <span class="
 nums.<span class="f">windowed</span>(<span class="n">3</span>)     <span class="c">// [[1,2,3], [2,3,4], ...]  — スライディングウィンドウ</span>
 nums.<span class="f">slice</span>(<span class="n">1</span>, <span class="n">4</span>)     <span class="c">// [2, 3, 4]                — 範囲をクランプする部分リスト</span>
 </code></pre></div>
+<h2 id="_7">含まれるかを調べる<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>x in xs</code> は、<code>xs</code> に <code>x</code> が含まれるときに true です。<code>x !in xs</code> はその逆です。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> fruits = [<span class="s">"apple"</span>, <span class="s">"fig"</span>]
+<span class="k">val</span> prices = [<span class="s">"apple"</span>: <span class="n">120</span>]
+
+<span class="f">println</span>(<span class="s">"fig"</span> <span class="k">in</span> fruits)       <span class="c">// true</span>
+<span class="f">println</span>(<span class="s">"pear"</span> !<span class="k">in</span> fruits)     <span class="c">// true</span>
+<span class="f">println</span>(<span class="s">"apple"</span> <span class="k">in</span> prices)     <span class="c">// true。Mapではキーを調べる</span>
+<span class="f">println</span>(<span class="n">5</span> <span class="k">in</span> <span class="n">1</span>..<span class="n">10</span>)            <span class="c">// true</span>
+<span class="f">println</span>(<span class="s">'e'</span> <span class="k">in</span> <span class="s">"hello"</span>)        <span class="c">// true</span>
+</code></pre></div>
+<p><code>xs.contains(x)</code> と同じ意味です。自分のクラスでも、<code>contains</code> メソッドがあれば使えます。</p>
 <h2 id="range">範囲（Range）<a class="anchor" href="#range" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>a..b</code>（両端含む）と <code>a..&lt;b</code>（末端を含まない）で整数範囲を作成できます：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">foreach</span> i: <span class="t">Int</span> <span class="k">in</span> <span class="n">1</span>..<span class="n">5</span> { <span class="f">println</span>(i) }         <span class="c">// 1 2 3 4 5</span>
@@ -175,19 +243,23 @@ nums.<span class="f">slice</span>(<span class="n">1</span>, <span class="n">4</s
 r.<span class="f">size</span>()       <span class="c">// 3</span>
 r.<span class="f">contains</span>(<span class="n">3</span>)  <span class="c">// true</span>
 </code></pre></div>
-<p>範囲を添字にすると、<code>String</code> や <code>List</code> の一部を取り出せます：</p>
+<p>範囲を添字にすると、<code>String</code>、<code>List</code>、配列の一部を取り出せます：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s = <span class="s">"hello"</span>
 s[<span class="n">1</span>..<span class="n">3</span>]              <span class="c">// "ell"</span>
 s[<span class="n">0</span>..&lt;<span class="n">2</span>]             <span class="c">// "he"</span>
+s[<span class="n">2</span>..]               <span class="c">// "llo"（最後まで）</span>
+s[..<span class="n">1</span>]               <span class="c">// "he"（先頭から）</span>
 [<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>][<span class="n">1</span>..<span class="n">2</span>]   <span class="c">// [20, 30]（新しい List）</span>
+s.<span class="f">getBytes</span>()[<span class="n">0</span>..<span class="n">3</span>]   <span class="c">// 4要素の新しい Byte[]</span>
 </code></pre></div>
+<p><code>a + b</code> は、同じ型の2つの配列をつないだ新しい配列です。リストの <code>+</code> と同じです。</p>
 <p>範囲外の位置は、<code>s[9]</code> と同じく <code>IndexOutOfBoundsException</code> になります。はみ出した分を切り詰めたいときは <code>xs.slice(from, to)</code> か <code>Strings::substring(s, from, to)</code> を使います。</p>
-<h2 id="_6">ソート<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_8">ソート<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>Comparator</code> が期待される箇所にラムダを渡せます：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> xs = [<span class="n">3</span>, <span class="n">1</span>, <span class="n">2</span>]
 <span class="t">Collections</span>::<span class="f">sort</span>(xs, (a, b) -&gt; (a <span class="k">as</span> <span class="t">Int</span>) - (b <span class="k">as</span> <span class="t">Int</span>))
 </code></pre></div>
-<h2 id="_7">マップのイテレーション<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_9">マップのイテレーション<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>入れ子のクラス名は型位置で使えます：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">foreach</span> (name, age) <span class="k">in</span> ages {            <span class="c">// エントリ分割代入</span>
   <span class="f">println</span>(name + <span class="s">" is "</span> + age)
@@ -197,7 +269,7 @@ s[<span class="n">0</span>..&lt;<span class="n">2</span>]             <span clas
   <span class="f">println</span>(e.<span class="f">getKey</span>() + <span class="s">" is "</span> + e.<span class="f">getValue</span>())
 }
 </code></pre></div>
-<h2 id="_8">次のステップ<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_10">次のステップ<a class="anchor" href="#_10" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../basic-syntax/">基本構文</a> - 配列と基本的な構文</li>
 <li><a href="../java-interop/">Javaとの相互運用</a> - Java コレクションクラスの詳細</li>
@@ -214,12 +286,14 @@ s[<span class="n">0</span>..&lt;<span class="n">2</span>]             <span clas
 <nav class="contents" aria-label="このページの内容"><p>このページの内容</p><ul>
 <li><a href="#_2">リストリテラル</a></li>
 <li><a href="#_3">マップリテラル</a></li>
-<li><a href="#_4">空リテラル</a></li>
-<li><a href="#_5">パイプライン</a></li>
+<li><a href="#_4">セット</a></li>
+<li><a href="#_5">空リテラル</a></li>
+<li><a href="#_6">パイプライン</a></li>
+<li><a href="#_7">含まれるかを調べる</a></li>
 <li><a href="#range">範囲（Range）</a></li>
-<li><a href="#_6">ソート</a></li>
-<li><a href="#_7">マップのイテレーション</a></li>
-<li><a href="#_8">次のステップ</a></li>
+<li><a href="#_8">ソート</a></li>
+<li><a href="#_9">マップのイテレーション</a></li>
+<li><a href="#_10">次のステップ</a></li>
 </ul></nav>
 </div>
 <dialog id="site-search" aria-label="検索">

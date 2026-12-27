@@ -4,15 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Development Guide - Onion Programming Language</title>
-<meta name="description" content="Guide for contributing to the Onion programming language.">
+<meta name="description" content="How to change the compiler, the library or the docs, and how to check the change.">
 <meta name="author" content="Onion Language Team">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Onion Programming Language">
 <meta property="og:title" content="Development Guide - Onion Programming Language">
-<meta property="og:description" content="Guide for contributing to the Onion programming language.">
+<meta property="og:description" content="How to change the compiler, the library or the docs, and how to check the change.">
 <link rel="canonical" href="https://onion-lang.org/contributing/development/">
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/contributing/development/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/contributing/development/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/contributing/development/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/contributing/development/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/contributing/development/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/contributing/development/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/contributing/development/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/contributing/development/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/contributing/development/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/contributing/development/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/contributing/development/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/contributing/development/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/contributing/development/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/contributing/development/">
 <link rel="icon" href="../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
@@ -29,13 +41,18 @@
 <details class="languages" id="site-languages"><summary aria-label="Language: English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>English</span></summary><ul>
 <li><a lang="en" hreflang="en" aria-current="true" href="./">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../ja/contributing/development/">日本語</a></li>
-<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
-<li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
-<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
-<li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
-<li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
-<li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
-<li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/contributing/development/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/contributing/development/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../es/contributing/development/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/contributing/development/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../ko/contributing/development/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../fr/contributing/development/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../de/contributing/development/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../ru/contributing/development/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/contributing/development/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/contributing/development/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/contributing/development/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/contributing/development/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -85,7 +102,7 @@
 <li class="sub"><a href="#3-build">3. Build</a></li>
 <li class="sub"><a href="#4-run-tests">4. Run Tests</a></li>
 <li class="sub"><a href="#5-test-manually">5. Test Manually</a></li>
-<li class="sub"><a href="#6-format-code">6. Format Code</a></li>
+<li class="sub"><a href="#6-match-the-style">6. Match the Style</a></li>
 <li class="sub"><a href="#7-commit-changes">7. Commit Changes</a></li>
 <li class="sub"><a href="#8-push-and-create-pr">8. Push and Create PR</a></li>
 <li><a href="#common-development-tasks">Common Development Tasks</a></li>
@@ -94,24 +111,16 @@
 <li class="sub"><a href="#adding-a-test">Adding a Test</a></li>
 <li class="sub"><a href="#debugging-the-compiler">Debugging the Compiler</a></li>
 <li><a href="#code-organization">Code Organization</a></li>
-<li class="sub"><a href="#compiler-phases">Compiler Phases</a></li>
-<li class="sub"><a href="#support-modules">Support Modules</a></li>
 <li><a href="#testing-strategy">Testing Strategy</a></li>
 <li><a href="#documentation">Documentation</a></li>
 <li class="sub"><a href="#code-documentation">Code Documentation</a></li>
 <li class="sub"><a href="#user-documentation">User Documentation</a></li>
 <li class="sub"><a href="#translations">Translations</a></li>
-<li><a href="#contributing-guidelines">Contributing Guidelines</a></li>
-<li class="sub"><a href="#code-style">Code Style</a></li>
-<li class="sub"><a href="#commits-and-pull-requests">Commits and pull requests</a></li>
-<li><a href="#debugging-tips">Debugging Tips</a></li>
-<li class="sub"><a href="#compiler-crashes">Compiler Crashes</a></li>
-<li class="sub"><a href="#type-errors">Type Errors</a></li>
-<li class="sub"><a href="#bytecode-issues">Bytecode Issues</a></li>
+<li><a href="#commits-and-pull-requests">Commits and Pull Requests</a></li>
 <li><a href="#release-process">Release Process</a></li>
 <li><a href="#next-steps">Next Steps</a></li>
 </ul></details>
-<p>Guide for contributing to the Onion programming language.</p>
+<p>How to change the compiler, the library or the docs, and how to check the change.</p>
 <h2 id="getting-started">Getting Started<a class="anchor" href="#getting-started" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="prerequisites">Prerequisites<a class="anchor" href="#prerequisites" aria-hidden="true" tabindex="-1">#</a></h3>
 <ul>
@@ -152,7 +161,7 @@ On Windows, run <code>java -jar bootstrap/seed/onion-seed.jar build.on build</co
 <div class="code"><pre tabindex="0"><code class="language-bash">git checkout -b feature/my-new-feature
 </code></pre></div>
 <h3 id="2-make-changes">2. Make Changes<a class="anchor" href="#2-make-changes" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Edit source files using your preferred editor.</p>
+<p>Write compiler changes and tests in Onion. Add a test that fails without your change.</p>
 <h3 id="3-build">3. Build<a class="anchor" href="#3-build" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="code"><pre tabindex="0"><code class="language-bash">./build.on build
 </code></pre></div>
@@ -168,13 +177,8 @@ target/standalone/dist/bin/onion run/Hello.on
 <span class="c"># Or compile it to class files</span>
 target/standalone/dist/bin/onionc -d /tmp run/Hello.on
 </code></pre></div>
-<h3 id="6-format-code">6. Format Code<a class="anchor" href="#6-format-code" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Follow the style of the surrounding Onion code.</p>
-<ul>
-<li>2 spaces for indentation</li>
-<li>Line length limit: 120 characters</li>
-<li>Use meaningful variable names</li>
-</ul>
+<h3 id="6-match-the-style">6. Match the Style<a class="anchor" href="#6-match-the-style" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Follow the surrounding code: 2 spaces for indentation, lines of 120 characters or fewer.</p>
 <h3 id="7-commit-changes">7. Commit Changes<a class="anchor" href="#7-commit-changes" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="code"><pre tabindex="0"><code class="language-bash">git add .
 git commit -m <span class="s">"fix(server): answer HEAD for a file"</span>
@@ -230,54 +234,24 @@ $bin/onionc -d ../../../target/test-helpers src/*.on
 $bin/onion -classpath ../../../target/test-helpers tests/MyFeature_test.on
 </code></pre></div>
 <h3 id="debugging-the-compiler">Debugging the Compiler<a class="anchor" href="#debugging-the-compiler" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Add print statements or use a debugger:</p>
-<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"AST = "</span> + ast)
-</code></pre></div>
-<p>Or attach a JVM debugger. This waits for one on port 5005:</p>
+<p>Look at what a phase produced:</p>
+<div class="table" role="region" aria-label="Command / What it shows" tabindex="0"><table>
+<thead><tr><th>Command</th><th>What it shows</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onionc --dump-ast file.on</code></td><td>The tree after parsing</td></tr>
+<tr><td><code>onionc --dump-typed-ast file.on</code></td><td>A summary of the tree after type checking</td></tr>
+<tr><td><code>onionc --profile-compile file.on</code></td><td>The time each phase took</td></tr>
+<tr><td><code>javap -c -p Name.class</code></td><td>The bytecode</td></tr>
+</tbody></table></div>
+<p>An error with the code <code>I0000</code> is a bug in the compiler. Its message names the phase that failed.</p>
+<p>You can also attach a JVM debugger. This waits for one on port 5005:</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">ONION_JAVA_OPTS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5005 \
   target/standalone/dist/bin/onionc -d /tmp run/Hello.on
 </code></pre></div>
 <h2 id="code-organization">Code Organization<a class="anchor" href="#code-organization" aria-hidden="true" tabindex="-1">#</a></h2>
-<h3 id="compiler-phases">Compiler Phases<a class="anchor" href="#compiler-phases" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><strong>Parsing</strong> (<code>Parsing.on</code>):</p>
-<ul>
-<li>Entry point for compilation</li>
-<li>Runs the recursive-descent parser, <code>OnionFastParser.on</code></li>
-<li>Produces untyped AST</li>
-</ul>
-<p><strong>Rewriting</strong> (<code>rewrite/OnionRewriting.on</code>):</p>
-<ul>
-<li>Normalizes AST</li>
-<li>Desugars complex constructs</li>
-</ul>
-<p><strong>Type Checking</strong> (<code>Typing.on</code>):</p>
-<ul>
-<li>Type inference and validation</li>
-<li>Name resolution</li>
-<li>Symbol table management</li>
-<li>Session state is held in <code>typing/session/TypingSession.on</code></li>
-</ul>
-<p><strong>Code Generation</strong> (<code>backend/BytecodeGenerationPhase.on</code>, <code>backend/asm/OnionCodeGeneration.on</code>):</p>
-<ul>
-<li>Typed-AST to bytecode boundary</li>
-<li>ASM-based bytecode generation</li>
-<li>JVM instruction emission</li>
-</ul>
-<h3 id="support-modules">Support Modules<a class="anchor" href="#support-modules" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><strong>AST</strong> (<code>AST.on</code>, <code>TypedAST.on</code>):</p>
-<ul>
-<li>Abstract syntax tree definitions</li>
-</ul>
-<p><strong>Symbol Tables</strong> (<code>ClassTable.on</code>, <code>LocalContext.on</code>):</p>
-<ul>
-<li>Symbol management</li>
-<li>Scope handling</li>
-</ul>
-<p><strong>Error Handling</strong> (<code>SemanticError.on</code>, <code>CompilationReporter.on</code>):</p>
-<ul>
-<li>Error collection</li>
-<li>Error formatting</li>
-</ul>
+<p><a href="../../reference/compiler-architecture/">Compiler Architecture</a> goes through the phases one by
+one and names the files of each.</p>
 <h2 id="testing-strategy">Testing Strategy<a class="anchor" href="#testing-strategy" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Tests are Onion classes built on <code>onion.test.FunSuite</code>. The helpers in <code>src/test/onion/src</code>
 extend it:</p>
@@ -301,13 +275,8 @@ error codes such as <code>E0000</code>, not message text.</p>
 <span class="k">def</span> <span class="f">compile</span>(fileNames: <span class="t">String</span>[]): <span class="t">CompilationOutcome</span> = <span class="f">compileDetailed</span>(fileNames).<span class="f">toOutcome</span>()
 </code></pre></div>
 <h3 id="user-documentation">User Documentation<a class="anchor" href="#user-documentation" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Update docs in <code>docs/</code> directory:</p>
-<ul>
-<li>Use Markdown format</li>
-<li>Include code examples</li>
-<li>Keep examples up-to-date</li>
-<li>Change the Japanese page in <code>docs/ja/</code> in the same PR</li>
-</ul>
+<p>Change the page in <code>docs/</code> and the Japanese page in <code>docs/ja/</code> in the same PR. Give a code example
+where one helps; the tests compile it.</p>
 <h3 id="translations">Translations<a class="anchor" href="#translations" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Edit the English and the Japanese page, and leave the other languages alone.
 They follow the English section by section:</p>
@@ -332,44 +301,12 @@ site build                                    <span class="c"># check and write 
 </ol>
 <p><strong>A new language</strong> needs three things: its code under <code>translations</code> in <code>docs/site.json</code>, a
 <code>docs/&lt;code&gt;/language.json</code> with its name, menu words and page titles, and a <code>docs/&lt;code&gt;/index.md</code>.</p>
-<h2 id="contributing-guidelines">Contributing Guidelines<a class="anchor" href="#contributing-guidelines" aria-hidden="true" tabindex="-1">#</a></h2>
-<h3 id="code-style">Code Style<a class="anchor" href="#code-style" aria-hidden="true" tabindex="-1">#</a></h3>
-<ul>
-<li>Write compiler changes and tests in Onion.</li>
-<li>Use meaningful names</li>
-<li>Keep functions focused</li>
-<li>Add comments for complex logic</li>
-</ul>
-<h3 id="commits-and-pull-requests">Commits and pull requests<a class="anchor" href="#commits-and-pull-requests" aria-hidden="true" tabindex="-1">#</a></h3>
+<h2 id="commits-and-pull-requests">Commits and Pull Requests<a class="anchor" href="#commits-and-pull-requests" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><a href="https://github.com/onion-lang/onion/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a> says how to name a
 commit, what a pull request needs and what happens to it. Report a security problem as
 <a href="https://github.com/onion-lang/onion/blob/main/SECURITY.md">SECURITY.md</a> says, never in an issue.</p>
-<h2 id="debugging-tips">Debugging Tips<a class="anchor" href="#debugging-tips" aria-hidden="true" tabindex="-1">#</a></h2>
-<h3 id="compiler-crashes">Compiler Crashes<a class="anchor" href="#compiler-crashes" aria-hidden="true" tabindex="-1">#</a></h3>
-<ol>
-<li>Identify the failing phase</li>
-<li>Add debug output</li>
-<li>Check AST structure</li>
-<li>Verify type information</li>
-</ol>
-<h3 id="type-errors">Type Errors<a class="anchor" href="#type-errors" aria-hidden="true" tabindex="-1">#</a></h3>
-<ol>
-<li>Check symbol table</li>
-<li>Verify type resolution</li>
-<li>Review type conversion rules</li>
-</ol>
-<h3 id="bytecode-issues">Bytecode Issues<a class="anchor" href="#bytecode-issues" aria-hidden="true" tabindex="-1">#</a></h3>
-<ol>
-<li>Use <code>javap</code> to inspect generated bytecode</li>
-<li>Verify stack frame correctness</li>
-<li>Check local variable indices</li>
-</ol>
 <h2 id="release-process">Release Process<a class="anchor" href="#release-process" aria-hidden="true" tabindex="-1">#</a></h2>
-<ol>
-<li>Run the tests in both locales: <code>./build.on test --language en</code>, then <code>--language ja</code>.</li>
-<li>Build and inspect the JAR and the distribution ZIP with <code>./build.on assembly</code> and <code>./build.on dist</code>.</li>
-</ol>
-<p>See <a href="../../RELEASING/">RELEASING.md</a> for the full release process.</p>
+<p><a href="../../RELEASING/">RELEASING.md</a> lists the steps.</p>
 <h2 id="next-steps">Next Steps<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../building/">Building from Source</a> - Detailed build instructions</li>
@@ -396,7 +333,7 @@ commit, what a pull request needs and what happens to it. Report a security prob
 <li class="sub"><a href="#3-build">3. Build</a></li>
 <li class="sub"><a href="#4-run-tests">4. Run Tests</a></li>
 <li class="sub"><a href="#5-test-manually">5. Test Manually</a></li>
-<li class="sub"><a href="#6-format-code">6. Format Code</a></li>
+<li class="sub"><a href="#6-match-the-style">6. Match the Style</a></li>
 <li class="sub"><a href="#7-commit-changes">7. Commit Changes</a></li>
 <li class="sub"><a href="#8-push-and-create-pr">8. Push and Create PR</a></li>
 <li><a href="#common-development-tasks">Common Development Tasks</a></li>
@@ -405,20 +342,12 @@ commit, what a pull request needs and what happens to it. Report a security prob
 <li class="sub"><a href="#adding-a-test">Adding a Test</a></li>
 <li class="sub"><a href="#debugging-the-compiler">Debugging the Compiler</a></li>
 <li><a href="#code-organization">Code Organization</a></li>
-<li class="sub"><a href="#compiler-phases">Compiler Phases</a></li>
-<li class="sub"><a href="#support-modules">Support Modules</a></li>
 <li><a href="#testing-strategy">Testing Strategy</a></li>
 <li><a href="#documentation">Documentation</a></li>
 <li class="sub"><a href="#code-documentation">Code Documentation</a></li>
 <li class="sub"><a href="#user-documentation">User Documentation</a></li>
 <li class="sub"><a href="#translations">Translations</a></li>
-<li><a href="#contributing-guidelines">Contributing Guidelines</a></li>
-<li class="sub"><a href="#code-style">Code Style</a></li>
-<li class="sub"><a href="#commits-and-pull-requests">Commits and pull requests</a></li>
-<li><a href="#debugging-tips">Debugging Tips</a></li>
-<li class="sub"><a href="#compiler-crashes">Compiler Crashes</a></li>
-<li class="sub"><a href="#type-errors">Type Errors</a></li>
-<li class="sub"><a href="#bytecode-issues">Bytecode Issues</a></li>
+<li><a href="#commits-and-pull-requests">Commits and Pull Requests</a></li>
 <li><a href="#release-process">Release Process</a></li>
 <li><a href="#next-steps">Next Steps</a></li>
 </ul></nav>

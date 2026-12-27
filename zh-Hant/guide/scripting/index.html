@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>腳本撰寫 - Onion Programming Language</title>
+<meta name="description" content="當 shell 腳本大到 bash 難以應付時，Onion 就是用來取代它的。本頁從頭到尾介紹撰寫腳本的工具。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="腳本撰寫 - Onion Programming Language">
+<meta property="og:description" content="當 shell 腳本大到 bash 難以應付時，Onion 就是用來取代它的。本頁從頭到尾介紹撰寫腳本的工具。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hant/guide/scripting/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/scripting/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/scripting/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/scripting/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/scripting/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/scripting/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/scripting/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/scripting/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/scripting/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/scripting/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/scripting/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/scripting/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/scripting/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/scripting/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/scripting/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="複製" data-copied="已複製" data-none="找不到結果" data-results="筆結果" data-failed="無法載入搜尋索引" data-prefix="zh-Hant/">
+<a class="skip" href="#site-main">跳到內容</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="選單" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜尋"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜尋</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="語言: 繁體中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>繁體中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/scripting/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/scripting/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/scripting/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" aria-current="true" href="./">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/scripting/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/scripting/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/scripting/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/scripting/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/scripting/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/scripting/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/scripting/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/scripting/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/scripting/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/scripting/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切換淺色/深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="章節"><ul>
+<li><a href="../../">首頁</a></li>
+<li><a href="../../getting-started/installation/">開始使用</a></li>
+<li><a href="../overview/" class="open">語言指南</a></li>
+<li><a href="../testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">範例</a></li>
+<li><a href="../../tools/compiler/">工具</a></li>
+<li><a href="../../batteries/llm/">擴充套件</a></li>
+<li><a href="../../reference/specification/">參考資料</a></li>
+<li><a href="../../contributing/development/">參與貢獻</a></li>
+<li><a href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="選單"><ul>
+<li><a class="tab" href="../../">首頁</a></li>
+<li><a class="tab" href="../../getting-started/installation/">開始使用</a></li>
+<li class="open"><a class="tab" href="../overview/">語言指南</a><ul>
+<li><a href="../overview/">總覽</a></li>
+<li><a href="../basic-syntax/">基本語法</a></li>
+<li><a href="../variables-and-types/">變數與型別</a></li>
+<li><a href="../control-flow/">流程控制</a></li>
+<li><a href="../functions/">函式</a></li>
+<li><a href="../classes-and-objects/">類別與物件</a></li>
+<li><a href="../inheritance/">繼承</a></li>
+<li><a href="../null-safety/">Null 安全</a></li>
+<li><a href="../lambda-expressions/">Lambda 運算式</a></li>
+<li><a href="../collections/">集合</a></li>
+<li><a href="../type-classes/">型別類別</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">tool 與權能</a></li>
+<li><a href="../macros/">巨集</a></li>
+<li><a href="../web-apps/">網頁應用程式</a></li>
+<li><a href="../../tools/ai-agents/">AI 代理</a></li>
+<li><a href="./" aria-current="page">腳本撰寫</a></li>
+<li><a href="../java-interop/">Java 互通</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">範例</a></li>
+<li><a class="tab" href="../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../batteries/llm/">擴充套件</a></li>
+<li><a class="tab" href="../../reference/specification/">參考資料</a></li>
+<li><a class="tab" href="../../contributing/development/">參與貢獻</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="scripting">撰寫腳本<a class="anchor" href="#scripting" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本頁內容</summary><ul>
+<li><a href="#running-scripts">執行腳本</a></li>
+<li><a href="#command-line-arguments">命令列引數</a></li>
+<li><a href="#running-external-commands">執行外部命令</a></li>
+<li><a href="#questions-colours-and-progress">提問、顏色與進度</a></li>
+<li><a href="#files-and-globs">檔案與 glob</a></li>
+<li><a href="#json-and-http">JSON 與 HTTP</a></li>
+<li><a href="#scheme-prefixed-literals">Scheme-Prefixed Literals</a></li>
+<li><a href="#pattern-attached-records">附帶模式的記錄</a></li>
+<li><a href="#deriving-serialization-with-derive">以 derive! 產生序列化</a></li>
+<li><a href="#checks-the-build-runs">建置時執行的檢查</a></li>
+<li><a href="#pipeline-operator">Pipeline Operator</a></li>
+<li><a href="#auto-cli">自動 CLI</a></li>
+<li><a href="#putting-it-together">整合起來</a></li>
+</ul></details>
+<p class="partly">英文部分是新增的內容，或在本頁翻譯之後有所變更。</p>
+<p>當 shell 腳本大到 bash 難以應付時，Onion 就是用來取代它的。本頁從頭到尾介紹撰寫腳本的工具。</p>
+<h2 id="running-scripts">執行腳本<a class="anchor" href="#running-scripts" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion script.on arg1 arg2     <span class="c"># compile in memory and run</span>
+onion --watch script.on       <span class="c"># rerun on every save</span>
+onion repl                    <span class="c"># interactive REPL</span>
+</code></pre></div>
+<p>腳本可以使用 shebang：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">#!/usr/bin/env onion</span>
+<span class="f">println</span>(<span class="s">"hello"</span>)
+</code></pre></div>
+<p>頂層陳述式會依序執行，<code>args</code> 存放命令列引數。編譯錯誤會以非零狀態結束。</p>
+<h2 id="command-line-arguments">命令列引數<a class="anchor" href="#command-line-arguments" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> opts = <span class="t">Args</span>::<span class="f">parse</span>(args)
+
+<span class="k">if</span> opts.<span class="f">flag</span>(<span class="s">"verbose"</span>) { ... }          <span class="c">// --verbose (-v is flag("v"))</span>
+<span class="k">val</span> out = opts.<span class="f">option</span>(<span class="s">"output"</span>, <span class="s">"a.txt"</span>) <span class="c">// --output=x or --output x</span>
+<span class="k">val</span> n = opts.<span class="f">intOption</span>(<span class="s">"count"</span>, <span class="n">1</span>)       <span class="c">// numeric with default</span>
+<span class="k">val</span> files = opts.<span class="f">positional</span>()            <span class="c">// everything else</span>
+</code></pre></div>
+<p>請在 <code>positional()</code> <strong>之前</strong>詢問 <code>flag(..)</code> 與 <code>option(..)</code>。<code>--verbose a.txt</code> 可能是旗標加檔案，也可能是帶值的選項，剖析器要等您詢問時才決定。如果只問了 <code>flag("verbose")</code>，<code>a.txt</code> 就會回到 <code>positional()</code>。若先讀 <code>positional()</code>，<code>a.txt</code> 還不在裡面。</p>
+<h2 id="running-external-commands">執行外部命令<a class="anchor" href="#running-external-commands" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> branch = <span class="t">Proc</span>::<span class="f">run</span>(<span class="s">"git"</span>, <span class="s">"branch"</span>, <span class="s">"--show-current"</span>)  <span class="c">// capture stdout, throw on failure</span>
+
+<span class="k">val</span> r = <span class="t">Proc</span>::<span class="f">capture</span>(<span class="s">"sh"</span>, <span class="s">"-c"</span>, <span class="s">"ls missing"</span>)            <span class="c">// never throws</span>
+<span class="k">if</span> r.<span class="f">failed</span>() { <span class="f">println</span>(r.<span class="f">stderr</span>()) }
+
+<span class="k">val</span> code = <span class="t">Proc</span>::<span class="f">exec</span>(<span class="s">"make"</span>, <span class="s">"build"</span>)                     <span class="c">// inherit console, exit status</span>
+</code></pre></div>
+<p><code>Proc::runIn(dir, ...)</code> 系列可以指定工作目錄。<code>Proc::command("make").eachLine { l -&gt; ... }</code> 會在輸出到達時逐行交給您，<code>Proc::command("node", "api.js").start()</code> 則讓命令<a href="../../reference/stdlib/#proc-module">與腳本同時執行</a>。</p>
+<h2 id="questions-colours-and-progress">提問、顏色與進度<a class="anchor" href="#questions-colours-and-progress" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> port = <span class="t">Terminal</span>::<span class="f">ask</span>(<span class="s">"Port?"</span>) { s -&gt; s.<span class="f">toIntOrNull</span>() }
+<span class="k">if</span> <span class="t">Terminal</span>::<span class="f">confirm</span>(<span class="s">"Start on </span><span class="i">#{</span>port<span class="i">}</span><span class="s">?"</span>, <span class="k">true</span>) { <span class="f">println</span>(<span class="t">Terminal</span>::<span class="f">green</span>(<span class="s">"started"</span>)) }
+<span class="t">Terminal</span>::<span class="f">progress</span>(<span class="s">"Copying"</span>, <span class="t">Files</span>::<span class="f">glob</span>(<span class="s">"."</span>, <span class="s">"*.txt"</span>)) { f -&gt; <span class="t">Files</span>::<span class="f">copy</span>(f, f + <span class="s">".bak"</span>) }
+</code></pre></div>
+<p>它們在管線和 CI 中也能正常運作：沒有顏色，沒有進度列，帶有預設答案的問題會直接採用該答案。請參閱 <a href="../../reference/stdlib/#terminal-module">Terminal 模組</a>。</p>
+<h2 id="files-and-globs">檔案與 glob<a class="anchor" href="#files-and-globs" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> text = <span class="t">Files</span>::<span class="f">readText</span>(<span class="s">"config.txt"</span>)
+<span class="t">Files</span>::<span class="f">writeText</span>(<span class="s">"out.txt"</span>, text.<span class="f">toUpperCase</span>())
+
+<span class="k">foreach</span> f: <span class="t">String</span> <span class="k">in</span> <span class="t">Files</span>::<span class="f">glob</span>(<span class="s">"."</span>, <span class="s">"*.on"</span>) {
+  <span class="f">println</span>(f)
+}
+<span class="t">Files</span>::<span class="f">glob</span>(<span class="s">"src"</span>, <span class="s">"**/*.java"</span>)    <span class="c">// recursive</span>
+</code></pre></div>
+<h2 id="json-and-http">JSON 與 HTTP<a class="anchor" href="#json-and-http" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> body = <span class="t">Http</span>::<span class="f">get</span>(<span class="s">"https://api.github.com/repos/onion-lang/onion"</span>)
+<span class="k">val</span> v = <span class="t">Json</span>::<span class="f">value</span>(body)
+<span class="f">println</span>(v[<span class="s">"name"</span>].<span class="f">asString</span>() + <span class="s">" stars="</span> + v[<span class="s">"stargazers_count"</span>].<span class="f">asInt</span>())
+</code></pre></div>
+<p><code>Json::value</code> 回傳可以逐層存取的值：以索引進入物件與陣列，再用 <code>asString</code> / <code>asInt</code> / <code>asDouble</code> / <code>asBoolean</code> 轉換；路徑不存在時，<code>isNull()</code> 會告訴您，而不會擲出例外。</p>
+<div class="english" lang="en">
+<h2 id="scheme-prefixed-literals">Scheme-Prefixed Literals<a class="anchor" href="#scheme-prefixed-literals" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>re"..."</code> / <code>file"..."</code> / <code>http"..."</code> are RAW string literals (backslashes
+pass through — no <code>\\d</code> escaping) that desugar to the calls <code>re(...)</code>,
+<code>file(...)</code>, <code>http(...)</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> p    = <span class="f">re</span><span class="s">"\d+-\d+"</span>                        <span class="c">// compiled Pattern</span>
+<span class="k">val</span> rows = <span class="f">file</span><span class="s">"data.csv"</span>.<span class="f">csvRows</span>()           <span class="c">// read + RFC 4180 parse, header-mapped</span>
+<span class="k">val</span> text = <span class="f">file</span><span class="s">"notes.txt"</span>.<span class="f">text</span>()             <span class="c">// also: lines() / json() / write() / append()</span>
+<span class="k">val</span> body = <span class="f">http</span><span class="s">"https://api.example.com"</span>.<span class="f">get</span>() <span class="c">// also: getJson() / post() / postJson()</span>
+</code></pre></div>
+<p>The literal and the function form are equivalent, so dynamic values just
+use <code>file(path)</code> or <code>http("#{base}/users")</code>. <code>http"#{base}/users"</code> is W0013, because the text is raw.</p>
+<p>The prefix is not limited to <code>re</code>/<code>file</code>/<code>http</code> — <strong>any identifier</strong> immediately
+followed by a raw string is a scheme literal that desugars to <code>prefix("...")</code>, so
+you can define your own by defining a function of that name (no new machinery):</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">sql</span>(query: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"[SQL] "</span> + query.<span class="f">trim</span>()
+<span class="k">def</span> <span class="f">money</span>(raw: <span class="t">String</span>): <span class="t">Double</span> = <span class="t">Double</span>::<span class="f">parseDouble</span>(raw.<span class="f">substring</span>(<span class="n">1</span>))
+
+<span class="f">sql</span><span class="s">"SELECT * FROM users WHERE id = 5"</span>   <span class="c">// -&gt; sql("SELECT ...")</span>
+<span class="f">money</span><span class="s">"$19.99"</span>                            <span class="c">// -&gt; money("$19.99") -&gt; 19.99</span>
+</code></pre></div>
+<p>With three quotes the text may span lines and hold quotes, still raw:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">sql</span>(query: <span class="t">String</span>): <span class="t">String</span> = query.<span class="f">trimIndent</span>()
+
+<span class="k">val</span> query = <span class="f">sql</span><span class="s">"""
+  SELECT "id", name
+  FROM users
+  """</span>
+<span class="k">val</span> quoted = <span class="f">re</span><span class="s">""""(\w+)""""</span>            <span class="c">// a word between quotes</span>
+</code></pre></div>
+<p>The identifier must be immediately adjacent to the quote (<code>prefix"..."</code>); with a
+space (<code>prefix "..."</code>) it is an ordinary identifier followed by a string. A
+reserved keyword immediately followed by a string is unaffected — <code>return"x"</code>
+stays <code>return "x"</code>, not a scheme call. An undefined prefix is a normal "method
+not found" error, not a lexer error.</p>
+</div>
+<h2 id="pattern-attached-records">附帶模式的記錄<a class="anchor" href="#pattern-attached-records" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>為記錄附上正規表示式，就會依其形狀產生具型別的剖析器，擷取群組會轉換為各組成部分的型別：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(time: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>)
+  <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+
+<span class="k">val</span> hits = <span class="t">Access</span>::<span class="f">parseAll</span>(<span class="f">file</span><span class="s">"access.log"</span>.<span class="f">text</span>())   <span class="c">// List[Access], bad lines skipped</span>
+<span class="k">val</span> one  = <span class="t">Access</span>::<span class="f">parse</span>(line)                          <span class="c">// Access? (null on no match)</span>
+</code></pre></div>
+<p>若想知道某一行為何失敗，而不只是得到 <code>null</code>，請使用 <code>shape</code> 子句。shape 指南中有一張表說明<a href="../shapes/#from-re-or-shape">該用哪一種</a>。</p>
+<h2 id="deriving-serialization-with-derive">以 <code>derive!</code> 產生序列化<a class="anchor" href="#deriving-serialization-with-derive" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>derive!(Json)</code> / <code>derive!(Yaml)</code> 會依記錄的形狀產生格式的雙向轉換，不必手寫序列化程式。<code>derive!</code> 是巨集（<code>!</code> 表示在使用處展開），不是型別類別。以 <code>u.toJson()</code> 寫出，以 <code>User::fromJson(s)</code> 讀入。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>, age: <span class="t">Int</span>) <span class="k">derive</span>!(<span class="t">Json</span>, <span class="t">Yaml</span>)
+
+u.<span class="f">toJson</span>()                   <span class="c">// {"name":"ko","age":3}</span>
+<span class="k">val</span> a = <span class="t">User</span>::<span class="f">fromJson</span>(s)    <span class="c">// User?  (null on bad input)</span>
+u.<span class="f">toYaml</span>()                   <span class="c">// name: ko\nage: 3</span>
+<span class="k">val</span> b = <span class="t">User</span>::<span class="f">fromYaml</span>(s)    <span class="c">// User?</span>
+</code></pre></div>
+<p>所有格式共用同一個 <code>toMap</code> / <code>fromMap</code> 核心，因此新增格式只需要一個在共用 <code>Map</code> 上提供 <code>parse</code> / <code>stringify</code> 的標準函式庫型別，巨集不必更動。同一個記錄可以同時有 <code>derive!(...)</code> 與 <code>from re"..."</code> 子句。支援的組成部分型別是純量 String / Int / Long / Double / Float / Boolean / Short / Byte、enum、<code>java.time</code> 的值、<code>BigDecimal</code>、<code>BigInteger</code>、<code>UUID</code>、<code>URI</code>，以及它們的 <code>T?</code>；清單或巢狀記錄是編譯錯誤（E0062）。未知的標記是 E0063。</p>
+<h2 id="checks-the-build-runs">建置時執行的檢查<a class="anchor" href="#checks-the-build-runs" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>對於回傳 <code>Boolean</code> 且寫有 <code>ensures result</code> 的 <code>static def</code>，編譯器每次建置腳本時都會執行它。規格就寫在程式碼旁邊，而不是在另外的測試中：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) <span class="k">from</span> <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">roundtrip</span>(p: <span class="t">Pt</span>): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="t">Pt</span>::<span class="f">parse</span>(<span class="t">Pt</span>::<span class="f">format</span>(p)) == p
+  <span class="k">static</span> <span class="k">def</span> <span class="f">parsesThreeFour</span>(): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="t">Pt</span>::<span class="f">parse</span>(<span class="s">"3,4"</span>) == <span class="k">new</span> <span class="t">Pt</span>(<span class="n">3</span>, <span class="n">4</span>)
+}
+</code></pre></div>
+<ul>
+<li><strong>沒有參數：</strong>方法必須回傳 <code>true</code>。</li>
+<li><strong>有參數：</strong>編譯器會產生樣本值，方法對所有樣本都必須回傳 <code>true</code>。<code>roundtrip</code> 檢查 <code>parse</code> 能讀回 <code>format</code> 寫出的內容。</li>
+<li><strong>檢查失敗</strong>是編譯錯誤（E0113）。訊息會顯示導致失敗的值。</li>
+<li><strong>無法產生樣本的參數型別</strong>同樣是 E0113，不會默默略過。</li>
+</ul>
+<div class="english" lang="en">
+<h2 id="pipeline-operator">Pipeline Operator<a class="anchor" href="#pipeline-operator" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>e |&gt; f</code> calls <code>f(e)</code>; <code>e |&gt; f(a)</code> injects <code>e</code> as the first argument. A
+newline before <code>|&gt;</code> continues the pipeline:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">file</span><span class="s">"access.log"</span>.<span class="f">lines</span>()
+  .map { l -&gt; <span class="f">classify</span>(l) }
+  .groupBy { c -&gt; c }
+  .mapValues { xs -&gt; xs.size }
+  |&gt; println
+</code></pre></div>
+<p>A lambda takes the value on the spot, when a step needs it more than once or a name for it:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> initials = <span class="s">"Ada Lovelace"</span>
+  |&gt; { name -&gt; name.<span class="f">split</span>(<span class="s">" "</span>) }
+  |&gt; { parts -&gt; parts[<span class="n">0</span>][<span class="n">0</span>..&lt;<span class="n">1</span>] + parts[<span class="n">1</span>][<span class="n">0</span>..&lt;<span class="n">1</span>] }
+<span class="f">println</span>(initials)   <span class="c">// AL</span>
+</code></pre></div>
+</div>
+<h2 id="auto-cli">自動 CLI<a class="anchor" href="#auto-cli" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>參數帶有型別的頂層 <code>main</code> 會自動產生整個命令列介面：必要參數是位置引數，有預設值的參數成為 <code>--name</code> 旗標（預設值為 <code>Boolean</code> 的成為開關），發生錯誤時會產生用法說明：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(name: <span class="t">String</span>, count: <span class="t">Int</span> = <span class="n">3</span>, loud: <span class="t">Boolean</span> = <span class="k">false</span>): <span class="t">void</span> {
+  <span class="k">var</span> msg = <span class="s">"hello "</span> + name + <span class="s">" x"</span> + count
+  <span class="k">if</span> loud { msg = msg.<span class="f">toUpperCase</span>() }
+  <span class="f">println</span>(msg)
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion greet.on world --count 5 --loud
+HELLO WORLD X5
+$ onion greet.on world --count=5 --loud     <span class="c"># --name=value form works too</span>
+HELLO WORLD X5
+$ onion greet.on --help                      <span class="c"># prints usage and exits 0</span>
+usage: greet.on &lt;name&gt; [--count VALUE] [--loud] [--help]
+$ onion greet.on
+error: missing argument: name
+usage: greet.on &lt;name&gt; [--count VALUE] [--loud] [--help]
+</code></pre></div>
+<p>旗標接受 <code>--name value</code> 與 <code>--name=value</code> 兩種寫法；<code>--help</code>（或 <code>-h</code>）會印出產生的用法並結束。camelCase 參數也可以寫成 kebab-case 旗標：<code>def main(makeSample: Boolean = false)</code> 接受 <code>--make-sample</code>（顯示在用法中）與 <code>--makeSample</code>。</p>
+<p><code>List</code> 可以接收多個值。沒有預設值時，它收集剩下的引數；有預設值時，它是可以重複的旗標：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(files: <span class="t">List</span>[<span class="t">String</span>], tags: <span class="t">List</span>[<span class="t">String</span>] = [], depth: <span class="t">Int</span> = <span class="n">3</span>): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>files.size<span class="i">}</span><span class="s"> files, tags </span><span class="i">#{</span>tags<span class="i">}</span><span class="s">, depth </span><span class="i">#{</span>depth<span class="i">}</span><span class="s">"</span>)
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion index.on a.md b.md --tags x --tags y
+2 files, tags [x, y], depth 3
+</code></pre></div>
+<p><code>main</code> 回傳的 <code>Int</code> 就是結束代碼，因此 shell 或 CI 作業可以得知失敗：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(path: <span class="t">String</span>): <span class="t">Int</span> {
+  <span class="k">if</span> !<span class="t">Files</span>::<span class="f">exists</span>(path) {
+    <span class="t">System</span>::err.<span class="f">println</span>(<span class="s">"no such file: "</span> + path)
+    <span class="k">return</span> <span class="n">1</span>
+  }
+  <span class="f">println</span>(<span class="t">Files</span>::<span class="f">readLines</span>(path).size)
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<h2 id="putting-it-together">整合起來<a class="anchor" href="#putting-it-together" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">#!/usr/bin/env onion</span>
+<span class="k">record</span> <span class="t">Hit</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>)
+  <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+
+<span class="k">def</span> <span class="f">main</span>(log: <span class="t">String</span>, minStatus: <span class="t">Int</span> = <span class="n">500</span>): <span class="t">void</span> {
+  <span class="t">Hit</span>::<span class="f">parseAll</span>(<span class="f">file</span>(log).<span class="f">text</span>())
+    .filter { h -&gt; h.<span class="f">status</span>() &gt;= minStatus }
+    .groupBy { h -&gt; h.<span class="f">path</span>() }
+    .mapValues { xs -&gt; xs.size }
+    |&gt; println
+}
+</code></pre></div>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hant/guide/scripting.md">編輯此頁</a></p>
+<nav class="turn" aria-label="上一頁 / 下一頁">
+<a class="previous" rel="prev" href="../../tools/ai-agents/"><span>上一頁</span>AI 代理</a>
+<a class="next" rel="next" href="../java-interop/"><span>下一頁</span>Java 互通</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本頁內容"><p>本頁內容</p><ul>
+<li><a href="#running-scripts">執行腳本</a></li>
+<li><a href="#command-line-arguments">命令列引數</a></li>
+<li><a href="#running-external-commands">執行外部命令</a></li>
+<li><a href="#questions-colours-and-progress">提問、顏色與進度</a></li>
+<li><a href="#files-and-globs">檔案與 glob</a></li>
+<li><a href="#json-and-http">JSON 與 HTTP</a></li>
+<li><a href="#scheme-prefixed-literals">Scheme-Prefixed Literals</a></li>
+<li><a href="#pattern-attached-records">附帶模式的記錄</a></li>
+<li><a href="#deriving-serialization-with-derive">以 derive! 產生序列化</a></li>
+<li><a href="#checks-the-build-runs">建置時執行的檢查</a></li>
+<li><a href="#pipeline-operator">Pipeline Operator</a></li>
+<li><a href="#auto-cli">自動 CLI</a></li>
+<li><a href="#putting-it-together">整合起來</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜尋">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜尋文件" aria-label="搜尋文件" aria-controls="site-results"><button type="submit" class="icon" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

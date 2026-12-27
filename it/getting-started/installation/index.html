@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installazione - Onion Programming Language</title>
+<meta name="description" content="Questa guida ti aiuta a installare e configurare il linguaggio di programmazione Onion sul tuo sistema.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Installazione - Onion Programming Language">
+<meta property="og:description" content="Questa guida ti aiuta a installare e configurare il linguaggio di programmazione Onion sul tuo sistema.">
+<link rel="canonical" href="https://onion-lang.org/it/getting-started/installation/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/getting-started/installation/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/getting-started/installation/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/getting-started/installation/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/getting-started/installation/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/getting-started/installation/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/getting-started/installation/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/getting-started/installation/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/getting-started/installation/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/getting-started/installation/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/getting-started/installation/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/getting-started/installation/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/getting-started/installation/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/getting-started/installation/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/getting-started/installation/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copia" data-copied="Copiato" data-none="Nessun risultato" data-results="risultati" data-failed="Impossibile caricare l'indice di ricerca" data-prefix="it/">
+<a class="skip" href="#site-main">Vai al contenuto</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Cerca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Cerca</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Lingua: Italiano"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Italiano</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../getting-started/installation/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/getting-started/installation/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/getting-started/installation/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/getting-started/installation/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/getting-started/installation/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/getting-started/installation/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/getting-started/installation/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/getting-started/installation/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/getting-started/installation/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/getting-started/installation/">Русский</a></li>
+<li><a lang="it" hreflang="it" aria-current="true" href="./">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/getting-started/installation/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/getting-started/installation/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/getting-started/installation/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Passa da chiaro a scuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sezioni"><ul>
+<li><a href="../../">Home</a></li>
+<li><a href="./" class="open">Per iniziare</a></li>
+<li><a href="../../guide/overview/">Guida al linguaggio</a></li>
+<li><a href="../../guide/testing/">Lavorare con Onion</a></li>
+<li><a href="../../examples/overview/">Esempi</a></li>
+<li><a href="../../tools/compiler/">Strumenti</a></li>
+<li><a href="../../batteries/llm/">Librerie aggiuntive</a></li>
+<li><a href="../../reference/specification/">Riferimento</a></li>
+<li><a href="../../contributing/development/">Contribuire</a></li>
+<li><a href="../../../design/typed-boundaries/">Note di progetto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Home</a></li>
+<li class="open"><a class="tab" href="./">Per iniziare</a><ul>
+<li><a href="./" aria-current="page">Installazione</a></li>
+<li><a href="../hello-world/">Hello World</a></li>
+<li><a href="../quick-start/">Avvio rapido</a></li>
+<li><a href="../../guide/from-java/">Per chi programma in Java</a></li>
+<li><a href="../../guide/from-kotlin/">Per chi programma in Kotlin</a></li>
+<li><a href="../../guide/from-python/">Per chi programma in Python</a></li>
+</ul></li>
+<li><a class="tab" href="../../guide/overview/">Guida al linguaggio</a></li>
+<li><a class="tab" href="../../guide/testing/">Lavorare con Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Esempi</a></li>
+<li><a class="tab" href="../../tools/compiler/">Strumenti</a></li>
+<li><a class="tab" href="../../batteries/llm/">Librerie aggiuntive</a></li>
+<li><a class="tab" href="../../reference/specification/">Riferimento</a></li>
+<li><a class="tab" href="../../contributing/development/">Contribuire</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Note di progetto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="installation">Installazione<a class="anchor" href="#installation" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>In questa pagina</summary><ul>
+<li><a href="#install">Installare</a></li>
+<li><a href="#other-ways-to-install">Altri modi di installare</a></li>
+<li class="sub"><a href="#download-the-zip">Scaricare lo ZIP</a></li>
+<li class="sub"><a href="#build-from-source">Compilare dai sorgenti</a></li>
+<li><a href="#verify-installation">Verificare l'installazione</a></li>
+<li><a href="#startup-time-and-jvm-flags">Tempo di avvio e opzioni della JVM</a></li>
+<li class="sub"><a href="#console-encoding-windows">Codifica della console (Windows)</a></li>
+<li class="sub"><a href="#the-compile-daemon">Il daemon di compilazione</a></li>
+<li><a href="#ide-setup">Configurare l'IDE</a></li>
+<li class="sub"><a href="#visual-studio-code">Visual Studio Code</a></li>
+<li class="sub"><a href="#other-editors">Altri editor</a></li>
+<li class="sub"><a href="#intellij-idea">IntelliJ IDEA</a></li>
+<li><a href="#next-steps">Passi successivi</a></li>
+</ul></details>
+<p>Questa guida ti aiuta a installare e configurare il linguaggio di programmazione Onion sul tuo sistema.</p>
+<h2 id="install">Installare<a class="anchor" href="#install" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Un solo comando. Non servono né Java né un amministratore, e funziona anche su una macchina vuota.</p>
+<p><strong>Linux e macOS</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh
+</code></pre></div>
+<p><strong>Windows</strong> (PowerShell)</p>
+<div class="code"><pre tabindex="0"><code class="language-powershell">irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1 | iex
+</code></pre></div>
+<p>Apri un nuovo terminale e provalo:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion repl          <span class="c"># type Onion, see the result</span>
+onion new hello     <span class="c"># start a project</span>
+</code></pre></div>
+<p>Che cosa fa il programma di installazione:</p>
+<ul>
+<li><strong>Onion:</strong> scarica l'ultima versione e la confronta con i checksum di quella versione. Ottieni <code>onion</code>, <code>onionc</code>, <code>onion-repl</code>, e <code>onion-lsp</code> per gli editor.</li>
+<li><strong>Java:</strong> usa il tuo JDK 17 o successivo. Se non c'è, scarica un JDK (<a href="https://adoptium.net/">Eclipse Temurin</a>) che solo Onion usa. Il tuo Java resta com'è.</li>
+<li><strong>PATH:</strong> aggiunge i comandi al <code>PATH</code>, nel file di avvio della shell o nelle impostazioni utente di Windows.</li>
+</ul>
+<div class="table" role="region" aria-label="/ Linux e macOS / Windows" tabindex="0"><table>
+<thead><tr><th></th><th>Linux e macOS</th><th>Windows</th></tr>
+</thead>
+<tbody>
+<tr><td>Dove si installa</td><td><code>~/.local</code></td><td><code>%LOCALAPPDATA%\Onion</code></td></tr>
+<tr><td>Aggiornare</td><td>Esegui di nuovo il comando</td><td>Esegui di nuovo il comando</td></tr>
+<tr><td>Un altro posto</td><td><code>ONION_INSTALL_DIR</code></td><td><code>ONION_INSTALL_DIR</code></td></tr>
+<tr><td>Una certa versione</td><td><code>--version=0.170.0</code></td><td><code>-Version 0.170.0</code></td></tr>
+<tr><td>Senza scaricare il JDK</td><td><code>--no-jdk</code></td><td><code>-NoJdk</code></td></tr>
+<tr><td>Aggiungere l'estensione per VS Code</td><td><code>--vscode</code></td><td><code>-VSCode</code></td></tr>
+<tr><td>Non toccare il <code>PATH</code></td><td><code>--no-modify-path</code></td><td><code>-NoModifyPath</code></td></tr>
+<tr><td>Rimuovere Onion</td><td><code>--uninstall</code></td><td><code>-Uninstall</code></td></tr>
+</tbody></table></div>
+<p>Le opzioni vanno alla fine:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --uninstall
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-powershell">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -Uninstall
+</code></pre></div>
+<h2 id="other-ways-to-install">Altri modi di installare<a class="anchor" href="#other-ways-to-install" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="download-the-zip">Scaricare lo ZIP<a class="anchor" href="#download-the-zip" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Serve un JDK 17 o successivo.</p>
+<ol>
+<li>Scarica <code>onion-dist-&lt;version&gt;.zip</code> dalla <a href="https://github.com/onion-lang/onion/releases">pagina dei rilasci</a>.</li>
+<li>Estrai l'archivio:
+<div class="code"><pre tabindex="0"><code class="language-bash">unzip onion-dist-*.zip -d onion-dist
+chmod +x onion-dist/bin/*    <span class="c"># Linux and macOS</span>
+</code></pre></div></li>
+<li>Aggiungi la sua cartella <code>bin</code> al tuo <code>PATH</code>.</li>
+</ol>
+<h3 id="build-from-source">Compilare dai sorgenti<a class="anchor" href="#build-from-source" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Serve un JDK 17 o successivo, e nient'altro.</p>
+<ol>
+<li><p>Clona il repository:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">git clone https://github.com/onion-lang/onion.git
+cd onion
+</code></pre></div></li>
+<li><p>Costruisci la distribuzione. La prima esecuzione scarica le dipendenze a versione fissa.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on dist
+</code></pre></div>
+<p>Su Windows esegui invece <code>java -jar bootstrap/seed/onion-seed.jar build.on dist</code>.</p>
+<p>L'archivio è <code>target/standalone/onion-dist.zip</code>. Puoi anche aggiungere direttamente <code>target/standalone/dist/bin</code> al PATH.</p></li>
+<li><p>Per impacchettare il compilatore e le dipendenze in un unico JAR, esegui</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on assembly
+java -jar target/standalone/onion-assembly.jar --help
+</code></pre></div></li>
+<li><p>Esegui il programma di installazione locale se vuoi i comandi in <code>~/.local/bin</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./install.sh --from-source
+</code></pre></div></li>
+</ol>
+<h2 id="verify-installation">Verificare l'installazione<a class="anchor" href="#verify-installation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Controlla che Onion sia installato correttamente:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c"># If using the distribution</span>
+onionc --help
+onion repl
+onion-repl
+
+<span class="c"># If using the JAR directly</span>
+java -jar onion.jar --help
+</code></pre></div>
+<h2 id="startup-time-and-jvm-flags">Tempo di avvio e opzioni della JVM<a class="anchor" href="#startup-time-and-jvm-flags" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion avvia una JVM a ogni esecuzione, e caricare il compilatore prende gran parte di quel tempo. Onion conserva quelle classi in un archivio di avvio (<a href="https://docs.oracle.com/en/java/javase/21/vm/class-data-sharing.html">class-data sharing</a>), che riduce il tempo per eseguire <code>run/Hello.on</code> da circa 0,32 s a 0,15 s (JDK 21).</p>
+<p>Non devi fare nulla:</p>
+<ul>
+<li>La prima esecuzione crea l'archivio in background. Ci vogliono circa due secondi.</li>
+<li>Dopo un aggiornamento di Onion o del JDK, l'esecuzione successiva ne crea uno nuovo.</li>
+<li>È <code>lib/onion.jsa</code> (circa 20 MB), accanto a <code>onion.jar</code>. Se non puoi scrivere lì, finisce nella cartella di cache di Onion (<code>$ONION_CACHE_DIR</code>, oppure <code>~/.cache/onion</code> su Linux).</li>
+</ul>
+<p><code>ONION_CDS_ARCHIVE=&lt;path&gt;</code> mette l'archivio altrove, e <code>ONION_CDS_ARCHIVE=off</code> lo disattiva.</p>
+<p>Le opzioni aggiuntive della JVM vanno in <code>ONION_JAVA_OPTS</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_JAVA_OPTS=<span class="s">"-Xmx4g"</span> onion big-job.on
+ONION_JAVA_OPTS=<span class="s">"-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5005"</span> onion script.on
+</code></pre></div>
+<p>Con <code>ONION_DEBUG_STARTUP=1</code> il programma di avvio non nasconde più i messaggi della JVM sulla condivisione delle classi. Così puoi scoprire perché un archivio viene ignorato.</p>
+<h3 id="console-encoding-windows">Codifica della console (Windows)<a class="anchor" href="#console-encoding-windows" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Su Windows, <code>onion</code>, <code>onionc</code>, <code>onion repl</code> e i comandi dei progetti scrivono output e diagnostica in UTF-8 quando l'uscita non è una console di Windows: una pipe, un file, o un terminale come Git Bash (mintty). Una vera console (cmd.exe, PowerShell, Windows Terminal, il terminale di VS Code) mantiene la propria code page, che mostra già correttamente. stdout e stderr sono valutati separatamente, quindi <code>onion script.on &gt; out.txt</code> scrive UTF-8 nel file mentre la diagnostica sulla console resta leggibile. Sulle altre piattaforme conta solo un locale mancante: in un container o sotto cron, Java trasformerebbe ogni <code>é</code> in <code>?</code>, nell'output, negli argomenti e nei nomi dei file. Lì Onion usa UTF-8. I sorgenti sono letti come UTF-8, salvo diversa indicazione di <code>-encoding</code>.</p>
+<p>Lo standard input segue la stessa regola: <code>IO::readLine</code> e gli altri lettori di <code>IO</code> decodificano una pipe o un file come UTF-8 (<code>echo 日本語 | onion script.on</code>), e una console di Windows nella sua code page, su JDK 17 come su JDK 18+. Le altre piattaforme leggono stdin come UTF-8, come JDK 18+ già faceva. <code>onion.Files</code> e <code>file"…"</code> leggono e scrivono sempre il testo in UTF-8, qualunque sia il charset della piattaforma; per ogni altra codifica, <code>Files::readText</code>/<code>writeText</code> accettano un <code>java.nio.charset.Charset</code>.</p>
+<p><code>ONION_CONSOLE_ENCODING</code> cambia questa scelta:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_CONSOLE_ENCODING=utf-8 onion script.on   <span class="c"># always UTF-8, consoles included (any OS)</span>
+ONION_CONSOLE_ENCODING=native onion script.on  <span class="c"># leave it to the JVM, as before</span>
+</code></pre></div>
+<p>Non impostata, o <code>auto</code>, è il comportamento descritto sopra. Per fissare un'altra codifica, combina <code>native</code> con l'opzione propria della JVM in <code>ONION_JAVA_OPTS</code>: <code>-Dstdout.encoding=...</code> e <code>-Dstderr.encoding=...</code> su JDK 19+, <code>-Dsun.stdout.encoding=...</code> e <code>-Dsun.stderr.encoding=...</code> su JDK 17 e 18. Lo standard input si fissa con <code>-Donion.stdin.encoding=...</code>, che i programmi di avvio lasciano com'è; con <code>native</code>, stdin è decodificato nel charset predefinito della JVM, come prima.</p>
+<h3 id="the-compile-daemon">Il daemon di compilazione<a class="anchor" href="#the-compile-daemon" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Ogni esecuzione di <code>onionc</code> avvia una JVM, carica il compilatore e lo compila just-in-time prima di arrivare al tuo file. Con <code>ONION_DAEMON=1</code>, <code>onionc</code> passa invece la riga di comando a un processo compilatore residente e ne riporta l'output e il codice di uscita. Il processo parte al primo uso, uno per ogni utente, JDK e installazione di Onion. Il daemon tiene il compilatore già caldo tra un'esecuzione e l'altra, quindi la compilazione di un tipico file singolo richiede una frazione del tempo:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="k">export</span> ONION_DAEMON=1
+onionc Hello.on            <span class="c"># starts the daemon the first time, then reuses it</span>
+</code></pre></div>
+<p>Il daemon si ferma da solo dopo 30 minuti senza lavoro; <code>java -cp onion.jar onion.tools.daemon.DaemonClient stop</code> (o <code>status</code>) lo controlla a mano. Ascolta su un socket di dominio Unix in una cartella che solo tu puoi leggere (<code>$XDG_RUNTIME_DIR</code> o la cartella temporanea; si cambia con <code>ONION_DAEMON_SOCKET</code>), e per questo richiede Java 16 o successivo. Quando non è raggiungibile o non si avvia, <code>onionc</code> compila nel proprio processo come prima. <code>ONION_DAEMON_JAVA_OPTS</code> aggiunge opzioni della JVM al daemon stesso. Lo usa anche <code>onion script.on</code>: il daemon compila e restituisce le classi, e il programma gira nel tuo processo, come sempre.</p>
+<h2 id="ide-setup">Configurare l'IDE<a class="anchor" href="#ide-setup" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="visual-studio-code">Visual Studio Code<a class="anchor" href="#visual-studio-code" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Cerca "Onion Language" nella vista Estensioni, oppure apri <a href="https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang">la sua pagina sul Marketplace</a>. VSCodium, Cursor e Windsurf la trovano su <a href="https://open-vsx.org/extension/onion-lang/onion-lang">Open VSX</a>. Quando apri un file <code>.on</code>, l'estensione propone di installare anche Onion.</p>
+<p>Da un terminale, <code>--vscode</code> fa aggiungere all'installer anche l'estensione, in uno qualsiasi di questi editor.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-powershell">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -VSCode
+</code></pre></div>
+<p>Apri un file <code>.on</code>, fai clic a sinistra di un numero di riga per mettere un breakpoint, e premi F5. Hai errori, completamento, riferimenti e un debugger (<a href="../../tools/language-server/">language server</a>).</p>
+<ul>
+<li><strong>Se Onion è altrove,</strong> imposta <code>ONION_HOME</code> sulla cartella che contiene <code>bin</code>, oppure <code>onion.serverPath</code> in VS Code sul percorso di <code>onion-lsp</code>.</li>
+<li><strong>Per aggiungere l'estensione a mano,</strong> prendi <code>editors/onion-lang.vsix</code> dalla distribuzione ed esegui <code>code --install-extension onion-lang.vsix</code>. I rilasci lo contengono dalla versione 0.171.0 in poi.</li>
+</ul>
+<h3 id="other-editors">Altri editor<a class="anchor" href="#other-editors" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Qualsiasi editor che parli il Language Server Protocol può avviare <code>onion-lsp</code>. Comunica tramite standard input e output. Vedi <a href="../../tools/language-server/">Language Server</a>.</p>
+<h3 id="intellij-idea">IntelliJ IDEA<a class="anchor" href="#intellij-idea" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Per sviluppare il compilatore Onion stesso:</p>
+<p>Apri la radice del repository e configura un JDK. Esegui <code>./build.on test</code> nel terminale per scaricare le dipendenze, compilare ed eseguire i test di Onion.</p>
+<h2 id="next-steps">Passi successivi<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../hello-world/">Tutorial Hello World</a> - Scrivi il tuo primo programma Onion</li>
+<li><a href="../quick-start/">Guida di avvio rapido</a> - Impara le funzioni essenziali</li>
+<li>Se vieni da <a href="../../guide/from-java/">Java</a>, <a href="../../guide/from-kotlin/">Kotlin</a> o <a href="../../guide/from-python/">Python</a></li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/it/getting-started/installation.md">Modifica questa pagina</a></p>
+<nav class="turn" aria-label="Precedente / Successiva">
+<a class="previous" rel="prev" href="../../"><span>Precedente</span>Home</a>
+<a class="next" rel="next" href="../hello-world/"><span>Successiva</span>Hello World</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="In questa pagina"><p>In questa pagina</p><ul>
+<li><a href="#install">Installare</a></li>
+<li><a href="#other-ways-to-install">Altri modi di installare</a></li>
+<li class="sub"><a href="#download-the-zip">Scaricare lo ZIP</a></li>
+<li class="sub"><a href="#build-from-source">Compilare dai sorgenti</a></li>
+<li><a href="#verify-installation">Verificare l'installazione</a></li>
+<li><a href="#startup-time-and-jvm-flags">Tempo di avvio e opzioni della JVM</a></li>
+<li class="sub"><a href="#console-encoding-windows">Codifica della console (Windows)</a></li>
+<li class="sub"><a href="#the-compile-daemon">Il daemon di compilazione</a></li>
+<li><a href="#ide-setup">Configurare l'IDE</a></li>
+<li class="sub"><a href="#visual-studio-code">Visual Studio Code</a></li>
+<li class="sub"><a href="#other-editors">Altri editor</a></li>
+<li class="sub"><a href="#intellij-idea">IntelliJ IDEA</a></li>
+<li><a href="#next-steps">Passi successivi</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Cerca">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Cerca nella documentazione" aria-label="Cerca nella documentazione" aria-controls="site-results"><button type="submit" class="icon" aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

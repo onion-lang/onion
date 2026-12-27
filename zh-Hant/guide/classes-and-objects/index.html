@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>類別與物件 - Onion Programming Language</title>
+<meta name="description" content="Onion 是物件導向語言，完整支援類別、繼承與介面。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="類別與物件 - Onion Programming Language">
+<meta property="og:description" content="Onion 是物件導向語言，完整支援類別、繼承與介面。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hant/guide/classes-and-objects/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/classes-and-objects/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/classes-and-objects/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/classes-and-objects/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/classes-and-objects/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/classes-and-objects/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/classes-and-objects/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/classes-and-objects/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/classes-and-objects/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/classes-and-objects/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/classes-and-objects/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/classes-and-objects/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/classes-and-objects/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/classes-and-objects/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/classes-and-objects/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="複製" data-copied="已複製" data-none="找不到結果" data-results="筆結果" data-failed="無法載入搜尋索引" data-prefix="zh-Hant/">
+<a class="skip" href="#site-main">跳到內容</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="選單" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜尋"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜尋</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="語言: 繁體中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>繁體中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/classes-and-objects/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/classes-and-objects/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/classes-and-objects/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" aria-current="true" href="./">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/classes-and-objects/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/classes-and-objects/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/classes-and-objects/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/classes-and-objects/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/classes-and-objects/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/classes-and-objects/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/classes-and-objects/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/classes-and-objects/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/classes-and-objects/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/classes-and-objects/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切換淺色/深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="章節"><ul>
+<li><a href="../../">首頁</a></li>
+<li><a href="../../getting-started/installation/">開始使用</a></li>
+<li><a href="../overview/" class="open">語言指南</a></li>
+<li><a href="../testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">範例</a></li>
+<li><a href="../../tools/compiler/">工具</a></li>
+<li><a href="../../batteries/llm/">擴充套件</a></li>
+<li><a href="../../reference/specification/">參考資料</a></li>
+<li><a href="../../contributing/development/">參與貢獻</a></li>
+<li><a href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="選單"><ul>
+<li><a class="tab" href="../../">首頁</a></li>
+<li><a class="tab" href="../../getting-started/installation/">開始使用</a></li>
+<li class="open"><a class="tab" href="../overview/">語言指南</a><ul>
+<li><a href="../overview/">總覽</a></li>
+<li><a href="../basic-syntax/">基本語法</a></li>
+<li><a href="../variables-and-types/">變數與型別</a></li>
+<li><a href="../control-flow/">流程控制</a></li>
+<li><a href="../functions/">函式</a></li>
+<li><a href="./" aria-current="page">類別與物件</a></li>
+<li><a href="../inheritance/">繼承</a></li>
+<li><a href="../null-safety/">Null 安全</a></li>
+<li><a href="../lambda-expressions/">Lambda 運算式</a></li>
+<li><a href="../collections/">集合</a></li>
+<li><a href="../type-classes/">型別類別</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">tool 與權能</a></li>
+<li><a href="../macros/">巨集</a></li>
+<li><a href="../web-apps/">網頁應用程式</a></li>
+<li><a href="../../tools/ai-agents/">AI 代理</a></li>
+<li><a href="../scripting/">腳本撰寫</a></li>
+<li><a href="../java-interop/">Java 互通</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">範例</a></li>
+<li><a class="tab" href="../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../batteries/llm/">擴充套件</a></li>
+<li><a class="tab" href="../../reference/specification/">參考資料</a></li>
+<li><a class="tab" href="../../contributing/development/">參與貢獻</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="classes-and-objects">類別與物件<a class="anchor" href="#classes-and-objects" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本頁內容</summary><ul>
+<li><a href="#class-definition">類別定義</a></li>
+<li class="sub"><a href="#basic-class">基本類別</a></li>
+<li class="sub"><a href="#creating-objects">建立物件</a></li>
+<li><a href="#primary-constructors">主要建構子</a></li>
+<li><a href="#fields">欄位</a></li>
+<li class="sub"><a href="#instance-fields">實例欄位</a></li>
+<li class="sub"><a href="#access-modifiers">存取修飾</a></li>
+<li class="sub"><a href="#static-members">靜態成員</a></li>
+<li><a href="#constructors">建構子</a></li>
+<li class="sub"><a href="#code-that-runs-at-construction">建構時執行的程式碼</a></li>
+<li class="sub"><a href="#superclass-arguments">父類別的引數</a></li>
+<li class="sub"><a href="#classes-without-a-primary-constructor">沒有主要建構子的類別</a></li>
+<li class="sub"><a href="#field-initializers">Field Initializers</a></li>
+<li class="sub"><a href="#checked-exceptions">受檢例外</a></li>
+<li class="sub"><a href="#an-exception-of-your-own">An Exception of Your Own</a></li>
+<li class="sub"><a href="#what-a-constructors-arguments-may-not-do">建構子引數不能做的事</a></li>
+<li><a href="#methods">方法</a></li>
+<li class="sub"><a href="#instance-methods">實例方法</a></li>
+<li class="sub"><a href="#method-overloading">方法多載</a></li>
+<li class="sub"><a href="#getter-and-setter-methods">Getter 與 Setter 方法</a></li>
+<li><a href="#the-this-reference">this 參考</a></li>
+<li><a href="#records">記錄</a></li>
+<li><a href="#generic-classes">Generic Classes</a></li>
+<li><a href="#operator-overloading">運算子多載</a></li>
+<li class="sub"><a href="#money-and-big-numbers">Money and big numbers</a></li>
+<li><a href="#enums">Enums</a></li>
+<li class="sub"><a href="#algebraic-data-types-case-cases">Algebraic data types (case cases)</a></li>
+<li class="sub"><a href="#a-case-that-needs-its-own-clauses">A case that needs its own clauses</a></li>
+<li><a href="#nested-types">巢狀型別</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></details>
+<p class="partly">英文部分是新增的內容，或在本頁翻譯之後有所變更。</p>
+<p>Onion 是物件導向語言，完整支援類別、繼承與介面。</p>
+<h2 id="class-definition">類別定義<a class="anchor" href="#class-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="basic-class">基本類別<a class="anchor" href="#basic-class" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>用 <code>class</code> 關鍵字定義類別：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Person</span> {
+  <span class="k">val</span> name: <span class="t">String</span>
+  <span class="k">var</span> age: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(n: <span class="t">String</span>, a: <span class="t">Int</span>) {
+      <span class="k">this</span>.name = n
+      <span class="k">this</span>.age = a
+    }
+
+    <span class="k">def</span> greet: <span class="t">String</span> = <span class="s">"Hello, I'm "</span> + <span class="k">this</span>.name
+}
+</code></pre></div>
+<h3 id="creating-objects">建立物件<a class="anchor" href="#creating-objects" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>用 <code>new</code> 關鍵字建立物件：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> person: <span class="t">Person</span> = <span class="k">new</span> <span class="t">Person</span>(<span class="s">"Alice"</span>, <span class="n">30</span>)
+<span class="f">println</span>(person.<span class="f">greet</span>())  <span class="c">// "Hello, I'm Alice"</span>
+</code></pre></div>
+<h2 id="primary-constructors">主要建構子<a class="anchor" href="#primary-constructors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>宣告類別的精簡寫法：類別名稱後面的參數就是主要建構子。<code>val</code>/<code>var</code> 參數會成為自動指派的公開欄位（final／可變）；一般參數只存在於建構子中：父類別的引數與欄位初始值可以讀取它，方法不行。預設值與具名引數的用法和其他地方相同。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Point</span>(<span class="k">val</span> x: <span class="t">Int</span>, <span class="k">val</span> y: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">dist</span>(): <span class="t">Int</span> { <span class="k">return</span> <span class="k">this</span>.x * <span class="k">this</span>.x + <span class="k">this</span>.y * <span class="k">this</span>.y }
+}
+
+<span class="k">class</span> <span class="t">Conf</span>(<span class="k">val</span> host: <span class="t">String</span> = <span class="s">"localhost"</span>, <span class="k">var</span> port: <span class="t">Int</span> = <span class="n">8080</span>)
+
+<span class="k">class</span> <span class="t">Animal</span>(<span class="k">val</span> name: <span class="t">String</span>)
+<span class="k">class</span> <span class="t">Dog</span>(name: <span class="t">String</span>, <span class="k">val</span> breed: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Animal</span>(name)   <span class="c">// body-less is fine</span>
+
+<span class="k">val</span> p = <span class="k">new</span> <span class="t">Point</span>(<span class="n">3</span>, <span class="n">4</span>)        <span class="c">// p.x, p.y readable; p.x = 9 is an error (val)</span>
+<span class="k">val</span> c = <span class="k">new</span> <span class="t">Conf</span>(port = <span class="n">9090</span>)  <span class="c">// host defaults to "localhost"</span>
+</code></pre></div>
+<p>在 <code>val</code>/<code>var</code> 前面加上 <code>private</code>、<code>protected</code> 或 <code>internal</code>，欄位就不會對外公開：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Session</span>(<span class="k">val</span> user: <span class="t">String</span>, <span class="k">private</span> <span class="k">val</span> key: <span class="t">String</span>, <span class="k">private</span> <span class="k">var</span> hits: <span class="t">Int</span> = <span class="n">0</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">touch</span>(): <span class="t">Int</span> { hits++; <span class="k">return</span> hits }
+}
+
+<span class="k">val</span> s = <span class="k">new</span> <span class="t">Session</span>(<span class="s">"ann"</span>, <span class="s">"k1"</span>)
+<span class="f">println</span>(s.user)      <span class="c">// s.key is an error (E0014)</span>
+</code></pre></div>
+<p>有主要建構子的類別仍可用 <code>def this</code> 宣告更多建構子，而每一個都要以 <code>: this(...)</code> <strong>委派給主要建構子</strong>。請見下方的<a href="#constructors">建構子</a>。</p>
+<h2 id="fields">欄位<a class="anchor" href="#fields" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="instance-fields">實例欄位<a class="anchor" href="#instance-fields" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>用 <code>val</code>（不可變）或 <code>var</code>（可變）宣告實例欄位，並以 <code>this.field</code> 存取：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
+  <span class="k">var</span> count: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span> {
+      <span class="k">this</span>.count = <span class="n">0</span>
+    }
+
+    <span class="k">def</span> increment: <span class="t">void</span> {
+      <span class="k">this</span>.count = <span class="k">this</span>.count + <span class="n">1</span>
+    }
+
+    <span class="k">def</span> getCount: <span class="t">Int</span> = <span class="k">this</span>.count
+}
+</code></pre></div>
+<h3 id="access-modifiers">存取修飾<a class="anchor" href="#access-modifiers" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>成員<strong>預設是私有的</strong>。用 <code>public:</code> 標示公開成員：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">BankAccount</span> {
+  <span class="k">var</span> balance: <span class="t">Double</span>  <span class="c">// Private (default)</span>
+  <span class="k">val</span> accountNumber: <span class="t">String</span>  <span class="c">// Private</span>
+
+  <span class="k">public</span>:
+    <span class="k">val</span> owner: <span class="t">String</span>  <span class="c">// Public</span>
+
+    <span class="k">def</span> <span class="k">this</span>(owner: <span class="t">String</span>, initial: <span class="t">Double</span>) {
+      <span class="k">this</span>.owner = owner
+      <span class="k">this</span>.balance = initial
+      <span class="k">this</span>.accountNumber = <span class="s">"UNKNOWN"</span>
+    }
+
+    <span class="k">def</span> <span class="f">deposit</span>(amount: <span class="t">Double</span>): <span class="t">void</span> {  <span class="c">// Public method</span>
+      <span class="k">this</span>.balance = <span class="k">this</span>.balance + amount
+    }
+
+    <span class="k">def</span> getBalance: <span class="t">Double</span> = <span class="k">this</span>.balance  <span class="c">// Public method</span>
+}
+</code></pre></div>
+<p><code>internal</code> 成員不論寫在哪個區段，都只在所屬模組內看得到：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> app.core
+<span class="k">class</span> <span class="t">Cache</span> {
+  <span class="k">internal</span> <span class="k">var</span> hits: <span class="t">Int</span>                  <span class="c">// any class of app.core reads and writes it</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> { hits = <span class="n">0</span> }
+  <span class="k">internal</span> <span class="k">def</span> <span class="f">reset</span>(): <span class="t">void</span> { hits = <span class="n">0</span> } <span class="c">// not callable from another module: E0013</span>
+}
+</code></pre></div>
+<ul>
+<li>它會編譯成 package-private 成員，因此同一個套件中的 Java 程式碼也能使用。</li>
+<li><code>internal class</code> 只能在所屬模組中指名（在其他地方是 E0015）。</li>
+<li>沒有存取修飾的 Java 成員或類別也遵循同樣的規則：與套件同名的模組可以使用它。</li>
+</ul>
+<h3 id="static-members">靜態成員<a class="anchor" href="#static-members" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>靜態成員屬於類別，不屬於實例：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MathUtils</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">val</span> <span class="t">PI</span>: <span class="t">Double</span> = <span class="n">3.14159</span>
+
+    <span class="k">static</span> <span class="k">def</span> <span class="f">square</span>(x: <span class="t">Double</span>): <span class="t">Double</span> = x * x
+
+    <span class="k">static</span> <span class="k">def</span> <span class="f">circleArea</span>(radius: <span class="t">Double</span>): <span class="t">Double</span> = <span class="t">MathUtils</span>::<span class="t">PI</span> * radius * radius
+}
+
+<span class="c">// Access static members with ::</span>
+<span class="k">val</span> pi: <span class="t">Double</span> = <span class="t">MathUtils</span>::<span class="t">PI</span>
+<span class="k">val</span> area: <span class="t">Double</span> = <span class="t">MathUtils</span>::<span class="f">circleArea</span>(<span class="n">5.0</span>)
+</code></pre></div>
+<h2 id="constructors">建構子<a class="anchor" href="#constructors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion 採用 Scala 與 Kotlin 的主要／次要建構子模型。</p>
+<ul>
+<li><strong>主要建構子</strong>是類別名稱後面的參數列，加上 <code>extends</code> 子句的引數。父類別的建構子在這裡呼叫，每個 <code>val</code>/<code>var</code> 參數也在這裡存入欄位。</li>
+<li><strong>次要建構子</strong>是類別主體中的 <code>def this(...)</code>。在有主要建構子的類別中，每個次要建構子都以 <code>: this(...)</code> 直接或透過另一個次要建構子委派給它。這條規則保證主要建構子的 <code>val</code> 欄位絕不會在初始化前被看到，也保證父類別一定依 <code>extends</code> 子句所寫的方式建構。</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Point</span>(<span class="k">val</span> x: <span class="t">Int</span>, <span class="k">val</span> y: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(x: <span class="t">Int</span>) : <span class="k">this</span>(x, <span class="n">0</span>) { }      <span class="c">// secondary: delegates to the primary</span>
+  <span class="k">def</span> <span class="k">this</span> : <span class="k">this</span>(<span class="n">0</span>) { }                 <span class="c">// secondaries may chain</span>
+  <span class="k">def</span> <span class="f">dist</span>(): <span class="t">Int</span> { <span class="k">return</span> x * x + y * y }
+}
+
+<span class="k">val</span> a = <span class="k">new</span> <span class="t">Point</span>(<span class="n">3</span>, <span class="n">4</span>)
+<span class="k">val</span> b = <span class="k">new</span> <span class="t">Point</span>(<span class="n">3</span>)                     <span class="c">// y == 0</span>
+<span class="k">val</span> c = <span class="k">new</span> <span class="t">Point</span>()                      <span class="c">// x == 0, y == 0</span>
+</code></pre></div>
+<p>在有主要建構子的類別中，其他任何帶參數的 <code>def this</code> 都是錯誤（<code>E0087</code>）。</p>
+<h3 id="code-that-runs-at-construction">建構時執行的程式碼<a class="anchor" href="#code-that-runs-at-construction" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>與主要建構子並列、沒有參數的 <code>def this { ... }</code>，會在每次 <code>new</code> 時執行：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Grid</span>(<span class="k">val</span> rows: <span class="t">Int</span>, <span class="k">val</span> cols: <span class="t">Int</span>, fill: (<span class="t">Int</span>, <span class="t">Int</span>) -&gt; <span class="t">Int</span>) {
+  <span class="k">val</span> cells: <span class="t">Int</span>[][] = <span class="k">new</span> <span class="t">Int</span>[rows][cols]
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="k">if</span> rows &lt; <span class="n">1</span> { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"rows: </span><span class="i">#{</span>rows<span class="i">}</span><span class="s">"</span>) }
+    <span class="k">foreach</span> r <span class="k">in</span> <span class="n">0</span>..&lt;rows { <span class="k">foreach</span> c <span class="k">in</span> <span class="n">0</span>..&lt;cols { cells[r][c] = <span class="f">fill</span>(r, c) } }
+  }
+  <span class="k">def</span> <span class="f">at</span>(r: <span class="t">Int</span>, c: <span class="t">Int</span>): <span class="t">Int</span> = cells[r][c]
+}
+
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Grid</span>(<span class="n">2</span>, <span class="n">3</span>, (r, c) -&gt; r * <span class="n">10</span> + c).<span class="f">at</span>(<span class="n">1</span>, <span class="n">2</span>))   <span class="c">// 12</span>
+</code></pre></div>
+<ul>
+<li>它在參數存入、欄位初始值執行完之後執行。</li>
+<li>它可以讀取主要建構子的每個參數。對 <code>val</code>/<code>var</code> 參數的名稱指派，就會設定該欄位。</li>
+<li>一個類別最多只能有一個。<code>throws</code> 寫在主體之前，和方法一樣。</li>
+<li>會委派的 <code>def this : this(0) { }</code> 仍是一般的建構子。</li>
+</ul>
+<h3 id="superclass-arguments">父類別的引數<a class="anchor" href="#superclass-arguments" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>父類別建構子的引數寫在 <code>extends</code> 子句，也只能寫在那裡。次要建構子則透過委派給主要建構子來使用它們：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Animal</span>(<span class="k">val</span> name: <span class="t">String</span>)
+
+<span class="k">class</span> <span class="t">Dog</span>(name: <span class="t">String</span>, <span class="k">val</span> breed: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Animal</span>(name) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(name: <span class="t">String</span>) : <span class="k">this</span>(name, <span class="s">"mixed"</span>) { }
+}
+</code></pre></div>
+<p>沒有參數列、但 <code>extends</code> 帶有引數的類別，會有一個沒有參數的主要建構子來傳遞這些引數，和 Kotlin、Scala 的解讀相同：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Rex</span> <span class="k">extends</span> <span class="t">Animal</span>(<span class="s">"Rex"</span>) { }      <span class="c">// new Rex().name == "Rex"</span>
+</code></pre></div>
+<h3 id="classes-without-a-primary-constructor">沒有主要建構子的類別<a class="anchor" href="#classes-without-a-primary-constructor" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>既沒有參數列、<code>extends</code> 也沒有引數的類別，就沒有主要建構子。它的 <code>def this</code> 建構子會隱含呼叫父類別的無參數建構子，也可以互相委派：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Rectangle</span> {
+  <span class="k">val</span> width: <span class="t">Int</span>
+  <span class="k">val</span> height: <span class="t">Int</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(w: <span class="t">Int</span>, h: <span class="t">Int</span>) {
+    <span class="k">this</span>.width = w
+    <span class="k">this</span>.height = h
+  }
+  <span class="k">def</span> <span class="k">this</span>(size: <span class="t">Int</span>) : <span class="k">this</span>(size, size) { }
+  <span class="k">def</span> <span class="k">this</span> : <span class="k">this</span>(<span class="n">0</span>) { }
+}
+</code></pre></div>
+<p>這樣的類別無法把引數傳給父類別；有需要時請寫主要建構子。（以前的寫法 <code>def this(x) : (x) { }</code> 可以做到，但已不存在；編譯器遇到它時會提示改用 <code>extends</code> 子句。）</p>
+<div class="english" lang="en">
+<h3 id="field-initializers">Field Initializers<a class="anchor" href="#field-initializers" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Field initializers run after the primary constructor has stored its parameters. They
+can read every primary parameter, with or without <code>val</code>/<code>var</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Account</span>(<span class="k">val</span> opening: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">var</span> balance: <span class="t">Int</span> = opening        <span class="c">// reads the field the primary just stored</span>
+  <span class="k">var</span> history: <span class="t">List</span>[<span class="t">Int</span>] = [opening]
+}
+
+<span class="k">class</span> <span class="t">Timer</span>(seconds: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">val</span> millis: <span class="t">Long</span> = seconds * <span class="n">1000L</span>   <span class="c">// reads the constructor's parameter</span>
+}
+</code></pre></div>
+<p>They run once, in the primary, regardless of which constructor <code>new</code> went through.
+A plain (non-<code>val</code>/<code>var</code>) parameter is still not a field:</p>
+<ul>
+<li>A method or a <code>static</code> initializer that reads one is an error (<code>E0002</code>). Declare it
+<code>val</code> or <code>var</code> to use it there.</li>
+<li>In an initializer it wins over a field of the same name.</li>
+<li>A lambda in an initializer keeps its value after the constructor returns.</li>
+</ul>
+<p>A field's type can be left out when its value names it: <code>new T(...)</code>, a literal such as <code>1</code> or
+<code>re"\d+"</code>, or <code>(e as T)</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Cache</span> {
+  <span class="k">val</span> lock = <span class="k">new</span> java.util.concurrent.locks.<span class="t">ReentrantLock</span>()
+  <span class="k">val</span> seen = <span class="k">new</span> java.util.<span class="t">HashSet</span>[<span class="t">String</span>]()
+  <span class="k">val</span> word = <span class="f">re</span><span class="s">"\w+"</span>
+  <span class="k">var</span> hits = <span class="n">0</span>
+}
+</code></pre></div>
+<ul>
+<li>A list or map literal counts when its values are all of one kind: <code>val weights = ["a": 1, "b": 2]</code>.</li>
+<li>Any other value, such as a call or an empty list, needs the type: <code>val history: List[Int] = []</code>.</li>
+<li>An enum constant counts: <code>var state = State::IDLE</code>.</li>
+<li>So does a constant or a static call of a library: <code>val pool = Executors::newFixedThreadPool(4)</code>.
+A call of a class in the same program needs the type (<code>E0135</code>), as does one whose result depends on
+its arguments, such as <code>Math::abs(x)</code>.</li>
+<li>A field that keeps a constructor parameter takes its type: <code>class Lru(limit: Int) { val max = limit }</code>.</li>
+<li><code>new T(...)</code> gives exactly <code>T</code>. Write the type to keep a wider one: <code>val seen: Set[String] = ...</code>.</li>
+</ul>
+</div>
+<h3 id="checked-exceptions">受檢例外<a class="anchor" href="#checked-exceptions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>建構子和方法一樣，用主體前的 <code>throws</code> 宣告會擲出的受檢例外。Onion 不檢查它們；Java 的呼叫端則必須捕捉或宣告。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.io.<span class="t">IOException</span> }
+
+<span class="k">class</span> <span class="t">Source</span>(<span class="k">val</span> path: <span class="t">String</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(dir: <span class="t">String</span>, name: <span class="t">String</span>) : <span class="k">this</span>(dir + <span class="s">"/"</span> + name) <span class="k">throws</span> <span class="t">IOException</span> {
+    <span class="k">if</span> name == <span class="s">""</span> { <span class="k">throw</span> <span class="k">new</span> <span class="t">IOException</span>(<span class="s">"no name"</span>) }
+  }
+}
+</code></pre></div>
+<div class="english" lang="en">
+<h3 id="an-exception-of-your-own">An Exception of Your Own<a class="anchor" href="#an-exception-of-your-own" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Hand the message and the cause on to the superclass. The cause may be left out:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">DeployFailed</span>(msg: <span class="t">String</span>, cause: <span class="t">Throwable</span>? = <span class="k">null</span>) <span class="k">extends</span> <span class="t">RuntimeException</span>(msg, cause)
+
+<span class="k">try</span> {
+  <span class="k">throw</span> <span class="k">new</span> <span class="t">DeployFailed</span>(<span class="s">"no space left"</span>)
+} <span class="k">catch</span> e: <span class="t">DeployFailed</span> {
+  <span class="f">println</span>(e.<span class="f">getMessage</span>())
+}
+</code></pre></div>
+</div>
+<h3 id="what-a-constructors-arguments-may-not-do">建構子引數不能做的事<a class="anchor" href="#what-a-constructors-arguments-may-not-do" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>求取委派引數的值時，物件還不存在，因此在 <code>: this(...)</code> 或 <code>extends B(...)</code> 中既不能讀取 <code>this</code>，也不能讀取欄位（<code>E0090</code>）；請改傳參數或常數。該位置的閉包沒有問題，它會捕捉 <code>this</code>，之後才執行。兩個建構子互相循環委派會被拒絕（<code>E0088</code>），而不是等到 <code>new</code> 時堆疊溢位。記錄與 enum 有自己的標準建構子，不能再宣告別的（<code>E0089</code>）。</p>
+<p>記錄可以在沒有參數的 <code>def this</code> 中檢查元件：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Interval</span>(lo: <span class="t">Int</span>, hi: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="k">if</span> lo &gt; hi { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"lo &gt; hi"</span>) }
+  }
+}
+</code></pre></div>
+<ul>
+<li>它在每次建構時執行，包括 <code>copy</code>，而且在元件存入之前。</li>
+<li>它把元件當成變數。對元件指派會改變存入的值。</li>
+<li>它不能包含 <code>return</code>，而且一個記錄最多只能有一個（<code>E0089</code>）。</li>
+</ul>
+<p>主要建構子一定是公開的。若類別想要私有建構子（工廠方法模式），就不宣告主要建構子，而在預設（私有）區段使用 <code>def this</code>。</p>
+<h2 id="methods">方法<a class="anchor" href="#methods" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="instance-methods">實例方法<a class="anchor" href="#instance-methods" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>操作實例資料的方法：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Circle</span> {
+  <span class="k">val</span> radius: <span class="t">Double</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(r: <span class="t">Double</span>) {
+      <span class="k">this</span>.radius = r
+    }
+
+    <span class="k">def</span> area: <span class="t">Double</span> = <span class="n">3.14159</span> * <span class="k">this</span>.radius * <span class="k">this</span>.radius
+
+    <span class="k">def</span> circumference: <span class="t">Double</span> = <span class="n">2.0</span> * <span class="n">3.14159</span> * <span class="k">this</span>.radius
+}
+
+<span class="k">val</span> circle: <span class="t">Circle</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">5.0</span>)
+<span class="f">println</span>(<span class="s">"Area: "</span> + circle.<span class="f">area</span>())
+</code></pre></div>
+<h3 id="method-overloading">方法多載<a class="anchor" href="#method-overloading" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>名稱相同但參數不同的多個方法：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Printer</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="f">print</span>(value: <span class="t">Int</span>): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Int: "</span> + value)
+    }
+
+    <span class="k">def</span> <span class="f">print</span>(value: <span class="t">String</span>): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"String: "</span> + value)
+    }
+
+    <span class="k">def</span> <span class="f">print</span>(value: <span class="t">Double</span>): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Double: "</span> + value)
+    }
+}
+
+<span class="k">val</span> printer: <span class="t">Printer</span> = <span class="k">new</span> <span class="t">Printer</span>
+printer.<span class="f">print</span>(<span class="n">42</span>)
+printer.<span class="f">print</span>(<span class="s">"Hello"</span>)
+printer.<span class="f">print</span>(<span class="n">3.14</span>)
+</code></pre></div>
+<h3 id="getter-and-setter-methods">Getter 與 Setter 方法<a class="anchor" href="#getter-and-setter-methods" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Person</span> {
+  <span class="k">var</span> name: <span class="t">String</span> = <span class="s">""</span>
+  <span class="k">var</span> age: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> getName: <span class="t">String</span> = <span class="k">this</span>.name
+
+    <span class="k">def</span> <span class="f">setName</span>(name: <span class="t">String</span>): <span class="t">void</span> {
+      <span class="k">this</span>.name = name
+    }
+
+    <span class="k">def</span> getAge: <span class="t">Int</span> = <span class="k">this</span>.age
+
+    <span class="k">def</span> <span class="f">setAge</span>(age: <span class="t">Int</span>): <span class="t">void</span> {
+      <span class="k">if</span> age &gt;= <span class="n">0</span> {
+        <span class="k">this</span>.age = age
+      }
+    }
+}
+</code></pre></div>
+<h2 id="the-this-reference"><code>this</code> 參考<a class="anchor" href="#the-this-reference" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>用 <code>this</code> 指向目前的實例：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  javax.swing.<span class="t">JButton</span>;
+  java.awt.event.<span class="t">ActionEvent</span>;
+  java.awt.event.<span class="t">ActionListener</span>;
+}
+
+<span class="k">class</span> <span class="t">ButtonHandler</span> <span class="k">conforms</span> <span class="t">ActionListener</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="f">actionPerformed</span>(event: <span class="t">ActionEvent</span>): <span class="t">void</span> {
+      <span class="k">val</span> button: <span class="t">JButton</span> = event.<span class="f">getSource</span>() <span class="k">as</span> <span class="t">JButton</span>
+      button.<span class="f">addActionListener</span>(<span class="k">this</span>)  <span class="c">// Reference to this instance</span>
+    }
+}
+</code></pre></div>
+<p><code>this</code> 只能在實例的情境中使用；靜態方法與靜態欄位不能引用它。</p>
+<p>Onion 以前接受 <code>self</code> 作為 <code>this</code> 的另一種寫法。它已停用：現在 <code>self</code> 是錯誤 E0117，<code>onion migrate</code> 會改寫它（請見<a href="../../migration/pre-1.0/">移轉指南</a>）。</p>
+<h2 id="records">記錄<a class="anchor" href="#records" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>記錄是精簡的不可變資料類別，會自動產生 <code>equals</code>、<code>hashCode</code>、<code>toString</code> 和 <code>copy</code>：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>)
+
+<span class="k">val</span> p = <span class="k">new</span> <span class="t">Point</span>(<span class="n">1</span>, <span class="n">2</span>)
+p.<span class="f">x</span>()                       <span class="c">// component access (methods)</span>
+p.<span class="f">copy</span>(y = <span class="n">9</span>)               <span class="c">// partial copy with named arguments</span>
+p.<span class="f">copy</span>()                    <span class="c">// full clone</span>
+p.<span class="f">copy</span>(<span class="n">5</span>, <span class="n">6</span>)                <span class="c">// positional copy</span>
+</code></pre></div>
+<p>記錄搭配密封介面時可用於 <code>match</code> 模式比對，也可以有型別參數：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pair</span>[<span class="t">A</span>, <span class="t">B</span>](first: <span class="t">A</span>, second: <span class="t">B</span>)
+
+<span class="k">val</span> p = <span class="k">new</span> <span class="t">Pair</span>[<span class="t">String</span>, <span class="t">Integer</span>](<span class="s">"gen"</span>, <span class="n">9</span>)
+<span class="k">val</span> (s, n) = p                 <span class="c">// destructuring declaration</span>
+p.<span class="f">copy</span>(second = <span class="n">42</span>)            <span class="c">// named-argument copy</span>
+</code></pre></div>
+<p>記錄也可以帶有 <code>{ ... }</code> 主體來放方法（實例方法、靜態工廠、私有輔助方法與運算子方法），和類別或 enum 一樣。這些方法看得到自動產生的元件存取方法：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Fraction</span>(num: <span class="t">Int</span>, den: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">of</span>(n: <span class="t">Int</span>, d: <span class="t">Int</span>): <span class="t">Fraction</span> {
+    <span class="k">val</span> g = <span class="f">gcd</span>(<span class="t">Math</span>::<span class="f">abs</span>(n), d)
+    <span class="k">return</span> <span class="k">new</span> <span class="t">Fraction</span>(n / g, d / g)
+  }
+  <span class="k">def</span> <span class="f">plus</span>(o: <span class="t">Fraction</span>): <span class="t">Fraction</span> =         <span class="c">// backs the `+` operator</span>
+    <span class="t">Fraction</span>::<span class="f">of</span>(<span class="f">num</span>() * o.<span class="f">den</span>() + o.<span class="f">num</span>() * <span class="f">den</span>(), <span class="f">den</span>() * o.<span class="f">den</span>())
+  <span class="k">def</span> <span class="f">toDouble</span>(): <span class="t">Double</span> = (<span class="f">num</span>() <span class="k">as</span> <span class="t">Double</span>) / (<span class="f">den</span>() <span class="k">as</span> <span class="t">Double</span>)
+<span class="k">private</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">gcd</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> { ... }
+}
+
+<span class="k">val</span> third = <span class="t">Fraction</span>::<span class="f">of</span>(<span class="n">1</span>, <span class="n">3</span>)
+<span class="k">val</span> one = third + third + third            <span class="c">// exactly 1/1</span>
+</code></pre></div>
+<p>主體也可以宣告欄位。<code>static val</code> 是該記錄型別的常數；實例欄位在建立記錄時由元件計算而來：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Circle</span>(radius: <span class="t">Double</span>) {
+  <span class="k">val</span> squared: <span class="t">Double</span> = radius * radius      <span class="c">// private: before the first section</span>
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">val</span> <span class="t">UNIT</span>: <span class="t">Circle</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">1.0</span>)
+  <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span> = squared * <span class="n">3.14</span>
+}
+
+<span class="f">println</span>(<span class="t">Circle</span>::<span class="t">UNIT</span>.<span class="f">area</span>())   <span class="c">// 3.14</span>
+</code></pre></div>
+<p>只有元件會參與 <code>==</code>、<code>toString</code>、<code>copy</code> 和模式。</p>
+<p>主體不能重新定義元件的存取方法：在 <code>Fraction</code> 中寫 <code>def num(): Int</code> 是 E0010。請改用別的方法名稱；帶參數的多載，例如 <code>num(scale: Int)</code>，則沒有問題。</p>
+<div class="english" lang="en">
+<h2 id="generic-classes">Generic Classes<a class="anchor" href="#generic-classes" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Classes can take type parameters in <code>[]</code>. A parameter is available
+throughout the body as an ordinary type:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Box</span>[<span class="t">T</span>] {
+  <span class="k">val</span> v: <span class="t">T</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(x: <span class="t">T</span>) { v = x }
+  <span class="k">def</span> <span class="f">get</span>(): <span class="t">T</span> = v
+}
+</code></pre></div>
+<p>A constructor infers its type arguments, so <code>new Box(...)</code> needs no <code>[T]</code> (the
+"diamond"). They are inferred from the expected type when there is one, and
+otherwise from the constructor arguments — the same way a generic method call
+infers from its arguments. Explicit type arguments still work, and all forms
+are equivalent:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> b: <span class="t">Box</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">Box</span>(<span class="s">"x"</span>)           <span class="c">// T inferred from the expected type</span>
+<span class="k">val</span> n: <span class="t">Box</span>[<span class="t">Integer</span>] = <span class="k">new</span> <span class="t">Box</span>(<span class="n">9</span>)            <span class="c">// T inferred as Integer</span>
+<span class="k">val</span> b2: <span class="t">Box</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">Box</span>[<span class="t">String</span>](<span class="s">"y"</span>)  <span class="c">// explicit — same result</span>
+<span class="k">val</span> b3 = <span class="k">new</span> <span class="t">Box</span>(<span class="s">"z"</span>)                       <span class="c">// T inferred from the argument</span>
+</code></pre></div>
+<p>A Java class takes them from its arguments too:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.* }
+
+<span class="k">record</span> <span class="t">Job</span>(id: <span class="t">Int</span>, priority: <span class="t">Int</span>)
+
+<span class="k">val</span> ages = [<span class="s">"bob"</span>: <span class="n">27</span>, <span class="s">"ann"</span>: <span class="n">41</span>]
+<span class="k">val</span> sorted = <span class="k">new</span> <span class="t">TreeMap</span>(ages)                                        <span class="c">// TreeMap[String, Int]</span>
+<span class="k">val</span> copy = <span class="k">new</span> <span class="t">ArrayList</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>])                                   <span class="c">// ArrayList[Int]</span>
+<span class="k">val</span> queue = <span class="k">new</span> <span class="t">PriorityQueue</span>((a: <span class="t">Job</span>, b: <span class="t">Job</span>) -&gt; b.<span class="f">priority</span>() - a.<span class="f">priority</span>())   <span class="c">// PriorityQueue[Job]</span>
+</code></pre></div>
+<p>Arguments that differ settle on the type they share, in a function as in a constructor:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> {}
+<span class="k">record</span> <span class="t">Circle</span>(r: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+<span class="k">record</span> <span class="t">Square</span>(side: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+
+<span class="k">def</span> pick[<span class="t">T</span>](a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span> = a
+
+<span class="k">val</span> shape: <span class="t">Shape</span> = <span class="f">pick</span>(<span class="k">new</span> <span class="t">Circle</span>(<span class="n">1</span>), <span class="k">new</span> <span class="t">Square</span>(<span class="n">2</span>))   <span class="c">// T is Shape</span>
+<span class="k">val</span> n: <span class="t">Double</span> = <span class="f">pick</span>(<span class="n">1</span>, <span class="n">2.5</span>)                            <span class="c">// T is Double</span>
+<span class="c">// pick("a", 1)                                         // ERROR E0000: nothing in common</span>
+</code></pre></div>
+<ul>
+<li>A list or map literal gives way to the other arguments: a <code>Shape</code> beside <code>[new Square(2)]</code>
+makes it a <code>List[Shape]</code>.</li>
+<li>A list in a variable keeps its type, so the other argument has to fit it.</li>
+</ul>
+<p>A lambda counts too. It declares its parameter types unless the class or another argument
+settles them:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Loader</span>[<span class="t">K</span>, <span class="t">V</span>](<span class="k">val</span> load: <span class="t">K</span> -&gt; <span class="t">V</span>) {}
+<span class="k">val</span> lengths = <span class="k">new</span> <span class="t">Loader</span>((k: <span class="t">String</span>) -&gt; k.<span class="f">length</span>())     <span class="c">// Loader[String, Int]</span>
+
+<span class="k">class</span> <span class="t">Grid</span>[<span class="t">T</span>](<span class="k">val</span> rows: <span class="t">Int</span>, <span class="k">val</span> cols: <span class="t">Int</span>, <span class="k">val</span> fill: (<span class="t">Int</span>, <span class="t">Int</span>) -&gt; <span class="t">T</span>) {}
+<span class="k">val</span> grid = <span class="k">new</span> <span class="t">Grid</span>(<span class="n">2</span>, <span class="n">3</span>, (r, c) -&gt; r * <span class="n">3</span> + c)          <span class="c">// Grid[Int]</span>
+
+<span class="k">def</span> <span class="f">size</span>(s: <span class="t">String</span>): <span class="t">Int</span> = s.<span class="f">length</span>()
+<span class="k">val</span> sizes = <span class="k">new</span> <span class="t">Loader</span>(size)                            <span class="c">// Loader[String, Int]</span>
+</code></pre></div>
+<p>Where a lambda and another argument disagree, the other argument decides, so a lambda may
+give a subtype or a narrower number:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Clock</span> { <span class="k">def</span> <span class="f">now</span>(): <span class="t">Long</span> }
+<span class="k">class</span> <span class="t">FixedClock</span>(<span class="k">val</span> at: <span class="t">Long</span>) <span class="k">conforms</span> <span class="t">Clock</span> { <span class="k">public</span>: <span class="k">def</span> <span class="f">now</span>(): <span class="t">Long</span> = at }
+
+<span class="k">def</span> bind[<span class="t">T</span>](kind: <span class="t">Class</span>[<span class="t">T</span>], make: () -&gt; <span class="t">T</span>): <span class="t">T</span> = <span class="f">make</span>()
+
+<span class="k">val</span> clock = <span class="f">bind</span>(<span class="t">Clock</span>::<span class="k">class</span>) { <span class="k">new</span> <span class="t">FixedClock</span>(<span class="n">42L</span>) }  <span class="c">// T is Clock</span>
+<span class="c">// bind(Clock::class) { "x" }                           // ERROR E0000: not a Clock</span>
+</code></pre></div>
+<p>Argument inference requires every type parameter to be pinned by an argument.
+When nothing determines them, the bare generic is still rejected — supply an
+expected type or explicit type arguments:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Empty</span>[<span class="t">T</span>] { <span class="k">public</span>: <span class="k">def</span> <span class="k">this</span> {} }
+
+<span class="c">// val bad = new Empty()    // ERROR E0066: raw generic type Empty — nothing to</span>
+                            <span class="c">// infer T from; write `new Empty[String]()` or</span>
+                            <span class="c">// annotate the target</span>
+</code></pre></div>
+<p>Type arguments are invariant (<code>Box[Dog]</code> is not a <code>Box[Animal]</code>); see
+<a href="../variables-and-types/#generic-types-java-generics">Variables and Types</a>.</p>
+</div>
+<h2 id="operator-overloading">運算子多載<a class="anchor" href="#operator-overloading" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>二元運算子會對應到左運算元的慣例方法（與 Kotlin 相同）：<code>a + b</code> 呼叫 <code>a.plus(b)</code>，同樣地 <code>-</code> → <code>minus</code>、<code>*</code> → <code>times</code>、<code>/</code> → <code>div</code>、<code>%</code> → <code>rem</code>。複合指派（<code>a += b</code>）使用同一個方法。只要有 <code>String</code> 參與，<code>+</code> 仍是字串串接，而數值運算元仍使用基本型別的算術。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Vec</span> {
+  <span class="k">val</span> x: <span class="t">Int</span>
+  <span class="k">val</span> y: <span class="t">Int</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) { <span class="k">this</span>.x = x; <span class="k">this</span>.y = y }
+  <span class="k">def</span> <span class="f">plus</span>(o: <span class="t">Vec</span>): <span class="t">Vec</span> { <span class="k">return</span> <span class="k">new</span> <span class="t">Vec</span>(<span class="k">this</span>.x + o.x, <span class="k">this</span>.y + o.y) }
+  <span class="k">def</span> <span class="f">times</span>(k: <span class="t">Int</span>): <span class="t">Vec</span> { <span class="k">return</span> <span class="k">new</span> <span class="t">Vec</span>(<span class="k">this</span>.x * k, <span class="k">this</span>.y * k) }
+}
+
+<span class="k">val</span> v = <span class="k">new</span> <span class="t">Vec</span>(<span class="n">1</span>, <span class="n">2</span>) + <span class="k">new</span> <span class="t">Vec</span>(<span class="n">3</span>, <span class="n">4</span>)   <span class="c">// Vec(4, 6)</span>
+<span class="k">val</span> w = <span class="k">new</span> <span class="t">Vec</span>(<span class="n">1</span>, <span class="n">2</span>) * <span class="n">3</span>               <span class="c">// Vec(3, 6)</span>
+</code></pre></div>
+<p>一元的 <code>-a</code> 呼叫 <code>a.negate()</code>。</p>
+<div class="english" lang="en">
+<h3 id="money-and-big-numbers">Money and big numbers<a class="anchor" href="#money-and-big-numbers" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>BigDecimal</code> and <code>BigInteger</code> have these operators without an import of their own:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.math.<span class="t">BigDecimal</span> }
+
+<span class="k">val</span> price = <span class="k">new</span> <span class="t">BigDecimal</span>(<span class="s">"19.99"</span>)
+<span class="k">var</span> total = price * <span class="n">3</span> + <span class="k">new</span> <span class="t">BigDecimal</span>(<span class="s">"4.50"</span>)   <span class="c">// 64.47, exactly</span>
+total -= <span class="k">new</span> <span class="t">BigDecimal</span>(<span class="s">"0.47"</span>)
+<span class="f">println</span>(-total / <span class="n">7</span>)                              <span class="c">// -9.142857142857142857142857142857143</span>
+<span class="f">println</span>(total &gt; <span class="n">0</span>)                               <span class="c">// true</span>
+<span class="f">println</span>(<span class="n">100</span> - total)                             <span class="c">// 36.00</span>
+</code></pre></div>
+<ul>
+<li>The other operand, on either side, is the same type, an <code>Int</code> or a <code>Long</code>. A <code>Double</code> is E0001: it is not exact.</li>
+<li><code>/</code> on a <code>BigDecimal</code> keeps 34 significant digits, rounding half to even. To choose, call
+<code>a.divide(b, 2, RoundingMode::HALF_UP)</code>.</li>
+<li><code>==</code> compares the value: <code>1.0</code> equals <code>1.00</code>, and <code>a == 0</code> holds for <code>0.00</code>.</li>
+<li><code>equals</code> compares the scale too, and so do collections and records that hold amounts:
+<code>[a].contains(b)</code> is false for <code>1.0</code> and <code>1.00</code>. Give the amounts one scale first, <code>a.setScale(2)</code>.</li>
+</ul>
+</div>
+<div class="english" lang="en">
+<h2 id="enums">Enums<a class="anchor" href="#enums" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Enums compile to standard JVM enums. Constants get <code>name()</code> / <code>ordinal()</code>;
+<code>values()</code> and <code>valueOf(String)</code> work as in Java. Record-style parameters
+make data-carrying enums: each parameter becomes a final field with an
+accessor, and constants pass constructor arguments.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Color</span> { <span class="t">RED</span>, <span class="t">GREEN</span>, <span class="t">BLUE</span> }
+
+<span class="k">enum</span> <span class="t">Planet</span>(mass: <span class="t">Double</span>) {
+  <span class="t">MERCURY</span>(<span class="n">3.3e23</span>),
+  <span class="t">EARTH</span>(<span class="n">5.97e24</span>)
+}
+
+<span class="f">println</span>(<span class="s">""</span> + <span class="t">Planet</span>::<span class="t">EARTH</span>.<span class="f">mass</span>())
+<span class="k">foreach</span> p: <span class="t">Planet</span> <span class="k">in</span> <span class="t">Planet</span>::<span class="f">values</span>() {
+  <span class="f">println</span>(p.<span class="f">name</span>() + <span class="s">" = "</span> + p.<span class="f">mass</span>())
+}
+<span class="t">Planet</span>::<span class="f">valueOf</span>(<span class="s">"EARTH"</span>)                  <span class="c">// throws when there is no such constant</span>
+<span class="s">"PLUTO"</span>.<span class="f">toEnumOrNull</span>(<span class="t">Planet</span>::<span class="k">class</span>)       <span class="c">// null then</span>
+</code></pre></div>
+<p>Enums can declare methods in access sections after the constant list —
+instance methods see the constant's data, static methods see <code>values()</code>. A
+<code>static val</code> works there too, and is set after the constants:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Planet</span>(mass: <span class="t">Double</span>) {
+  <span class="t">MERCURY</span>(<span class="n">3.3e23</span>),
+  <span class="t">EARTH</span>(<span class="n">5.97e24</span>)
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">heavierThan</span>(other: <span class="t">Planet</span>): <span class="t">Boolean</span> {
+    <span class="k">return</span> <span class="k">this</span>.<span class="f">mass</span>() &gt; other.<span class="f">mass</span>()
+  }
+}
+</code></pre></div>
+</div>
+<div class="english" lang="en">
+<h3 id="algebraic-data-types-case-cases">Algebraic data types (<code>case</code> cases)<a class="anchor" href="#algebraic-data-types-case-cases" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>When the cases use the <code>case</code> keyword, each case can carry its <strong>own</strong> fields —
+the enum becomes a full sum-of-products, so an algebraic data type no longer
+needs a hand-written <code>sealed interface</code> plus <code>record</code>s:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Shape</span> {
+  <span class="k">case</span> <span class="t">Circle</span>(radius: <span class="t">Double</span>)
+  <span class="k">case</span> <span class="t">Square</span>(side: <span class="t">Double</span>)
+  <span class="k">case</span> <span class="t">Origin</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span> = <span class="k">this</span> <span class="k">match</span> {
+    <span class="k">case</span> c: <span class="t">Circle</span> =&gt; c.<span class="f">radius</span>() * c.<span class="f">radius</span>() * <span class="n">3.14</span>
+    <span class="k">case</span> s: <span class="t">Square</span> =&gt; s.<span class="f">side</span>() * s.<span class="f">side</span>()
+    <span class="k">case</span> o: <span class="t">Origin</span> =&gt; <span class="n">0.0</span>
+  }
+}
+
+<span class="k">val</span> c: <span class="t">Shape</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">2.0</span>)
+c.<span class="f">area</span>()                      <span class="c">// 12.56</span>
+</code></pre></div>
+<p>Each product case (<code>case Circle(radius: Double)</code>) has typed fields with
+accessors; a singleton case (<code>case Origin</code>) is a zero-field case used as
+<code>new Origin()</code>. The enum desugars to a <code>sealed interface</code> with one <code>record</code> per
+case, so exhaustiveness (<code>E0042</code>) and <code>match</code> pattern matching come for free.</p>
+<p>A case may also be written with its enum's name: <code>new Shape.Circle(2.0)</code>,
+<code>case Shape.Circle(r) =&gt;</code>. Both names mean the same class. A case without fields may be
+matched by its name alone, <code>case Origin =&gt;</code>, or in full, <code>case Shape.Origin =&gt;</code>.</p>
+<p>Two enums of a module may each have a case of the same name. That case is then written with
+its enum, except in a <code>match</code>, where the matched type says which one is meant:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Request</span> { <span class="k">case</span> <span class="t">Text</span>(body: <span class="t">String</span>); <span class="k">case</span> <span class="t">Close</span> }
+<span class="k">enum</span> <span class="t">Reply</span> { <span class="k">case</span> <span class="t">Text</span>(status: <span class="t">Int</span>, body: <span class="t">String</span>); <span class="k">case</span> <span class="t">Close</span> }
+
+<span class="k">def</span> <span class="f">body</span>(r: <span class="t">Reply</span>): <span class="t">String</span> = r <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Text</span>(_, b) =&gt; b
+  <span class="k">case</span> <span class="t">Close</span> =&gt; <span class="s">""</span>
+}
+
+<span class="f">body</span>(<span class="k">new</span> <span class="t">Reply</span>.<span class="t">Text</span>(<span class="n">200</span>, <span class="s">"ok"</span>))      <span class="c">// new Text(..) alone is E0003</span>
+</code></pre></div>
+<p>A <code>case</code>-style enum is a sealed hierarchy rather than a <code>java.lang.Enum</code>, so it
+does not get <code>values()</code>/<code>valueOf()</code>/<code>ordinal()</code> — use the plain constant form
+above when you want those.</p>
+<p>Because it is a sealed hierarchy, a <code>case</code>-style enum can take type parameters,
+which is what makes <code>Option</code>-shaped types expressible:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Opt</span>[<span class="t">T</span>] {
+  <span class="k">case</span> <span class="t">Some</span>(value: <span class="t">T</span>)
+  <span class="k">case</span> <span class="t">Nothing</span>
+}
+
+<span class="k">def</span> <span class="f">describe</span>(o: <span class="t">Opt</span>[<span class="t">String</span>]): <span class="t">String</span> = o <span class="k">match</span> {
+  <span class="k">case</span> s: <span class="t">Some</span> =&gt; <span class="s">"some: "</span> + s.<span class="f">value</span>()   <span class="c">// s is a Some[String] here</span>
+  <span class="k">case</span> n: <span class="t">Nothing</span> =&gt; <span class="s">"none"</span>
+}
+</code></pre></div>
+<p>The parameters flow onto the generated interface and every case record, and a
+type pattern recovers the scrutinee's type argument — matching <code>Some</code> out of an
+<code>Opt[String]</code> binds <code>Some[String]</code>, so <code>s.value()</code> is a <code>String</code> rather than the
+bare <code>T</code>. The plain constant form cannot take type parameters: it compiles to a
+<code>java.lang.Enum</code>, which the JVM does not allow to be generic.</p>
+</div>
+<div class="english" lang="en">
+<h3 id="a-case-that-needs-its-own-clauses">A case that needs its own clauses<a class="anchor" href="#a-case-that-needs-its-own-clauses" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A <code>case</code> line takes no body, <code>derive!</code> or <code>from</code> clause. When one case needs a
+method, a predicate checked at build time, its own JSON encoding or a regex parser, declare it
+as a <code>record</code> beside the enum that <code>conforms</code> to it, and drop the <code>case</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Msg</span> {
+  <span class="k">case</span> <span class="t">Ping</span>(id: <span class="t">Int</span>)
+  <span class="k">case</span> <span class="t">Pong</span>(id: <span class="t">Int</span>)
+}
+
+<span class="k">record</span> <span class="t">Pang</span>(id: <span class="t">Int</span>) <span class="k">derive</span>!(<span class="t">Json</span>) <span class="k">conforms</span> <span class="t">Msg</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">idIsKept</span>(): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="k">new</span> <span class="t">Pang</span>(<span class="n">3</span>).<span class="f">id</span>() == <span class="n">3</span>
+  <span class="k">def</span> <span class="f">label</span>(): <span class="t">String</span> = <span class="s">"pang "</span> + <span class="f">id</span>()   <span class="c">// methods go under public:</span>
+}
+
+<span class="k">def</span> <span class="f">kind</span>(m: <span class="t">Msg</span>): <span class="t">String</span> = m <span class="k">match</span> {
+  <span class="k">case</span> p: <span class="t">Ping</span> =&gt; <span class="s">"ping"</span>
+  <span class="k">case</span> p: <span class="t">Pong</span> =&gt; <span class="s">"pong"</span>
+  <span class="k">case</span> p: <span class="t">Pang</span> =&gt; <span class="t">Pang</span>::<span class="f">toJson</span>(p)   <span class="c">// leave this out and match reports E0042</span>
+}
+</code></pre></div>
+<p>The record joins the enum's sealed set, so <code>match</code> must still list it.
+For a generic enum, repeat its type parameters on both sides:
+<code>record Some[T](value: T) conforms Opt[T]</code>.</p>
+</div>
+<h2 id="nested-types">巢狀型別<a class="anchor" href="#nested-types" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>類別、記錄或 enum 的主體可以宣告型別：<code>class</code>、<code>record</code>、<code>interface</code> 或 <code>enum</code>。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Parser</span> {
+  <span class="k">record</span> <span class="t">Pending</span>(name: <span class="t">String</span>, at: <span class="t">Int</span>)      <span class="c">// before the first section: private</span>
+
+<span class="k">public</span>:
+  <span class="k">final</span> <span class="k">class</span> <span class="t">Result</span> {
+    <span class="k">val</span> count: <span class="t">Int</span>
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(count: <span class="t">Int</span>) { <span class="k">this</span>.count = count }
+  }
+  <span class="k">enum</span> <span class="t">Mode</span> { <span class="t">STRICT</span>, <span class="t">LOOSE</span> }
+
+  <span class="k">static</span> <span class="k">def</span> <span class="f">run</span>(mode: <span class="t">Mode</span>): <span class="t">Result</span> = <span class="k">new</span> <span class="t">Result</span>(<span class="k">new</span> <span class="t">Pending</span>(<span class="s">"x"</span>, <span class="n">1</span>).<span class="f">at</span>())
+}
+
+<span class="k">val</span> r: <span class="t">Parser</span>.<span class="t">Result</span> = <span class="t">Parser</span>::<span class="f">run</span>(<span class="t">Parser</span>.<span class="t">Mode</span>::<span class="t">STRICT</span>)
+</code></pre></div>
+<ul>
+<li><strong>名稱。</strong> 在宿主內使用簡單名稱（<code>Result</code>）。在外面則要加上宿主（<code>Parser.Result</code>）。</li>
+<li><strong>沒有外層實例。</strong> 巢狀型別就像 Java 的 <code>static</code> 巢狀類別。它看不到宿主的欄位與型別參數。</li>
+<li><strong>存取。</strong> 由區段決定。位於 <code>private:</code> 區段或第一個區段之前的巢狀型別，只能在包含它的最外層型別中指名（否則是 E0015）。</li>
+<li><strong>宿主的成員。</strong> 使用宿主的靜態成員時請加上宿主名稱（<code>Parser::run(...)</code>）。<code>private</code> 成員只屬於自己的型別：宿主與巢狀型別看不到彼此的私有成員。</li>
+<li><strong>深度。</strong> 巢狀型別可以再宣告巢狀型別（<code>A.B.C</code>）。</li>
+<li><strong>Case enum。</strong> 巢狀 <code>case</code> enum 的項目與它並列：<code>Draw.Shape</code> 有 <code>Draw.Circle</code>。</li>
+<li><strong>Java。</strong> JVM 名稱是 <code>Parser$Result</code>；Java 程式碼寫成 <code>Parser.Result</code>。</li>
+</ul>
+<p>介面主體或 trait 主體也可以宣告型別。它們是公開的，與方法並列：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Res</span>[<span class="t">T</span>, <span class="t">E</span>] {
+  <span class="k">record</span> <span class="t">Ok</span>[<span class="t">T</span>, <span class="t">E</span>](value: <span class="t">T</span>) <span class="k">conforms</span> <span class="t">Res</span>[<span class="t">T</span>, <span class="t">E</span>]
+  <span class="k">record</span> <span class="t">Err</span>[<span class="t">T</span>, <span class="t">E</span>](error: <span class="t">E</span>) <span class="k">conforms</span> <span class="t">Res</span>[<span class="t">T</span>, <span class="t">E</span>]
+  <span class="k">def</span> <span class="f">isOk</span>(): <span class="t">Boolean</span> = <span class="k">this</span> <span class="k">is</span> <span class="t">Ok</span>
+}
+
+<span class="k">val</span> r: <span class="t">Res</span>[<span class="t">Int</span>, <span class="t">String</span>] = <span class="k">new</span> <span class="t">Res</span>.<span class="t">Ok</span>[<span class="t">Int</span>, <span class="t">String</span>](<span class="n">3</span>)
+</code></pre></div>
+<h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../inheritance/">繼承</a> - 擴展類別與實作介面</li>
+<li><a href="../java-interop/">Java 互通</a> - 使用 Java 類別</li>
+<li><a href="../../examples/oop/">範例</a> - 物件導向範例</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hant/guide/classes-and-objects.md">編輯此頁</a></p>
+<nav class="turn" aria-label="上一頁 / 下一頁">
+<a class="previous" rel="prev" href="../functions/"><span>上一頁</span>函式</a>
+<a class="next" rel="next" href="../inheritance/"><span>下一頁</span>繼承</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本頁內容"><p>本頁內容</p><ul>
+<li><a href="#class-definition">類別定義</a></li>
+<li class="sub"><a href="#basic-class">基本類別</a></li>
+<li class="sub"><a href="#creating-objects">建立物件</a></li>
+<li><a href="#primary-constructors">主要建構子</a></li>
+<li><a href="#fields">欄位</a></li>
+<li class="sub"><a href="#instance-fields">實例欄位</a></li>
+<li class="sub"><a href="#access-modifiers">存取修飾</a></li>
+<li class="sub"><a href="#static-members">靜態成員</a></li>
+<li><a href="#constructors">建構子</a></li>
+<li class="sub"><a href="#code-that-runs-at-construction">建構時執行的程式碼</a></li>
+<li class="sub"><a href="#superclass-arguments">父類別的引數</a></li>
+<li class="sub"><a href="#classes-without-a-primary-constructor">沒有主要建構子的類別</a></li>
+<li class="sub"><a href="#field-initializers">Field Initializers</a></li>
+<li class="sub"><a href="#checked-exceptions">受檢例外</a></li>
+<li class="sub"><a href="#an-exception-of-your-own">An Exception of Your Own</a></li>
+<li class="sub"><a href="#what-a-constructors-arguments-may-not-do">建構子引數不能做的事</a></li>
+<li><a href="#methods">方法</a></li>
+<li class="sub"><a href="#instance-methods">實例方法</a></li>
+<li class="sub"><a href="#method-overloading">方法多載</a></li>
+<li class="sub"><a href="#getter-and-setter-methods">Getter 與 Setter 方法</a></li>
+<li><a href="#the-this-reference">this 參考</a></li>
+<li><a href="#records">記錄</a></li>
+<li><a href="#generic-classes">Generic Classes</a></li>
+<li><a href="#operator-overloading">運算子多載</a></li>
+<li class="sub"><a href="#money-and-big-numbers">Money and big numbers</a></li>
+<li><a href="#enums">Enums</a></li>
+<li class="sub"><a href="#algebraic-data-types-case-cases">Algebraic data types (case cases)</a></li>
+<li class="sub"><a href="#a-case-that-needs-its-own-clauses">A case that needs its own clauses</a></li>
+<li><a href="#nested-types">巢狀型別</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜尋">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜尋文件" aria-label="搜尋文件" aria-controls="site-results"><button type="submit" class="icon" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

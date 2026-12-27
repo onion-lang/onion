@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>專案命令列 - Onion Programming Language</title>
+<meta name="description" content="onion 命令可以建立、建置、執行、測試和分享專案。專案就是一個目錄，裡面有 onion.toml、放在 src/ 的原始碼，以及放在 tests/ 的測試。除此之外不需要任何設定。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="專案命令列 - Onion Programming Language">
+<meta property="og:description" content="onion 命令可以建立、建置、執行、測試和分享專案。專案就是一個目錄，裡面有 onion.toml、放在 src/ 的原始碼，以及放在 tests/ 的測試。除此之外不需要任何設定。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hant/tools/project-cli/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/project-cli/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/project-cli/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/project-cli/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/project-cli/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/project-cli/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/project-cli/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/project-cli/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/project-cli/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/project-cli/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/project-cli/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/project-cli/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/project-cli/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/project-cli/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/project-cli/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="複製" data-copied="已複製" data-none="找不到結果" data-results="筆結果" data-failed="無法載入搜尋索引" data-prefix="zh-Hant/">
+<a class="skip" href="#site-main">跳到內容</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="選單" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜尋"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜尋</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="語言: 繁體中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>繁體中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/project-cli/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/tools/project-cli/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/project-cli/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" aria-current="true" href="./">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/project-cli/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/project-cli/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/tools/project-cli/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/project-cli/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/project-cli/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/project-cli/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/tools/project-cli/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/tools/project-cli/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/tools/project-cli/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/tools/project-cli/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切換淺色/深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="章節"><ul>
+<li><a href="../../">首頁</a></li>
+<li><a href="../../getting-started/installation/">開始使用</a></li>
+<li><a href="../../guide/overview/">語言指南</a></li>
+<li><a href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">範例</a></li>
+<li><a href="../compiler/" class="open">工具</a></li>
+<li><a href="../../batteries/llm/">擴充套件</a></li>
+<li><a href="../../reference/specification/">參考資料</a></li>
+<li><a href="../../contributing/development/">參與貢獻</a></li>
+<li><a href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="選單"><ul>
+<li><a class="tab" href="../../">首頁</a></li>
+<li><a class="tab" href="../../getting-started/installation/">開始使用</a></li>
+<li><a class="tab" href="../../guide/overview/">語言指南</a></li>
+<li><a class="tab" href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">範例</a></li>
+<li class="open"><a class="tab" href="../compiler/">工具</a><ul>
+<li><a href="../compiler/">編譯器 (onionc)</a></li>
+<li><a href="../script-runner/">腳本執行器 (onion)</a></li>
+<li><a href="./" aria-current="page">專案命令列</a></li>
+<li><a href="../repl/">REPL</a></li>
+<li><a href="../github-actions/">持續整合</a></li>
+<li><a href="../language-server/">語言伺服器</a></li>
+</ul></li>
+<li><a class="tab" href="../../batteries/llm/">擴充套件</a></li>
+<li><a class="tab" href="../../reference/specification/">參考資料</a></li>
+<li><a class="tab" href="../../contributing/development/">參與貢獻</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="project-cli">專案 CLI<a class="anchor" href="#project-cli" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本頁內容</summary><ul>
+<li><a href="#quick-start">快速開始</a></li>
+<li><a href="#commands">Commands</a></li>
+<li class="sub"><a href="#onion-help">onion help</a></li>
+<li class="sub"><a href="#onion-init">onion init</a></li>
+<li class="sub"><a href="#onion-new-web">onion new --web</a></li>
+<li class="sub"><a href="#when-onion-run-fails">當 onion run 失敗時</a></li>
+<li class="sub"><a href="#onion-test-name">onion test &lt;name&gt;...</a></li>
+<li class="sub"><a href="#onion-test-report-xml">onion test --report-xml</a></li>
+<li class="sub"><a href="#onion-test-coverage">onion test --coverage</a></li>
+<li class="sub"><a href="#onion-check">onion check</a></li>
+<li class="sub"><a href="#onion-debug">onion debug</a></li>
+<li class="sub"><a href="#onion-explain">onion explain</a></li>
+<li class="sub"><a href="#onion-mcp">onion mcp</a></li>
+<li class="sub"><a href="#onion-search">onion search</a></li>
+<li class="sub"><a href="#onion-add">onion add</a></li>
+<li class="sub"><a href="#onion-outdated-onion-update">onion outdated, onion update</a></li>
+<li class="sub"><a href="#onion-remove">onion remove</a></li>
+<li class="sub"><a href="#onion-generate-migration-onion-db">onion generate migration, onion db:</a></li>
+<li class="sub"><a href="#onion-package">onion package</a></li>
+<li class="sub"><a href="#onion-publish">onion publish</a></li>
+<li class="sub"><a href="#onion-fmt">onion fmt</a></li>
+<li class="sub"><a href="#onion-migrate">onion migrate</a></li>
+<li class="sub"><a href="#onion-doc">onion doc</a></li>
+<li class="sub"><a href="#where-commands-work-and-exit-codes">命令可以在哪裡執行，以及結束代碼</a></li>
+<li><a href="#manifest">專案設定檔</a></li>
+<li class="sub"><a href="#dependencies">[dependencies]</a></li>
+<li class="sub"><a href="#test-dependencies">[test-dependencies]</a></li>
+<li class="sub"><a href="#another-project-by-path">以路徑指定另一個專案</a></li>
+<li class="sub"><a href="#a-project-from-git">來自 git 的專案</a></li>
+<li class="sub"><a href="#repositories">[[repositories]]</a></li>
+<li class="sub"><a href="#where-libraries-are-kept">函式庫保存在哪裡</a></li>
+<li class="sub"><a href="#onionlock">onion.lock</a></li>
+<li><a href="#source-layout">原始碼配置</a></li>
+<li><a href="#build-cache">建置快取</a></li>
+<li><a href="#entrypoint-convention">進入點慣例</a></li>
+<li><a href="#testing">測試</a></li>
+<li class="sub"><a href="#named-tests-in-onion">Named tests in Onion</a></li>
+<li class="sub"><a href="#file-based-tests">以檔案為單位的測試</a></li>
+<li><a href="#clean">清除</a></li>
+<li><a href="#script-and-repl-compatibility">與腳本和 REPL 的相容性</a></li>
+<li><a href="#deferred">尚未支援</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></details>
+<p class="partly">英文部分是新增的內容，或在本頁翻譯之後有所變更。</p>
+<p><code>onion</code> 命令可以建立、建置、執行、測試和分享專案。專案就是一個目錄，裡面有 <code>onion.toml</code>、放在 <code>src/</code> 的原始碼，以及放在 <code>tests/</code> 的測試。除此之外不需要任何設定。</p>
+<p>單一檔案不需要專案：<code>onion file.on</code> 就會<a href="../script-runner/">執行它</a>。</p>
+<h2 id="quick-start">快速開始<a class="anchor" href="#quick-start" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion new hello
+cd hello
+onion run
+onion test
+</code></pre></div>
+<p><code>onion new hello</code> 會建立：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">hello/
+├── onion.toml
+├── src/
+│   └── main.on
+└── tests/
+    └── main_test.on
+</code></pre></div>
+<p>產生的輸出都放在 <code>hello/target/</code>，用 <code>onion clean</code> 就能刪除。它不會初始化 Git 儲存庫，也絕不會覆寫既有的路徑。</p>
+<p>產生的專案設定檔：</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[package]</span>
+name = <span class="s">"hello"</span>
+version = <span class="s">"0.1.0"</span>
+</code></pre></div>
+<p>產生的程式：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="s">"Hello, hello!"</span>)
+}
+</code></pre></div>
+<p>產生的測試：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">class</span> <span class="t">MainSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"addition"</span>) {
+      <span class="f">assertEquals</span>(<span class="n">2</span> + <span class="n">2</span>, <span class="n">4</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">MainSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<div class="english" lang="en">
+<h2 id="commands">Commands<a class="anchor" href="#commands" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-text">onion help [&lt;command&gt;]
+onion new [--web] &lt;name&gt;
+onion init [--web] [&lt;name&gt;]
+onion build [--verbose]
+onion run [--verbose] [-- &lt;arguments...&gt;]
+onion test [--verbose] [--coverage] [--update-snapshots] [--report-xml &lt;path&gt;] [&lt;name&gt;...]
+onion check [--format text|json|github] [--deny-warnings] [&lt;path&gt;...]
+onion debug [--at &lt;place&gt;] [--trace &lt;function&gt;] [...] &lt;source.on&gt; | run | test
+onion explain &lt;code&gt;
+onion mcp [--read-only]
+onion search [&lt;word&gt;...]
+onion add [--test] &lt;group:artifact[:version]&gt;
+onion add --path &lt;dir&gt;
+onion add --git &lt;url&gt; [--tag &lt;tag&gt; | --rev &lt;commit&gt;]
+onion remove &lt;name&gt;...
+onion outdated
+onion update [--major] [&lt;name&gt;...]
+onion generate migration &lt;Name&gt; [&lt;column&gt;:&lt;type&gt;...]
+onion generate seeds
+onion db:migrate [--to &lt;version&gt;] [--no-dump] [--database &lt;url&gt;]
+onion db:rollback [--steps &lt;n&gt;] [--no-dump] [--database &lt;url&gt;]
+onion db:migrate:redo [--steps &lt;n&gt;] [--no-dump] [--database &lt;url&gt;]
+onion db:migrate:status [--database &lt;url&gt;]
+onion db:schema:load [--database &lt;url&gt;]
+onion db:schema:dump [--database &lt;url&gt;]
+onion db:seed [--database &lt;url&gt;]
+onion db:setup [--database &lt;url&gt;]
+onion package [--native] [-o &lt;file&gt;]
+onion publish [--dry-run | --release]
+onion clean
+onion doc [-d &lt;dir&gt;] [&lt;source.on&gt;...]
+onion fmt [--check] [&lt;path&gt;...]
+onion migrate [--check] [-classpath &lt;path&gt;] &lt;path&gt;...
+</code></pre></div>
+</div>
+<h3 id="onion-help"><code>onion help</code><a class="anchor" href="#onion-help" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>onion help</code> 列出所有命令，每個命令附一行說明。<code>onion help &lt;command&gt;</code> 或 <code>onion &lt;command&gt; --help</code> 說明命令的寫法和各選項的意思：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion help package
+Write one jar that runs with java -jar, or one native program.
+
+Usage:
+  onion package [--native] [-o &lt;file&gt;]
+
+Options:
+  --native             Write a program that needs no Java and starts in milliseconds (needs GraalVM)
+  -o &lt;file&gt;            Where to write it
+</code></pre></div>
+<p>打錯命令時會得到建議，並以 <code>2</code> 結束：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion buidl
+error: `buidl` is neither an onion command nor a file.
+Did you mean `onion build`?
+`onion help` lists the commands.
+</code></pre></div>
+<p><code>--</code> 後面的內容屬於程式：<code>onion run -- --help</code> 顯示的是程式自己的說明。</p>
+<h3 id="onion-init"><code>onion init</code><a class="anchor" href="#onion-init" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>把目前的目錄變成專案：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ cd notes
+$ onion init
+Created /home/me/notes/src/main.on
+Created /home/me/notes/tests/main_test.on
+Created /home/me/notes/onion.toml
+</code></pre></div>
+<ul>
+<li><strong>名稱</strong>就是目錄的名稱，其他字元會換成 <code>-</code>。也可以用 <code>onion init &lt;name&gt;</code> 指定。</li>
+<li><strong>既有的東西都不會改變。</strong>只有在 <code>src/</code> 沒有 <code>.on</code> 檔案時才會寫入 <code>src/main.on</code>，只有在 <code>tests/</code> 沒有測試時才會寫入 <code>tests/main_test.on</code>。</li>
+<li><strong><code>src/</code> 以外的 <code>.on</code> 檔案</strong>只會列出，不會移動。請自行移動屬於這個專案的檔案。</li>
+</ul>
+<h3 id="onion-new-web"><code>onion new --web</code><a class="anchor" href="#onion-new-web" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>改為建立網頁應用程式：具有型別的 JSON API、使用它的網頁，以及一個測試。請參閱<a href="../../guide/web-apps/">網頁應用程式</a>。</p>
+<ul>
+<li><code>onion init --web</code> 在目前的目錄建立它。</li>
+<li>如果 <code>src/</code>、<code>tests/</code> 或 <code>web/</code> 已經存在，它會拒絕執行，什麼也不寫入。</li>
+</ul>
+<h3 id="when-onion-run-fails">當 <code>onion run</code> 失敗時<a class="anchor" href="#when-onion-run-fails" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>沒有被捕捉的例外會連同檔案、行號，以及通往那裡的呼叫一起回報。結束代碼是 <code>1</code>：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion run
+src/ink.on:2: error: IllegalArgumentException: negative count: ink
+  2 |   if n &lt; 0 { throw new IllegalArgumentException("negative count: " + name) }
+  called from src/main.on:2 (main)
+  (onion run --verbose shows the full JVM trace)
+</code></pre></div>
+<p><code>--verbose</code> 會加上 Java 的堆疊追蹤。</p>
+<h3 id="onion-test-name"><code>onion test &lt;name&gt;...</code><a class="anchor" href="#onion-test-name" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>只執行名稱包含指定文字之一的測試：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion test "adds two"
+test tests/math_test.on / MathSuite / adds two integers ... ok
+
+1 tests, 1 passed, 0 failed
+</code></pre></div>
+<ul>
+<li><strong>搜尋的對象</strong>是 <code>onion test</code> 印出的名稱：<code>&lt;file&gt; / &lt;suite&gt; / &lt;test&gt;</code>。大小寫視為不同。</li>
+<li><strong>檔案的路徑</strong>會執行整個檔案：<code>onion test math_test</code>。</li>
+<li><strong>沒有測試套件的檔案</strong>只有在路徑相符時才會執行。</li>
+<li><strong>找不到相符的測試就是錯誤</strong>，結束代碼為 <code>1</code>，所以打錯的名稱不會看起來像成功。</li>
+<li>所有測試檔案仍然都會編譯。無法編譯的檔案只會提示一下，除非它的路徑相符。</li>
+<li>宣告了測試套件的檔案會被啟動，以便找出其中的測試，所以它自己的頂層程式碼會執行。</li>
+</ul>
+<h3 id="onion-test-report-xml"><code>onion test --report-xml</code><a class="anchor" href="#onion-test-report-xml" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>把結果寫成 JUnit XML，讓 CI 能顯示哪些測試失敗：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion test --report-xml target/test-reports/junit.xml
+</code></pre></div>
+<p>摘要和結束代碼維持不變。無法寫入報告本身就是一個錯誤。</p>
+<h3 id="onion-test-coverage"><code>onion test --coverage</code><a class="anchor" href="#onion-test-coverage" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>顯示測試執行了 <code>src/</code> 的哪些行：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion test --coverage
+test tests/math_test.on / MathSuite / adds two integers ... ok
+
+1 tests, 1 passed, 0 failed
+Line coverage: 83.3% (35 of 42 lines)
+Wrote /home/me/calc/target/coverage/index.html and /home/me/calc/target/coverage/cobertura.xml
+</code></pre></div>
+<div class="table" role="region" aria-label="檔案 / 對象" tabindex="0"><table>
+<thead><tr><th>檔案</th><th>對象</th></tr>
+</thead>
+<tbody>
+<tr><td><code>target/coverage/index.html</code></td><td>人：每個檔案的比例，以及標出哪些行執行過、哪些沒有的原始碼</td></tr>
+<tr><td><code>target/coverage/cobertura.xml</code></td><td>CI：Cobertura 格式，GitLab、Jenkins、Azure DevOps 和 Codecov 都能讀取</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>只計算有程式碼的行。</strong>空白行、註解和右大括號都不算。</li>
+<li><strong>一行中只要有任何程式碼執行過，就算執行過。</strong>寫在同一行的 <code>if a { b() } else { c() }</code> 不會說明執行了哪個分支。</li>
+<li><strong>指定測試名稱時</strong>，報告只涵蓋那些測試。每次執行都會取代報告。</li>
+<li><strong>不測量的部分：</strong>測試本身、相依套件、欄位的初始值，以及測試以另一個行程啟動的程式。</li>
+<li>結束代碼仍然只表示測試是否通過。</li>
+</ul>
+<h3 id="onion-check"><code>onion check</code><a class="anchor" href="#onion-check" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>不執行任何東西，就找出錯誤和警告：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion check
+src/main.on:3:14: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  3 | val x: Int = "s"
+    |              ~~~
+Checked 12 file(s): 1 error(s), 0 warning(s)
+</code></pre></div>
+<ul>
+<li><strong>在專案中</strong>，它會檢查 <code>src/</code> 和 <code>tests/</code> 下的所有檔案。<code>onion build</code> 不會編譯測試。</li>
+<li><strong>指定路徑時</strong>，它會檢查那些腳本和目錄。專案的檔案會和整個專案一起檢查，腳本則單獨檢查。</li>
+<li><strong>您的程式碼不會執行，</strong>也不會在專案中寫入任何東西。建置時會求值的契約述詞也不會求值：<code>onion build</code> 仍可能回報 <code>E0113</code>。以路徑或 git 相依的其他 Onion 專案是例外：它們會像建置時一樣先建置。</li>
+<li>有錯誤時，<strong>結束代碼</strong>是 <code>1</code>。加上 <code>--deny-warnings</code>，有警告時也會是 <code>1</code>。</li>
+<li><strong><code>--hook</code></strong> 供程式設計代理程式在編輯之後使用：<a href="../ai-agents/#checking-from-another-agent">搭配 AI 代理程式使用 Onion</a>。</li>
+</ul>
+<div class="table" role="region" aria-label="--format / 對象" tabindex="0"><table>
+<thead><tr><th><code>--format</code></th><th>對象</th></tr>
+</thead>
+<tbody>
+<tr><td><code>text</code></td><td>人。這是預設值</td></tr>
+<tr><td><code>json</code></td><td>程式：<code>diagnostics</code> 包含每則訊息的檔案、位置、嚴重程度、代碼和內容</td></tr>
+<tr><td><code>github</code></td><td>GitHub Actions，它會把每則訊息顯示在 pull request 的對應行上</td></tr>
+</tbody></table></div>
+<h3 id="onion-debug"><code>onion debug</code><a class="anchor" href="#onion-debug" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>執行專案（<code>onion debug run</code>）、它的測試（<code>onion debug test &lt;name&gt;</code>）或腳本，並在例外、指定的行和函式處回報變數。請參閱<a href="../../guide/debugging/#see-the-variables-without-stepping">除錯</a>。</p>
+<h3 id="onion-explain"><code>onion explain</code><a class="anchor" href="#onion-explain" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>根據所安裝版本的文件，說明錯誤或警告代碼的意思：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion explain E0066
+`E0066` — Raw generic type not allowed
+
+A generic type was used without type arguments. ...
+</code></pre></div>
+<p>它不需要網路。在日文的地區設定下，文字會是日文。</p>
+<h3 id="onion-mcp"><code>onion mcp</code><a class="anchor" href="#onion-mcp" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>啟動 Model Context Protocol 伺服器，讓 AI 代理程式可以檢查和執行 Onion 程式碼，並查詢資料。請參閱<a href="../ai-agents/">搭配 AI 代理程式使用 Onion</a>。</p>
+<h3 id="onion-search"><code>onion search</code><a class="anchor" href="#onion-search" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>在公開的清單中尋找 Onion 函式庫，並印出加入每個函式庫的命令：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion search claude
+onion-llm - Calls Claude and reads the answer back as a typed record
+  https://github.com/onion-lang/onion
+  onion add org.onion-lang:onion-llm
+</code></pre></div>
+<ul>
+<li><strong>每個字詞都必須符合</strong>名稱、說明或位址。大小寫視為相同。沒有指定字詞時，會印出整份清單。</li>
+<li><strong>只列出 Onion 函式庫。</strong>要找 Java 的函式庫，請到 <a href="https://central.sonatype.com">central.sonatype.com</a> 搜尋。</li>
+<li><strong>要加入您的函式庫</strong>，請開一個 pull request，在 <a href="https://github.com/onion-lang/onion/blob/main/libraries.toml">libraries.toml</a> 加上幾行。它必須在 Maven Central 上，或在有版本標籤的 git 儲存庫中。列在清單上不代表程式碼經過審查。</li>
+</ul>
+<h3 id="onion-add"><code>onion add</code><a class="anchor" href="#onion-add" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>在 <code>onion.toml</code> 加入相依套件：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion add com.google.code.gson:gson
+Resolving com.google.code.gson:gson:2.15.0
+Added "com.google.code.gson:gson" = "2.15.0"
+$ onion add --path ../greeter
+Added greeter = { path = "../greeter" }
+</code></pre></div>
+<ul>
+<li><strong>沒有指定版本時</strong>，它會取用最新的非預先發行版本，先找專案的儲存庫，再找 Maven Central。<code>group:artifact:version</code> 可以指定版本。</li>
+<li><strong>它會先檢查。</strong>無法解析的函式庫不會造成任何改變。</li>
+<li><strong>已經存在的函式庫</strong>會在原處換成新版本。</li>
+<li><strong><code>--test</code></strong> 把它加為<a href="#test-dependencies">僅供測試使用</a>。</li>
+<li><strong><code>--path &lt;dir&gt;</code></strong> 以<a href="#another-project-by-path">另一個 Onion 專案</a>自己的名稱加入它。</li>
+<li><strong><code>--git &lt;url&gt;</code></strong> 以 <a href="#a-project-from-git">git 儲存庫中 Onion 專案</a>自己的名稱加入它。它會取用最新的版本標籤，例如 <code>v1.2.0</code>；用 <code>--tag</code> 和 <code>--rev</code> 可以指定。</li>
+<li><strong>檔案的其餘部分維持原樣</strong>，包括註解。</li>
+</ul>
+<p>下一次執行 <code>build</code>、<code>run</code> 或 <code>test</code> 時，<code>onion.lock</code> 會更新。</p>
+<h3 id="onion-outdated-onion-update"><code>onion outdated</code>, <code>onion update</code><a class="anchor" href="#onion-outdated-onion-update" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>outdated</code> 列出有較新版本的相依套件。<code>update</code> 會取用其中不應該破壞您程式碼的版本：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion outdated
+Library                    Now       Compatible  Newest
+com.google.code.gson:gson  2.10.1    2.15.0      2.15.0
+com.google.guava:guava     31.1-jre  -           33.8.0-jre
+$ onion update
+Changed com.google.code.gson:gson from 2.10.1 to 2.15.0
+com.google.guava:guava 33.8.0-jre may break your code. To take it: onion update --major com.google.guava:guava
+</code></pre></div>
+<ul>
+<li><strong>相容</strong>是指第一個數字相同：2.10 到 2.15。在 1.0 之前，則是指前兩個數字相同：0.4.1 到 0.4.9。這只是慣例，函式庫不一定遵守，所以請執行您的測試。</li>
+<li><strong><code>--major</code></strong> 不管數字為何，都取用最新的版本。</li>
+<li><strong>名稱</strong>可以限制更新的範圍：<code>onion update gson</code>。兩個函式庫的短名稱相同時，請寫 <code>group:artifact</code>。</li>
+<li><strong>全有或全無。</strong>如果新版本無法一起解析，<code>onion.toml</code> 會維持原樣。</li>
+<li><strong>git 相依套件</strong>會移到較新的版本標籤。使用 <code>rev</code> 或 <code>path</code> 的則不會變動。</li>
+<li><strong>會跳過預先發行版本</strong>，除非您正在使用。變體不會改變：<code>-jre</code> 絕不會變成 <code>-android</code>。</li>
+</ul>
+<h3 id="onion-remove"><code>onion remove</code><a class="anchor" href="#onion-remove" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>從 <code>onion.toml</code> 移除相依套件：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion remove gson
+Removed "com.google.code.gson:gson" = "2.15.0"
+</code></pre></div>
+<h3 id="onion-generate-migration-onion-db"><code>onion generate migration</code>, <code>onion db:</code><a class="anchor" href="#onion-generate-migration-onion-db" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>一步一步地變更資料庫的資料表。<a href="../../guide/database/#change-the-schema">資料庫指南</a>說明如何使用它們，<a href="../../reference/stdlib/#schema-migrations">參考文件</a>則說明遷移中可以寫什麼。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion generate migration AddEmailToUsers email:string:uniq
+Created db/migrate/20261223093000_add_email_to_users.on
+$ onion db:migrate --database jdbc:sqlite:app.db
+</code></pre></div>
+<ul>
+<li><strong>名稱決定寫入的內容。</strong><code>Create&lt;Table&gt;</code>、<code>Add&lt;What&gt;To&lt;Table&gt;</code> 和 <code>Remove&lt;What&gt;From&lt;Table&gt;</code> 會使用所給的欄位。其他名稱會得到空的 <code>change</code>。</li>
+<li><strong>欄位</strong>寫成 <code>&lt;name&gt;:&lt;type&gt;</code>。型別後面的 <code>!</code> 表示禁止 NULL。最後加上 <code>:index</code> 或 <code>:uniq</code> 會加入索引。型別有 <code>string</code>、<code>text</code>、<code>integer</code>、<code>bigint</code>、<code>float</code>、<code>decimal</code>、<code>boolean</code>、<code>date</code>、<code>time</code>、<code>datetime</code>、<code>binary</code>、<code>json</code>、<code>uuid</code> 和 <code>references</code>。</li>
+<li><strong>檔案的名稱</strong>由 UTC 時間和類別的名稱組成。類別使用其他名稱時，建置會失敗。</li>
+<li><strong>資料庫</strong>由 <code>--database &lt;url&gt;</code> 指定，否則使用 <code>DATABASE_URL</code>。兩者都接受 JDBC 位址、<code>postgres://user:password@host/name</code>、<code>mysql://...</code>、<code>mariadb://...</code> 或 <code>sqlite:&lt;file&gt;</code>。它的驅動程式必須在 <code>[dependencies]</code> 中。</li>
+<li><code>db:migrate --to &lt;version&gt;</code> 向前或向後移到某個版本。<code>--to 0</code> 會撤銷全部。</li>
+<li><code>db:rollback</code> 和 <code>db:migrate:redo</code> 接受 <code>--steps &lt;n&gt;</code>。</li>
+<li>這三個命令執行後，如果資料表有變更，就會寫入 <strong><code>db/schema.on</code></strong>。<code>--no-dump</code> 則不動它，適合沒有原始碼樹的伺服器。<code>db:schema:dump</code> 隨時都能寫入它。</li>
+<li><code>db:schema:load</code> 在空的資料庫中建立 <code>db/schema.on</code> 的資料表。<code>db:seed</code> 執行 <code>db/seeds.on</code>，這個檔案由 <code>onion generate seeds</code> 建立。<code>db:setup</code> 兩者都做。</li>
+<li><code>--verbose</code> 會在錯誤中加上 Java 的堆疊追蹤。</li>
+</ul>
+<h3 id="onion-package"><code>onion package</code><a class="anchor" href="#onion-package" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>把專案寫成一個只要有 Java 17 或更新版本就能執行的 jar。執行的地方不必安裝 Onion：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion package
+Packaged /home/me/hello/target/hello-0.1.0.jar
+$ java -jar target/hello-0.1.0.jar
+Hello, hello!
+</code></pre></div>
+<ul>
+<li><strong>檔案</strong>是 <code>target/&lt;name&gt;-&lt;version&gt;.jar</code>。<code>-o &lt;file.jar&gt;</code> 會寫到別處，路徑相對於目前的目錄。</li>
+<li><strong>jar 中包含</strong>專案的類別、解析後的相依套件，以及 Onion 的執行階段函式庫。不包含編譯器。</li>
+<li><strong>它啟動的就是 <code>onion run</code> 啟動的程式</strong>，所以專案必須剛好有一個<a href="#entrypoint-convention">進入點</a>。引數會直接傳給程式：<code>java -jar app.jar --help</code>。</li>
+<li><code>main</code> 傳回非零的數字或拋出例外時，<strong>結束代碼</strong>是 <code>1</code>。沒有被捕捉的例外會印出 Java 的堆疊追蹤。</li>
+<li><strong>相同的輸入產生相同的位元組。</strong>項目的時間和順序都是固定的。</li>
+</ul>
+<p>相依套件的 jar 會合併到同一個 jar 中：</p>
+<div class="table" role="region" aria-label="出現在多個 jar 中的項目 / 處理方式" tabindex="0"><table>
+<thead><tr><th>出現在多個 jar 中的項目</th><th>處理方式</th></tr>
+</thead>
+<tbody>
+<tr><td><code>META-INF/services/*</code></td><td>提供者清單會接在一起</td></tr>
+<tr><td>其他檔案</td><td>依類別路徑的順序，第一個優先</td></tr>
+<tr><td>jar 的簽章、資訊清單或 <code>module-info.class</code></td><td>不包含</td></tr>
+</tbody></table></div>
+<h4 id="a-native-program">原生程式<a class="anchor" href="#a-native-program" aria-hidden="true" tabindex="-1">#</a></h4>
+<p><code>onion package --native</code> 會寫出一個執行檔，它不需要 Java，幾毫秒內就能啟動：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion package --native
+Building hello with native-image. This takes a minute or two.
+Packaged /home/me/hello/target/hello
+$ ./target/hello
+Hello, hello!
+</code></pre></div>
+<p>它需要 JDK 21 或更新版本的 <a href="https://www.graalvm.org/downloads/">GraalVM</a> 所附的 <code>native-image</code>。Onion 會依序在 <code>GRAALVM_HOME</code>、<code>JAVA_HOME</code> 和 <code>PATH</code> 中尋找。</p>
+<div class="table" role="region" aria-label="/ onion package / onion package --native" tabindex="0"><table>
+<thead><tr><th></th><th><code>onion package</code></th><th><code>onion package --native</code></th></tr>
+</thead>
+<tbody>
+<tr><td>執行環境</td><td>任何有 Java 17 的系統</td><td>與建置時相同的系統和處理器</td></tr>
+<tr><td>啟動</td><td>約 0.1 秒以上</td><td>幾毫秒</td></tr>
+<tr><td>長時間的計算</td><td>較快：JVM 會在執行時最佳化</td><td>通常較慢</td></tr>
+<tr><td>適合</td><td>伺服器、資料處理工作</td><td>命令列工具、小型容器</td></tr>
+</tbody></table></div>
+<p><strong>以名稱尋找類別的函式庫可能會在執行時失敗。</strong>許多函式庫都附有 <code>native-image</code> 需要的清單。沒有附的，請參閱<a href="https://www.graalvm.org/latest/reference-manual/native-image/metadata/">它的指南</a>。Onion 自己的函式庫、記錄和 JSON 不需要任何設定。</p>
+<h3 id="onion-publish"><code>onion publish</code><a class="anchor" href="#onion-publish" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>把函式庫放到 Maven Central，任何人都能用 <code>onion add group:name</code> 加入它。如果想不用帳號就分享，<a href="#a-project-from-git">git 儲存庫</a>就夠了。</p>
+<p><strong>只需一次：</strong></p>
+<ol>
+<li>登入 <a href="https://central.sonatype.com">central.sonatype.com</a> 並驗證一個命名空間。用 GitHub 登入會得到 <code>io.github.&lt;user&gt;</code>。</li>
+<li>在 <a href="https://central.sonatype.com/usertoken">central.sonatype.com/usertoken</a> 建立使用者權杖。把它的兩個部分分別設給 <code>CENTRAL_USERNAME</code> 和 <code>CENTRAL_PASSWORD</code>。</li>
+<li>用 <code>gpg --gen-key</code> 產生 GPG 金鑰，並把公開的那一半送到金鑰伺服器：<code>gpg --keyserver keyserver.ubuntu.com --send-keys &lt;key id&gt;</code>。<code>gpg</code> 會詢問通行片語；在它無法詢問的地方（例如 CI），請設定 <code>PGP_PASSPHRASE</code>。</li>
+<li>在 <code>onion.toml</code> 中說明這個函式庫。每個鍵都是必要的：</li>
+</ol>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[publish]</span>
+group = <span class="s">"io.github.someone"</span>
+description = <span class="s">"Greets people"</span>
+license = <span class="s">"MIT"</span>                      <span class="c"># an SPDX name; "MIT OR Apache-2.0" for a choice</span>
+repository = <span class="s">"https://github.com/someone/greeter"</span>
+developer = <span class="s">"Some One"</span>
+</code></pre></div>
+<p><strong>每個版本：</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion publish --dry-run
+Checked io.github.someone:greeter:1.0.0. Nothing was signed or uploaded:
+  target/publish/io/github/someone/greeter/1.0.0/greeter-1.0.0.jar
+  ...
+$ onion publish
+Uploaded io.github.someone:greeter:1.0.0 as deployment 2f6c...
+Maven Central accepted io.github.someone:greeter:1.0.0. Press Publish to release it, for good: https://central.sonatype.com/publishing/deployments
+</code></pre></div>
+<ul>
+<li><strong>發行是永久的。</strong>既不能修改也不能刪除。所以 <code>onion publish</code> 會停在最後一步之前，由您在網頁上按下 Publish。<code>--release</code> 會連這一步也一併完成。</li>
+<li><strong><code>--dry-run</code></strong> 不需要帳號，也不需要金鑰。之後 <code>target/publish</code> 就是一個 Maven 儲存庫：在另一個專案的 <a href="#repositories"><code>[[repositories]]</code></a> 中寫上它的 <code>file:</code> URL，就能試用這個函式庫。</li>
+<li><strong>發佈的內容：</strong>類別、包含相依套件的 POM、原始碼，以及 <code>onion doc</code> 產生的頁面。使用者可以用名稱呼叫函式庫的頂層函式。</li>
+<li><strong>每個檔案都需要 <code>module</code>。</strong>沒有的話，類別可能會和其他函式庫的類別衝突。</li>
+<li><strong>不包含專案自己的程式：</strong>也就是 <code>onion run</code> 啟動的檔案。函式庫不能使用它。</li>
+<li><strong>相依套件也必須已經發佈。</strong><code>path</code> 和 <code>git</code> 相依套件以及快照版本都會被拒絕。</li>
+</ul>
+<div class="english" lang="en">
+<h3 id="onion-fmt"><code>onion fmt</code><a class="anchor" href="#onion-fmt" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Indents the code and tidies its spacing. In a project it formats everything under <code>src/</code> and <code>tests/</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt
+</code></pre></div>
+<p>With paths it formats those files and directories, also outside a project:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt scripts/
+</code></pre></div>
+<p><code>--check</code> writes nothing, lists the files that would change, and exits with <code>1</code> if there are any. Use it in CI:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt --check
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+<span class="k">val</span> total=args.length+<span class="n">1</span>
+    <span class="k">if</span> total&gt;<span class="n">1</span> {
+  <span class="f">println</span>(<span class="s">"many"</span>)
+      } <span class="k">else</span> { <span class="f">println</span>(<span class="s">"one"</span>) }
+}
+</code></pre></div>
+<p>becomes</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="k">val</span> total = args.length + <span class="n">1</span>
+  <span class="k">if</span> total &gt; <span class="n">1</span> {
+    <span class="f">println</span>(<span class="s">"many"</span>)
+  } <span class="k">else</span> { <span class="f">println</span>(<span class="s">"one"</span>) }
+}
+</code></pre></div>
+<p>The rules:</p>
+<div class="table" role="region" aria-label="What / How" tabindex="0"><table>
+<thead><tr><th>What</th><th>How</th></tr>
+</thead>
+<tbody>
+<tr><td>A block</td><td>Two spaces further in than the line it belongs to</td></tr>
+<tr><td><code>public:</code>, <code>private:</code></td><td>At the level of the <code>class</code></td></tr>
+<tr><td><code>case</code></td><td>Two spaces further in than <code>match</code>; what it does, two more</td></tr>
+<tr><td><code>else</code>, <code>catch</code>, <code>finally</code></td><td>Under their <code>if</code> or <code>try</code></td></tr>
+<tr><td>A line that goes on with the one above (<code>.map</code>, an argument, a value after <code>=</code>)</td><td>Keeps its distance from it</td></tr>
+<tr><td>A comment on its own line</td><td>Stands with the code below it</td></tr>
+<tr><td>A tab at the start of a line</td><td>Becomes spaces</td></tr>
+<tr><td>Operators, commas, braces</td><td><code>a+b</code> becomes <code>a + b</code>, <code>f(a ,b)</code> becomes <code>f(a, b)</code>, <code>{x}</code> becomes <code>{ x }</code></td></tr>
+<tr><td>A minus sign</td><td><code>f(- 1)</code> becomes <code>f(-1)</code></td></tr>
+<tr><td>A missing newline at the end of the file</td><td>Added</td></tr>
+</tbody></table></div>
+<p>It leaves these alone:</p>
+<ul>
+<li><strong>Line breaks.</strong> A line break can end a statement, so moving one could change the program.</li>
+<li><strong>Several spaces in a row, and spaces inside <code>( )</code>.</strong> They often line up columns.</li>
+<li><strong>The indentation of a file with a syntax error.</strong> Fix the error first; <code>onion check</code> shows it.</li>
+</ul>
+<p>Before it writes a file, it checks that the new text has the same tokens and comments as the old one.
+If not, the file stays as it was and the command reports a bug.</p>
+</div>
+<h3 id="onion-migrate"><code>onion migrate</code><a class="anchor" href="#onion-migrate" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>改寫舊版 Onion 接受的程式碼，讓它在今天能夠編譯。它會直接修改檔案，並印出每項變更：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion migrate scripts/
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">scripts/old.on:5:3: ret -&gt; yield
+Migrated 1 of 4 file(s)
+</code></pre></div>
+<div class="table" role="region" aria-label="項目 / 之前 / 之後" tabindex="0"><table>
+<thead><tr><th>項目</th><th>之前</th><th>之後</th></tr>
+</thead>
+<tbody>
+<tr><td>模式比對</td><td><code>select n { case 1, 2: a() else: b() }</code></td><td><code>n match { case 1 | 2 =&gt; a() case _ =&gt; b() }</code></td></tr>
+<tr><td>物件本身</td><td><code>self</code></td><td><code>this</code></td></tr>
+<tr><td>函式型別</td><td><code>Function1[Int, Int]</code></td><td><code>Int -&gt; Int</code></td></tr>
+<tr><td><code>do</code> 區塊的最後一個值</td><td><code>ret a + b</code></td><td><code>yield a + b</code></td></tr>
+<tr><td>隨機整數</td><td><code>OnionMath::randomInt(1, 6)</code></td><td><code>Rand::nextInt(1, 7)</code></td></tr>
+<tr><td>記錄的 <code>law</code></td><td><code>law rt(p: Pt) { e }</code></td><td><code>public: static def rt(p: Pt): Boolean ensures result = e</code></td></tr>
+<tr><td><code>example</code></td><td><code>example { e }</code></td><td><code>static def example1(): Boolean ensures result = e</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>請把同一個程式的檔案一起指定：</strong><code>onion migrate src/ tests/</code>。互不相關的腳本請一次遷移一個。指定目錄時會在其中尋找 <code>.on</code> 檔案。</li>
+<li><strong><code>--check</code></strong> 不寫入任何東西，只印出會改變的內容，如果有的話就以 <code>1</code> 結束。</li>
+<li><strong>只改變程式碼。</strong>字串、註解和空白維持原樣。字串中 <code>#{...}</code> 裡的程式碼也會改變。</li>
+<li><strong>由編譯器決定。</strong>像 <code>ret</code> 或 <code>self</code> 這樣的舊字詞可能是您自己取的名稱，這時只有在檔案照原樣無法編譯、修改後可以編譯的情況下才會修改。</li>
+<li><strong>它不會猜測。</strong>它無法決定的部分，會連同行號和編譯器的錯誤一起印出，檔案則維持原樣。這時結束代碼是 <code>1</code>。請修正那個錯誤，或手動修改那一行。</li>
+<li><strong><code>-classpath &lt;path&gt;</code></strong> 指定來自別處的類別，例如函式庫的 jar。</li>
+</ul>
+<p><a href="../../migration/pre-1.0/">遷移到 1.0</a> 說明每一項變更，包括無法自動改寫的部分。</p>
+<h3 id="onion-doc"><code>onion doc</code><a class="anchor" href="#onion-doc" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>把 API 文件寫成 HTML。在專案中，它會把 <code>src/</code> 的文件寫到 <code>target/doc</code>：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion doc
+</code></pre></div>
+<p><code>-d &lt;dir&gt;</code> 會寫到別處。指定原始檔時，在專案之外也能使用：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion doc -d api src/main.on src/util.on
+</code></pre></div>
+<p>頁面會顯示類別、介面、記錄、列舉和方法上的註解 <code>/** … */</code>。</p>
+<h3 id="where-commands-work-and-exit-codes">命令可以在哪裡執行，以及結束代碼<a class="anchor" href="#where-commands-work-and-exit-codes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>專案命令會先在目前的目錄尋找 <code>onion.toml</code>，再逐層往上尋找。所以在 <code>src/</code> 或專案的任何其他目錄中也能使用。</p>
+<div class="table" role="region" aria-label="結束代碼 / 意思" tabindex="0"><table>
+<thead><tr><th>結束代碼</th><th>意思</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0</code></td><td>成功</td></tr>
+<tr><td><code>1</code></td><td>專案、專案設定檔、建置、測試或程式失敗</td></tr>
+<tr><td><code>2</code></td><td>命令列有誤</td></tr>
+</tbody></table></div>
+<h2 id="manifest">專案設定檔<a class="anchor" href="#manifest" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion.toml</code> 需要 <code>[package]</code> 和兩個鍵：</p>
+<ul>
+<li><code>name</code>：以字母開頭，後面接字母、數字、<code>_</code> 和 <code>-</code>。</li>
+<li><code>version</code>：<a href="https://semver.org/spec/v2.0.0.html">SemVer 2.0</a> 的版本，例如 <code>0.1.0</code>。</li>
+</ul>
+<p>Onion 不認識的鍵或資料表是錯誤，所以打錯的名稱不會被忽略。</p>
+<h3 id="dependencies"><code>[dependencies]</code><a class="anchor" href="#dependencies" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>來自 Maven 的函式庫，每行一個，寫成 <code>"group:artifact" = "version"</code>：</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[package]</span>
+name = <span class="s">"report"</span>
+version = <span class="s">"0.1.0"</span>
+
+<span class="k">[dependencies]</span>
+<span class="s">"org.postgresql:postgresql"</span> = <span class="s">"42.7.3"</span>
+<span class="s">"com.fasterxml.jackson.core:jackson-databind"</span> = <span class="s">"2.17.0"</span>
+</code></pre></div>
+<ul>
+<li><strong>名稱要加上引號，</strong>因為其中有冒號。</li>
+<li><strong>版本必須精確。</strong>範圍（<code>[1.0,2.0)</code>）、<code>1.+</code>、<code>LATEST</code>、<code>RELEASE</code> 和 <code>latest.*</code> 都是錯誤。可以使用 <code>-SNAPSHOT</code> 版本。</li>
+<li><strong>函式庫所需要的函式庫</strong>在編譯和執行時都會一併加入。</li>
+<li><strong>找不到的函式庫</strong>會讓建置失敗，並顯示指出其名稱的訊息。</li>
+</ul>
+<p>單一腳本則在開頭寫 <code>//&gt; using dep "group:artifact:version"</code>：請參閱<a href="../script-runner/">腳本執行器</a>。</p>
+<h3 id="test-dependencies"><code>[test-dependencies]</code><a class="anchor" href="#test-dependencies" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>只有測試使用的函式庫，寫法與 <code>[dependencies]</code> 相同：</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[test-dependencies]</span>
+<span class="s">"com.h2database:h2"</span> = <span class="s">"2.3.232"</span>
+</code></pre></div>
+<p><code>onion add --test com.h2database:h2</code> 會幫您寫入這個項目。</p>
+<ul>
+<li><strong><code>onion test</code> 和 <code>onion check</code></strong> 會將它們用於 <code>tests/</code> 中的檔案，編輯器也一樣。</li>
+<li><strong><code>build</code>、<code>run</code>、<code>package</code> 和 <code>publish</code></strong> 會忽略它們。它們不會被下載，不會放進打包的 jar，也不會要求您的函式庫的使用者安裝。</li>
+<li><strong>以程式的版本為準。</strong>兩者需要同一個函式庫時，測試會使用程式執行時的版本。如果那不是您寫的版本，第一次執行時會印出提示。</li>
+<li><strong><code>onion.lock</code> 會固定它們</strong>，放在自己的部分 <code>[test]</code> 中。<code>[dependencies]</code> 改變時會丟棄那個部分，所以提交檔案之前請執行 <code>onion test</code>。</li>
+<li>同一個函式庫同時出現在兩個資料表是錯誤。以路徑或 git 指定的專案也是錯誤：請寫在 <code>[dependencies]</code> 中。</li>
+</ul>
+<h3 id="another-project-by-path">以路徑指定另一個專案<a class="anchor" href="#another-project-by-path" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>[dependencies]</code> 也可以用目錄指定另一個 Onion 專案：</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
+greeter = { path = <span class="s">"../greeter"</span> }
+</code></pre></div>
+<p>鍵是那個專案的 <code>onion.toml</code> 中的 <code>name</code>。路徑相對於這個專案的 <code>onion.toml</code>。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// greeter/src/greet.on</span>
+<span class="k">def</span> <span class="f">shout</span>(s: <span class="t">String</span>): <span class="t">String</span> = s.<span class="f">toUpperCase</span>()
+
+<span class="c">// app/src/main.on</span>
+<span class="f">println</span>(<span class="f">shout</span>(<span class="s">"hello"</span>))
+</code></pre></div>
+<ul>
+<li><strong>可以使用的東西：</strong>它的類別，以及可以用名稱呼叫的頂層函式。不包含它自己的程式（<code>onion run</code> 會啟動的檔案）中的函式。</li>
+<li><strong>何時建置：</strong><code>build</code>、<code>run</code>、<code>test</code> 和 <code>package</code> 會先建置它，就像在它的目錄中執行 <code>onion build</code> 一樣。那裡有變更時，這個專案也會重新建置。</li>
+<li><strong>它自己的相依套件會一併加入</strong>，包括路徑和 Maven 座標。Maven 的部分會記錄在這個專案的 <code>onion.lock</code> 中。兩個專案要求同一個函式庫的不同版本時，使用較新的版本。</li>
+<li><strong>類別名稱不能相同。</strong>兩個專案中都有的類別是錯誤，訊息會指出它的名稱。檔案的頂層程式碼也算一個類別：兩個專案都有 <code>util.on</code> 時，會因 <code>utilMain</code> 而衝突。請改名，或在檔案開頭寫 <code>module &lt;name&gt;</code>。兩個 <code>src/main.on</code> 程式則沒問題，只要沒有其他東西使用函式庫的那一個。</li>
+<li>專案互相循環相依是錯誤。</li>
+</ul>
+<h3 id="a-project-from-git">來自 git 的專案<a class="anchor" href="#a-project-from-git" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>git 儲存庫中的 Onion 專案也可以作為相依套件。不需要有人把它發佈到任何地方：</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
+greeter = { git = <span class="s">"https://github.com/someone/greeter"</span>, tag = <span class="s">"v1.0.0"</span> }
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion run
+Fetching https://github.com/someone/greeter v1.0.0
+Hello, app
+</code></pre></div>
+<p>使用方式與<a href="#another-project-by-path">以路徑指定的專案</a>相同。要以這種方式分享函式庫，請把它推送上去，讓 <code>onion.toml</code> 位於儲存庫的最上層，並為提交加上標籤。</p>
+<ul>
+<li><strong><code>tag</code> 或 <code>rev</code>：</strong>擇一指定。<code>rev</code> 是完整的提交，共 40 個十六進位數字。不接受分支，因為分支會移動。</li>
+<li><strong>URL</strong> 是 <code>https://</code>、<code>ssh://</code>、<code>git@host:path</code> 或 <code>file://</code>。私人儲存庫可以搭配您自己的 ssh 金鑰和 git 憑證輔助程式使用。URL 中含有密碼時會被拒絕。</li>
+<li><strong><code>onion.lock</code> 會記錄</strong>每個標籤的提交。之後標籤被移動，在您刪除 <code>onion.lock</code> 之前也不會有任何改變。</li>
+<li><strong>必須安裝 <code>git</code> 命令。</strong>只有在這台電腦還沒有某個提交時才會用到它。檔案保存在 Onion 的快取目錄中，所以 <code>onion clean</code> 之後不會重新擷取。</li>
+<li><strong>兩個函式庫要求第三個函式庫的不同版本</strong>是錯誤。請把要使用的版本加到您自己的 <code>[dependencies]</code>，以您的項目為準。它也可以是 <code>path</code>，方便試用您自己的修改。</li>
+<li>函式庫只能以路徑指定自己儲存庫內的其他專案。不會擷取 git 子模組，也不會跟隨符號連結。</li>
+</ul>
+<h3 id="repositories"><code>[[repositories]]</code><a class="anchor" href="#repositories" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>更多 Maven 儲存庫。會依照所寫的順序搜尋，並且<strong>先於</strong> Maven Central：</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[[repositories]</span>]
+url = <span class="s">"https://nexus.example.com/repository/maven-public"</span>
+</code></pre></div>
+<p>URL 是絕對的，以 <code>http</code>、<code>https</code> 或 <code>file</code> 開頭。每個儲存庫寫一個 <code>[[repositories]]</code>。</p>
+<h3 id="where-libraries-are-kept">函式庫保存在哪裡<a class="anchor" href="#where-libraries-are-kept" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>下載的函式庫保存在 Onion 快取目錄下的 <code>ivy/</code>，所有專案共用。<code>ONION_CACHE_DIR</code> 可以更改那個目錄。來自 <code>file</code> 儲存庫的函式庫會直接在原處使用。</p>
+<h3 id="onionlock"><code>onion.lock</code><a class="anchor" href="#onionlock" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>建置時會在 <code>onion.toml</code> 旁邊寫入 <code>onion.lock</code>。<strong>請提交它</strong>，這樣每個人都會用相同的函式庫建置。</p>
+<ul>
+<li><strong>它會記錄</strong>每個函式庫的版本和 SHA-256，包括您的函式庫所需要的函式庫。</li>
+<li>變更 <code>[dependencies]</code> 中的版本或儲存庫時，<strong>它會重新寫入</strong>。變更各行的順序則不算。</li>
+<li><strong>對於 <a href="#a-project-from-git">git 相依套件</a></strong>，它會保存標籤當時所代表的提交。</li>
+<li><strong><code>onion clean</code> 不會動它。</strong></li>
+<li>建置找到函式庫之後，<strong>就不需要網路</strong>，直到鎖定檔改變、函式庫檔案遺失，或您執行 <code>onion clean</code>。</li>
+</ul>
+<p>檔案的內容與鎖定檔所寫的不同時，建置會停止：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">error: Resolved dependencies do not match onion.lock:
+different bytes for the same file:
+  postgresql-42.7.3.jar
+    locked 8f3a...
+    found  1c90...
+A published version's bytes should never change. Check the repository, or delete onion.lock
+to accept what it is serving now.
+</code></pre></div>
+<p>版本不同時也會停止：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">error: Resolved dependencies do not match onion.lock:
+not in the lock: lib-2.0.0.jar
+missing: lib-1.0.0.jar
+resolved versions differ from the lock:
+  com.example:lib  locked 1.0.0  resolved 2.0.0
+The artifacts resolved differently from the ones the lock records; no file's bytes changed.
+Delete onion.lock to resolve again and record the new answer.
+</code></pre></div>
+<h2 id="source-layout">原始碼配置<a class="anchor" href="#source-layout" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="檔案 / 內容" tabindex="0"><table>
+<thead><tr><th>檔案</th><th>內容</th></tr>
+</thead>
+<tbody>
+<tr><td><code>src/**/*.on</code></td><td>程式。至少需要一個</td></tr>
+<tr><td><code>db/migrate/</code>, <code>db/schema.on</code>, <code>db/seeds.on</code></td><td>也是程式的一部分：<a href="../../guide/database/">資料庫</a></td></tr>
+<tr><td><code>tests/**/*_test.on</code></td><td>測試。沒有也可以</td></tr>
+</tbody></table></div>
+<p>不會跟隨符號連結。</p>
+<h2 id="build-cache">建置快取<a class="anchor" href="#build-cache" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion build</code> 會編譯專案一次，並把結果保存在 <code>target/</code>。<code>run</code> 和 <code>test</code> 也會使用它：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion build
+Built hello (1 classes)
+$ onion build
+Built hello (cached)
+</code></pre></div>
+<ul>
+<li>原始碼、<code>onion.toml</code>、函式庫、Java 版本或 Onion 本身改變時，<strong>會重新編譯全部</strong>。不需要為此執行 <code>onion clean</code>。</li>
+<li><strong>失敗的建置</strong>會保留上一次成功時的類別。</li>
+</ul>
+<h2 id="entrypoint-convention">進入點慣例<a class="anchor" href="#entrypoint-convention" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion run</code> 會啟動 <code>src/</code> 中唯一一個作為程式的檔案：</p>
+<ol>
+<li><code>src/main.on</code>，如果它的頂層有陳述式，例如 <code>println("hi")</code> 或 <code>val n = 1</code>。</li>
+<li>宣告了頂層函式 <code>main</code> 的檔案。</li>
+<li>宣告了頂層 <code>tool</code>，而且頂層既沒有 <code>main</code> 也沒有陳述式的檔案。</li>
+</ol>
+<p>沒有這樣的檔案，或有不只一個時，它會停止並說明找到了什麼。</p>
+<p><code>--</code> 後面的引數會傳給程式。這時 <a href="../../guide/tools/">tool</a> 的回應方式和在腳本中一樣：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion run -- --help
+usage: meeting-summary &lt;notes&gt; &lt;out&gt;
+  ...
+$ onion run -- samples/notes.md out.json --plan
+plan: `summarize` would
+  read    derived from notes = samples/notes.md
+  write   derived from out = out.json
+  ...
+</code></pre></div>
+<p>用法那一行會顯示專案的名稱。</p>
+<h2 id="testing">測試<a class="anchor" href="#testing" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="english" lang="en">
+<h3 id="named-tests-in-onion">Named tests in Onion<a class="anchor" href="#named-tests-in-onion" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Save this as <code>tests/math_test.on</code> and run <code>onion test</code>. The standard library
+includes <code>onion.test.FunSuite</code>. No external test framework is required.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">class</span> <span class="t">MathSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"adds two integers"</span>) {
+      <span class="f">assertEquals</span>(<span class="n">2</span> + <span class="n">3</span>, <span class="n">5</span>)
+    }
+
+    <span class="f">test</span>(<span class="s">"rejects invalid input"</span>) {
+      <span class="k">val</span> error = <span class="f">intercept</span>(<span class="t">IllegalArgumentException</span>::<span class="k">class</span>) {
+        <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"negative size"</span>)
+      }
+      <span class="f">assertEquals</span>(error.<span class="f">getMessage</span>(), <span class="s">"negative size"</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">MathSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<p>The constructor registers cases. <code>run()</code> executes them in declaration order.
+A failed assertion does not prevent the next case from running. Each case gets
+its own result in the terminal and in <code>--report-xml</code>. The file shares a single
+output capture, shown once on failure or with <code>--verbose</code>.</p>
+<ul>
+<li><code>assert(condition)</code> accepts an optional message. <code>fail(message)</code> fails immediately.</li>
+<li><code>assertEquals(actual, expected)</code> and <code>assertNotEquals(actual, expected)</code> compare values, including arrays.</li>
+<li><code>skip("reason")</code> ends a test without a failure. The summary, and <code>--report-xml</code>, count it as skipped.</li>
+<li><code>assertSnapshot("name", text)</code> compares with <code>snapshots/name.txt</code> beside the test file. <code>--update-snapshots</code> writes it.</li>
+<li><code>assertClose(actual, expected, within)</code> is for numbers, <code>timeout(millis) { ... }</code> for work that may hang.</li>
+<li><code>intercept(ExceptionType::class) { ... }</code> returns the matching exception. A different exception or no exception fails the test.</li>
+<li>Override <code>beforeAll()</code>, <code>beforeEach()</code>, <code>afterEach()</code> or <code>afterAll()</code> for setup and cleanup. Cleanup runs even on failure.</li>
+<li><code>evaluate()</code> returns individual outcomes without printing. Use <code>run()</code> for the CLI.</li>
+<li>Run a standalone file with <code>onion tests/math_test.on</code>. It throws the first failure after all cases have run.</li>
+<li>A failure shows its message and the line in your source. Pass <code>--stacktrace</code> to <code>onion</code> for the full JVM trace.</li>
+</ul>
+</div>
+<h3 id="file-based-tests">以檔案為單位的測試<a class="anchor" href="#file-based-tests" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>測試檔案不一定要有測試套件。執行到結尾就算通過：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// src/main.on</span>
+<span class="k">def</span> <span class="f">twice</span>(n: <span class="t">Int</span>): <span class="t">Int</span> = n * <span class="n">2</span>
+
+<span class="c">// tests/main_test.on</span>
+<span class="t">Assert</span>::<span class="f">equals</span>(<span class="n">42</span>, <span class="f">twice</span>(<span class="n">21</span>))
+</code></pre></div>
+<p>測試可以用名稱呼叫專案的類別和頂層函式：</p>
+<ul>
+<li>測試檔案自己宣告的函式優先於專案的函式。</li>
+<li>專案中有兩個檔案都宣告了適用的函式時，呼叫會是 E0005。</li>
+<li>專案的頂層陳述式不會在測試中執行。因此，被呼叫的函式讀取頂層的 <code>var</code> 時，會得到 <code>0</code>、<code>false</code> 或 <code>null</code>。讀取 <code>val</code> 時也一樣，除非它的值是常數，例如 <code>val limit = 10</code>。</li>
+<li>測試看不到其他測試檔案的函式。</li>
+</ul>
+<p>檔案會依名稱的順序一個接一個執行。一個失敗不會讓其他的停止。測試印出的內容會在失敗時或使用 <code>--verbose</code> 時顯示。失敗會指出行號：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion test
+test tests/summary_test.on ... FAILED
+
+1 tests, 0 passed, 1 failed
+error: tests/summary_test.on:4: AssertionError: Expected true but was false
+  4 | Assert::isTrue(words.size == 4)
+</code></pre></div>
+<h2 id="clean">清除<a class="anchor" href="#clean" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion clean</code> 只刪除專案的 <code>target/</code> 目錄，不會刪除其他東西：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion clean
+Cleaned target
+</code></pre></div>
+<p><code>target</code> 是符號連結時，它會拒絕執行。</p>
+<h2 id="script-and-repl-compatibility">與腳本和 REPL 的相容性<a class="anchor" href="#script-and-repl-compatibility" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>命令的名稱只有作為第一個引數，而且寫得完全相同時才算數。<code>onion build.on</code> 會執行腳本 <code>build.on</code>，<code>onion repl</code> 會啟動 <a href="../repl/">REPL</a>。</p>
+<h2 id="deferred">尚未支援<a class="anchor" href="#deferred" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>專案目前還不能做到這些：</p>
+<ul>
+<li>在一個專案中有多個模組或工作區；請改用<a href="#another-project-by-path">路徑</a></li>
+<li>使用 <code>src/</code> 和 <code>tests/</code> 以外的目錄</li>
+<li>只編譯有變更的檔案</li>
+<li>檔案變更時自動重新執行；腳本可以用 <code>onion --watch</code> 做到</li>
+<li>在 <code>onion.toml</code> 中寫腳本或掛鉤</li>
+</ul>
+<h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../script-runner/">腳本執行器（onion）</a> - 直接執行單一 Onion 檔案</li>
+<li><a href="../compiler/">編譯器（onionc）</a> - 編譯成類別檔</li>
+<li><a href="../repl/">REPL 殼層</a> - 互動式程式設計</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hant/tools/project-cli.md">編輯此頁</a></p>
+<nav class="turn" aria-label="上一頁 / 下一頁">
+<a class="previous" rel="prev" href="../script-runner/"><span>上一頁</span>腳本執行器 (onion)</a>
+<a class="next" rel="next" href="../repl/"><span>下一頁</span>REPL</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本頁內容"><p>本頁內容</p><ul>
+<li><a href="#quick-start">快速開始</a></li>
+<li><a href="#commands">Commands</a></li>
+<li class="sub"><a href="#onion-help">onion help</a></li>
+<li class="sub"><a href="#onion-init">onion init</a></li>
+<li class="sub"><a href="#onion-new-web">onion new --web</a></li>
+<li class="sub"><a href="#when-onion-run-fails">當 onion run 失敗時</a></li>
+<li class="sub"><a href="#onion-test-name">onion test &lt;name&gt;...</a></li>
+<li class="sub"><a href="#onion-test-report-xml">onion test --report-xml</a></li>
+<li class="sub"><a href="#onion-test-coverage">onion test --coverage</a></li>
+<li class="sub"><a href="#onion-check">onion check</a></li>
+<li class="sub"><a href="#onion-debug">onion debug</a></li>
+<li class="sub"><a href="#onion-explain">onion explain</a></li>
+<li class="sub"><a href="#onion-mcp">onion mcp</a></li>
+<li class="sub"><a href="#onion-search">onion search</a></li>
+<li class="sub"><a href="#onion-add">onion add</a></li>
+<li class="sub"><a href="#onion-outdated-onion-update">onion outdated, onion update</a></li>
+<li class="sub"><a href="#onion-remove">onion remove</a></li>
+<li class="sub"><a href="#onion-generate-migration-onion-db">onion generate migration, onion db:</a></li>
+<li class="sub"><a href="#onion-package">onion package</a></li>
+<li class="sub"><a href="#onion-publish">onion publish</a></li>
+<li class="sub"><a href="#onion-fmt">onion fmt</a></li>
+<li class="sub"><a href="#onion-migrate">onion migrate</a></li>
+<li class="sub"><a href="#onion-doc">onion doc</a></li>
+<li class="sub"><a href="#where-commands-work-and-exit-codes">命令可以在哪裡執行，以及結束代碼</a></li>
+<li><a href="#manifest">專案設定檔</a></li>
+<li class="sub"><a href="#dependencies">[dependencies]</a></li>
+<li class="sub"><a href="#test-dependencies">[test-dependencies]</a></li>
+<li class="sub"><a href="#another-project-by-path">以路徑指定另一個專案</a></li>
+<li class="sub"><a href="#a-project-from-git">來自 git 的專案</a></li>
+<li class="sub"><a href="#repositories">[[repositories]]</a></li>
+<li class="sub"><a href="#where-libraries-are-kept">函式庫保存在哪裡</a></li>
+<li class="sub"><a href="#onionlock">onion.lock</a></li>
+<li><a href="#source-layout">原始碼配置</a></li>
+<li><a href="#build-cache">建置快取</a></li>
+<li><a href="#entrypoint-convention">進入點慣例</a></li>
+<li><a href="#testing">測試</a></li>
+<li class="sub"><a href="#named-tests-in-onion">Named tests in Onion</a></li>
+<li class="sub"><a href="#file-based-tests">以檔案為單位的測試</a></li>
+<li><a href="#clean">清除</a></li>
+<li><a href="#script-and-repl-compatibility">與腳本和 REPL 的相容性</a></li>
+<li><a href="#deferred">尚未支援</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜尋">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜尋文件" aria-label="搜尋文件" aria-controls="site-results"><button type="submit" class="icon" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

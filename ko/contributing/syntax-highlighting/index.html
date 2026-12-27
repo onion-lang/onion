@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>구문 강조 - Onion Programming Language</title>
+<meta name="description" content="두 가지 강조기가 Onion 코드에 색을 입힙니다. 둘 다 컴파일러의 파서를 따릅니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="구문 강조 - Onion Programming Language">
+<meta property="og:description" content="두 가지 강조기가 Onion 코드에 색을 입힙니다. 둘 다 컴파일러의 파서를 따릅니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/contributing/syntax-highlighting/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../contributing/syntax-highlighting/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/contributing/syntax-highlighting/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/contributing/syntax-highlighting/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/contributing/syntax-highlighting/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/contributing/syntax-highlighting/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/contributing/syntax-highlighting/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/contributing/syntax-highlighting/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/contributing/syntax-highlighting/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/contributing/syntax-highlighting/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/contributing/syntax-highlighting/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/contributing/syntax-highlighting/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/contributing/syntax-highlighting/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/contributing/syntax-highlighting/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../../guide/overview/">언어 가이드</a></li>
+<li><a href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../tools/compiler/">도구</a></li>
+<li><a href="../../batteries/llm/">배터리</a></li>
+<li><a href="../../reference/specification/">레퍼런스</a></li>
+<li><a href="../development/" class="open">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li><a class="tab" href="../../guide/overview/">언어 가이드</a></li>
+<li><a class="tab" href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../reference/specification/">레퍼런스</a></li>
+<li class="open"><a class="tab" href="../development/">기여하기</a><ul>
+<li><a href="../development/">개발 가이드</a></li>
+<li><a href="../building/">소스에서 빌드하기</a></li>
+<li><a href="./" aria-current="page">구문 강조</a></li>
+<li><a href="../../../RELEASING/">Releasing&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="syntax-highlighting">구문 강조<a class="anchor" href="#syntax-highlighting" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#adding-a-keyword">키워드 추가하기</a></li>
+<li><a href="#the-drift-test">불일치 테스트</a></li>
+<li><a href="#building-the-docs">문서 빌드하기</a></li>
+<li><a href="#github">GitHub</a></li>
+</ul></details>
+<p>두 가지 강조기가 Onion 코드에 색을 입힙니다. 둘 다 컴파일러의 파서를 따릅니다.</p>
+<div class="table" role="region" aria-label="대상 / 파일 / 키워드의 출처" tabindex="0"><table>
+<thead><tr><th>대상</th><th>파일</th><th>키워드의 출처</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>기준이 되는 원본</strong></td><td><code>TokenKinds.on</code>과 파서(<code>src/main/onion-late/onion/compiler/parser/</code>)</td><td>컴파일러</td></tr>
+<tr><td>이 문서 사이트</td><td><code>tools/site/src/Highlighter.on</code></td><td>하드 키워드와 리터럴은 컴파일러의 어휘 분석기에서, 소프트 키워드는 손으로 작성한 목록에서</td></tr>
+<tr><td>VS Code와 다른 편집기를 위한 TextMate 문법</td><td><code>vscode-onion/syntaxes/onion.tmLanguage.json</code></td><td>손으로 작성한 목록</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>하드 키워드</strong>는 <code>class</code>처럼 스캐너가 언제나 키워드로 읽는 단어입니다.</li>
+<li><strong>소프트 키워드</strong>는 <code>tool</code>이나 <code>shape</code>처럼 한 위치에서만 키워드인 단어입니다. 다른 곳에서는 평범한 이름입니다.</li>
+</ul>
+<h2 id="adding-a-keyword">키워드 추가하기<a class="anchor" href="#adding-a-keyword" aria-hidden="true" tabindex="-1">#</a></h2>
+<ol>
+<li>하드 키워드는 <code>TokenKinds.on</code>에, 소프트 키워드는 그것을 읽는 파서 파일에 추가합니다.</li>
+<li><code>vscode-onion/syntaxes/onion.tmLanguage.json</code>에 추가합니다.</li>
+<li>소프트 키워드는 <code>tools/site/src/Highlighter.on</code>의 <code>isSoftKeyword</code>에도 추가합니다.</li>
+<li>빌드한 다음 <code>SyntaxHighlightingDrift_test.on</code>을 <a href="../building/#one-suite">실행</a>합니다.</li>
+</ol>
+<p>소프트 키워드는 파서가 받아들이는 곳에서만 색을 입히세요. <code>val shape = 1</code>에는 색이 없어야 합니다. TextMate 문법에서는 <code>\btool\b(?=\s+[a-zA-Z_]\w*\s*\()</code> 같은 전방 탐색을 사용하세요.</p>
+<p>TextMate 문법에서는 키워드 규칙을 접두사가 붙은 문자열의 규칙보다 앞에 두세요. 컴파일러는 <code>return"x"</code>를 <code>return</code> 호출이 아니라 키워드와 문자열로 읽습니다.</p>
+<p>사이트는 시드에 들어 있는 어휘 분석기를 사용합니다. 새 하드 키워드는 다음 <code>./build.on update-seed</code> 이후에 사이트에서 색이 입혀집니다.</p>
+<h2 id="the-drift-test">불일치 테스트<a class="anchor" href="#the-drift-test" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>src/test/onion/tests/SyntaxHighlightingDrift_test.on</code>은 파서에서 키워드를 읽고, 다음 경우에 실패합니다.</p>
+<ul>
+<li>TextMate 문법에 키워드가 빠져 있거나, 파서에서 없어진 키워드가 남아 있을 때</li>
+<li>TextMate 문법에 원시 문자열, <code>|&gt;</code>, 백틱으로 감싼 이름이 빠져 있을 때</li>
+<li>사이트에 소프트 키워드가 빠져 있을 때</li>
+</ul>
+<h2 id="building-the-docs">문서 빌드하기<a class="anchor" href="#building-the-docs" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp bootstrap/seed/onion-seed.jar onion.tools.CompilerFrontend -d target/site-tool tools/site/src/*.on
+java -cp bootstrap/seed/onion-seed.jar:target/site-tool onion.site.Main build
+</code></pre></div>
+<p>사이트는 <code>site/</code>에 저장됩니다. 미리 보려면 JDK 18 이상에 들어 있는 웹 서버를 사용하세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">jwebserver -d <span class="s">"$PWD/site"</span>
+</code></pre></div>
+<p>다음을 발견하면 빌드는 파일 이름을 알려 주고 실패합니다.</p>
+<ul>
+<li>깨진 링크</li>
+<li><code>docs/site.json</code>의 내비게이션에 없는 페이지</li>
+<li>컴파일러의 어휘 분석기가 읽지 못하는 <code>onion</code> 코드 블록</li>
+<li>언어 이름을 알 수 없는 코드 블록</li>
+</ul>
+<p><code>./build.on test-scripts</code>와 <code>.github/workflows/docs.yml</code>도 같은 검사를 합니다.</p>
+<h2 id="github">GitHub<a class="anchor" href="#github" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>github.com에서는 <code>onion</code> 코드 블록에 색이 없으며, 이 저장소에서 바꿀 수 없습니다. GitHub는 <a href="https://github.com/github-linguist/linguist">github-linguist</a>에 있는 언어만 강조하고, 등록하려면 여러 저장소에 걸쳐 파일이 2000개 이상 있어야 합니다.</p>
+<p><code>.on</code> 파일에는 색이 있습니다. <code>.gitattributes</code>가 GitHub에 구문이 비슷한 Scala로 표시하라고 알리고, 언어 통계에서는 제외합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-text">*.on linguist-language=Scala linguist-detectable=false
+</code></pre></div>
+<p><code>def</code>, <code>val</code>, <code>class</code>처럼 공통된 단어는 제대로 표시됩니다. <code>conforms</code>, <code>foreach</code>처럼 Onion에만 있는 단어에는 색이 없습니다.</p>
+<p>코드 블록의 태그는 <code>onion</code>으로 유지하세요. 문서의 예제를 컴파일하는 테스트가 이 태그로 예제를 찾습니다.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/contributing/syntax-highlighting.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../building/"><span>이전</span>소스에서 빌드하기</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#adding-a-keyword">키워드 추가하기</a></li>
+<li><a href="#the-drift-test">불일치 테스트</a></li>
+<li><a href="#building-the-docs">문서 빌드하기</a></li>
+<li><a href="#github">GitHub</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

@@ -13,6 +13,18 @@
 <link rel="canonical" href="https://onion-lang.org/ja/batteries/llm/">
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/batteries/llm/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/batteries/llm/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/batteries/llm/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/batteries/llm/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/batteries/llm/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/batteries/llm/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/batteries/llm/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/batteries/llm/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/batteries/llm/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/batteries/llm/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/batteries/llm/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/batteries/llm/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/batteries/llm/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/batteries/llm/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -30,13 +42,18 @@
 <details class="languages" id="site-languages"><summary aria-label="言語: 日本語"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>日本語</span></summary><ul>
 <li><a lang="en" hreflang="en" href="../../../batteries/llm/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
-<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/">简体中文</a></li>
-<li><a lang="es" hreflang="es" href="../../../es/">Español</a></li>
-<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/">Português (Brasil)</a></li>
-<li><a lang="ko" hreflang="ko" href="../../../ko/">한국어</a></li>
-<li><a lang="fr" hreflang="fr" href="../../../fr/">Français</a></li>
-<li><a lang="de" hreflang="de" href="../../../de/">Deutsch</a></li>
-<li><a lang="ru" hreflang="ru" href="../../../ru/">Русский</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/batteries/llm/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/batteries/llm/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/batteries/llm/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/batteries/llm/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/batteries/llm/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/batteries/llm/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/batteries/llm/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/batteries/llm/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/batteries/llm/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/batteries/llm/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/batteries/llm/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/batteries/llm/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -110,8 +127,7 @@ r <span class="k">match</span> {
 <code>Summary::doc().parse(...)</code> で読むので、それでも形に合わないものは例外ではなく、
 <code>actions[1].owner</code> のようなパス付きの欠陥（defect）として返ってきます。</p>
 <h2 id="_1">インストール<a class="anchor" href="#_1" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>リリースは Maven Central に <code>org.onion-lang:onion-llm</code> として、Onion 本体と同じバージョンで公開されます（Central への公開を設定した後の最初のリリースから。
-<a href="../../RELEASING/#publishing-to-maven-central">リリース手順</a>を参照）。スクリプトに必要なのは
+<p>リリースは Maven Central に <code>org.onion-lang:onion-llm</code> として、Onion 本体と同じバージョンで公開されます。スクリプトに必要なのは
 <code>//&gt; using dep</code> の行だけです（<a href="../../tools/script-runner/">スクリプトランナー</a>を参照）:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.onion-lang:onion-llm:&lt;version&gt;"</span>
 </code></pre></div>
@@ -209,8 +225,7 @@ effort です。effort を下げれば思考も減ります。リクエストは
 <code>Outcome.Bad</code> はすべての欠陥と生テキストを持つ <code>LlmError.Invalid</code> になります。</li>
 </ol>
 <h2 id="_5">エラー<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
-<p><code>LlmError</code> は、5つのレコードを入れ子に持つ sealed な Java インターフェースです。
-Onion はパターンの中で入れ子の Java 型をドットで書けて、sealed な対象には網羅性を検査するので、このページ冒頭の <code>match</code> に <code>case _</code> は要りません。ケースを書き漏らすとコンパイルエラー（E0042）になります。</p>
+<p><code>LlmError</code> は、5つのレコードを入れ子に持つ sealed なインターフェースです。入れ子の型は、パターンの中でドットを使って書きます。sealed な型に対する <code>match</code> は、網羅性が検査されます。そのため、このページ冒頭の <code>match</code> に <code>case _</code> は要りません。ケースを書き漏らすとコンパイルエラー（E0042）になります。</p>
 <div class="table" role="region" aria-label="ケース / 要素 / いつ" tabindex="0"><table>
 <thead><tr><th>ケース</th><th>要素</th><th>いつ</th></tr>
 </thead>
@@ -234,17 +249,25 @@ onion.llm.LlmError#*=pure
 </code></pre></div>
 <p>クライアントの組み立ては <code>pure</code> です。<code>ask</code> と <code>text</code> は <code>net</code>（<code>api.anthropic.com</code>
 宛て）と <code>env</code>（<code>ANTHROPIC_API_KEY</code> を読む）です。エラーの値は <code>pure</code> です。</p>
-<div class="note note" role="note"><p class="note-title">ライブラリ効果テーブルに依存します</p>
-<p>コンパイラがクラスパス上の jar から効果テーブルを読むこと、そして上の
-<code>effect:operand</code> 構文は、<em>ライブラリ効果テーブル</em> の変更（ブランチ
-<code>feat/library-effect-tables</code>）がマージされてからです。それまではコンパイラはこのテーブルを見ないので、バッテリーの呼び出しは <code>unknown</code> です（<a href="../../reference/effects/">効果リファレンス</a>
-を参照）。バッテリーを使う <code>tool</code> はそれを明示する必要があります:</p>
+<p>コンパイラは、クラスパス上の jar からこの表を読みます（<a href="../../reference/effects/">効果リファレンス</a>
+を参照）。そのため、Claude を呼ぶ <code>tool</code> は本当の効果を宣言します。<code>net</code> や <code>env</code> を書き漏らすとエラー（E0077）です:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">summarize</span>(notes: <span class="t">String</span>, out: <span class="t">String</span>): <span class="t">Int</span>
-  <span class="k">requires</span> { <span class="f">read</span>(notes), <span class="f">write</span>(out), console, unknown }
-{ ... }
+  <span class="k">requires</span> { <span class="f">read</span>(notes), <span class="f">write</span>(out), net, env, console } {
+  <span class="t">Llm</span>::<span class="f">claude</span>().<span class="f">ask</span>(<span class="t">Summary</span>::<span class="f">doc</span>(), <span class="t">Files</span>::<span class="f">readText</span>(notes)) <span class="k">match</span> {
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Ok</span>(s) =&gt; <span class="t">Files</span>::<span class="f">writeText</span>(out, s.<span class="f">title</span>()); <span class="k">return</span> <span class="n">0</span>
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Err</span>(e) =&gt; <span class="f">println</span>(e.<span class="f">describe</span>()); <span class="k">return</span> <span class="n">1</span>
+  }
+}
 </code></pre></div>
-<p>テーブルが読まれるようになれば、同じ tool は <code>requires { read(notes), write(out), net, env, console }</code> と宣言でき、<code>--plan</code> は API を呼ばずに、ファイルのオペランドと並べて <code>net api.anthropic.com</code> と <code>env ANTHROPIC_API_KEY</code> を表示します。</p>
-</div>
+<p><code>--plan</code> は、API を呼ばずに、この tool が触れるものを表示します:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion summarize.on --plan notes.txt summary.txt
+plan: `summarize` would
+  read    derived from notes = notes.txt
+  write   derived from out = summary.txt
+  net     api.anthropic.com
+  env     ANTHROPIC_API_KEY
+  console
+</code></pre></div>
 <h2 id="api_1">API キーなしでテストする<a class="anchor" href="#api_1" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>クライアントを、Messages API のように答えるローカルサーバーに向けます。<code>baseUrl</code> と
 <code>apiKey</code> はそのためにあります。ネットワークに出てはいけないテストでは、
@@ -260,7 +283,7 @@ onion.llm.LlmError#*=pure
     <span class="k">val</span> claude: <span class="t">Claude</span> = <span class="t">Llm</span>::<span class="f">claude</span>().<span class="f">baseUrl</span>(<span class="s">"http://127.0.0.1:"</span> + server.<span class="f">port</span>()).<span class="f">apiKey</span>(<span class="s">"test-key"</span>)
     <span class="k">return</span> claude.<span class="f">ask</span>(<span class="t">Summary</span>::<span class="f">doc</span>(), <span class="s">"notes"</span>)
   } <span class="k">finally</span> {
-    server.<span class="f">stop</span>()   <span class="c">// JDK の HTTP ディスパッチャスレッドはデーモンではない</span>
+    server.<span class="f">stop</span>()
   }
 }
 </code></pre></div>

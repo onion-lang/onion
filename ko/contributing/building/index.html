@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>소스에서 빌드하기 - Onion Programming Language</title>
+<meta name="description" content="Git과 JDK 17 이상이 필요합니다. 그 밖에 설치할 것은 없습니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="소스에서 빌드하기 - Onion Programming Language">
+<meta property="og:description" content="Git과 JDK 17 이상이 필요합니다. 그 밖에 설치할 것은 없습니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/contributing/building/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/contributing/building/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/contributing/building/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/contributing/building/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/contributing/building/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/contributing/building/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/contributing/building/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/contributing/building/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/contributing/building/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/contributing/building/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/contributing/building/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/contributing/building/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/contributing/building/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/contributing/building/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/contributing/building/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../contributing/building/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/contributing/building/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/contributing/building/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/contributing/building/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/contributing/building/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/contributing/building/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/contributing/building/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/contributing/building/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/contributing/building/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/contributing/building/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/contributing/building/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/contributing/building/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/contributing/building/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../../guide/overview/">언어 가이드</a></li>
+<li><a href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../tools/compiler/">도구</a></li>
+<li><a href="../../batteries/llm/">배터리</a></li>
+<li><a href="../../reference/specification/">레퍼런스</a></li>
+<li><a href="../development/" class="open">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li><a class="tab" href="../../guide/overview/">언어 가이드</a></li>
+<li><a class="tab" href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../reference/specification/">레퍼런스</a></li>
+<li class="open"><a class="tab" href="../development/">기여하기</a><ul>
+<li><a href="../development/">개발 가이드</a></li>
+<li><a href="./" aria-current="page">소스에서 빌드하기</a></li>
+<li><a href="../syntax-highlighting/">구문 강조</a></li>
+<li><a href="../../../RELEASING/">Releasing&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="building-from-source">소스에서 빌드하기<a class="anchor" href="#building-from-source" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#tasks">작업</a></li>
+<li><a href="#how-the-build-works">빌드의 동작 방식</a></li>
+<li><a href="#using-the-result">결과 사용하기</a></li>
+<li><a href="#one-suite">테스트 스위트 하나만 실행하기</a></li>
+<li><a href="#benchmarks">벤치마크</a></li>
+<li><a href="#troubleshooting">문제 해결</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></details>
+<p>Git과 JDK 17 이상이 필요합니다. 그 밖에 설치할 것은 없습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">git clone https://github.com/onion-lang/onion.git
+cd onion
+./build.on build
+target/standalone/dist/bin/onion run/Hello.on
+</code></pre></div>
+<p>빌드는 Onion 스크립트인 <code>build.on</code>입니다. 저장소에 들어 있는 시드 컴파일러 <code>bootstrap/seed/onion-seed.jar</code>가 이 스크립트를 실행합니다.</p>
+<p>Windows에서는 Java로 시작합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-powershell">java -jar bootstrap/seed/onion-seed.jar build.on build
+target\standalone\dist\bin\onion.bat run\Hello.on
+</code></pre></div>
+<h2 id="tasks">작업<a class="anchor" href="#tasks" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>체크아웃의 루트에서 <code>./build.on &lt;task&gt;</code>를 실행합니다.</p>
+<div class="table" role="region" aria-label="작업 / 하는 일 / target/standalone/에 생기는 결과" tabindex="0"><table>
+<thead><tr><th>작업</th><th>하는 일</th><th><code>target/standalone/</code>에 생기는 결과</th></tr>
+</thead>
+<tbody>
+<tr><td><code>build</code></td><td>컴파일러, 라이브러리, 도구를 빌드합니다</td><td><code>dist/onion.jar</code>, <code>dist/lib/</code>, <code>dist/bin/</code></td></tr>
+<tr><td><code>test</code></td><td><code>test-onion</code>, <code>test-llm</code>, <code>test-scripts</code>를 실행합니다</td><td><code>onion-tests.xml</code>, <code>llm-tests.xml</code></td></tr>
+<tr><td><code>test-onion</code></td><td>컴파일러, 라이브러리, 도구를 테스트합니다</td><td><code>onion-tests.xml</code></td></tr>
+<tr><td><code>test-bootstrap</code></td><td>컴파일러가 자기 자신을 바이트 단위로 재현하는지만 검사합니다. <code>test-onion</code>에 포함되어 있습니다</td><td></td></tr>
+<tr><td><code>test-llm</code></td><td><a href="../../batteries/llm/">LLM 배터리</a>를 빌드하고 테스트합니다</td><td><code>onion-llm.jar</code>, <code>llm-tests.xml</code></td></tr>
+<tr><td><code>test-scripts</code></td><td>저장소의 스크립트를 테스트하고 이 사이트를 빌드합니다</td><td></td></tr>
+<tr><td><code>assembly</code></td><td>컴파일러와 의존 라이브러리를 JAR 하나로 묶습니다</td><td><code>onion-assembly.jar</code></td></tr>
+<tr><td><code>dist</code></td><td>배포판을 묶습니다</td><td><code>onion-dist.zip</code></td></tr>
+<tr><td><code>maven</code></td><td>릴리스가 Maven Central에 올리는 파일을 준비합니다</td><td><code>maven/</code></td></tr>
+<tr><td><code>release</code></td><td><code>test</code>, <code>assembly</code>, <code>dist</code>를 함께 실행합니다</td><td><code>maven/</code>을 제외한 위의 모든 것</td></tr>
+<tr><td><code>update-seed</code></td><td>시드를 방금 빌드한 컴파일러로 바꿉니다</td><td><code>bootstrap/seed/onion-seed.jar</code></td></tr>
+</tbody></table></div>
+<p>빌드에는 약 15초가 걸립니다. 전체 테스트에는 4코어에서 약 8분이 걸립니다.</p>
+<div class="table" role="region" aria-label="옵션 / 의미" tabindex="0"><table>
+<thead><tr><th>옵션</th><th>의미</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--language en</code> 또는 <code>--language ja</code></td><td>테스트를 실행할 로캘입니다. 기본값은 컴퓨터의 로캘입니다</td></tr>
+<tr><td><code>--offline</code></td><td>없는 의존 라이브러리를 내려받지 않고 실패합니다</td></tr>
+<tr><td><code>--with-maven</code></td><td><code>test</code>와 함께 쓰면 <code>maven</code>이 하는 일도 합니다</td></tr>
+<tr><td><code>--version X.Y.Z</code></td><td><code>maven</code>이 기록하는 버전입니다. 기본값은 <code>0.0.0-local</code>입니다</td></tr>
+</tbody></table></div>
+<p>첫 빌드는 Maven Central에서 의존 라이브러리를 내려받습니다. <code>project/dependencies.lock</code>이 각각을 체크섬으로 고정합니다.</p>
+<p>모든 빌드는 소스에서 시작하므로 정리할 것이 없습니다. <code>target</code>을 지우면 내려받은 의존 라이브러리를 포함해 모든 출력이 사라집니다.</p>
+<h2 id="how-the-build-works">빌드의 동작 방식<a class="anchor" href="#how-the-build-works" aria-hidden="true" tabindex="-1">#</a></h2>
+<ol>
+<li>시드가 <code>src/main/onion</code>을 컴파일합니다.</li>
+<li>시드가 그 클래스들을 참조해 <code>src/main/onion-late</code>를 컴파일합니다.</li>
+<li>새 컴파일러가 두 트리를 다시 컴파일합니다. 결과물에는 이 클래스들만 들어갑니다.</li>
+</ol>
+<p>두 Onion 트리에는 시드가 이해하는 구문만 써야 합니다. 순서는 <a href="https://github.com/onion-lang/onion/blob/main/src/main/onion/README.md"><code>src/main/onion/README.md</code></a>에서 설명합니다.</p>
+<h2 id="using-the-result">결과 사용하기<a class="anchor" href="#using-the-result" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>target/standalone/dist</code>는 그대로 쓸 수 있는 설치본입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="k">export</span> PATH=<span class="s">"$PWD/target/standalone/dist/bin:$PATH"</span>
+onion run/Hello.on           <span class="c"># run a script</span>
+onionc -d /tmp run/Hello.on  <span class="c"># compile to class files</span>
+onion repl                   <span class="c"># start the REPL</span>
+</code></pre></div>
+<p><code>onion-assembly.jar</code>는 단독으로 실행됩니다. <code>java -jar</code>는 컴파일러 <code>onionc</code>를 시작합니다. 스크립트를 실행하려면 진입점을 지정합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on assembly
+java -jar target/standalone/onion-assembly.jar -d /tmp run/Hello.on
+java -cp target/standalone/onion-assembly.jar onion.tools.OnionCli run/Hello.on
+</code></pre></div>
+<h2 id="one-suite">테스트 스위트 하나만 실행하기<a class="anchor" href="#one-suite" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>먼저 빌드합니다. 그다음 공통 테스트 도우미를 한 번 컴파일하면, 어떤 테스트 파일이든 스크립트로 실행할 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on build
+cd src/test/onion
+bin=../../../target/standalone/dist/bin
+$bin/onionc -d ../../../target/test-helpers src/*.on
+$bin/onion -classpath ../../../target/test-helpers tests/HelloWorld_test.on
+</code></pre></div>
+<ul>
+<li><code>src/test/onion</code>에서 실행하세요. 테스트는 그곳을 기준으로 저장소를 찾습니다.</li>
+<li>컴파일러를 바꾼 뒤에는 루트에서 <code>./build.on build</code>를 다시 실행하세요.</li>
+<li>일본어 로캘로 실행하려면 <code>ONION_JAVA_OPTS=-Duser.language=ja</code>를 설정하세요.</li>
+<li><code>Db_test.on</code>에는 H2 데이터베이스 드라이버도 필요합니다. <code>./build.on test-onion</code>이 <code>target/standalone/dependencies</code>에 내려받는 <code>h2-*.jar</code>를 <code>CLASSPATH</code>에 설정하세요.</li>
+</ul>
+<h2 id="benchmarks">벤치마크<a class="anchor" href="#benchmarks" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp target/standalone/dist/onion.jar onion.tools.BenchmarkRunner
+</code></pre></div>
+<p>보고서는 <code>target/readiness/benchmark-v3.json</code>에 저장됩니다. 벤치마크가 동작하는지만 빨리 확인하려면 가장 작은 설정을 쓰세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp target/standalone/dist/onion.jar onion.tools.BenchmarkRunner --warmups 0 --iterations 1
+</code></pre></div>
+<p>측정하는 항목은 다음과 같습니다.</p>
+<ul>
+<li>예열된 JVM에서 <code>run/Hello.on</code>, <code>run/TodoManager.on</code>, <code>run/StatsApp.on</code>을 컴파일하기</li>
+<li>JVM의 시작과 종료를 포함한 새 <code>onion run/Hello.on</code> 프로세스</li>
+<li>계속 커지는 REPL 세션 하나에 입력하기</li>
+<li><code>benchmarks/fixtures/automation-project/</code>에 있는 파일 20개를 함께 컴파일하기</li>
+</ul>
+<p>각각 25번 측정하며 제한 시간은 30초입니다. 예열은 새 프로세스가 3번, 나머지가 8번입니다. <code>--warmups N</code>은 모든 항목의 횟수를 바꿉니다. 보고서에는 측정한 시간 그대로의 값, 중앙값, p95, 측정할 때의 설정과 컴퓨터 정보가 남습니다.</p>
+<p>다음 한계는 첫 번째 실용화 이정표입니다.</p>
+<div class="table" role="region" aria-label="측정 항목 / 중앙값 / p95" tabindex="0"><table>
+<thead><tr><th>측정 항목</th><th class="right">중앙값</th><th class="right">p95</th></tr>
+</thead>
+<tbody>
+<tr><td>새 <code>onion Hello.on</code> 프로세스</td><td class="right">1.5 s</td><td class="right">2.5 s</td></tr>
+<tr><td><code>Hello.on</code> 컴파일(예열됨)</td><td class="right">150 ms</td><td class="right">300 ms</td></tr>
+<tr><td><code>StatsApp.on</code> 컴파일(예열됨)</td><td class="right">750 ms</td><td class="right">1.2 s</td></tr>
+<tr><td>REPL의 다음 입력</td><td class="right">100 ms</td><td class="right">250 ms</td></tr>
+<tr><td>파일 20개, 약 2,000줄인 프로젝트</td><td class="right">2.0 s</td><td class="right">3.0 s</td></tr>
+</tbody></table></div>
+<p>이 한계는 기준 컴퓨터에서만 적용됩니다. 조건은 Ubuntu 24.04 x86-64, Eclipse Adoptium Temurin JDK 21, 프로세서 2개, 메모리 4 GiB, 최대 힙 2 GiB, G1입니다. 그곳에서는 결과가 한계를 넘으면 벤치마크가 실패합니다. 다른 곳에서는 보고서에 <code>informational</code>이라고 표시됩니다.</p>
+<p>컴파일 한 번의 시간이 어디에 쓰이는지 보려면 <code>--profile-compile</code>을 쓰세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">target/standalone/dist/bin/onionc -d /tmp --profile-compile run/Hello.on
+</code></pre></div>
+<p><code>benchmarks/runtime/Idioms.on</code>은 생성된 코드를 측정합니다. 자연스러운 작성 방식을 손으로 쓴 루프와 비교하며, 비율이 1에 가까우면 자연스러운 방식에 추가 비용이 없다는 뜻입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">target/standalone/dist/bin/onion benchmarks/runtime/Idioms.on
+</code></pre></div>
+<p>웹 서버에는 nginx와 속도를 비교하고 몇 시간 동안 부하를 거는 전용 스크립트가 있습니다. <a href="https://github.com/onion-lang/onion/blob/main/benchmarks/server/README.md">benchmarks/server</a>를 참고하세요.</p>
+<p><a href="https://github.com/onion-lang/onion/blob/main/benchmarks/languages/README.md">benchmarks/languages</a>는 작은 프로그램을 Go와 Rust로 쓴 같은 프로그램과 비교합니다.</p>
+<h2 id="troubleshooting">문제 해결<a class="anchor" href="#troubleshooting" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="메시지 / 해결 방법" tabindex="0"><table>
+<thead><tr><th>메시지</th><th>해결 방법</th></tr>
+</thead>
+<tbody>
+<tr><td><code>run this from the root of the checkout</code></td><td><code>build.on</code>이 있는 디렉터리로 <code>cd</code>합니다</td></tr>
+<tr><td><code>Missing offline dependency</code></td><td><code>--offline</code> 없이 한 번 실행합니다</td></tr>
+<tr><td><code>HTTP 429 fetching ...</code></td><td>Maven Central이 여러분의 주소를 제한하고 있습니다. 나중에 다시 시도하세요</td></tr>
+<tr><td><code>Unexpected contents: ...</code></td><td>메시지에 나온 파일을 지우고 다시 빌드합니다</td></tr>
+<tr><td><code>UnsupportedClassVersionError</code></td><td><code>java -version</code>에 17보다 오래된 JDK가 나옵니다. macOS에서는 <code>export JAVA_HOME=$(/usr/libexec/java_home -v 17)</code>을 실행합니다</td></tr>
+</tbody></table></div>
+<h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../development/">개발 가이드</a> - Onion에 기여하기</li>
+<li><a href="../../reference/compiler-architecture/">컴파일러 구조</a> - 내부 구조</li>
+<li><a href="../development/#testing-strategy">테스트</a> - 테스트 작성하기</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/contributing/building.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../development/"><span>이전</span>개발 가이드</a>
+<a class="next" rel="next" href="../syntax-highlighting/"><span>다음</span>구문 강조</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#tasks">작업</a></li>
+<li><a href="#how-the-build-works">빌드의 동작 방식</a></li>
+<li><a href="#using-the-result">결과 사용하기</a></li>
+<li><a href="#one-suite">테스트 스위트 하나만 실행하기</a></li>
+<li><a href="#benchmarks">벤치마크</a></li>
+<li><a href="#troubleshooting">문제 해결</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

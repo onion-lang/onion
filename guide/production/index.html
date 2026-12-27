@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/production/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/production/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/production/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/production/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/production/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/production/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/production/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/production/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/production/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/production/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/production/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/production/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/production/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/production/">
 <link rel="icon" href="../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" aria-current="true" href="./">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../ja/guide/production/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/guide/production/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/guide/production/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../es/guide/production/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/guide/production/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../ko/guide/production/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../fr/guide/production/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../de/guide/production/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../ru/guide/production/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/guide/production/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/guide/production/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/guide/production/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/guide/production/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -277,6 +287,7 @@ cleanup.<span class="f">close</span>()
 <li>A run that throws is logged as an error, and the work goes on.</li>
 <li><code>close()</code> waits for the run in progress. In a server, stop the work before the database:
 <code>server.onStop { cleanup.close() }</code>, then <code>server.onStop { db.close() }</code>.</li>
+<li>For given times, write them as in a crontab: <code>Cron::run("30 3 * * *") { backup() }</code>. It is closed the same way.</li>
 <li>With several copies of the service, each one runs it. Let the database decide who does the work, with
 <code>select ... for update</code> in a transaction.</li>
 </ul>

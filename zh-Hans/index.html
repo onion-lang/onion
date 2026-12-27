@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/">
 <link rel="icon" href="../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../ja/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../zh-Hant/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../es/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../pt-BR/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../ko/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../fr/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../de/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../ru/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../it/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../tr/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../vi/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../id/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="guide/overview/">语言指南</a></li>
 <li><a href="guide/testing/">用 Onion 工作</a></li>
 <li><a href="examples/overview/">示例</a></li>
-<li><a href="../tools/compiler/">工具</a></li>
-<li><a href="../batteries/llm/">扩展库</a></li>
-<li><a href="../reference/specification/">参考</a></li>
-<li><a href="../contributing/development/">参与贡献</a></li>
+<li><a href="tools/compiler/">工具</a></li>
+<li><a href="batteries/llm/">扩展库</a></li>
+<li><a href="reference/specification/">参考</a></li>
+<li><a href="contributing/development/">参与贡献</a></li>
 <li><a href="../design/typed-boundaries/">设计笔记</a></li>
 </ul></nav>
 </header>
@@ -67,10 +77,10 @@
 <li><a class="tab" href="guide/overview/">语言指南</a></li>
 <li><a class="tab" href="guide/testing/">用 Onion 工作</a></li>
 <li><a class="tab" href="examples/overview/">示例</a></li>
-<li><a class="tab" href="../tools/compiler/">工具</a></li>
-<li><a class="tab" href="../batteries/llm/">扩展库</a></li>
-<li><a class="tab" href="../reference/specification/">参考</a></li>
-<li><a class="tab" href="../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="tools/compiler/">工具</a></li>
+<li><a class="tab" href="batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="reference/specification/">参考</a></li>
+<li><a class="tab" href="contributing/development/">参与贡献</a></li>
 <li><a class="tab" href="../design/typed-boundaries/">设计笔记</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
@@ -84,7 +94,7 @@
 <ul>
 <li><strong>从一个文件开始。</strong> <code>onion hello.on</code> 会先做类型检查，再运行它。带类型的 <code>main</code> 本身就是一个命令行程序，自带 <code>--help</code>。</li>
 <li><strong>长成一个项目。</strong> <code>onion init</code> 添加清单文件和测试，<code>onion add</code> 引入 Maven 库。语言始终不变。</li>
-<li><strong>交付出去。</strong> <a href="../tools/project-cli/#onion-package"><code>onion package</code></a> 生成一个 jar，只要有 Java 就能运行。</li>
+<li><strong>交付出去。</strong> <a href="tools/project-cli/#onion-package"><code>onion package</code></a> 生成一个 jar，只要有 Java 就能运行。</li>
 </ul>
 <h2 id="key-features">主要特性<a class="anchor" href="#key-features" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
@@ -200,25 +210,25 @@ future.map { data -&gt; <span class="f">processData</span>(data) }
 </ul>
 <h2 id="tools">工具<a class="anchor" href="#tools" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
-<li><a href="../tools/compiler/">编译器（onionc）</a> - 把 Onion 源文件编译成 .class 文件</li>
-<li><a href="../tools/script-runner/">脚本运行器（onion）</a> - 直接运行 Onion 脚本（编译并执行）</li>
-<li><a href="../tools/project-cli/">项目命令行（onion new/build/run/test/clean）</a> - 约定优于配置的多文件项目</li>
-<li><a href="../tools/repl/">REPL</a> - 用于试验的交互式环境</li>
-<li><a href="../tools/github-actions/">持续集成</a> - 在 GitHub Actions 中安装 Onion，检查每次推送</li>
+<li><a href="tools/compiler/">编译器（onionc）</a> - 把 Onion 源文件编译成 .class 文件</li>
+<li><a href="tools/script-runner/">脚本运行器（onion）</a> - 直接运行 Onion 脚本（编译并执行）</li>
+<li><a href="tools/project-cli/">项目命令行（onion new/build/run/test/clean）</a> - 约定优于配置的多文件项目</li>
+<li><a href="tools/repl/">REPL</a> - 用于试验的交互式环境</li>
+<li><a href="tools/github-actions/">持续集成</a> - 在 GitHub Actions 中安装 Onion，检查每次推送</li>
 </ul>
 <h2 id="reference">参考<a class="anchor" href="#reference" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
-<li><a href="../reference/specification/">语言规范</a> - 完整的 Onion 语言规范</li>
-<li><a href="../reference/stdlib/">标准库</a> - IO、Option、Result、Future 等</li>
-<li><a href="../reference/compiler-architecture/">编译器架构</a> - 编译器如何工作</li>
-<li><a href="../reference/error-codes/">错误代码</a> - 常见编译错误及其修正方法</li>
-<li><a href="../reference/effects/">效果</a> - 效果的词汇、效果表和 <code>--effects</code></li>
+<li><a href="reference/specification/">语言规范</a> - 完整的 Onion 语言规范</li>
+<li><a href="reference/stdlib/">标准库</a> - IO、Option、Result、Future 等</li>
+<li><a href="reference/compiler-architecture/">编译器架构</a> - 编译器如何工作</li>
+<li><a href="reference/error-codes/">错误代码</a> - 常见编译错误及其修正方法</li>
+<li><a href="reference/effects/">效果</a> - 效果的词汇、效果表和 <code>--effects</code></li>
 <li><a href="../compiler/tail-call-optimization/">编译器内部</a> - 尾调用优化</li>
 </ul>
 <h2 id="contributing">参与贡献<a class="anchor" href="#contributing" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
-<li><a href="../contributing/development/">开发指南</a> - 如何为 Onion 做贡献</li>
-<li><a href="../contributing/building/">从源码构建</a> - 从源码构建编译器</li>
+<li><a href="contributing/development/">开发指南</a> - 如何为 Onion 做贡献</li>
+<li><a href="contributing/building/">从源码构建</a> - 从源码构建编译器</li>
 <li><a href="../RELEASING/">发布</a> - 发布流程</li>
 </ul>
 <h2 id="design-notes">设计笔记<a class="anchor" href="#design-notes" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -242,7 +252,7 @@ future.map { data -&gt; <span class="f">processData</span>(data) }
 <ul>
 <li><a href="https://github.com/onion-lang/onion">GitHub 仓库</a></li>
 <li><a href="https://github.com/onion-lang/onion/issues">问题跟踪</a></li>
-<li><a href="../contributing/development/">贡献指南</a></li>
+<li><a href="contributing/development/">贡献指南</a></li>
 </ul>
 <h2 id="license">许可证<a class="anchor" href="#license" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Onion 是开源软件。详情见 <a href="https://github.com/onion-lang/onion/blob/main/LICENSE">LICENSE</a>。</p>

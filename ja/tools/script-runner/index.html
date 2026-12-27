@@ -13,6 +13,18 @@
 <link rel="canonical" href="https://onion-lang.org/ja/tools/script-runner/">
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/script-runner/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/script-runner/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/script-runner/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/script-runner/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/script-runner/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/script-runner/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/script-runner/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/script-runner/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/script-runner/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/script-runner/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/script-runner/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/script-runner/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/script-runner/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/script-runner/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -30,13 +42,18 @@
 <details class="languages" id="site-languages"><summary aria-label="言語: 日本語"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>日本語</span></summary><ul>
 <li><a lang="en" hreflang="en" href="../../../tools/script-runner/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
-<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/">简体中文</a></li>
-<li><a lang="es" hreflang="es" href="../../../es/">Español</a></li>
-<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/">Português (Brasil)</a></li>
-<li><a lang="ko" hreflang="ko" href="../../../ko/">한국어</a></li>
-<li><a lang="fr" hreflang="fr" href="../../../fr/">Français</a></li>
-<li><a lang="de" hreflang="de" href="../../../de/">Deutsch</a></li>
-<li><a lang="ru" hreflang="ru" href="../../../ru/">Русский</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/script-runner/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/tools/script-runner/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/script-runner/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/script-runner/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/tools/script-runner/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/script-runner/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/script-runner/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/script-runner/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/tools/script-runner/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/tools/script-runner/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/tools/script-runner/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/tools/script-runner/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -123,7 +140,7 @@
 </ul></details>
 <p><code>onion</code> コマンドは、Onionのソースファイルをメモリ上でコンパイルして即座に実行します。<code>.class</code> ファイルは作成されません。</p>
 <h2 id="_1">使い方<a class="anchor" href="#_1" aria-hidden="true" tabindex="-1">#</a></h2>
-<div class="code"><pre tabindex="0"><code class="language-bash">onion [オプション] ソースファイル... [プログラム引数]
+<div class="code"><pre tabindex="0"><code class="language-bash">onion [オプション] ソースファイル [プログラム引数]
 </code></pre></div>
 <h2 id="_2">オプション<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="-classpath-classpath"><code>-classpath &lt;classpath&gt;</code><a class="anchor" href="#-classpath-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
@@ -392,26 +409,33 @@ Lines: 42
 <ul>
 <li>スクリプトの内容、オプション、Onion、JDK、使っている jar やクラスファイルが変わると、コンパイルし直します。</li>
 <li>警告は、コンパイルしない実行でも毎回表示します。</li>
-<li><code>example</code> と <code>law</code> はコンパイル時に検査します。結果を再利用する実行では検査しません。</li>
+<li><code>ensures result</code> を書いた <code>static def</code> のような契約は、コンパイル時に検査します。結果を再利用する実行では検査しません。</li>
 <li><code>--verbose</code> や、コンパイルについて何かを表示するオプションを付けると、必ずコンパイルします。</li>
 <li><code>ONION_SCRIPT_CACHE=off</code> で使わなくなります。このディレクトリはいつ削除しても安全です。</li>
 </ul>
 <h2 id="_11">複数ソースファイル<a class="anchor" href="#_11" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>複数のファイルをまとめてコンパイル・実行できます。</p>
-<div class="code"><pre tabindex="0"><code class="language-bash">onion Main.on Utils.on Helper.on
+<p><code>onion</code> が実行するのは1つのファイルです。その後ろに書いたものは、プログラムに渡されます。ほかのファイルは先にコンパイルし、そのクラスをクラスパスに置きます。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d classes Utils.on Helper.on
+onion -classpath classes Main.on
 </code></pre></div>
-<p>すべてのファイルが一緒にコンパイルされ、エントリーポイントは最初のファイルから決定されます。</p>
+<p>ファイルが増えたら<a href="../project-cli/">プロジェクト</a>にします。<code>onion run</code> がまとめてコンパイルします。</p>
 <h2 id="_12">エラー処理<a class="anchor" href="#_12" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="_13">コンパイルエラー<a class="anchor" href="#_13" aria-hidden="true" tabindex="-1">#</a></h3>
-<div class="code"><pre tabindex="0"><code class="language-bash">$ onion bad_syntax.on
-Error: Type mismatch at bad_syntax.on:5
-Compilation failed
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion bad_syntax.on
+bad_syntax.on:1:14: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  1 | val x: Int = "a"
+    |              ~~~
+1 error to fix.
 </code></pre></div>
 <h3 id="_14">実行時エラー<a class="anchor" href="#_14" aria-hidden="true" tabindex="-1">#</a></h3>
-<div class="code"><pre tabindex="0"><code class="language-bash">$ onion runtime_error.on
-Exception in thread <span class="s">"main"</span> java.lang.ArithmeticException: / by zero
-    at RuntimeError.main(runtime_error.on:10)
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion runtime_error.on
+runtime_error.on:1: error: division by zero
+  1 | def f(n: Int): Int = 10 / n
+  called from runtime_error.on:3
+  (run with --stacktrace for the full JVM trace)
 </code></pre></div>
+<p><a href="../../guide/debugging/"><code>onion debug</code></a> は、スクリプトを実行し、失敗した場所の変数を表示します。</p>
 <h2 id="_15">ブレークポイントを使ったデバッグ<a class="anchor" href="#_15" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>エディタからもデバッグできます（<a href="../language-server/#_12">デバッグ</a>を参照）。ここでは <code>jdb</code> を使います。</p>
 <p>JVM のデバッガで、スクリプトを止め、1行ずつ進め、変数の値を見られます。まず、5005番ポートでデバッガの接続を待つようにスクリプトを起動します。</p>

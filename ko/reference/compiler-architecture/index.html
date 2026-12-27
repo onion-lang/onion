@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>컴파일러 구조 - Onion Programming Language</title>
+<meta name="description" content="Onion 컴파일러는 일곱 단계를 거쳐 .on 파일을 JVM 바이트코드로 바꿉니다. 컴파일러도 Onion으로 작성되어 있습니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="컴파일러 구조 - Onion Programming Language">
+<meta property="og:description" content="Onion 컴파일러는 일곱 단계를 거쳐 .on 파일을 JVM 바이트코드로 바꿉니다. 컴파일러도 Onion으로 작성되어 있습니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/reference/compiler-architecture/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/reference/compiler-architecture/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/reference/compiler-architecture/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/reference/compiler-architecture/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/reference/compiler-architecture/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/reference/compiler-architecture/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/reference/compiler-architecture/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/reference/compiler-architecture/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/reference/compiler-architecture/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/reference/compiler-architecture/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/reference/compiler-architecture/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/reference/compiler-architecture/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/reference/compiler-architecture/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/reference/compiler-architecture/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/reference/compiler-architecture/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../reference/compiler-architecture/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/reference/compiler-architecture/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/reference/compiler-architecture/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/reference/compiler-architecture/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/reference/compiler-architecture/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/reference/compiler-architecture/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/reference/compiler-architecture/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/reference/compiler-architecture/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/reference/compiler-architecture/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/reference/compiler-architecture/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/reference/compiler-architecture/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/reference/compiler-architecture/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/reference/compiler-architecture/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../../guide/overview/">언어 가이드</a></li>
+<li><a href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../tools/compiler/">도구</a></li>
+<li><a href="../../batteries/llm/">배터리</a></li>
+<li><a href="../specification/" class="open">레퍼런스</a></li>
+<li><a href="../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li><a class="tab" href="../../guide/overview/">언어 가이드</a></li>
+<li><a class="tab" href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../batteries/llm/">배터리</a></li>
+<li class="open"><a class="tab" href="../specification/">레퍼런스</a><ul>
+<li><a href="../specification/">언어 명세</a></li>
+<li><a href="../stdlib/">표준 라이브러리</a></li>
+<li><a href="../effects/">효과</a></li>
+<li><a href="../../../api/index.html">API 문서(oniondoc)</a></li>
+<li><a href="./" aria-current="page">컴파일러 구조</a></li>
+<li><a href="../error-codes/">오류 코드</a></li>
+<li><a href="../../migration/pre-1.0/">1.0으로 옮기기</a></li>
+<li><span class="group">Compiler Internals</span><ul>
+<li><a href="../../../compiler/tail-call-optimization/">Tail Call Optimization&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+</ul></li>
+<li><a class="tab" href="../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="compiler-architecture">컴파일러 구조<a class="anchor" href="#compiler-architecture" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#overview">개요</a></li>
+<li><a href="#where-the-source-is">소스의 위치</a></li>
+<li><a href="#phase-1-parsing">1단계: 구문 분석</a></li>
+<li><a href="#phase-2-rewriting">2단계: 재작성</a></li>
+<li><a href="#phase-3-typing">3단계: 타입 검사</a></li>
+<li><a href="#phase-4-tail-call-optimization">4단계: 꼬리 호출 최적화</a></li>
+<li><a href="#phase-5-mutual-recursion-optimization">5단계: 상호 재귀 최적화</a></li>
+<li><a href="#phase-6-code-generation">6단계: 코드 생성</a></li>
+<li><a href="#phase-7-contract-checks">7단계: 계약 검사</a></li>
+<li><a href="#results-and-errors">결과와 오류</a></li>
+<li><a href="#the-tools">도구</a></li>
+<li><a href="#self-hosting">셀프 호스팅</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></details>
+<p>Onion 컴파일러는 일곱 단계를 거쳐 <code>.on</code> 파일을 JVM 바이트코드로 바꿉니다. 컴파일러도 Onion으로 작성되어 있습니다.</p>
+<h2 id="overview">개요<a class="anchor" href="#overview" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-text">.on files
+    ↓
+[1] Parsing                      → untyped AST
+    ↓
+[2] Rewriting                    → simpler untyped AST
+    ↓
+[3] Typing                       → typed AST
+    ↓
+[4] TailCallOptimization         → typed AST
+    ↓
+[5] MutualRecursionOptimization  → typed AST
+    ↓
+[6] BytecodeGeneration           → class files
+    ↓
+[7] ContractChecks
+</code></pre></div>
+<p><code>pipeline/PipelineRunner.on</code>이 단계를 차례로 실행합니다. 어떤 단계가 오류를 찾으면 컴파일이 멈춥니다. 단계가 비정상 종료하면 그 단계의 이름과 함께 <code>I0000</code>으로 보고됩니다.</p>
+<p>단계마다 걸리는 시간을 보려면 <code>--profile-compile</code>을 붙여 컴파일하세요.</p>
+<h2 id="where-the-source-is">소스의 위치<a class="anchor" href="#where-the-source-is" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>컴파일러는 두 트리로 나뉘어 있습니다. <a href="../../contributing/building/#how-the-build-works">빌드</a>가 하나를 다른 하나보다 먼저 컴파일하기 때문입니다.</p>
+<div class="table" role="region" aria-label="트리 / 들어 있는 것" tabindex="0"><table>
+<thead><tr><th>트리</th><th>들어 있는 것</th></tr>
+</thead>
+<tbody>
+<tr><td><code>src/main/onion/onion/compiler/</code></td><td>스캐너, 두 가지 구문 트리, 클래스 조회, 오류 값</td></tr>
+<tr><td><code>src/main/onion-late/onion/compiler/</code></td><td>단계 자체</td></tr>
+</tbody></table></div>
+<p>아래의 경로는 둘 중 한 트리의 <code>onion/compiler/</code>에서 시작합니다.</p>
+<h2 id="phase-1-parsing">1단계: 구문 분석<a class="anchor" href="#phase-1-parsing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>파서는 손으로 작성한 재귀 하강 파서입니다. <code>parser/OnionScanner.on</code>의 토큰을 읽어, <code>AST.on</code>에 정의된 타입 없는 AST를 만듭니다.</p>
+<p>문법은 <code>parser/</code>의 여러 파일에 나뉘어 있습니다.</p>
+<div class="table" role="region" aria-label="파일 / 분석하는 것" tabindex="0"><table>
+<thead><tr><th>파일</th><th>분석하는 것</th></tr>
+</thead>
+<tbody>
+<tr><td><code>TypeParser.on</code></td><td>타입과 매개변수</td></tr>
+<tr><td><code>LiteralParser.on</code></td><td>숫자와 문자열</td></tr>
+<tr><td><code>ExpressionParser.on</code></td><td>연산자, 호출, 람다</td></tr>
+<tr><td><code>StatementParser.on</code></td><td>블록, 제어 흐름, 패턴</td></tr>
+<tr><td><code>DeclarationParser.on</code></td><td>함수, 타입, 멤버</td></tr>
+<tr><td><code>OnionFastParser.on</code></td><td>파일 전체와 가져오기</td></tr>
+</tbody></table></div>
+<p>파서가 실패하면 <code>OnionSourceParsing.on</code>이 복구 모드로 다시 실행합니다. 이때 첫 번째 오류만이 아니라 여러 구문 오류를 모읍니다.</p>
+<h2 id="phase-2-rewriting">2단계: 재작성<a class="anchor" href="#phase-2-rewriting" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>rewrite/OnionRewriting.on</code>은 아직 타입을 모르는 상태에서 편리한 구문을 더 단순한 구문으로 바꿉니다.</p>
+<div class="table" role="region" aria-label="작성한 것 / 변환하는 파일" tabindex="0"><table>
+<thead><tr><th>작성한 것</th><th>변환하는 파일</th></tr>
+</thead>
+<tbody>
+<tr><td>매개변수가 있는 <code>main</code>, <code>tool</code></td><td><code>CommandLineRewriting.on</code></td></tr>
+<tr><td><code>from re"..."</code>, <code>derive!</code>, <code>shape</code></td><td><code>RecordRewriting.on</code></td></tr>
+<tr><td><code>do[M] { ... }</code></td><td><code>DoRewriting.on</code></td></tr>
+<tr><td>trait 인스턴스</td><td><code>TraitRewriting.on</code></td></tr>
+<tr><td><code>case</code>가 있는 <code>enum</code></td><td><code>AdtEnumLowering.on</code></td></tr>
+</tbody></table></div>
+<h2 id="phase-3-typing">3단계: 타입 검사<a class="anchor" href="#phase-3-typing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>typing/TypingRun.on</code>은 모든 파일을 네 번 훑습니다.</p>
+<ol>
+<li><code>OnionHeaderPass.on</code>은 클래스, 인터페이스, 레코드, 열거형, 별칭을 등록합니다.</li>
+<li><code>OnionOutlinePass.on</code>은 멤버, 상위 타입, 타입 매개변수를 해석합니다.</li>
+<li><code>TypingBodyPass.on</code>은 메서드와 생성자의 본문을 검사하고 타입을 추론합니다.</li>
+<li><code>OnionDuplicationPass.on</code>은 중복된 멤버와, 타입 소거로 같아지는 메서드를 찾습니다.</li>
+</ol>
+<p>그다음 효과와 계약을 검사합니다. 결과는 <code>TypedAST.on</code>에 정의된 타입 있는 AST입니다. 모든 식에 타입이 있고, 모든 이름이 자기가 뜻하는 것을 가리킵니다.</p>
+<p><code>typing/</code>에서 알아 둘 파일은 다음과 같습니다.</p>
+<div class="table" role="region" aria-label="파일 / 하는 일" tabindex="0"><table>
+<thead><tr><th>파일</th><th>하는 일</th></tr>
+</thead>
+<tbody>
+<tr><td><code>OnionExpressionDispatch.on</code></td><td>식의 종류마다 타입을 정하는 코드로 보냅니다</td></tr>
+<tr><td><code>OnionNameResolution.on</code></td><td>이름이 뜻하는 타입을 찾습니다</td></tr>
+<tr><td><code>MethodResolution.on</code></td><td>오버로드 가운데 하나를 고릅니다</td></tr>
+<tr><td><code>GenericMethodTypeArguments.on</code></td><td>호출의 타입 인수를 추론합니다</td></tr>
+<tr><td><code>OnionMethodCalls.on</code></td><td>메서드 호출의 타입을 정합니다</td></tr>
+</tbody></table></div>
+<p>클래스는 <code>ClassTable.on</code>으로, 지역 변수는 <code>LocalContext.on</code>으로 찾습니다.</p>
+<h2 id="phase-4-tail-call-optimization">4단계: 꼬리 호출 최적화<a class="anchor" href="#phase-4-tail-call-optimization" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>optimization/OnionTailCallOptimization.on</code>은 꼬리 위치에서 자기 자신을 호출하는 메서드를 루프로 바꿉니다. 아무것도 재정의할 수 없는 메서드여야 합니다. private, static, final이거나, 확장할 수 없는 클래스의 메서드입니다.</p>
+<h2 id="phase-5-mutual-recursion-optimization">5단계: 상호 재귀 최적화<a class="anchor" href="#phase-5-mutual-recursion-optimization" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>optimization/OnionMutualRecursionOptimization.on</code>은 서로를 호출하는 <code>@TailRecursive</code> 메서드 묶음을 루프 하나로 바꿉니다. 조건에 맞지 않는 묶음에는 <code>W0016</code> 경고를 냅니다.</p>
+<h2 id="phase-6-code-generation">6단계: 코드 생성<a class="anchor" href="#phase-6-code-generation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>backend/asm/OnionCodeGeneration.on</code>은 <a href="https://asm.ow2.io/">ASM</a> 라이브러리로 클래스 파일을 씁니다. 클래스 파일은 Java 17 이상에서 실행됩니다.</p>
+<div class="table" role="region" aria-label="backend/asm/의 파일 / 하는 일" tabindex="0"><table>
+<thead><tr><th><code>backend/asm/</code>의 파일</th><th>하는 일</th></tr>
+</thead>
+<tbody>
+<tr><td><code>OnionCodeVisitor.on</code></td><td>타입 있는 AST의 각 노드를 그것을 출력하는 코드로 보냅니다</td></tr>
+<tr><td><code>MethodEmitter.on</code></td><td>메서드를 씁니다</td></tr>
+<tr><td><code>OnionLocalSlots.on</code></td><td>지역 변수에 슬롯을 배정합니다</td></tr>
+<tr><td><code>AsmUtil.on</code></td><td>Onion 타입을 JVM 타입에 대응시킵니다</td></tr>
+</tbody></table></div>
+<h2 id="phase-7-contract-checks">7단계: 계약 검사<a class="anchor" href="#phase-7-contract-checks" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>verification/OnionContractChecks.on</code>은 방금 컴파일한 프로그램의 일부를 실행합니다.</p>
+<ul>
+<li><code>history</code> 절에 대한 반례</li>
+<li><code>ensures result</code>가 있는 술어(표본 값으로 실행)</li>
+<li>각 <code>Shape</code>: 출력한 것을 다시 읽으면 같은 값이어야 합니다</li>
+</ul>
+<p>외부에 효과를 미치지 않는 코드만 실행합니다.</p>
+<h2 id="results-and-errors">결과와 오류<a class="anchor" href="#results-and-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>도구는 <code>OnionCompiler.on</code>을 통해 컴파일러를 사용합니다. <code>compile</code>은 <code>CompilationOutcome</code>을 반환합니다.</p>
+<ul>
+<li><code>Success(classes)</code>: 메모리에 있는 클래스 파일</li>
+<li><code>Failure(errors)</code>: <code>CompileError</code>의 리스트</li>
+</ul>
+<p><code>compileDetailed</code>는 경고, 시간, 트리도 줍니다.</p>
+<p><code>CompilationReporter.on</code>은 오류를 코드와 위치, 그리고 많은 경우 힌트와 함께 출력합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Wrong.on:1:14: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  1 | val x: Int = "hello"
+    |              ~~~~~~~
+1 error to fix.
+</code></pre></div>
+<p><a href="../error-codes/">오류 코드</a>에서 모든 코드를 설명합니다.</p>
+<h2 id="the-tools">도구<a class="anchor" href="#the-tools" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>명령들은 같은 컴파일러를 함께 씁니다. 진입점은 <code>src/main/onion-late/onion/tools/</code>에 있습니다.</p>
+<div class="table" role="region" aria-label="명령 / 파일" tabindex="0"><table>
+<thead><tr><th>명령</th><th>파일</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onionc</code></td><td><code>OnionCompilerFrontend.on</code></td></tr>
+<tr><td><code>onion</code></td><td><code>OnionShell.on</code>. 스크립트는 <code>OnionScriptRunner.on</code>을 통해 실행합니다</td></tr>
+<tr><td><code>onion repl</code></td><td><code>Repl.on</code></td></tr>
+</tbody></table></div>
+<p><code>onion</code>은 스크립트의 클래스를 메모리에 두고 <code>OnionClassLoader.on</code>으로 불러옵니다.</p>
+<h2 id="self-hosting">셀프 호스팅<a class="anchor" href="#self-hosting" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>자기 언어로 작성된 컴파일러를 시작하려면 자신의 이전 사본이 필요합니다. 그 사본이 시드 <code>bootstrap/seed/onion-seed.jar</code>입니다. <code>./build.on test-bootstrap</code>은 새 컴파일러가 자신의 클래스 파일을 바이트 단위로 재현하는지 검사합니다.</p>
+<h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../specification/">언어 명세</a> - 언어의 세부 사항</li>
+<li><a href="../../contributing/building/">소스에서 빌드하기</a> - 컴파일러 빌드하기</li>
+<li><a href="../../contributing/development/">개발 가이드</a> - 컴파일러 바꾸기</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/reference/compiler-architecture.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../effects/"><span>이전</span>효과</a>
+<a class="next" rel="next" href="../error-codes/"><span>다음</span>오류 코드</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#overview">개요</a></li>
+<li><a href="#where-the-source-is">소스의 위치</a></li>
+<li><a href="#phase-1-parsing">1단계: 구문 분석</a></li>
+<li><a href="#phase-2-rewriting">2단계: 재작성</a></li>
+<li><a href="#phase-3-typing">3단계: 타입 검사</a></li>
+<li><a href="#phase-4-tail-call-optimization">4단계: 꼬리 호출 최적화</a></li>
+<li><a href="#phase-5-mutual-recursion-optimization">5단계: 상호 재귀 최적화</a></li>
+<li><a href="#phase-6-code-generation">6단계: 코드 생성</a></li>
+<li><a href="#phase-7-contract-checks">7단계: 계약 검사</a></li>
+<li><a href="#results-and-errors">결과와 오류</a></li>
+<li><a href="#the-tools">도구</a></li>
+<li><a href="#self-hosting">셀프 호스팅</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

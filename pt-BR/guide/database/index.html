@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/database/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/database/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/database/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/database/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/database/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/database/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/database/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/database/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/database/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/database/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/database/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/database/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/database/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/database/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/database/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/database/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/database/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/database/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/database/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" aria-current="true" href="./">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/database/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/database/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/database/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/database/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/database/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/database/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/database/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/database/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Alternar entre claro e escuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="../overview/">Guia da linguagem</a></li>
 <li><a href="../testing/" class="open">Trabalhando com Onion</a></li>
 <li><a href="../../examples/overview/">Exemplos</a></li>
-<li><a href="../../../tools/compiler/">Ferramentas</a></li>
-<li><a href="../../../batteries/llm/">Baterias</a></li>
-<li><a href="../../../reference/specification/">Referência</a></li>
-<li><a href="../../../contributing/development/">Como contribuir</a></li>
+<li><a href="../../tools/compiler/">Ferramentas</a></li>
+<li><a href="../../batteries/llm/">Baterias</a></li>
+<li><a href="../../reference/specification/">Referência</a></li>
+<li><a href="../../contributing/development/">Como contribuir</a></li>
 <li><a href="../../../design/typed-boundaries/">Notas de projeto</a></li>
 </ul></nav>
 </header>
@@ -73,10 +83,10 @@
 <li><a href="../style/">Guia de estilo</a></li>
 </ul></li>
 <li><a class="tab" href="../../examples/overview/">Exemplos</a></li>
-<li><a class="tab" href="../../../tools/compiler/">Ferramentas</a></li>
-<li><a class="tab" href="../../../batteries/llm/">Baterias</a></li>
-<li><a class="tab" href="../../../reference/specification/">Referência</a></li>
-<li><a class="tab" href="../../../contributing/development/">Como contribuir</a></li>
+<li><a class="tab" href="../../tools/compiler/">Ferramentas</a></li>
+<li><a class="tab" href="../../batteries/llm/">Baterias</a></li>
+<li><a class="tab" href="../../reference/specification/">Referência</a></li>
+<li><a class="tab" href="../../contributing/development/">Como contribuir</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">Notas de projeto</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
@@ -89,10 +99,11 @@
 <li><a href="#change-the-schema">Mudar o esquema</a></li>
 <li class="sub"><a href="#start-a-new-database">Começar um banco de dados novo</a></li>
 <li class="sub"><a href="#changes-without-an-opposite">Mudanças sem oposto</a></li>
-<li><a href="#in-a-server">Em um servidor</a></li>
+<li><a href="#in-a-server">In a server</a></li>
 <li><a href="#test-it">Testar</a></li>
 <li><a href="#next-steps">Próximos passos</a></li>
 </ul></details>
+<p class="partly">As partes em inglês são novas ou mudaram depois que esta página foi traduzida.</p>
 <p><code>Db</code> executa SQL em qualquer banco de dados que tenha um driver JDBC e lê as linhas como registros. O SQL é você quem escreve; não há mapeamento para aprender.</p>
 <h2 id="connect">Conectar<a class="anchor" href="#connect" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Acrescente ao projeto o driver do seu banco de dados:</p>
@@ -153,6 +164,7 @@ bob: age unknown
 <ul>
 <li><strong>Uma coluna preenche o componente de mesmo nome.</strong> <code>created_at</code> preenche <code>createdAt</code>.</li>
 <li><strong>Uma coluna que pode ser NULL</strong> precisa de um componente com <code>?</code>. Um NULL em qualquer outro lugar é um erro que cita a coluna.</li>
+<li><strong>Um componente sem coluna</strong> precisa de um valor padrão: <code>tags: List[String] = []</code>.</li>
 </ul>
 <h2 id="never-build-sql-from-values">Nunca monte SQL com valores<a class="anchor" href="#never-build-sql-from-values" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Escreva <code>?</code> e passe o valor. O driver o envia separado do SQL, então nenhum valor consegue mudar o comando:</p>
@@ -165,6 +177,22 @@ db.<span class="f">update</span>(<span class="s">"create table users(name varcha
 db.<span class="f">update</span>(<span class="s">"insert into users values (?)"</span>, name)       <span class="c">// right</span>
 <span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from users"</span>))
 <span class="c">// db.update("insert into users values ('#{name}')")  // wrong: the value becomes SQL</span>
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">1
+</code></pre></div>
+<p>Uma List preenche <code>in (?)</code>, seja qual for o tamanho. Uma constante de enum é gravada pelo nome:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">enum</span> <span class="t">Status</span> { <span class="t">OPEN</span>, <span class="t">PAID</span>, <span class="t">SHIPPED</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table orders(id int, status varchar(10))"</span>)
+db.<span class="f">update</span>(<span class="s">"insert into orders values (?, ?)"</span>, <span class="n">1</span>, <span class="t">Status</span>::<span class="t">OPEN</span>)
+db.<span class="f">update</span>(<span class="s">"insert into orders values (?, ?)"</span>, <span class="n">2</span>, <span class="t">Status</span>::<span class="t">SHIPPED</span>)
+
+<span class="k">val</span> wanted = [<span class="t">Status</span>::<span class="t">OPEN</span>, <span class="t">Status</span>::<span class="t">PAID</span>]
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from orders where status in (?)"</span>, wanted))
 db.<span class="f">close</span>()
 </code></pre></div>
 <div class="code"><pre tabindex="0"><code class="language-text">1
@@ -196,6 +224,7 @@ db.<span class="f">close</span>()
 <ul>
 <li>Ela é confirmada quando o bloco termina e desfeita quando ele lança uma exceção.</li>
 <li>A chamada devolve o que o bloco devolve: <code>val id = db.transaction { t -&gt; t.insert("...") }</code>.</li>
+<li>Um bloco que devolve um <code>Result.Err</code> também é desfeito, e a chamada devolve esse <code>Err</code>.</li>
 <li>Use a conexão que o bloco recebe, aqui <code>t</code>, em todos os comandos dele.</li>
 <li>Seja breve. Não chame outro serviço enquanto uma transação estiver aberta.</li>
 </ul>
@@ -285,9 +314,11 @@ db.<span class="f">close</span>()
 admin
 [20261223093000_create_users]
 </code></pre></div>
-<p>Isto também mostra como um script, que não tem <code>db/migrate</code>, contém ele próprio as suas migrações. <a href="../../../reference/stdlib/#schema-migrations">A referência</a> lista todas as chamadas.</p>
-<h2 id="in-a-server">Em um servidor<a class="anchor" href="#in-a-server" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>Uma conexão pertence a uma thread. Um servidor usa um pool, que empresta uma a cada chamada:</p>
+<p>Isto também mostra como um script, que não tem <code>db/migrate</code>, contém ele próprio as suas migrações. <a href="../../reference/stdlib/#schema-migrations">A referência</a> lista todas as chamadas.</p>
+<div class="english" lang="en">
+<h2 id="in-a-server">In a server<a class="anchor" href="#in-a-server" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A server uses a pool, which lends a connection out for each call. A single connection does one thing at a
+time, so its threads wait for each other:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
   onion.<span class="t">Db</span>
   onion.<span class="t">Server</span>
@@ -312,10 +343,13 @@ admin
 }
 </code></pre></div>
 <ul>
-<li><strong>O tamanho</strong>, aqui 20, é o máximo de conexões ao mesmo tempo. Juntas, todas as cópias do seu programa precisam ficar abaixo do que o banco de dados permite.</li>
-<li><strong>Quando todas estão em uso</strong> por 30 segundos, a chamada falha. É sinal de uma consulta lenta, ou de uma transação que espera por outra coisa.</li>
-<li><strong>A senha</strong> vem do ambiente, não do código-fonte.</li>
+<li><strong>The size</strong>, here 20, is the most connections at once. Together, all copies of your program must stay
+below what the database allows.</li>
+<li><strong>When all are in use</strong> for 30 seconds, a call fails. That is a sign of a slow query, or of a transaction
+that waits for something else.</li>
+<li><strong>The password</strong> comes from the environment, not from the source.</li>
 </ul>
+</div>
 <h2 id="test-it">Testar<a class="anchor" href="#test-it" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Receba um <code>Db.Session</code>, como faz <code>UserStore</code>. Tanto uma conexão quanto um pool são um, então um teste pode passar um banco de dados em memória:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
@@ -356,7 +390,7 @@ admin
 </ul>
 <h2 id="next-steps">Próximos passos<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
-<li><a href="../../../reference/stdlib/#db">Biblioteca padrão: Db</a> - Todos os métodos e os tipos que um componente pode ter</li>
+<li><a href="../../reference/stdlib/#db">Biblioteca padrão: Db</a> - Todos os métodos e os tipos que um componente pode ter</li>
 <li><a href="../web-apps/">Aplicações web</a> - Sessões que sobrevivem a um reinício e APIs com tipos</li>
 </ul>
 <footer class="page-end">
@@ -375,7 +409,7 @@ admin
 <li><a href="#change-the-schema">Mudar o esquema</a></li>
 <li class="sub"><a href="#start-a-new-database">Começar um banco de dados novo</a></li>
 <li class="sub"><a href="#changes-without-an-opposite">Mudanças sem oposto</a></li>
-<li><a href="#in-a-server">Em um servidor</a></li>
+<li><a href="#in-a-server">In a server</a></li>
 <li><a href="#test-it">Testar</a></li>
 <li><a href="#next-steps">Próximos passos</a></li>
 </ul></nav>

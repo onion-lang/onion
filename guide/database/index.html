@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/database/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/database/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/database/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/database/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/database/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/database/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/database/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/database/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/database/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/database/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/database/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/database/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/database/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/database/">
 <link rel="icon" href="../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" aria-current="true" href="./">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../ja/guide/database/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/guide/database/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/guide/database/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../es/guide/database/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/guide/database/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../ko/guide/database/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../fr/guide/database/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../de/guide/database/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../ru/guide/database/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/guide/database/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/guide/database/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/guide/database/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/guide/database/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -155,6 +165,7 @@ bob: age unknown
 <li><strong>A column fills the component of the same name.</strong> <code>created_at</code> fills <code>createdAt</code>.</li>
 <li><strong>A column that may be NULL</strong> needs a component with <code>?</code>. A NULL anywhere else is an error that names
 the column.</li>
+<li><strong>A component without a column</strong> needs a default value: <code>tags: List[String] = []</code>.</li>
 </ul>
 <h2 id="never-build-sql-from-values">Never build SQL from values<a class="anchor" href="#never-build-sql-from-values" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Write <code>?</code> and pass the value. The driver sends it apart from the SQL, so no value can change the
@@ -168,6 +179,22 @@ db.<span class="f">update</span>(<span class="s">"create table users(name varcha
 db.<span class="f">update</span>(<span class="s">"insert into users values (?)"</span>, name)       <span class="c">// right</span>
 <span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from users"</span>))
 <span class="c">// db.update("insert into users values ('#{name}')")  // wrong: the value becomes SQL</span>
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">1
+</code></pre></div>
+<p>A List fills <code>in (?)</code>, whatever its length. An enum constant is written by its name:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">enum</span> <span class="t">Status</span> { <span class="t">OPEN</span>, <span class="t">PAID</span>, <span class="t">SHIPPED</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table orders(id int, status varchar(10))"</span>)
+db.<span class="f">update</span>(<span class="s">"insert into orders values (?, ?)"</span>, <span class="n">1</span>, <span class="t">Status</span>::<span class="t">OPEN</span>)
+db.<span class="f">update</span>(<span class="s">"insert into orders values (?, ?)"</span>, <span class="n">2</span>, <span class="t">Status</span>::<span class="t">SHIPPED</span>)
+
+<span class="k">val</span> wanted = [<span class="t">Status</span>::<span class="t">OPEN</span>, <span class="t">Status</span>::<span class="t">PAID</span>]
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from orders where status in (?)"</span>, wanted))
 db.<span class="f">close</span>()
 </code></pre></div>
 <div class="code"><pre tabindex="0"><code class="language-text">1
@@ -199,6 +226,7 @@ db.<span class="f">close</span>()
 <ul>
 <li>It commits when the block ends, and rolls back when it throws.</li>
 <li>The call returns what the block returns: <code>val id = db.transaction { t -&gt; t.insert("...") }</code>.</li>
+<li>A block that returns a <code>Result.Err</code> is rolled back too, and the call returns that <code>Err</code>.</li>
 <li>Use the connection the block is given, here <code>t</code>, for every statement in it.</li>
 <li>Keep it short. Do not call another service while a transaction is open.</li>
 </ul>
@@ -295,7 +323,8 @@ admin
 <p>This also shows how a script, which has no <code>db/migrate</code>, holds its migrations itself.
 <a href="../../reference/stdlib/#schema-migrations">The reference</a> lists every call.</p>
 <h2 id="in-a-server">In a server<a class="anchor" href="#in-a-server" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>A connection belongs to one thread. A server uses a pool, which lends one out for each call:</p>
+<p>A server uses a pool, which lends a connection out for each call. A single connection does one thing at a
+time, so its threads wait for each other:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
   onion.<span class="t">Db</span>
   onion.<span class="t">Server</span>

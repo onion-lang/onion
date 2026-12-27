@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shape - Onion Programming Language</title>
+<meta name="description" content="Shape mô tả cách văn bản và một giá trị có kiểu tương ứng với nhau. Bạn khai báo một lần; việc phân tích, in ra và báo lỗi đều bắt nguồn từ mô tả duy nhất đó.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Shape - Onion Programming Language">
+<meta property="og:description" content="Shape mô tả cách văn bản và một giá trị có kiểu tương ứng với nhau. Bạn khai báo một lần; việc phân tích, in ra và báo lỗi đều bắt nguồn từ mô tả duy nhất đó.">
+<link rel="canonical" href="https://onion-lang.org/vi/guide/shapes/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/shapes/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/shapes/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/shapes/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/shapes/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/shapes/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/shapes/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/shapes/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/shapes/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/shapes/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/shapes/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/shapes/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/shapes/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/shapes/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/shapes/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Sao chép" data-copied="Đã sao chép" data-none="Không tìm thấy gì" data-results="kết quả" data-failed="Không tải được chỉ mục tìm kiếm" data-prefix="vi/">
+<a class="skip" href="#site-main">Đến nội dung</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Tìm kiếm</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Ngôn ngữ: Tiếng Việt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Tiếng Việt</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/shapes/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/shapes/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/shapes/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/shapes/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/shapes/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/shapes/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/shapes/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/shapes/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/shapes/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/shapes/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/shapes/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/shapes/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" aria-current="true" href="./">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/shapes/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Chuyển giữa sáng và tối"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Mục"><ul>
+<li><a href="../../">Trang chủ</a></li>
+<li><a href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a href="../overview/" class="open">Hướng dẫn ngôn ngữ</a></li>
+<li><a href="../testing/">Làm việc với Onion</a></li>
+<li><a href="../../examples/overview/">Ví dụ</a></li>
+<li><a href="../../tools/compiler/">Công cụ</a></li>
+<li><a href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a href="../../reference/specification/">Tham khảo</a></li>
+<li><a href="../../contributing/development/">Đóng góp</a></li>
+<li><a href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Trang chủ</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Bắt đầu</a></li>
+<li class="open"><a class="tab" href="../overview/">Hướng dẫn ngôn ngữ</a><ul>
+<li><a href="../overview/">Tổng quan</a></li>
+<li><a href="../basic-syntax/">Cú pháp cơ bản</a></li>
+<li><a href="../variables-and-types/">Biến và kiểu</a></li>
+<li><a href="../control-flow/">Luồng điều khiển</a></li>
+<li><a href="../functions/">Hàm</a></li>
+<li><a href="../classes-and-objects/">Lớp và đối tượng</a></li>
+<li><a href="../inheritance/">Kế thừa</a></li>
+<li><a href="../null-safety/">An toàn với null</a></li>
+<li><a href="../lambda-expressions/">Biểu thức lambda</a></li>
+<li><a href="../collections/">Collection</a></li>
+<li><a href="../type-classes/">Lớp kiểu</a></li>
+<li><a href="./" aria-current="page">Shape</a></li>
+<li><a href="../tools/">Tool và quyền hạn</a></li>
+<li><a href="../macros/">Macro</a></li>
+<li><a href="../web-apps/">Ứng dụng web</a></li>
+<li><a href="../../tools/ai-agents/">Tác tử AI</a></li>
+<li><a href="../scripting/">Viết script</a></li>
+<li><a href="../java-interop/">Tương tác với Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Làm việc với Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Ví dụ</a></li>
+<li><a class="tab" href="../../tools/compiler/">Công cụ</a></li>
+<li><a class="tab" href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a class="tab" href="../../reference/specification/">Tham khảo</a></li>
+<li><a class="tab" href="../../contributing/development/">Đóng góp</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="shapes">Shape<a class="anchor" href="#shapes" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Trên trang này</summary><ul>
+<li><a href="#from-re-or-shape">from re"…" hay shape?</a></li>
+<li><a href="#derive-or-json-shape">derive!(Json, Yaml) hay shape doc = json?</a></li>
+<li><a href="#the-problem-it-solves">Vấn đề mà nó giải quyết</a></li>
+<li><a href="#declaring-a-shape">Khai báo shape</a></li>
+<li><a href="#reading">Đọc</a></li>
+<li><a href="#reading-many-lines">Đọc nhiều dòng</a></li>
+<li><a href="#writing">Ghi</a></li>
+<li><a href="#documents">Tài liệu</a></li>
+<li class="sub"><a href="#lists-nested-records-and-absent-keys">List, record lồng nhau và khóa vắng mặt</a></li>
+<li class="sub"><a href="#dates-money-and-enums">Ngày tháng, tiền và enum</a></li>
+<li class="sub"><a href="#default-values">Giá trị mặc định</a></li>
+<li class="sub"><a href="#what-each-format-reads">Mỗi định dạng đọc được gì</a></li>
+<li class="sub"><a href="#one-of-several">Một trong nhiều loại</a></li>
+<li class="sub"><a href="#a-json-schema-for-structured-output">JSON Schema cho đầu ra có cấu trúc</a></li>
+<li><a href="#files-and-urls">Files and URLs</a></li>
+<li><a href="#lossless-shapes-l1-and-l2">Shape không mất mát: L1 và L2</a></li>
+<li class="sub"><a href="#editing-a-file-through-the-lens">Sửa tệp qua thấu kính</a></li>
+<li><a href="#checking-a-shape-at-build-time">Kiểm tra shape khi build</a></li>
+<li><a href="#writing-your-own-shape">Tự viết shape</a></li>
+<li><a href="#when-to-reach-for-shapes-directly">Khi nào nên dùng trực tiếp Shapes</a></li>
+<li><a href="#see-also">Xem thêm</a></li>
+</ul></details>
+<p class="partly">Các phần tiếng Anh là phần mới, hoặc đã thay đổi sau khi trang này được dịch.</p>
+<p><strong>Shape</strong> mô tả cách văn bản và một giá trị có kiểu tương ứng với nhau. Bạn khai báo một lần; việc phân tích, in ra và báo lỗi đều bắt nguồn từ mô tả duy nhất đó.</p>
+<h2 id="from-re-or-shape"><code>from re"…"</code> hay <code>shape</code>?<a class="anchor" href="#from-re-or-shape" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Cả hai đều sinh bộ phân tích cho record từ biểu thức chính quy. Chúng khác nhau ở những gì bạn nhận được khi thất bại.</p>
+<div class="table" role="region" aria-label="Bạn cần / Hãy viết" tabindex="0"><table>
+<thead><tr><th>Bạn cần</th><th>Hãy viết</th></tr>
+</thead>
+<tbody>
+<tr><td>một giá trị hoặc <code>null</code>; bỏ qua dòng sai</td><td><code>record R(...) from re"…"</code> → <code>R::parse</code>, <code>R::parseAll</code></td></tr>
+<tr><td>lý do một dòng thất bại, hoặc <code>print</code> ngược lại</td><td><code>record R(...) { shape name = re"…" }</code> → <code>R::name()</code></td></tr>
+<tr><td>nhiều định dạng cho một record</td><td>nhiều mệnh đề <code>shape</code> (<code>from</code> có thể đứng cạnh chúng)</td></tr>
+</tbody></table></div>
+<p>Tóm lại: dùng <code>from</code> khi chỉ quan tâm đến phần khớp; dùng <code>shape</code> khi quan tâm cả phần còn lại.</p>
+<h2 id="derive-or-json-shape"><code>derive!(Json, Yaml)</code> hay <code>shape doc = json</code>?<a class="anchor" href="#derive-or-json-shape" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Cả hai đều chuyển record thành JSON và ngược lại. Chúng khác nhau ở phạm vi và những gì bạn nhận được khi thất bại.</p>
+<div class="table" role="region" aria-label="/ derive!(Json, Yaml) / shape doc = json" tabindex="0"><table>
+<thead><tr><th></th><th><code>derive!(Json, Yaml)</code></th><th><code>shape doc = json</code></th></tr>
+</thead>
+<tbody>
+<tr><td>Thành phần</td><td>kiểu vô hướng, ngày tháng, enum, <code>T?</code></td><td>kiểu vô hướng, ngày tháng, enum, <code>T?</code>, <code>List</code>, <code>Map</code>, record lồng nhau</td></tr>
+<tr><td>Thất bại</td><td><code>null</code></td><td><code>Outcome</code> với mọi khiếm khuyết và đường dẫn của chúng</td></tr>
+<tr><td>Định dạng</td><td>JSON và YAML</td><td>JSON; cả <code>= yaml</code>, <code>= toml</code></td></tr>
+<tr><td>Lời gọi</td><td><code>u.toJson()</code>, <code>User::fromJson(s)</code></td><td><code>Doc::doc().print(d)</code>, <code>Doc::doc().parse(s)</code></td></tr>
+<tr><td>Thêm</td><td><code>toMap</code> / <code>fromMap</code></td><td><code>jsonSchema()</code>, các luật</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong><code>derive!(Json, Yaml)</code>:</strong> record phẳng, bạn muốn lời gọi một dòng, hoặc cần YAML.</li>
+<li><strong><code>shape doc = json</code>:</strong> record có list hoặc record lồng nhau, bạn phải nói rõ <em>vì sao</em> đầu vào thất bại, hoặc cần JSON Schema.</li>
+</ul>
+<h2 id="the-problem-it-solves">Vấn đề mà nó giải quyết<a class="anchor" href="#the-problem-it-solves" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Đọc một dòng log vào record vốn luôn làm được:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>)
+  <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+
+<span class="k">val</span> rows = <span class="t">Access</span>::<span class="f">parseAll</span>(logText)
+</code></pre></div>
+<p>Chạy đoạn đó trên một nghìn dòng, trong đó năm dòng bị hỏng, và bạn nhận được 995 dòng. Năm dòng kia biến mất: không được đếm, không được báo, và không thể phân biệt với một tệp vốn chỉ có 995 dòng. <code>Access::parse</code> trả về <code>null</code> cho chúng, cũng là thứ nó trả về cho một dòng hoàn toàn không phải mục log truy cập.</p>
+<h2 id="declaring-a-shape">Khai báo shape<a class="anchor" href="#declaring-a-shape" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>) {
+  <span class="k">shape</span> common = <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+}
+</code></pre></div>
+<p><code>shape name = ...</code> đặt tên cho ranh giới, nên một record có thể mang bao nhiêu tùy cần:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>) {
+  <span class="k">shape</span> common = <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+  <span class="k">shape</span> tabbed = <span class="f">re</span><span class="s">"(\S+)\t(\w+)\t(\S+)\t(\d+)"</span>
+  <span class="k">shape</span> doc    = json
+}
+</code></pre></div>
+<p><code>shape</code> là từ khóa mềm: vẫn dùng được làm định danh thông thường.</p>
+<h2 id="reading">Đọc<a class="anchor" href="#reading" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>parse</code> trả về <code>Outcome</code>: một giá trị, hoặc <strong>mọi</strong> lý do vì sao không có giá trị.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> o = <span class="t">Access</span>::<span class="f">common</span>().<span class="f">parse</span>(line)
+<span class="k">if</span> o.<span class="f">isOk</span>() { <span class="f">println</span>(o.<span class="f">get</span>().<span class="f">path</span>()) }
+<span class="k">else</span>        { <span class="f">println</span>(o.<span class="f">describe</span>()) }
+</code></pre></div>
+<p>Khiếm khuyết biết nó đến từ đâu và điều gì được mong đợi:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="t">Access</span>::<span class="f">common</span>().<span class="f">parse</span>(<span class="s">"10.0.0.1 GET"</span>)
+<span class="c">// ip: ... no. The whole line did not match:</span>
+<span class="c">//   expected "match of /(\S+) (\w+) (\S+) (\d+)/", found "10.0.0.1 GET"</span>
+
+<span class="t">Access</span>::<span class="f">common</span>().<span class="f">parse</span>(<span class="s">"10.0.0.1 GET /x 99999999999"</span>)
+<span class="c">//   status: expected Int, found 99999999999      &lt;- a broken field, not a non-match</span>
+</code></pre></div>
+<p>Đó là sự phân biệt mà <code>from re"..."</code> không diễn tả được: nó trả về <code>null</code> cho cả hai.</p>
+<h2 id="reading-many-lines">Đọc nhiều dòng<a class="anchor" href="#reading-many-lines" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> each = <span class="t">Access</span>::<span class="f">common</span>().<span class="f">eachLine</span>(logText)
+
+<span class="k">val</span> rows    = <span class="t">Outcome</span>::<span class="f">values</span>(each)     <span class="c">// the 995 that read</span>
+<span class="k">val</span> defects = <span class="t">Outcome</span>::<span class="f">defects</span>(each)    <span class="c">// the 5 that did not, with line numbers</span>
+
+<span class="k">foreach</span> d: <span class="t">Defect</span> <span class="k">in</span> defects {
+  <span class="f">println</span>(<span class="s">"line "</span> + d.<span class="f">origin</span>().<span class="f">line</span>() + <span class="s">": "</span> + d.<span class="f">expected</span>())
+}
+</code></pre></div>
+<p>Hãy dùng <code>lines()</code> khi kết quả một phần là vô nghĩa: được tất cả hoặc không gì cả, và nó báo khiếm khuyết của mọi dòng sai cùng lúc.</p>
+<h2 id="writing">Ghi<a class="anchor" href="#writing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Shape vừa phân tích vừa in ra, và hai chiều khớp với nhau:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s = <span class="t">Access</span>::<span class="f">common</span>()
+s.<span class="f">parse</span>(s.<span class="f">print</span>(row)).<span class="f">get</span>() == row     <span class="c">// true</span>
+</code></pre></div>
+<p>Không phải mẫu nào cũng in ra được. <code>\s+</code> làm dấu phân cách không có cách viết duy nhất (bao nhiêu khoảng trắng?), nên shape như vậy chỉ đọc được và nói rõ điều đó:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) {
+  <span class="k">shape</span> loose = <span class="f">re</span><span class="s">"(-?\d+)\s+(-?\d+)"</span>
+}
+
+<span class="t">Pt</span>::<span class="f">loose</span>().<span class="f">canPrint</span>()     <span class="c">// false</span>
+</code></pre></div>
+<p>Đây là câu hỏi bạn có thể đặt ra, chứ không phải một phương thức âm thầm không tồn tại.</p>
+<p>Một số shape in ra được nhưng vẫn từ chối một giá trị cụ thể, khi in nó sẽ phá vỡ vòng đi về. <code>lines()</code> và <code>sepBy(separator)</code> nối kết quả in của các phần tử bằng dấu phân tách (xuống dòng, hoặc văn bản phân cách), để khi đọc lại phân biệt được ranh giới thật với nội dung của phần tử. Nếu kết quả in của một phần tử đã chứa dấu đó, việc nối sẽ âm thầm tách nó thành một phần tử thừa giả. Thay vì in sai, cả hai ném <code>IllegalArgumentException</code> nêu chỉ mục của phần tử gây lỗi:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> intList: <span class="t">Shape</span>[<span class="t">List</span>[<span class="t">Int</span>]] = intShape.<span class="f">sepBy</span>(<span class="s">","</span>)
+intList.<span class="f">print</span>(evilInts)   <span class="c">// throws: element at index 1 contains the separator, ...</span>
+</code></pre></div>
+<p><code>shape name = config</code> có cùng sự bảo vệ ở cấp trên: dòng <code>key = value</code> kéo dài đến cuối dòng, nên giá trị có văn bản chứa dấu xuống dòng cũng không biểu diễn được. <code>print</code> và <code>printLossless</code> ném ngoại lệ nêu trường gây lỗi, thay vì chèn vào một mục giả.</p>
+<h2 id="documents">Tài liệu<a class="anchor" href="#documents" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Nêu tên định dạng thay cho mẫu thì sẽ đọc một tài liệu có cấu trúc, với tên thành phần làm khóa:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Person</span>(name: <span class="t">String</span>, age: <span class="t">Int</span>) {
+  <span class="k">shape</span> doc = json
+}
+
+<span class="t">Person</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">age</span><span class="e">\"</span><span class="s">: 30}"</span>)
+<span class="c">//   name: expected String, found absent</span>
+</code></pre></div>
+<p>Các định dạng được hỗ trợ là <code>json</code>, <code>yaml</code>, <code>toml</code> và <code>config</code>. Tên không nhận ra là lỗi biên dịch (E0076).</p>
+<h3 id="lists-nested-records-and-absent-keys">List, record lồng nhau và khóa vắng mặt<a class="anchor" href="#lists-nested-records-and-absent-keys" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Shape <code>json</code>, <code>yaml</code> hoặc <code>toml</code> đọc cả cấu trúc, không chỉ kiểu vô hướng. Ngoài các kiểu vô hướng, thành phần của nó có thể là:</p>
+<ul>
+<li><code>List[S]</code> với <code>S</code> là kiểu vô hướng: mảng JSON của kiểu đó</li>
+<li><code>R</code>, một record tự khai báo shape json, yaml hoặc toml: đối tượng lồng nhau</li>
+<li><code>List[R]</code> của record như vậy: mảng các đối tượng</li>
+<li>enum có các <code>case</code> và khai báo shape json: <a href="#one-of-several">một trong nhiều đối tượng</a></li>
+<li>enum không có <code>case</code>: tên của một hằng</li>
+<li>giá trị <code>java.time</code>, <code>BigDecimal</code>, <code>BigInteger</code>, <code>UUID</code> hoặc <code>URI</code>: <a href="#dates-money-and-enums">xem bên dưới</a></li>
+<li><code>Map[String, T]</code> của bất kỳ kiểu nào ở trên: đối tượng có khóa tùy ý</li>
+<li><code>T?</code> của bất kỳ kiểu nào ở trên: khóa có thể vắng mặt hoặc là <code>null</code>, khi đó thành phần là <code>null</code></li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Action</span>(owner: <span class="t">String</span>, task: <span class="t">String</span>) {
+  <span class="k">shape</span> doc = json
+}
+
+<span class="k">record</span> <span class="t">Summary</span>(title: <span class="t">String</span>, decisions: <span class="t">List</span>[<span class="t">String</span>], actions: <span class="t">List</span>[<span class="t">Action</span>], lead: <span class="t">Action</span>?) {
+  <span class="k">shape</span> doc = json
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">nested</span>(): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+  {
+    <span class="k">val</span> v = <span class="k">new</span> <span class="t">Summary</span>(<span class="s">"sync"</span>, [<span class="s">"ship"</span>], [<span class="k">new</span> <span class="t">Action</span>(<span class="s">"sato"</span>, <span class="s">"review"</span>)], <span class="k">null</span>)
+    <span class="k">return</span> <span class="t">Summary</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="t">Summary</span>::<span class="f">doc</span>().<span class="f">print</span>(v)).<span class="f">get</span>() == v
+  }
+}
+</code></pre></div>
+<p>Record lồng nhau được đọc qua shape json <strong>đầu tiên</strong> theo thứ tự khai báo, hoặc shape yaml hay toml đầu tiên nếu không có shape json. Record có thể khai báo ở bất kỳ đâu, thậm chí chứa chính nó (<code>record Node(name: String, kids: List[Node])</code>).</p>
+<p>Các thất bại vẫn được gom lại, và mỗi thất bại nêu toàn bộ đường dẫn tới nơi xảy ra. Phần tử sai không bao giờ che khuất các phần tử khác:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="t">Summary</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">title</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">t</span><span class="e">\"</span><span class="s">, </span><span class="e">\"</span><span class="s">decisions</span><span class="e">\"</span><span class="s">: [</span><span class="e">\"</span><span class="s">a</span><span class="e">\"</span><span class="s">, 3], </span><span class="e">\"</span><span class="s">actions</span><span class="e">\"</span><span class="s">: [{</span><span class="e">\"</span><span class="s">owner</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">o</span><span class="e">\"</span><span class="s">}, 5]}"</span>)
+<span class="c">//   decisions[1]: expected String, found 3</span>
+<span class="c">//   actions[0].task: expected String, found absent</span>
+<span class="c">//   actions[1]: expected object, found 5</span>
+</code></pre></div>
+<p>Shape <code>yaml</code> đọc tệp workflow hoặc compose theo cùng cách, shape <code>toml</code> đọc <code>Cargo.toml</code>, và khiếm khuyết nêu số dòng:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Step</span>(name: <span class="t">String</span>?, uses: <span class="t">String</span>?, run: <span class="t">String</span>?) { <span class="k">shape</span> doc = yaml }
+<span class="k">record</span> <span class="t">Job</span>(steps: <span class="t">List</span>[<span class="t">Step</span>]) { <span class="k">shape</span> doc = yaml }
+
+<span class="k">val</span> job = <span class="t">Job</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="t">Files</span>::<span class="f">readText</span>(<span class="s">"job.yaml"</span>))
+job.<span class="f">defects</span>().forEach { d -&gt; <span class="f">println</span>(d) }
+<span class="c">// &lt;input&gt;:4: steps[1].run: expected String, found 5</span>
+</code></pre></div>
+<h3 id="dates-money-and-enums">Ngày tháng, tiền và enum<a class="anchor" href="#dates-money-and-enums" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Những kiểu này không cần shape riêng:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.math.<span class="t">BigDecimal</span>
+  java.time.<span class="t">LocalDate</span>
+}
+
+<span class="k">enum</span> <span class="t">State</span> { <span class="t">DRAFT</span>, <span class="t">SENT</span>, <span class="t">PAID</span> }
+
+<span class="k">record</span> <span class="t">Invoice</span>(number: <span class="t">String</span>, due: <span class="t">LocalDate</span>, state: <span class="t">State</span>, amounts: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">BigDecimal</span>]) {
+  <span class="k">shape</span> doc = json
+}
+
+<span class="k">val</span> text = <span class="s">"""{"number": "A-1", "due": "2026-01-31", "state": "SENT", "amounts": {"JPY": 1200, "USD": 19.99}}"""</span>
+<span class="k">val</span> invoice = <span class="t">Invoice</span>::<span class="f">doc</span>().<span class="f">parse</span>(text).<span class="f">get</span>()
+<span class="f">println</span>(invoice.<span class="f">due</span>().<span class="f">plusDays</span>(<span class="n">30L</span>))       <span class="c">// 2026-03-02</span>
+<span class="f">println</span>(invoice.<span class="f">amounts</span>()[<span class="s">"USD"</span>])          <span class="c">// 19.99</span>
+
+<span class="t">Invoice</span>::<span class="f">doc</span>().<span class="f">parse</span>(text.<span class="f">replace</span>(<span class="s">"SENT"</span>, <span class="s">"sent"</span>)).<span class="f">defects</span>().forEach { d -&gt; <span class="f">println</span>(d) }
+<span class="c">// &lt;input&gt;:1: state: expected "DRAFT" or "SENT" or "PAID", found "sent"</span>
+</code></pre></div>
+<div class="table" role="region" aria-label="Thành phần / Trong tài liệu" tabindex="0"><table>
+<thead><tr><th>Thành phần</th><th>Trong tài liệu</th></tr>
+</thead>
+<tbody>
+<tr><td><code>LocalDate</code>, <code>LocalTime</code>, <code>LocalDateTime</code>, <code>OffsetDateTime</code>, <code>Instant</code></td><td>văn bản ISO 8601; trong TOML là kiểu ngày riêng của nó</td></tr>
+<tr><td><code>Duration</code></td><td><code>1h30m</code>, <code>2d 4h</code>, <code>1.5s</code>, <code>250ms</code>, hoặc văn bản ISO 8601 như <code>PT1H30M</code>. Được ghi ra theo ISO 8601</td></tr>
+<tr><td><code>BigDecimal</code>, <code>BigInteger</code></td><td>một số, đọc đủ mọi chữ số; văn bản chứa số cũng đọc được</td></tr>
+<tr><td>một enum</td><td>tên của hằng, đúng chính xác</td></tr>
+<tr><td><code>UUID</code>, <code>URI</code></td><td>văn bản</td></tr>
+</tbody></table></div>
+<h3 id="default-values">Giá trị mặc định<a class="anchor" href="#default-values" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Giá trị mặc định của thành phần được dùng khi khóa của nó vắng mặt, trong tài liệu <code>json</code>, <code>yaml</code>, <code>toml</code> hoặc <code>config</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Service</span>(host: <span class="t">String</span>, port: <span class="t">Int</span> = <span class="n">8080</span>, note: <span class="t">String</span>? = <span class="s">"none"</span>) {
+  <span class="k">shape</span> doc = json
+}
+
+<span class="f">println</span>(<span class="t">Service</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">host</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">a</span><span class="e">\"</span><span class="s">}"</span>).<span class="f">get</span>())
+<span class="f">println</span>(<span class="t">Service</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">host</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">a</span><span class="e">\"</span><span class="s">, </span><span class="e">\"</span><span class="s">note</span><span class="e">\"</span><span class="s">: null}"</span>).<span class="f">get</span>())
+<span class="c">// Service(host=a, port=8080, note=none)</span>
+<span class="c">// Service(host=a, port=8080, note=null)</span>
+</code></pre></div>
+<ul>
+<li>Khóa có mặt được đọc như thường lệ. Giá trị sai là khiếm khuyết, không quay về giá trị mặc định.</li>
+<li><code>null</code> viết rõ được giữ nguyên với <code>T?</code>. Với thành phần khác, đó là khiếm khuyết.</li>
+<li>Giá trị mặc định có thể đọc thành phần đứng trước: <code>record Span(from: Int, to: Int = from + 1)</code>.</li>
+<li><code>print</code> ghi mọi thành phần. <code>parseLossless</code> và <code>printLossless</code> của shape <code>config</code> không thêm dòng cho giá trị mặc định đã dùng. Shape <code>config</code> không ghi được <code>null</code> cho thành phần có giá trị mặc định, và ném <code>IllegalArgumentException</code>.</li>
+<li>Shape biểu thức chính quy và <code>derive!</code> không dùng giá trị mặc định.</li>
+</ul>
+<h3 id="what-each-format-reads">Mỗi định dạng đọc được gì<a class="anchor" href="#what-each-format-reads" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Chỉ <code>json</code>, <code>yaml</code> và <code>toml</code> đọc danh sách, map và record lồng nhau. Shape biểu thức chính quy hoặc <code>config</code> đọc một giá trị cho mỗi thành phần: kiểu vô hướng, ngày tháng, enum, <code>BigDecimal</code>, <code>UUID</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.time.<span class="t">Instant</span> }
+
+<span class="k">enum</span> <span class="t">Level</span> { <span class="t">INFO</span>, <span class="t">WARN</span>, <span class="t">ERROR</span> }
+<span class="k">record</span> <span class="t">Line</span>(at: <span class="t">Instant</span>, level: <span class="t">Level</span>, text: <span class="t">String</span>) <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\w+) (.*)"</span>
+
+<span class="k">val</span> line = <span class="t">Line</span>::<span class="f">parse</span>(<span class="s">"2026-12-24T10:00:00Z WARN disk is full"</span>)
+<span class="f">println</span>(line?.<span class="f">level</span>())                                        <span class="c">// WARN</span>
+<span class="f">println</span>(<span class="t">Line</span>::<span class="f">parse</span>(<span class="s">"2026-12-24T10:00:00Z LOUD disk"</span>))        <span class="c">// null: no such Level</span>
+</code></pre></div>
+<p>Vì mọi shape của một record đọc cùng các thành phần, record trộn chúng cũng vậy. E0061 nêu tên mệnh đề không đọc được thành phần đó.</p>
+<p>Shape biểu thức chính quy hoặc <code>config</code> cũng nhận <code>T?</code> như các shape khác: khóa vắng mặt, hoặc nhóm bắt giữ không tham gia vào lần khớp, được đọc là <code>null</code> thay vì giá trị thế chỗ khác null mà một thành phần không cho phép null nhận khi bị thiếu (<code>""</code> với <code>String</code>). <code>derive!(Json, Yaml)</code> cũng nhận <code>T?</code>: khóa thiếu hoặc null của JSON được đọc là <code>null</code>, và thành phần <code>null</code> được ghi thành <code>null</code> thật của JSON/YAML, không phải bỏ khóa. Dù cách nào, khóa có mặt nhưng sai kiểu vẫn làm cả record thất bại.</p>
+<h3 id="one-of-several">Một trong nhiều loại<a class="anchor" href="#one-of-several" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Enum có các <code>case</code> đọc một đối tượng thuộc một trong nhiều loại. Khóa <code>type</code> cho biết là loại nào:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Event</span> {
+  <span class="k">shape</span> doc = json
+  <span class="k">case</span> <span class="t">Renamed</span>(title: <span class="t">String</span>)
+  <span class="k">case</span> <span class="t">Left</span>(number: <span class="t">Int</span>)
+  <span class="k">case</span> <span class="t">Closed</span>
+}
+
+<span class="t">Event</span>::<span class="f">doc</span>().<span class="f">parse</span>(text) <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Outcome</span>.<span class="t">Ok</span>(<span class="t">Renamed</span>(title)) =&gt; <span class="f">println</span>(<span class="s">"now "</span> + title)
+  <span class="k">case</span> <span class="t">Outcome</span>.<span class="t">Ok</span>(event) =&gt; <span class="f">println</span>(<span class="s">"something else: "</span> + event)
+  <span class="k">case</span> <span class="t">Outcome</span>.<span class="t">Bad</span>(defects) =&gt; <span class="k">foreach</span> d <span class="k">in</span> defects { <span class="f">println</span>(d) }
+}
+</code></pre></div>
+<div class="table" role="region" aria-label="Giá trị / Văn bản" tabindex="0"><table>
+<thead><tr><th>Giá trị</th><th>Văn bản</th></tr>
+</thead>
+<tbody>
+<tr><td><code>new Renamed("Plan")</code></td><td><code>{"type":"Renamed","title":"Plan"}</code></td></tr>
+<tr><td><code>new Closed()</code></td><td><code>{"type":"Closed"}</code></td></tr>
+</tbody></table></div>
+<ul>
+<li>Mệnh đề đứng trước <code>case</code> đầu tiên.</li>
+<li><code>type</code> lạ hoặc vắng mặt là khiếm khuyết tại <code>type</code>, kèm danh sách các case.</li>
+<li>JSON Schema là một <code>anyOf</code>, còn kiểu TypeScript là một union.</li>
+</ul>
+<h3 id="a-json-schema-for-structured-output">JSON Schema cho đầu ra có cấu trúc<a class="anchor" href="#a-json-schema-for-structured-output" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Shape json có thể mô tả các tài liệu nó đọc dưới dạng JSON Schema, đúng dạng mà chế độ đầu ra có cấu trúc của LLM nhận. Khi đó record là mô tả duy nhất của câu trả lời, thay vì một record cộng với một schema viết tay phải giữ cho khớp:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="t">Summary</span>::<span class="f">doc</span>().<span class="f">jsonSchema</span>()
+<span class="c">// {"type":"object",</span>
+<span class="c">//  "properties":{"title":{"type":"string"},</span>
+<span class="c">//                "decisions":{"type":"array","items":{"type":"string"}},</span>
+<span class="c">//                "actions":{"type":"array","items":{"type":"object", ... }},</span>
+<span class="c">//                "lead":{"anyOf":[{"type":"object", ... },{"type":"null"}]}},</span>
+<span class="c">//  "required":["title","decisions","actions"],</span>
+<span class="c">//  "additionalProperties":false}</span>
+</code></pre></div>
+<p>Mọi đối tượng đều đóng (<code>additionalProperties: false</code>) và bắt buộc mọi thành phần không cho phép null và không có giá trị mặc định; thành phần có thể null chấp nhận <code>null</code>. Số nguyên thành <code>integer</code>, <code>Double</code>/<code>Float</code> thành <code>number</code>. Schema là văn bản JSON; <code>Json::parse</code> chuyển nó thành map để nhúng vào thân yêu cầu.</p>
+<p><code>hasJsonSchema()</code> cho biết shape có làm được việc này không: chỉ shape json làm được, còn <code>jsonSchema()</code> của mọi shape khác ném ngoại lệ thay vì mô tả tài liệu mà nó không đọc.</p>
+<p><code>describe(component, text)</code> gắn <code>"description"</code> cho một thành phần, tức phần hướng dẫn về trường mà schema viết tay thường có. Chất lượng đầu ra có cấu trúc phụ thuộc vào nó, và việc này không cần thay đổi ngôn ngữ:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> schema = <span class="t">Summary</span>::<span class="f">doc</span>()
+  .<span class="f">describe</span>(<span class="s">"title"</span>, <span class="s">"a one-line summary of the decision"</span>)
+  .<span class="f">describe</span>(<span class="s">"risk"</span>, <span class="s">"1 (low) to 5 (high)"</span>)
+  .<span class="f">jsonSchema</span>()
+</code></pre></div>
+<p>Nó trả về shape mới; việc phân tích và in ra không đổi, và các lời gọi nối được với nhau. Nó ném <code>UnsupportedOperationException</code> ở nơi <code>jsonSchema()</code> cũng ném, và <code>IllegalArgumentException</code> với tên thành phần mà shape không có.</p>
+<div class="english" lang="en">
+<h2 id="files-and-urls">Files and URLs<a class="anchor" href="#files-and-urls" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> one  = <span class="f">file</span><span class="s">"person.json"</span>.<span class="f">read</span>(<span class="t">Person</span>::<span class="f">doc</span>())
+<span class="k">val</span> many = <span class="f">file</span><span class="s">"access.log"</span>.<span class="f">eachLine</span>(<span class="t">Access</span>::<span class="f">common</span>())
+<span class="k">val</span> api  = <span class="f">http</span><span class="s">"https://example.com/p"</span>.<span class="f">read</span>(<span class="t">Person</span>::<span class="f">doc</span>())
+<span class="k">val</span> rows = <span class="f">file</span><span class="s">"people.csv"</span>.<span class="f">csv</span>(<span class="t">Person</span>::<span class="f">doc</span>())      <span class="c">// a List[Person], one for each row</span>
+</code></pre></div>
+<p>A CSV file is read through a <code>json</code> shape whose components are single values; see
+<a href="../../reference/stdlib/#csv-module">the Csv module</a>.</p>
+<p>Every defect carries the path or URL, so a failure says <em>which</em> resource. An unreadable
+file is a defect too, not an exception — reading something that might not be there is the
+ordinary case at a boundary.</p>
+<p>The method is <code>read</code>, not <code>as</code>: <code>as</code> is the cast keyword.</p>
+</div>
+<h2 id="lossless-shapes-l1-and-l2">Shape không mất mát: L1 và L2<a class="anchor" href="#lossless-shapes-l1-and-l2" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Mọi shape in ra được đều bảo đảm <strong>L1</strong>, luật vòng đi về: <code>parse(print(v)) == Ok(v)</code>. Luật ngược lại, <strong>L2</strong>, <code>print(parse(t)) == t</code>, nói chung là sai, vì những lý do bình thường: <code>"007"</code> là một <code>Int</code> hoàn toàn hợp lệ nhưng in ra thành <code>"7"</code>, và hai tài liệu chỉ khác khoảng trắng được phân tích như nhau. Shape thỏa cả L2 là shape <strong>không mất mát</strong>, và việc sửa rồi ghi lại được xây dựng trên tính chất đó.</p>
+<p><code>shape name = config</code> là shape không mất mát đầu tiên: tài liệu <code>key = value</code> có chú thích. <code>parseLossless</code> trả về giá trị cùng một <code>Residue</code>, tức mọi thứ shape không dùng đến: chú thích, dòng trống, thứ tự khóa, khoảng cách, khóa lạ và cách viết gốc của mỗi giá trị. <code>printLossless</code> ghép hai phần lại:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Server</span>(host: <span class="t">String</span>, port: <span class="t">Int</span>, debug: <span class="t">Boolean</span>) {
+  <span class="k">shape</span> cfg = config
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">l2</span>(): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+  {
+    <span class="k">val</span> t = <span class="s">"# prod</span><span class="e">\n</span><span class="s">host = h</span><span class="e">\n</span><span class="s">port = 007</span><span class="e">\n</span><span class="s">debug = true</span><span class="e">\n</span><span class="s">"</span>
+    <span class="k">val</span> r = <span class="t">Server</span>::<span class="f">cfg</span>().<span class="f">parseLossless</span>(t).<span class="f">get</span>()
+    <span class="k">return</span> <span class="t">Server</span>::<span class="f">cfg</span>().<span class="f">printLossless</span>(r.<span class="f">value</span>(), r.<span class="f">residue</span>()) == t
+  }
+}
+</code></pre></div>
+<p>Điểm mấu chốt là vị từ <code>ensures result</code>: L2 không phải lời chú thích, nó được máy kiểm tra khi build, và shape không còn thỏa nó sẽ không biên dịch được. Việc sửa cũng đi qua cặp này: đổi một thành phần thì chỉ ô giá trị của nó được in lại; thành phần <em>không đổi</em> giữ cách viết gốc, nên <code>007</code> vẫn là <code>007</code> trừ khi chương trình thực sự đổi cổng.</p>
+<p>Tính không mất mát là một lời khẳng định, không phải mặc định: <code>isLossless()</code> trả lời trung thực, shape có mất mát từ chối <code>parseLossless</code> thay vì giả vờ bằng một residue rỗng, và residue chỉ được chính shape tạo ra nó chấp nhận.</p>
+<p>Giá trị <code>String</code> trong tệp config theo một quy tắc: văn bản trong dấu nháy kép được lấy nguyên văn, còn lại thì cắt khoảng trắng hai đầu. <code>print</code> chỉ đặt giá trị trong dấu nháy khi cần (có khoảng trắng ở đầu hoặc cuối, bắt đầu bằng <code>"</code>, hoặc chứa <code> #</code>), nên vòng đi về L1 không bao giờ mất khoảng trắng nào:</p>
+<div class="table" role="region" aria-label="Trong tệp / Đọc thành" tabindex="0"><table>
+<thead><tr><th>Trong tệp</th><th>Đọc thành</th></tr>
+</thead>
+<tbody>
+<tr><td><code>name = "Alice"</code></td><td><code>Alice</code></td></tr>
+<tr><td><code>name =   Alice  </code></td><td><code>Alice</code></td></tr>
+<tr><td><code>name = "  Alice  "</code></td><td><code> Alice </code></td></tr>
+<tr><td><code>name = Alice   # admin</code></td><td><code>Alice</code></td></tr>
+<tr><td><code>name = "A #1"  # admin</code></td><td><code>A #1</code></td></tr>
+<tr><td><code>name = a#b</code></td><td><code>a#b</code></td></tr>
+</tbody></table></div>
+<p>Khoảng trắng theo sau bởi <code>#</code> mở đầu chú thích cuối dòng, ở mọi thành phần. Hãy đặt giá trị cần <code> #</code> trong dấu nháy. Sửa qua <code>printLossless</code> giữ nguyên chú thích của dòng.</p>
+<p>Bên trong dấu nháy, <code>\"</code> là dấu nháy và <code>\\</code> là dấu gạch chéo ngược; mọi dấu gạch chéo ngược khác giữ nguyên. Giá trị trong nháy không có <code>"</code> đóng, hoặc có <code>"</code> trần bên trong, là một <code>Defect</code> tại dòng đó.</p>
+<h3 id="editing-a-file-through-the-lens">Sửa tệp qua thấu kính<a class="anchor" href="#editing-a-file-through-the-lens" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>Lossless</code> là một thấu kính (lens): <code>edit</code> tập trung việc cập nhật vào giá trị, <code>render</code> ghép lại văn bản thông qua residue. Nhờ <code>file"..."</code> đọc trung thực từng byte, việc "đổi một khóa trong config mà không phá hỏng nó", điều mọi trình sửa config tạm bợ đều làm sai, chỉ cần ba dòng; và khi nằm trong <code>tool</code>, việc ghi lại là một hiệu ứng được khai báo và kiểm tra:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> lens = <span class="f">file</span>(path).<span class="f">readLossless</span>(<span class="t">Server</span>::<span class="f">cfg</span>()).<span class="f">get</span>()
+<span class="k">val</span> out  = lens.edit { v -&gt; v.<span class="f">copy</span>(port = <span class="n">9090</span>) }.<span class="f">render</span>()
+<span class="t">Files</span>::<span class="f">writeText</span>(path, out)
+</code></pre></div>
+<p>Sau đó <code>diff</code> cho thấy đúng một dòng thay đổi. Bản minh họa (<code>run/ConfigEditDemo.on</code>) chạy nó như một tool, nên <code>--plan</code> cho thấy việc đọc và ghi trước khi có gì xảy ra.</p>
+<h2 id="checking-a-shape-at-build-time">Kiểm tra shape khi build<a class="anchor" href="#checking-a-shape-at-build-time" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>static def</code> trả về <code>Boolean</code> và có ghi <code>ensures result</code> sẽ chạy lúc biên dịch, nên tính chất vòng đi về có thể được máy kiểm tra. Nếu có tham số, nó được kiểm tra bằng mẫu:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) {
+  <span class="k">shape</span> text = <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span>
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">roundtrip</span>(p: <span class="t">Pt</span>): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="t">Pt</span>::<span class="f">text</span>().<span class="f">parse</span>(<span class="t">Pt</span>::<span class="f">text</span>().<span class="f">print</span>(p)).<span class="f">get</span>() == p
+}
+</code></pre></div>
+<p>Vị từ có kiểu tham số không sinh mẫu được là lỗi (E0113), không bị bỏ qua trong im lặng: kiểm tra không chạy thì không được trông giống kiểm tra đã đạt.</p>
+<h2 id="writing-your-own-shape">Tự viết shape<a class="anchor" href="#writing-your-own-shape" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Các cách sinh có sẵn (<code>re""</code>, <code>json</code>, <code>yaml</code>, <code>toml</code>, <code>config</code>) cố ý là một tập đóng; luật của chúng đi kèm theo. Với định dạng trình biên dịch chưa từng biết, như bản ghi độ rộng cố định, khung nhị phân hay giao thức riêng, hãy hiện thực trực tiếp <code>onion.Shape[T]</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">FixedWidth</span> <span class="k">conforms</span> <span class="t">Shape</span>[<span class="t">Person</span>] {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">def</span> <span class="f">parse</span>(text: <span class="t">String</span>, origin: <span class="t">Origin</span>): <span class="t">Outcome</span>[<span class="t">Person</span>] { ... }
+  <span class="k">def</span> <span class="f">canPrint</span>(): <span class="t">Boolean</span> = <span class="k">true</span>
+  <span class="k">def</span> <span class="f">print</span>(v: <span class="t">Person</span>): <span class="t">String</span> { ... }
+  <span class="k">def</span> <span class="f">describe</span>(): <span class="t">String</span> = <span class="s">"fixed-width Person"</span>
+}
+
+<span class="k">def</span> <span class="f">fixedWidthL1</span>(): <span class="t">Boolean</span>
+  <span class="k">ensures</span> result
+{
+  <span class="k">val</span> s = <span class="k">new</span> <span class="t">FixedWidth</span>()
+  <span class="k">val</span> v = <span class="k">new</span> <span class="t">Person</span>(<span class="s">"KOTA"</span>, <span class="n">42</span>)
+  <span class="k">return</span> s.<span class="f">parse</span>(s.<span class="f">print</span>(v)).<span class="f">get</span>() == v
+}
+</code></pre></div>
+<p>Các bộ kết hợp <code>eachLine</code>, <code>sepBy</code>, <code>xmap</code>, <code>orElse</code> có sẵn, và thất bại dùng cùng từ vựng <code>Outcome</code>/<code>Defect</code> như mọi shape có sẵn.</p>
+<p>Bản build tự kiểm tra vòng đi về của shape bạn viết mà không cần yêu cầu. Nó sinh các giá trị mẫu và đòi <code>parse(print(v))</code> trả lại <code>v</code>:</p>
+<ul>
+<li>Giá trị không trở lại được là lỗi biên dịch (<strong>E0114</strong>), và thông báo hiện giá trị đó.</li>
+<li>Hãy ghi đè <code>printable(v)</code> khi shape chỉ in được một số giá trị.</li>
+<li>Kiểu giá trị không sinh mẫu được là cảnh báo W0022, còn shape có thực hiện I/O là W0023.</li>
+<li>Shape chỉ phân tích thì nói rõ bằng <code>canPrint(): false</code> và không bị kiểm tra.</li>
+</ul>
+<p>Vị từ như <code>fixedWidthL1</code> thêm vào một giá trị do bạn chọn. Nếu sai thì là E0113.</p>
+<h2 id="when-to-reach-for-shapes-directly">Khi nào nên dùng trực tiếp <code>Shapes</code><a class="anchor" href="#when-to-reach-for-shapes-directly" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion.Shapes</code> cung cấp đúng bốn cách dựng mà <code>shape name = ...</code> sinh ra, dưới dạng API thông thường, cho shape trên kiểu không do bạn khai báo:</p>
+<ul>
+<li><code>Shapes::regex</code>: dạng <code>re"..."</code></li>
+<li><code>Shapes::json</code>: dạng <code>json</code>; bản nạp chồng năm đối số nhận các nhãn thành phần mở rộng (<code>List[Int]</code>, <code>Nested</code>, dấu <code>?</code> ở cuối) và một thunk shape lồng nhau cho mỗi thành phần</li>
+<li><code>Shapes::yaml</code>: dạng <code>yaml</code></li>
+<li><code>Shapes::toml</code>: dạng <code>toml</code></li>
+<li><code>Shapes::config</code>: dạng <code>config</code>, không mất mát (<code>parseLossless</code>/<code>printLossless</code>) như <code>shape name = config</code></li>
+</ul>
+<h2 id="see-also">Xem thêm<a class="anchor" href="#see-also" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../scripting/">Viết script</a>: literal có tiền tố, <code>|&gt;</code>, CLI tự động</li>
+<li><a href="../../reference/specification/#records">Đặc tả ngôn ngữ</a></li>
+<li><code>run/BrokenLogDemo.on</code>: tất cả trong một chương trình</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/vi/guide/shapes.md">Sửa trang này</a></p>
+<nav class="turn" aria-label="Trước / Tiếp">
+<a class="previous" rel="prev" href="../type-classes/"><span>Trước</span>Lớp kiểu</a>
+<a class="next" rel="next" href="../tools/"><span>Tiếp</span>Tool và quyền hạn</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Trên trang này"><p>Trên trang này</p><ul>
+<li><a href="#from-re-or-shape">from re"…" hay shape?</a></li>
+<li><a href="#derive-or-json-shape">derive!(Json, Yaml) hay shape doc = json?</a></li>
+<li><a href="#the-problem-it-solves">Vấn đề mà nó giải quyết</a></li>
+<li><a href="#declaring-a-shape">Khai báo shape</a></li>
+<li><a href="#reading">Đọc</a></li>
+<li><a href="#reading-many-lines">Đọc nhiều dòng</a></li>
+<li><a href="#writing">Ghi</a></li>
+<li><a href="#documents">Tài liệu</a></li>
+<li class="sub"><a href="#lists-nested-records-and-absent-keys">List, record lồng nhau và khóa vắng mặt</a></li>
+<li class="sub"><a href="#dates-money-and-enums">Ngày tháng, tiền và enum</a></li>
+<li class="sub"><a href="#default-values">Giá trị mặc định</a></li>
+<li class="sub"><a href="#what-each-format-reads">Mỗi định dạng đọc được gì</a></li>
+<li class="sub"><a href="#one-of-several">Một trong nhiều loại</a></li>
+<li class="sub"><a href="#a-json-schema-for-structured-output">JSON Schema cho đầu ra có cấu trúc</a></li>
+<li><a href="#files-and-urls">Files and URLs</a></li>
+<li><a href="#lossless-shapes-l1-and-l2">Shape không mất mát: L1 và L2</a></li>
+<li class="sub"><a href="#editing-a-file-through-the-lens">Sửa tệp qua thấu kính</a></li>
+<li><a href="#checking-a-shape-at-build-time">Kiểm tra shape khi build</a></li>
+<li><a href="#writing-your-own-shape">Tự viết shape</a></li>
+<li><a href="#when-to-reach-for-shapes-directly">Khi nào nên dùng trực tiếp Shapes</a></li>
+<li><a href="#see-also">Xem thêm</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Tìm kiếm">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Tìm trong tài liệu" aria-label="Tìm trong tài liệu" aria-controls="site-results"><button type="submit" class="icon" aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

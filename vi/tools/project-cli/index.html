@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLI dự án - Onion Programming Language</title>
+<meta name="description" content="Lệnh onion tạo, biên dịch, chạy, kiểm thử và chia sẻ dự án. Dự án là một thư mục có onion.toml, mã nguồn trong src/ và các bài kiểm thử trong tests/. Không cần…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="CLI dự án - Onion Programming Language">
+<meta property="og:description" content="Lệnh onion tạo, biên dịch, chạy, kiểm thử và chia sẻ dự án. Dự án là một thư mục có onion.toml, mã nguồn trong src/ và các bài kiểm thử trong tests/. Không cần…">
+<link rel="canonical" href="https://onion-lang.org/vi/tools/project-cli/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/project-cli/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/project-cli/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/project-cli/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/project-cli/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/project-cli/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/project-cli/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/project-cli/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/project-cli/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/project-cli/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/project-cli/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/project-cli/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/project-cli/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/project-cli/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/project-cli/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Sao chép" data-copied="Đã sao chép" data-none="Không tìm thấy gì" data-results="kết quả" data-failed="Không tải được chỉ mục tìm kiếm" data-prefix="vi/">
+<a class="skip" href="#site-main">Đến nội dung</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Tìm kiếm</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Ngôn ngữ: Tiếng Việt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Tiếng Việt</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/project-cli/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/tools/project-cli/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/project-cli/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/tools/project-cli/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/project-cli/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/project-cli/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/tools/project-cli/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/project-cli/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/project-cli/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/project-cli/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/tools/project-cli/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/tools/project-cli/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" aria-current="true" href="./">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/tools/project-cli/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Chuyển giữa sáng và tối"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Mục"><ul>
+<li><a href="../../">Trang chủ</a></li>
+<li><a href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a href="../../guide/overview/">Hướng dẫn ngôn ngữ</a></li>
+<li><a href="../../guide/testing/">Làm việc với Onion</a></li>
+<li><a href="../../examples/overview/">Ví dụ</a></li>
+<li><a href="../compiler/" class="open">Công cụ</a></li>
+<li><a href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a href="../../reference/specification/">Tham khảo</a></li>
+<li><a href="../../contributing/development/">Đóng góp</a></li>
+<li><a href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Trang chủ</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a class="tab" href="../../guide/overview/">Hướng dẫn ngôn ngữ</a></li>
+<li><a class="tab" href="../../guide/testing/">Làm việc với Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Ví dụ</a></li>
+<li class="open"><a class="tab" href="../compiler/">Công cụ</a><ul>
+<li><a href="../compiler/">Trình biên dịch (onionc)</a></li>
+<li><a href="../script-runner/">Trình chạy script (onion)</a></li>
+<li><a href="./" aria-current="page">CLI dự án</a></li>
+<li><a href="../repl/">REPL</a></li>
+<li><a href="../github-actions/">Tích hợp liên tục</a></li>
+<li><a href="../language-server/">Language Server</a></li>
+</ul></li>
+<li><a class="tab" href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a class="tab" href="../../reference/specification/">Tham khảo</a></li>
+<li><a class="tab" href="../../contributing/development/">Đóng góp</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="project-cli">CLI dự án<a class="anchor" href="#project-cli" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Trên trang này</summary><ul>
+<li><a href="#quick-start">Bắt đầu nhanh</a></li>
+<li><a href="#commands">Commands</a></li>
+<li class="sub"><a href="#onion-help">onion help</a></li>
+<li class="sub"><a href="#onion-init">onion init</a></li>
+<li class="sub"><a href="#onion-new-web">onion new --web</a></li>
+<li class="sub"><a href="#when-onion-run-fails">Khi onion run thất bại</a></li>
+<li class="sub"><a href="#onion-test-name">onion test &lt;name&gt;...</a></li>
+<li class="sub"><a href="#onion-test-report-xml">onion test --report-xml</a></li>
+<li class="sub"><a href="#onion-test-coverage">onion test --coverage</a></li>
+<li class="sub"><a href="#onion-check">onion check</a></li>
+<li class="sub"><a href="#onion-debug">onion debug</a></li>
+<li class="sub"><a href="#onion-explain">onion explain</a></li>
+<li class="sub"><a href="#onion-mcp">onion mcp</a></li>
+<li class="sub"><a href="#onion-search">onion search</a></li>
+<li class="sub"><a href="#onion-add">onion add</a></li>
+<li class="sub"><a href="#onion-outdated-onion-update">onion outdated, onion update</a></li>
+<li class="sub"><a href="#onion-remove">onion remove</a></li>
+<li class="sub"><a href="#onion-generate-migration-onion-db">onion generate migration, onion db:</a></li>
+<li class="sub"><a href="#onion-package">onion package</a></li>
+<li class="sub"><a href="#onion-publish">onion publish</a></li>
+<li class="sub"><a href="#onion-fmt">onion fmt</a></li>
+<li class="sub"><a href="#onion-migrate">onion migrate</a></li>
+<li class="sub"><a href="#onion-doc">onion doc</a></li>
+<li class="sub"><a href="#where-commands-work-and-exit-codes">Nơi các lệnh hoạt động, và mã thoát</a></li>
+<li><a href="#manifest">Tệp cấu hình dự án</a></li>
+<li class="sub"><a href="#dependencies">[dependencies]</a></li>
+<li class="sub"><a href="#test-dependencies">[test-dependencies]</a></li>
+<li class="sub"><a href="#another-project-by-path">Một dự án khác theo đường dẫn</a></li>
+<li class="sub"><a href="#a-project-from-git">Dự án từ git</a></li>
+<li class="sub"><a href="#repositories">[[repositories]]</a></li>
+<li class="sub"><a href="#where-libraries-are-kept">Nơi lưu các thư viện</a></li>
+<li class="sub"><a href="#onionlock">onion.lock</a></li>
+<li><a href="#source-layout">Bố cục mã nguồn</a></li>
+<li><a href="#build-cache">Bộ nhớ đệm bản dựng</a></li>
+<li><a href="#entrypoint-convention">Quy ước điểm vào</a></li>
+<li><a href="#testing">Kiểm thử</a></li>
+<li class="sub"><a href="#named-tests-in-onion">Named tests in Onion</a></li>
+<li class="sub"><a href="#file-based-tests">Kiểm thử theo tệp</a></li>
+<li><a href="#clean">Dọn dẹp</a></li>
+<li><a href="#script-and-repl-compatibility">Tương thích với script và REPL</a></li>
+<li><a href="#deferred">Chưa hỗ trợ</a></li>
+<li><a href="#next-steps">Bước tiếp theo</a></li>
+</ul></details>
+<p class="partly">Các phần tiếng Anh là phần mới, hoặc đã thay đổi sau khi trang này được dịch.</p>
+<p>Lệnh <code>onion</code> tạo, biên dịch, chạy, kiểm thử và chia sẻ dự án. Dự án là một thư mục có <code>onion.toml</code>, mã nguồn trong <code>src/</code> và các bài kiểm thử trong <code>tests/</code>. Không cần thiết lập gì thêm.</p>
+<p>Một tệp đơn lẻ không cần dự án: <code>onion file.on</code> <a href="../script-runner/">sẽ chạy nó</a>.</p>
+<h2 id="quick-start">Bắt đầu nhanh<a class="anchor" href="#quick-start" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion new hello
+cd hello
+onion run
+onion test
+</code></pre></div>
+<p><code>onion new hello</code> tạo ra:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">hello/
+├── onion.toml
+├── src/
+│   └── main.on
+└── tests/
+    └── main_test.on
+</code></pre></div>
+<p>Mọi thứ được sinh ra nằm trong <code>hello/target/</code>, và <code>onion clean</code> sẽ xóa chúng. Lệnh không khởi tạo kho Git và không bao giờ ghi đè lên đường dẫn đã có.</p>
+<p>Tệp cấu hình dự án được sinh ra:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[package]</span>
+name = <span class="s">"hello"</span>
+version = <span class="s">"0.1.0"</span>
+</code></pre></div>
+<p>Chương trình được sinh ra:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="s">"Hello, hello!"</span>)
+}
+</code></pre></div>
+<p>Bài kiểm thử được sinh ra:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">class</span> <span class="t">MainSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"addition"</span>) {
+      <span class="f">assertEquals</span>(<span class="n">2</span> + <span class="n">2</span>, <span class="n">4</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">MainSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<div class="english" lang="en">
+<h2 id="commands">Commands<a class="anchor" href="#commands" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-text">onion help [&lt;command&gt;]
+onion new [--web] &lt;name&gt;
+onion init [--web] [&lt;name&gt;]
+onion build [--verbose]
+onion run [--verbose] [-- &lt;arguments...&gt;]
+onion test [--verbose] [--coverage] [--update-snapshots] [--report-xml &lt;path&gt;] [&lt;name&gt;...]
+onion check [--format text|json|github] [--deny-warnings] [&lt;path&gt;...]
+onion debug [--at &lt;place&gt;] [--trace &lt;function&gt;] [...] &lt;source.on&gt; | run | test
+onion explain &lt;code&gt;
+onion mcp [--read-only]
+onion search [&lt;word&gt;...]
+onion add [--test] &lt;group:artifact[:version]&gt;
+onion add --path &lt;dir&gt;
+onion add --git &lt;url&gt; [--tag &lt;tag&gt; | --rev &lt;commit&gt;]
+onion remove &lt;name&gt;...
+onion outdated
+onion update [--major] [&lt;name&gt;...]
+onion generate migration &lt;Name&gt; [&lt;column&gt;:&lt;type&gt;...]
+onion generate seeds
+onion db:migrate [--to &lt;version&gt;] [--no-dump] [--database &lt;url&gt;]
+onion db:rollback [--steps &lt;n&gt;] [--no-dump] [--database &lt;url&gt;]
+onion db:migrate:redo [--steps &lt;n&gt;] [--no-dump] [--database &lt;url&gt;]
+onion db:migrate:status [--database &lt;url&gt;]
+onion db:schema:load [--database &lt;url&gt;]
+onion db:schema:dump [--database &lt;url&gt;]
+onion db:seed [--database &lt;url&gt;]
+onion db:setup [--database &lt;url&gt;]
+onion package [--native] [-o &lt;file&gt;]
+onion publish [--dry-run | --release]
+onion clean
+onion doc [-d &lt;dir&gt;] [&lt;source.on&gt;...]
+onion fmt [--check] [&lt;path&gt;...]
+onion migrate [--check] [-classpath &lt;path&gt;] &lt;path&gt;...
+</code></pre></div>
+</div>
+<h3 id="onion-help"><code>onion help</code><a class="anchor" href="#onion-help" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>onion help</code> liệt kê mọi lệnh, mỗi lệnh một dòng giải thích. <code>onion help &lt;command&gt;</code>, hoặc <code>onion &lt;command&gt; --help</code>, cho biết cách viết lệnh và ý nghĩa của các tùy chọn:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion help package
+Write one jar that runs with java -jar, or one native program.
+
+Usage:
+  onion package [--native] [-o &lt;file&gt;]
+
+Options:
+  --native             Write a program that needs no Java and starts in milliseconds (needs GraalVM)
+  -o &lt;file&gt;            Where to write it
+</code></pre></div>
+<p>Lệnh gõ sai sẽ nhận được gợi ý và kết thúc với mã <code>2</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion buidl
+error: `buidl` is neither an onion command nor a file.
+Did you mean `onion build`?
+`onion help` lists the commands.
+</code></pre></div>
+<p>Những gì đứng sau <code>--</code> thuộc về chương trình: <code>onion run -- --help</code> hiển thị phần trợ giúp của chính chương trình.</p>
+<h3 id="onion-init"><code>onion init</code><a class="anchor" href="#onion-init" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Biến thư mục hiện tại thành dự án:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ cd notes
+$ onion init
+Created /home/me/notes/src/main.on
+Created /home/me/notes/tests/main_test.on
+Created /home/me/notes/onion.toml
+</code></pre></div>
+<ul>
+<li><strong>Tên</strong> là tên của thư mục, các ký tự khác được đổi thành <code>-</code>. <code>onion init &lt;name&gt;</code> đặt tên khác.</li>
+<li><strong>Những gì đã có đều không bị thay đổi.</strong> <code>src/main.on</code> chỉ được ghi khi <code>src/</code> không có tệp <code>.on</code> nào, và <code>tests/main_test.on</code> chỉ được ghi khi <code>tests/</code> không có bài kiểm thử nào.</li>
+<li><strong>Các tệp <code>.on</code> ngoài <code>src/</code></strong> được liệt kê chứ không bị di chuyển. Hãy tự di chuyển những tệp thuộc về dự án.</li>
+</ul>
+<h3 id="onion-new-web"><code>onion new --web</code><a class="anchor" href="#onion-new-web" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tạo một ứng dụng web: một API JSON có kiểu, một trang dùng API đó và một bài kiểm thử. Xem <a href="../../guide/web-apps/">Ứng dụng web</a>.</p>
+<ul>
+<li><code>onion init --web</code> tạo nó trong thư mục hiện tại.</li>
+<li>Lệnh từ chối và không ghi gì khi <code>src/</code>, <code>tests/</code> hoặc <code>web/</code> đã tồn tại.</li>
+</ul>
+<h3 id="when-onion-run-fails">Khi <code>onion run</code> thất bại<a class="anchor" href="#when-onion-run-fails" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Ngoại lệ không được bắt sẽ được báo cùng tệp, dòng và các lời gọi dẫn đến đó. Mã thoát là <code>1</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion run
+src/ink.on:2: error: IllegalArgumentException: negative count: ink
+  2 |   if n &lt; 0 { throw new IllegalArgumentException("negative count: " + name) }
+  called from src/main.on:2 (main)
+  (onion run --verbose shows the full JVM trace)
+</code></pre></div>
+<p><code>--verbose</code> thêm dấu vết ngăn xếp của Java.</p>
+<h3 id="onion-test-name"><code>onion test &lt;name&gt;...</code><a class="anchor" href="#onion-test-name" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Chỉ chạy các bài kiểm thử có tên chứa một trong những đoạn văn bản đã cho:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion test "adds two"
+test tests/math_test.on / MathSuite / adds two integers ... ok
+
+1 tests, 1 passed, 0 failed
+</code></pre></div>
+<ul>
+<li><strong>Nơi tìm kiếm</strong> là tên mà <code>onion test</code> in ra: <code>&lt;file&gt; / &lt;suite&gt; / &lt;test&gt;</code>. Chữ hoa và chữ thường là khác nhau.</li>
+<li><strong>Đường dẫn của tệp</strong> chạy cả tệp: <code>onion test math_test</code>.</li>
+<li><strong>Tệp không có bộ kiểm thử</strong> chỉ chạy khi đường dẫn của nó khớp.</li>
+<li><strong>Không khớp gì là lỗi</strong>, với mã thoát <code>1</code>, để tên viết sai không trông như thành công.</li>
+<li>Mọi tệp kiểm thử vẫn được biên dịch. Tệp không biên dịch được chỉ được ghi chú, trừ khi đường dẫn của nó khớp.</li>
+<li>Tệp khai báo bộ kiểm thử được khởi động để tìm các bài kiểm thử của nó, nên mã cấp cao nhất của tệp đó sẽ chạy.</li>
+</ul>
+<h3 id="onion-test-report-xml"><code>onion test --report-xml</code><a class="anchor" href="#onion-test-report-xml" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Ghi kết quả dưới dạng JUnit XML để CI có thể hiển thị bài kiểm thử nào thất bại:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion test --report-xml target/test-reports/junit.xml
+</code></pre></div>
+<p>Phần tóm tắt và mã thoát vẫn như cũ. Báo cáo không ghi được là một lỗi riêng.</p>
+<h3 id="onion-test-coverage"><code>onion test --coverage</code><a class="anchor" href="#onion-test-coverage" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Cho biết các bài kiểm thử đã chạy những dòng nào của <code>src/</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion test --coverage
+test tests/math_test.on / MathSuite / adds two integers ... ok
+
+1 tests, 1 passed, 0 failed
+Line coverage: 83.3% (35 of 42 lines)
+Wrote /home/me/calc/target/coverage/index.html and /home/me/calc/target/coverage/cobertura.xml
+</code></pre></div>
+<div class="table" role="region" aria-label="Tệp / Dành cho" tabindex="0"><table>
+<thead><tr><th>Tệp</th><th>Dành cho</th></tr>
+</thead>
+<tbody>
+<tr><td><code>target/coverage/index.html</code></td><td>Con người: tỷ lệ của từng tệp, và mã nguồn của nó với các dòng đã chạy và chưa chạy</td></tr>
+<tr><td><code>target/coverage/cobertura.xml</code></td><td>CI: định dạng Cobertura mà GitLab, Jenkins, Azure DevOps và Codecov đọc được</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Chỉ tính các dòng có mã.</strong> Dòng trống, chú thích hay dấu ngoặc nhọn đóng đều không được tính.</li>
+<li><strong>Một dòng được tính là đã chạy khi bất kỳ phần mã nào của nó đã chạy.</strong> <code>if a { b() } else { c() }</code> trên một dòng không cho biết nhánh nào đã chạy.</li>
+<li><strong>Khi có tên bài kiểm thử</strong>, báo cáo chỉ bao gồm các bài đó. Mỗi lần chạy sẽ thay thế báo cáo.</li>
+<li><strong>Không đo:</strong> chính các bài kiểm thử, các phụ thuộc, phần khởi tạo trường, và những chương trình mà bài kiểm thử khởi động dưới dạng tiến trình khác.</li>
+<li>Mã thoát vẫn chỉ cho biết các bài kiểm thử có đạt hay không.</li>
+</ul>
+<h3 id="onion-check"><code>onion check</code><a class="anchor" href="#onion-check" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tìm lỗi và cảnh báo mà không chạy gì:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion check
+src/main.on:3:14: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  3 | val x: Int = "s"
+    |              ~~~
+Checked 12 file(s): 1 error(s), 0 warning(s)
+</code></pre></div>
+<ul>
+<li><strong>Trong một dự án</strong>, lệnh kiểm tra mọi tệp trong <code>src/</code> và <code>tests/</code>. <code>onion build</code> không biên dịch các bài kiểm thử.</li>
+<li><strong>Khi có đường dẫn</strong>, lệnh kiểm tra các script và thư mục đó. Tệp của một dự án được kiểm tra cùng cả dự án, còn script thì riêng lẻ.</li>
+<li><strong>Mã của bạn không chạy,</strong> và không có gì được ghi vào dự án. Các vị từ hợp đồng mà bản dựng đánh giá cũng không được đánh giá: <code>onion build</code> vẫn có thể báo <code>E0113</code>. Ngoại lệ là các dự án Onion khác mà nó phụ thuộc qua đường dẫn hoặc git: chúng được biên dịch trước, như trong một bản dựng.</li>
+<li><strong>Mã thoát</strong> là <code>1</code> khi có lỗi. <code>--deny-warnings</code> khiến nó là <code>1</code> cả khi có cảnh báo.</li>
+<li><strong><code>--hook</code></strong> dành cho tác tử lập trình, sau mỗi lần chỉnh sửa: <a href="../ai-agents/#checking-from-another-agent">Onion với tác tử AI</a>.</li>
+</ul>
+<div class="table" role="region" aria-label="--format / Dành cho" tabindex="0"><table>
+<thead><tr><th><code>--format</code></th><th>Dành cho</th></tr>
+</thead>
+<tbody>
+<tr><td><code>text</code></td><td>Con người. Đây là mặc định</td></tr>
+<tr><td><code>json</code></td><td>Chương trình: <code>diagnostics</code> chứa tệp, vị trí, mức độ nghiêm trọng, mã và thông báo của từng mục</td></tr>
+<tr><td><code>github</code></td><td>GitHub Actions, nơi hiển thị mỗi thông báo tại dòng tương ứng của pull request</td></tr>
+</tbody></table></div>
+<h3 id="onion-debug"><code>onion debug</code><a class="anchor" href="#onion-debug" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Chạy dự án (<code>onion debug run</code>), các bài kiểm thử của nó (<code>onion debug test &lt;name&gt;</code>) hoặc một script, và báo các biến tại ngoại lệ, dòng và hàm. Xem <a href="../../guide/debugging/#see-the-variables-without-stepping">Gỡ lỗi</a>.</p>
+<h3 id="onion-explain"><code>onion explain</code><a class="anchor" href="#onion-explain" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Cho biết ý nghĩa của mã lỗi hoặc mã cảnh báo, lấy từ tài liệu của phiên bản đã cài:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion explain E0066
+`E0066` — Raw generic type not allowed
+
+A generic type was used without type arguments. ...
+</code></pre></div>
+<p>Lệnh không cần mạng. Với thiết lập ngôn ngữ tiếng Nhật, văn bản là tiếng Nhật.</p>
+<h3 id="onion-mcp"><code>onion mcp</code><a class="anchor" href="#onion-mcp" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Khởi động một máy chủ Model Context Protocol để tác tử AI có thể kiểm tra và chạy mã Onion cũng như tra cứu. Xem <a href="../ai-agents/">Onion với tác tử AI</a>.</p>
+<h3 id="onion-search"><code>onion search</code><a class="anchor" href="#onion-search" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tìm thư viện Onion trong một danh sách công khai và in lệnh thêm từng thư viện:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion search claude
+onion-llm - Calls Claude and reads the answer back as a typed record
+  https://github.com/onion-lang/onion
+  onion add org.onion-lang:onion-llm
+</code></pre></div>
+<ul>
+<li><strong>Mọi từ đều phải khớp</strong> với tên, mô tả hoặc địa chỉ. Chữ hoa và chữ thường như nhau. Khi không có từ nào, toàn bộ danh sách được in ra.</li>
+<li><strong>Chỉ liệt kê thư viện Onion.</strong> Với thư viện Java, hãy tìm trên <a href="https://central.sonatype.com">central.sonatype.com</a>.</li>
+<li><strong>Để thêm thư viện của bạn</strong>, hãy mở một pull request thêm vài dòng vào <a href="https://github.com/onion-lang/onion/blob/main/libraries.toml">libraries.toml</a>. Thư viện phải có trên Maven Central, hoặc trong một kho git có thẻ phiên bản. Có tên trong danh sách không có nghĩa là mã đã được xem xét.</li>
+</ul>
+<h3 id="onion-add"><code>onion add</code><a class="anchor" href="#onion-add" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Thêm một phụ thuộc vào <code>onion.toml</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion add com.google.code.gson:gson
+Resolving com.google.code.gson:gson:2.15.0
+Added "com.google.code.gson:gson" = "2.15.0"
+$ onion add --path ../greeter
+Added greeter = { path = "../greeter" }
+</code></pre></div>
+<ul>
+<li><strong>Khi không có phiên bản</strong>, lệnh lấy phiên bản mới nhất không phải bản phát hành trước, từ các kho của dự án rồi đến Maven Central. <code>group:artifact:version</code> chỉ định một phiên bản.</li>
+<li><strong>Lệnh kiểm tra trước.</strong> Thư viện không phân giải được thì không thay đổi gì.</li>
+<li><strong>Thư viện đã có sẵn</strong> nhận phiên bản mới ngay tại chỗ.</li>
+<li><strong><code>--test</code></strong> thêm nó <a href="#test-dependencies">chỉ cho các bài kiểm thử</a>.</li>
+<li><strong><code>--path &lt;dir&gt;</code></strong> thêm <a href="#another-project-by-path">một dự án Onion khác</a> bằng tên riêng của nó.</li>
+<li><strong><code>--git &lt;url&gt;</code></strong> thêm <a href="#a-project-from-git">một dự án Onion trong kho git</a> bằng tên riêng của nó. Lệnh lấy thẻ phiên bản mới nhất, chẳng hạn <code>v1.2.0</code>; <code>--tag</code> và <code>--rev</code> chỉ định một thẻ hoặc commit.</li>
+<li><strong>Phần còn lại của tệp giữ nguyên</strong>, kể cả chú thích.</li>
+</ul>
+<p><code>onion.lock</code> được cập nhật ở lần <code>build</code>, <code>run</code> hoặc <code>test</code> tiếp theo.</p>
+<h3 id="onion-outdated-onion-update"><code>onion outdated</code>, <code>onion update</code><a class="anchor" href="#onion-outdated-onion-update" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>outdated</code> liệt kê các phụ thuộc có phiên bản mới hơn. <code>update</code> lấy những phiên bản không nên làm hỏng mã của bạn:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion outdated
+Library                    Now       Compatible  Newest
+com.google.code.gson:gson  2.10.1    2.15.0      2.15.0
+com.google.guava:guava     31.1-jre  -           33.8.0-jre
+$ onion update
+Changed com.google.code.gson:gson from 2.10.1 to 2.15.0
+com.google.guava:guava 33.8.0-jre may break your code. To take it: onion update --major com.google.guava:guava
+</code></pre></div>
+<ul>
+<li><strong>Tương thích</strong> nghĩa là cùng số đầu tiên: từ 2.10 lên 2.15. Trước 1.0, nghĩa là cùng hai số đầu tiên: từ 0.4.1 lên 0.4.9. Đây là quy ước; một thư viện có thể không tuân theo, nên hãy chạy các bài kiểm thử của bạn.</li>
+<li><strong><code>--major</code></strong> lấy phiên bản mới nhất, dù số của nó là gì.</li>
+<li><strong>Tên</strong> giới hạn việc cập nhật: <code>onion update gson</code>. Hãy viết <code>group:artifact</code> khi hai thư viện có cùng tên ngắn.</li>
+<li><strong>Tất cả hoặc không gì cả.</strong> Nếu các phiên bản mới không thể phân giải cùng nhau, <code>onion.toml</code> giữ nguyên như cũ.</li>
+<li><strong>Phụ thuộc git</strong> chuyển sang thẻ phiên bản mới hơn. Phụ thuộc có <code>rev</code>, hoặc có <code>path</code>, thì được giữ nguyên.</li>
+<li><strong>Bản phát hành trước bị bỏ qua</strong>, trừ khi bạn đang dùng một bản như vậy. Biến thể vẫn là chính nó: <code>-jre</code> không bao giờ thành <code>-android</code>.</li>
+</ul>
+<h3 id="onion-remove"><code>onion remove</code><a class="anchor" href="#onion-remove" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Bỏ các phụ thuộc khỏi <code>onion.toml</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion remove gson
+Removed "com.google.code.gson:gson" = "2.15.0"
+</code></pre></div>
+<h3 id="onion-generate-migration-onion-db"><code>onion generate migration</code>, <code>onion db:</code><a class="anchor" href="#onion-generate-migration-onion-db" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Thay đổi các bảng của cơ sở dữ liệu từng bước một. <a href="../../guide/database/#change-the-schema">Hướng dẫn cơ sở dữ liệu</a> cho thấy cách dùng, còn <a href="../../reference/stdlib/#schema-migrations">tài liệu tham khảo</a> cho biết một migration có thể viết gì.</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion generate migration AddEmailToUsers email:string:uniq
+Created db/migrate/20261223093000_add_email_to_users.on
+$ onion db:migrate --database jdbc:sqlite:app.db
+</code></pre></div>
+<ul>
+<li><strong>Tên cho biết phải viết gì.</strong> <code>Create&lt;Table&gt;</code>, <code>Add&lt;What&gt;To&lt;Table&gt;</code> và <code>Remove&lt;What&gt;From&lt;Table&gt;</code> dùng các cột. Mọi tên khác cho một <code>change</code> rỗng.</li>
+<li><strong>Một cột</strong> có dạng <code>&lt;name&gt;:&lt;type&gt;</code>. <code>!</code> sau kiểu sẽ cấm NULL. <code>:index</code> hoặc <code>:uniq</code> ở cuối thêm chỉ mục. Các kiểu là <code>string</code>, <code>text</code>, <code>integer</code>, <code>bigint</code>, <code>float</code>, <code>decimal</code>, <code>boolean</code>, <code>date</code>, <code>time</code>, <code>datetime</code>, <code>binary</code>, <code>json</code>, <code>uuid</code> và <code>references</code>.</li>
+<li><strong>Tên tệp</strong> gồm thời gian theo UTC và tên lớp. Bản dựng thất bại khi lớp có tên khác.</li>
+<li><strong>Cơ sở dữ liệu</strong> là <code>--database &lt;url&gt;</code>, nếu không có thì là <code>DATABASE_URL</code>. Cả hai đều nhận địa chỉ JDBC, <code>postgres://user:password@host/name</code>, <code>mysql://...</code>, <code>mariadb://...</code> hoặc <code>sqlite:&lt;file&gt;</code>. Trình điều khiển của nó phải có trong <code>[dependencies]</code>.</li>
+<li><code>db:migrate --to &lt;version&gt;</code> tiến hoặc lùi đến một phiên bản. <code>--to 0</code> hoàn tác tất cả.</li>
+<li><code>db:rollback</code> và <code>db:migrate:redo</code> nhận <code>--steps &lt;n&gt;</code>.</li>
+<li><strong><code>db/schema.on</code></strong> được ghi sau mỗi lệnh trong ba lệnh này khi các bảng đã thay đổi. <code>--no-dump</code> không đụng đến nó, dành cho máy chủ không có cây mã nguồn. <code>db:schema:dump</code> ghi nó bất cứ lúc nào.</li>
+<li><code>db:schema:load</code> tạo các bảng của <code>db/schema.on</code> trong một cơ sở dữ liệu trống. <code>db:seed</code> chạy <code>db/seeds.on</code>, tệp do <code>onion generate seeds</code> tạo ra. <code>db:setup</code> làm cả hai.</li>
+<li><code>--verbose</code> thêm dấu vết ngăn xếp của Java vào lỗi.</li>
+</ul>
+<h3 id="onion-package"><code>onion package</code><a class="anchor" href="#onion-package" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Ghi dự án thành một jar chỉ cần Java, phiên bản 17 trở lên, để chạy. Nơi chạy không cần cài Onion:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion package
+Packaged /home/me/hello/target/hello-0.1.0.jar
+$ java -jar target/hello-0.1.0.jar
+Hello, hello!
+</code></pre></div>
+<ul>
+<li><strong>Tệp</strong> là <code>target/&lt;name&gt;-&lt;version&gt;.jar</code>. <code>-o &lt;file.jar&gt;</code> ghi nó ở nơi khác, tính từ thư mục hiện tại.</li>
+<li><strong>Jar chứa</strong> các lớp của dự án, các phụ thuộc đã phân giải và thư viện thời gian chạy của Onion. Trình biên dịch không được đưa vào.</li>
+<li><strong>Nó khởi động đúng thứ mà <code>onion run</code> khởi động</strong>, nên dự án cần đúng một <a href="#entrypoint-convention">điểm vào</a>. Các đối số đi thẳng đến chương trình: <code>java -jar app.jar --help</code>.</li>
+<li><strong>Mã thoát</strong> là <code>1</code> khi <code>main</code> trả về một số khác không hoặc ném ngoại lệ. Ngoại lệ không được bắt sẽ in dấu vết ngăn xếp của Java.</li>
+<li><strong>Cùng đầu vào cho ra cùng các byte.</strong> Các mục có thời gian và thứ tự cố định.</li>
+</ul>
+<p>Các jar phụ thuộc được gộp vào một jar duy nhất:</p>
+<div class="table" role="region" aria-label="Có trong nhiều hơn một jar / Điều xảy ra" tabindex="0"><table>
+<thead><tr><th>Có trong nhiều hơn một jar</th><th>Điều xảy ra</th></tr>
+</thead>
+<tbody>
+<tr><td><code>META-INF/services/*</code></td><td>Các danh sách nhà cung cấp được nối lại</td></tr>
+<tr><td>Mọi tệp khác</td><td>Tệp đầu tiên thắng, theo thứ tự classpath</td></tr>
+<tr><td>Chữ ký, tệp manifest hoặc <code>module-info.class</code> của một jar</td><td>Bị bỏ ra</td></tr>
+</tbody></table></div>
+<h4 id="a-native-program">Chương trình gốc<a class="anchor" href="#a-native-program" aria-hidden="true" tabindex="-1">#</a></h4>
+<p><code>onion package --native</code> ghi ra một tệp thực thi không cần Java và khởi động trong vài mili giây:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion package --native
+Building hello with native-image. This takes a minute or two.
+Packaged /home/me/hello/target/hello
+$ ./target/hello
+Hello, hello!
+</code></pre></div>
+<p>Lệnh cần <code>native-image</code> của <a href="https://www.graalvm.org/downloads/">GraalVM</a> cho JDK 21 trở lên. Onion tìm trong <code>GRAALVM_HOME</code>, rồi <code>JAVA_HOME</code>, rồi trên <code>PATH</code>.</p>
+<div class="table" role="region" aria-label="/ onion package / onion package --native" tabindex="0"><table>
+<thead><tr><th></th><th><code>onion package</code></th><th><code>onion package --native</code></th></tr>
+</thead>
+<tbody>
+<tr><td>Chạy trên</td><td>Mọi hệ thống có Java 17</td><td>Hệ thống và bộ xử lý nơi nó được biên dịch</td></tr>
+<tr><td>Khởi động</td><td>Khoảng 0,1 giây trở lên</td><td>Vài mili giây</td></tr>
+<tr><td>Tính toán dài</td><td>Nhanh hơn: JVM tối ưu trong khi chạy</td><td>Thường chậm hơn</td></tr>
+<tr><td>Phù hợp với</td><td>Máy chủ, công việc xử lý dữ liệu</td><td>Công cụ dòng lệnh, container nhỏ</td></tr>
+</tbody></table></div>
+<p><strong>Thư viện tìm lớp theo tên có thể thất bại khi chạy.</strong> Nhiều thư viện mang sẵn các danh sách mà <code>native-image</code> cần. Với thư viện không có, xem <a href="https://www.graalvm.org/latest/reference-manual/native-image/metadata/">hướng dẫn của nó</a>. Thư viện của chính Onion, record và JSON không cần gì.</p>
+<h3 id="onion-publish"><code>onion publish</code><a class="anchor" href="#onion-publish" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Đưa thư viện lên Maven Central, nơi ai cũng có thể thêm nó bằng <code>onion add group:name</code>. Để chia sẻ mà không cần tài khoản, <a href="#a-project-from-git">một kho git</a> là đủ.</p>
+<p><strong>Một lần duy nhất:</strong></p>
+<ol>
+<li>Đăng nhập tại <a href="https://central.sonatype.com">central.sonatype.com</a> và xác minh một không gian tên. Đăng nhập bằng GitHub cho bạn <code>io.github.&lt;user&gt;</code>.</li>
+<li>Tạo một token người dùng tại <a href="https://central.sonatype.com/usertoken">central.sonatype.com/usertoken</a>. Đặt <code>CENTRAL_USERNAME</code> và <code>CENTRAL_PASSWORD</code> bằng hai nửa của nó.</li>
+<li>Tạo khóa GPG bằng <code>gpg --gen-key</code> và gửi nửa công khai đến một máy chủ khóa: <code>gpg --keyserver keyserver.ubuntu.com --send-keys &lt;key id&gt;</code>. <code>gpg</code> sẽ hỏi cụm mật khẩu; hãy đặt <code>PGP_PASSPHRASE</code> ở nơi nó không thể hỏi, như trong CI.</li>
+<li>Cho biết thư viện là gì trong <code>onion.toml</code>. Mọi khóa đều bắt buộc:</li>
+</ol>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[publish]</span>
+group = <span class="s">"io.github.someone"</span>
+description = <span class="s">"Greets people"</span>
+license = <span class="s">"MIT"</span>                      <span class="c"># an SPDX name; "MIT OR Apache-2.0" for a choice</span>
+repository = <span class="s">"https://github.com/someone/greeter"</span>
+developer = <span class="s">"Some One"</span>
+</code></pre></div>
+<p><strong>Với mỗi phiên bản:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion publish --dry-run
+Checked io.github.someone:greeter:1.0.0. Nothing was signed or uploaded:
+  target/publish/io/github/someone/greeter/1.0.0/greeter-1.0.0.jar
+  ...
+$ onion publish
+Uploaded io.github.someone:greeter:1.0.0 as deployment 2f6c...
+Maven Central accepted io.github.someone:greeter:1.0.0. Press Publish to release it, for good: https://central.sonatype.com/publishing/deployments
+</code></pre></div>
+<ul>
+<li><strong>Bản phát hành là vĩnh viễn.</strong> Không thể thay đổi hay xóa. Vì vậy <code>onion publish</code> dừng trước bước cuối cùng, và bạn nhấn Publish trên trang web. <code>--release</code> làm luôn bước đó.</li>
+<li><strong><code>--dry-run</code></strong> không cần tài khoản và không cần khóa. Khi đó <code>target/publish</code> là một kho Maven: hãy ghi URL <code>file:</code> của nó trong <a href="#repositories"><code>[[repositories]]</code></a> của một dự án khác để thử thư viện.</li>
+<li><strong>Những gì được xuất bản:</strong> các lớp, một POM có các phụ thuộc, mã nguồn, và các trang do <code>onion doc</code> tạo ra. Người dùng có thể gọi các hàm cấp cao nhất của thư viện theo tên.</li>
+<li><strong>Mọi tệp đều cần <code>module</code>.</strong> Nếu không, một lớp có thể xung đột với lớp của thư viện khác.</li>
+<li><strong>Chương trình của chính dự án không được đưa vào:</strong> đó là tệp mà <code>onion run</code> khởi động. Thư viện không được dùng nó.</li>
+<li><strong>Các phụ thuộc cũng phải được xuất bản.</strong> Phụ thuộc <code>path</code> và <code>git</code> cùng các bản snapshot bị từ chối.</li>
+</ul>
+<div class="english" lang="en">
+<h3 id="onion-fmt"><code>onion fmt</code><a class="anchor" href="#onion-fmt" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Indents the code and tidies its spacing. In a project it formats everything under <code>src/</code> and <code>tests/</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt
+</code></pre></div>
+<p>With paths it formats those files and directories, also outside a project:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt scripts/
+</code></pre></div>
+<p><code>--check</code> writes nothing, lists the files that would change, and exits with <code>1</code> if there are any. Use it in CI:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt --check
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+<span class="k">val</span> total=args.length+<span class="n">1</span>
+    <span class="k">if</span> total&gt;<span class="n">1</span> {
+  <span class="f">println</span>(<span class="s">"many"</span>)
+      } <span class="k">else</span> { <span class="f">println</span>(<span class="s">"one"</span>) }
+}
+</code></pre></div>
+<p>becomes</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="k">val</span> total = args.length + <span class="n">1</span>
+  <span class="k">if</span> total &gt; <span class="n">1</span> {
+    <span class="f">println</span>(<span class="s">"many"</span>)
+  } <span class="k">else</span> { <span class="f">println</span>(<span class="s">"one"</span>) }
+}
+</code></pre></div>
+<p>The rules:</p>
+<div class="table" role="region" aria-label="What / How" tabindex="0"><table>
+<thead><tr><th>What</th><th>How</th></tr>
+</thead>
+<tbody>
+<tr><td>A block</td><td>Two spaces further in than the line it belongs to</td></tr>
+<tr><td><code>public:</code>, <code>private:</code></td><td>At the level of the <code>class</code></td></tr>
+<tr><td><code>case</code></td><td>Two spaces further in than <code>match</code>; what it does, two more</td></tr>
+<tr><td><code>else</code>, <code>catch</code>, <code>finally</code></td><td>Under their <code>if</code> or <code>try</code></td></tr>
+<tr><td>A line that goes on with the one above (<code>.map</code>, an argument, a value after <code>=</code>)</td><td>Keeps its distance from it</td></tr>
+<tr><td>A comment on its own line</td><td>Stands with the code below it</td></tr>
+<tr><td>A tab at the start of a line</td><td>Becomes spaces</td></tr>
+<tr><td>Operators, commas, braces</td><td><code>a+b</code> becomes <code>a + b</code>, <code>f(a ,b)</code> becomes <code>f(a, b)</code>, <code>{x}</code> becomes <code>{ x }</code></td></tr>
+<tr><td>A minus sign</td><td><code>f(- 1)</code> becomes <code>f(-1)</code></td></tr>
+<tr><td>A missing newline at the end of the file</td><td>Added</td></tr>
+</tbody></table></div>
+<p>It leaves these alone:</p>
+<ul>
+<li><strong>Line breaks.</strong> A line break can end a statement, so moving one could change the program.</li>
+<li><strong>Several spaces in a row, and spaces inside <code>( )</code>.</strong> They often line up columns.</li>
+<li><strong>The indentation of a file with a syntax error.</strong> Fix the error first; <code>onion check</code> shows it.</li>
+</ul>
+<p>Before it writes a file, it checks that the new text has the same tokens and comments as the old one.
+If not, the file stays as it was and the command reports a bug.</p>
+</div>
+<h3 id="onion-migrate"><code>onion migrate</code><a class="anchor" href="#onion-migrate" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Viết lại mã mà một phiên bản Onion cũ chấp nhận để nó biên dịch được ngày nay. Lệnh thay đổi tệp ngay tại chỗ và in từng thay đổi:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion migrate scripts/
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">scripts/old.on:5:3: ret -&gt; yield
+Migrated 1 of 4 file(s)
+</code></pre></div>
+<div class="table" role="region" aria-label="Nội dung / Trước / Sau" tabindex="0"><table>
+<thead><tr><th>Nội dung</th><th>Trước</th><th>Sau</th></tr>
+</thead>
+<tbody>
+<tr><td>Khớp mẫu</td><td><code>select n { case 1, 2: a() else: b() }</code></td><td><code>n match { case 1 | 2 =&gt; a() case _ =&gt; b() }</code></td></tr>
+<tr><td>Chính đối tượng</td><td><code>self</code></td><td><code>this</code></td></tr>
+<tr><td>Kiểu hàm</td><td><code>Function1[Int, Int]</code></td><td><code>Int -&gt; Int</code></td></tr>
+<tr><td>Giá trị cuối của khối <code>do</code></td><td><code>ret a + b</code></td><td><code>yield a + b</code></td></tr>
+<tr><td>Số nguyên ngẫu nhiên</td><td><code>OnionMath::randomInt(1, 6)</code></td><td><code>Rand::nextInt(1, 7)</code></td></tr>
+<tr><td><code>law</code> của record</td><td><code>law rt(p: Pt) { e }</code></td><td><code>public: static def rt(p: Pt): Boolean ensures result = e</code></td></tr>
+<tr><td><code>example</code></td><td><code>example { e }</code></td><td><code>static def example1(): Boolean ensures result = e</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Hãy đưa các tệp của cùng một chương trình vào cùng lúc:</strong> <code>onion migrate src/ tests/</code>. Hãy chuyển đổi từng script không liên quan một. Trong thư mục, lệnh tìm các tệp <code>.on</code>.</li>
+<li><strong><code>--check</code></strong> không ghi gì, in ra những gì sẽ thay đổi, và kết thúc với mã <code>1</code> nếu có thay đổi.</li>
+<li><strong>Chỉ mã thay đổi.</strong> Chuỗi, chú thích và khoảng trắng giữ nguyên. Mã bên trong <code>#{...}</code> của chuỗi cũng được thay đổi.</li>
+<li><strong>Trình biên dịch quyết định.</strong> Khi một từ cũ như <code>ret</code> hoặc <code>self</code> có thể là tên do bạn đặt, tệp chỉ được thay đổi nếu nó không biên dịch được như đang viết và biên dịch được sau khi sửa.</li>
+<li><strong>Lệnh không đoán.</strong> Những gì không quyết định được sẽ được in ra cùng số dòng và lỗi của trình biên dịch, còn tệp giữ nguyên như cũ. Khi đó mã thoát là <code>1</code>. Hãy sửa lỗi đó, hoặc tự sửa dòng bằng tay.</li>
+<li><strong><code>-classpath &lt;path&gt;</code></strong> chỉ ra các lớp đến từ nơi khác, chẳng hạn jar của một thư viện.</li>
+</ul>
+<p><a href="../../migration/pre-1.0/">Chuyển sang 1.0</a> giải thích mọi thay đổi, kể cả những thay đổi không được viết lại tự động.</p>
+<h3 id="onion-doc"><code>onion doc</code><a class="anchor" href="#onion-doc" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Ghi tài liệu API dưới dạng HTML. Trong một dự án, lệnh ghi tài liệu của <code>src/</code> vào <code>target/doc</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion doc
+</code></pre></div>
+<p><code>-d &lt;dir&gt;</code> ghi ở nơi khác. Với các tệp nguồn, lệnh cũng dùng được ngoài dự án:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion doc -d api src/main.on src/util.on
+</code></pre></div>
+<p>Các trang hiển thị chú thích <code>/** … */</code> trên lớp, giao diện, record, enum và phương thức.</p>
+<h3 id="where-commands-work-and-exit-codes">Nơi các lệnh hoạt động, và mã thoát<a class="anchor" href="#where-commands-work-and-exit-codes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Các lệnh dự án tìm <code>onion.toml</code> trong thư mục hiện tại rồi lần lượt trong từng thư mục cấp trên. Vì vậy chúng cũng dùng được từ <code>src/</code> hoặc bất kỳ thư mục nào khác của dự án.</p>
+<div class="table" role="region" aria-label="Mã thoát / Ý nghĩa" tabindex="0"><table>
+<thead><tr><th>Mã thoát</th><th>Ý nghĩa</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0</code></td><td>Thành công</td></tr>
+<tr><td><code>1</code></td><td>Dự án, tệp cấu hình dự án, bản dựng, một bài kiểm thử hoặc chương trình thất bại</td></tr>
+<tr><td><code>2</code></td><td>Dòng lệnh sai</td></tr>
+</tbody></table></div>
+<h2 id="manifest">Tệp cấu hình dự án<a class="anchor" href="#manifest" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion.toml</code> cần <code>[package]</code> với hai khóa:</p>
+<ul>
+<li><code>name</code>: một chữ cái, sau đó là chữ cái, chữ số, <code>_</code> và <code>-</code>.</li>
+<li><code>version</code>: một phiên bản <a href="https://semver.org/spec/v2.0.0.html">SemVer 2.0</a>, chẳng hạn <code>0.1.0</code>.</li>
+</ul>
+<p>Khóa hoặc bảng mà Onion không biết là lỗi, nên tên viết sai không bị bỏ sót.</p>
+<h3 id="dependencies"><code>[dependencies]</code><a class="anchor" href="#dependencies" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Các thư viện từ Maven, mỗi dòng một thư viện, dưới dạng <code>"group:artifact" = "version"</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[package]</span>
+name = <span class="s">"report"</span>
+version = <span class="s">"0.1.0"</span>
+
+<span class="k">[dependencies]</span>
+<span class="s">"org.postgresql:postgresql"</span> = <span class="s">"42.7.3"</span>
+<span class="s">"com.fasterxml.jackson.core:jackson-databind"</span> = <span class="s">"2.17.0"</span>
+</code></pre></div>
+<ul>
+<li><strong>Hãy đặt tên trong dấu nháy,</strong> vì nó chứa dấu hai chấm.</li>
+<li><strong>Phiên bản phải chính xác.</strong> Khoảng phiên bản (<code>[1.0,2.0)</code>), <code>1.+</code>, <code>LATEST</code>, <code>RELEASE</code> và <code>latest.*</code> là lỗi. Phiên bản <code>-SNAPSHOT</code> được chấp nhận.</li>
+<li><strong>Các thư viện mà một thư viện cần</strong> sẽ đi kèm, cả khi biên dịch lẫn khi chạy.</li>
+<li><strong>Thư viện không tìm thấy</strong> làm bản dựng thất bại, với thông báo nêu tên nó.</li>
+</ul>
+<p>Một script đơn lẻ thì viết <code>//&gt; using dep "group:artifact:version"</code> ở đầu tệp: xem <a href="../script-runner/">Trình chạy script</a>.</p>
+<h3 id="test-dependencies"><code>[test-dependencies]</code><a class="anchor" href="#test-dependencies" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Các thư viện chỉ các bài kiểm thử dùng, viết như trong <code>[dependencies]</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[test-dependencies]</span>
+<span class="s">"com.h2database:h2"</span> = <span class="s">"2.3.232"</span>
+</code></pre></div>
+<p><code>onion add --test com.h2database:h2</code> viết mục này giúp bạn.</p>
+<ul>
+<li><strong><code>onion test</code> và <code>onion check</code></strong> dùng chúng cho các tệp trong <code>tests/</code>, và trình soạn thảo cũng vậy.</li>
+<li><strong><code>build</code>, <code>run</code>, <code>package</code> và <code>publish</code></strong> bỏ qua chúng. Chúng không được tải về, không nằm trong jar đóng gói, và không đòi hỏi ở người dùng thư viện của bạn.</li>
+<li><strong>Phiên bản của chương trình thắng.</strong> Khi cả hai cần cùng một thư viện, các bài kiểm thử chạy với phiên bản mà chương trình chạy. Lần chạy đầu tiên in một ghi chú khi đó không phải phiên bản bạn đã viết.</li>
+<li><strong><code>onion.lock</code> cố định chúng</strong> trong một phần riêng, <code>[test]</code>. Khi <code>[dependencies]</code> thay đổi, phần đó bị bỏ, nên hãy chạy <code>onion test</code> trước khi commit tệp.</li>
+<li>Một thư viện nằm trong cả hai bảng là lỗi. Dự án theo đường dẫn hoặc git cũng vậy: hãy viết nó trong <code>[dependencies]</code>.</li>
+</ul>
+<h3 id="another-project-by-path">Một dự án khác theo đường dẫn<a class="anchor" href="#another-project-by-path" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>[dependencies]</code> cũng có thể chỉ ra một dự án Onion khác bằng thư mục của nó:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
+greeter = { path = <span class="s">"../greeter"</span> }
+</code></pre></div>
+<p>Khóa là <code>name</code> trong <code>onion.toml</code> của dự án đó. Đường dẫn tính từ <code>onion.toml</code> của dự án này.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// greeter/src/greet.on</span>
+<span class="k">def</span> <span class="f">shout</span>(s: <span class="t">String</span>): <span class="t">String</span> = s.<span class="f">toUpperCase</span>()
+
+<span class="c">// app/src/main.on</span>
+<span class="f">println</span>(<span class="f">shout</span>(<span class="s">"hello"</span>))
+</code></pre></div>
+<ul>
+<li><strong>Những gì bạn có thể dùng:</strong> các lớp của nó, và các hàm cấp cao nhất theo tên. Các hàm trong chương trình của chính nó (tệp mà <code>onion run</code> sẽ khởi động) không được đưa vào.</li>
+<li><strong>Khi nào nó được biên dịch:</strong> <code>build</code>, <code>run</code>, <code>test</code> và <code>package</code> biên dịch nó trước, như <code>onion build</code> trong thư mục của nó. Thay đổi ở đó cũng khiến dự án này được biên dịch lại.</li>
+<li><strong>Các phụ thuộc của chính nó đi kèm</strong>, cả đường dẫn lẫn tọa độ Maven. <code>onion.lock</code> của dự án này ghi lại các phụ thuộc Maven. Khi hai dự án yêu cầu các phiên bản khác nhau của một thư viện, phiên bản mới hơn được dùng.</li>
+<li><strong>Tên lớp phải khác nhau.</strong> Một lớp có trong cả hai dự án là lỗi và được nêu tên. Mã cấp cao nhất của một tệp được tính là một lớp: <code>util.on</code> trong cả hai dự án xung đột dưới tên <code>utilMain</code>. Hãy đổi tên một tệp, hoặc bắt đầu nó bằng <code>module &lt;name&gt;</code>. Hai chương trình <code>src/main.on</code> thì không sao, miễn là không có gì khác dùng chương trình của thư viện.</li>
+<li>Các dự án phụ thuộc vòng tròn vào nhau là lỗi.</li>
+</ul>
+<h3 id="a-project-from-git">Dự án từ git<a class="anchor" href="#a-project-from-git" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Một dự án Onion trong kho git cũng có thể là phụ thuộc. Không ai phải xuất bản nó ở đâu cả:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
+greeter = { git = <span class="s">"https://github.com/someone/greeter"</span>, tag = <span class="s">"v1.0.0"</span> }
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion run
+Fetching https://github.com/someone/greeter v1.0.0
+Hello, app
+</code></pre></div>
+<p>Nó được dùng như <a href="#another-project-by-path">dự án chỉ ra bằng đường dẫn</a>. Để chia sẻ thư viện theo cách này, hãy push nó với <code>onion.toml</code> ở cấp cao nhất của kho, và gắn thẻ cho commit.</p>
+<ul>
+<li><strong><code>tag</code> hoặc <code>rev</code>:</strong> hãy đưa ra một trong hai. <code>rev</code> là một commit đầy đủ, 40 chữ số thập lục phân. Nhánh không được chấp nhận, vì nó di chuyển.</li>
+<li><strong>URL</strong> là <code>https://</code>, <code>ssh://</code>, <code>git@host:path</code> hoặc <code>file://</code>. Kho riêng tư hoạt động với khóa ssh và trình hỗ trợ thông tin đăng nhập git của chính bạn. Mật khẩu trong URL bị từ chối.</li>
+<li><strong><code>onion.lock</code> ghi lại commit</strong> của mỗi thẻ. Thẻ bị di chuyển sau đó không thay đổi gì cho đến khi bạn xóa <code>onion.lock</code>.</li>
+<li><strong>Phải cài lệnh <code>git</code>.</strong> Lệnh chỉ được dùng cho commit mà máy này chưa có. Các tệp được giữ trong thư mục bộ nhớ đệm của Onion, nên <code>onion clean</code> không khiến phải tải lại.</li>
+<li><strong>Hai thư viện yêu cầu các phiên bản khác nhau</strong> của một thư viện thứ ba là lỗi. Hãy thêm phiên bản cần dùng vào <code>[dependencies]</code> của chính bạn; mục của bạn thắng. Nó cũng có thể là một <code>path</code>, để thử thay đổi của riêng bạn.</li>
+<li>Một thư viện chỉ có thể chỉ ra các dự án khác theo đường dẫn bên trong kho của chính nó. Submodule của git không được tải về, và liên kết tượng trưng không được theo.</li>
+</ul>
+<h3 id="repositories"><code>[[repositories]]</code><a class="anchor" href="#repositories" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Các kho Maven khác. Chúng được tìm theo thứ tự đã viết, <strong>trước</strong> Maven Central:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[[repositories]</span>]
+url = <span class="s">"https://nexus.example.com/repository/maven-public"</span>
+</code></pre></div>
+<p>URL là tuyệt đối và bắt đầu bằng <code>http</code>, <code>https</code> hoặc <code>file</code>. Viết một <code>[[repositories]]</code> cho mỗi kho.</p>
+<h3 id="where-libraries-are-kept">Nơi lưu các thư viện<a class="anchor" href="#where-libraries-are-kept" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Các thư viện đã tải được giữ trong <code>ivy/</code> dưới thư mục bộ nhớ đệm của Onion, và mọi dự án đều dùng chúng. <code>ONION_CACHE_DIR</code> chuyển thư mục đó đi nơi khác. Thư viện từ kho <code>file</code> được dùng ngay tại chỗ của nó.</p>
+<h3 id="onionlock"><code>onion.lock</code><a class="anchor" href="#onionlock" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Bản dựng ghi <code>onion.lock</code> bên cạnh <code>onion.toml</code>. <strong>Hãy commit nó</strong>, và mọi người sẽ biên dịch với cùng các thư viện.</p>
+<ul>
+<li><strong>Nó ghi lại</strong> phiên bản và SHA-256 của mọi thư viện, kể cả những thư viện mà các thư viện của bạn cần.</li>
+<li><strong>Nó được ghi lại từ đầu</strong> khi bạn đổi một phiên bản trong <code>[dependencies]</code> hoặc một kho. Đổi thứ tự các dòng thì không tính.</li>
+<li><strong>Với một <a href="#a-project-from-git">phụ thuộc git</a></strong>, nó giữ commit mà thẻ đã trỏ đến.</li>
+<li><strong><code>onion clean</code> không đụng đến nó.</strong></li>
+<li><strong>Không cần mạng</strong> sau khi một bản dựng đã tìm thấy các thư viện, cho đến khi tệp khóa thay đổi, thiếu một tệp thư viện, hoặc bạn chạy <code>onion clean</code>.</li>
+</ul>
+<p>Bản dựng dừng khi nội dung của một tệp không đúng với tệp khóa:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">error: Resolved dependencies do not match onion.lock:
+different bytes for the same file:
+  postgresql-42.7.3.jar
+    locked 8f3a...
+    found  1c90...
+A published version's bytes should never change. Check the repository, or delete onion.lock
+to accept what it is serving now.
+</code></pre></div>
+<p>Nó cũng dừng khi các phiên bản khác nhau:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">error: Resolved dependencies do not match onion.lock:
+not in the lock: lib-2.0.0.jar
+missing: lib-1.0.0.jar
+resolved versions differ from the lock:
+  com.example:lib  locked 1.0.0  resolved 2.0.0
+The artifacts resolved differently from the ones the lock records; no file's bytes changed.
+Delete onion.lock to resolve again and record the new answer.
+</code></pre></div>
+<h2 id="source-layout">Bố cục mã nguồn<a class="anchor" href="#source-layout" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Tệp / Là" tabindex="0"><table>
+<thead><tr><th>Tệp</th><th>Là</th></tr>
+</thead>
+<tbody>
+<tr><td><code>src/**/*.on</code></td><td>Chương trình. Cần ít nhất một tệp</td></tr>
+<tr><td><code>db/migrate/</code>, <code>db/schema.on</code>, <code>db/seeds.on</code></td><td>Cũng là một phần của chương trình: <a href="../../guide/database/">cơ sở dữ liệu</a></td></tr>
+<tr><td><code>tests/**/*_test.on</code></td><td>Các bài kiểm thử. Không có cũng được</td></tr>
+</tbody></table></div>
+<p>Liên kết tượng trưng không được theo.</p>
+<h2 id="build-cache">Bộ nhớ đệm bản dựng<a class="anchor" href="#build-cache" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion build</code> biên dịch dự án một lần và giữ kết quả trong <code>target/</code>. <code>run</code> và <code>test</code> cũng dùng nó:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion build
+Built hello (1 classes)
+$ onion build
+Built hello (cached)
+</code></pre></div>
+<ul>
+<li><strong>Mọi thứ được biên dịch lại</strong> khi một tệp nguồn, <code>onion.toml</code>, một thư viện, phiên bản Java hoặc chính Onion thay đổi. Bạn không bao giờ cần <code>onion clean</code> cho việc đó.</li>
+<li><strong>Bản dựng thất bại</strong> giữ lại các lớp của lần thành công gần nhất.</li>
+</ul>
+<h2 id="entrypoint-convention">Quy ước điểm vào<a class="anchor" href="#entrypoint-convention" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion run</code> khởi động tệp duy nhất trong <code>src/</code> là một chương trình:</p>
+<ol>
+<li><code>src/main.on</code>, khi nó có câu lệnh ở cấp cao nhất, như <code>println("hi")</code> hoặc <code>val n = 1</code>.</li>
+<li>Tệp khai báo hàm cấp cao nhất <code>main</code>.</li>
+<li>Tệp khai báo một <code>tool</code> ở cấp cao nhất, và không có <code>main</code> lẫn câu lệnh nào ở cấp cao nhất.</li>
+</ol>
+<p>Khi không có tệp như vậy, hoặc có nhiều hơn một, lệnh dừng và cho biết đã tìm thấy gì.</p>
+<p>Các đối số sau <code>--</code> đi đến chương trình. Khi đó một <a href="../../guide/tools/">tool</a> trả lời như trong script:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion run -- --help
+usage: meeting-summary &lt;notes&gt; &lt;out&gt;
+  ...
+$ onion run -- samples/notes.md out.json --plan
+plan: `summarize` would
+  read    derived from notes = samples/notes.md
+  write   derived from out = out.json
+  ...
+</code></pre></div>
+<p>Dòng cách dùng hiển thị tên của dự án.</p>
+<h2 id="testing">Kiểm thử<a class="anchor" href="#testing" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="english" lang="en">
+<h3 id="named-tests-in-onion">Named tests in Onion<a class="anchor" href="#named-tests-in-onion" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Save this as <code>tests/math_test.on</code> and run <code>onion test</code>. The standard library
+includes <code>onion.test.FunSuite</code>. No external test framework is required.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">class</span> <span class="t">MathSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"adds two integers"</span>) {
+      <span class="f">assertEquals</span>(<span class="n">2</span> + <span class="n">3</span>, <span class="n">5</span>)
+    }
+
+    <span class="f">test</span>(<span class="s">"rejects invalid input"</span>) {
+      <span class="k">val</span> error = <span class="f">intercept</span>(<span class="t">IllegalArgumentException</span>::<span class="k">class</span>) {
+        <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"negative size"</span>)
+      }
+      <span class="f">assertEquals</span>(error.<span class="f">getMessage</span>(), <span class="s">"negative size"</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">MathSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<p>The constructor registers cases. <code>run()</code> executes them in declaration order.
+A failed assertion does not prevent the next case from running. Each case gets
+its own result in the terminal and in <code>--report-xml</code>. The file shares a single
+output capture, shown once on failure or with <code>--verbose</code>.</p>
+<ul>
+<li><code>assert(condition)</code> accepts an optional message. <code>fail(message)</code> fails immediately.</li>
+<li><code>assertEquals(actual, expected)</code> and <code>assertNotEquals(actual, expected)</code> compare values, including arrays.</li>
+<li><code>skip("reason")</code> ends a test without a failure. The summary, and <code>--report-xml</code>, count it as skipped.</li>
+<li><code>assertSnapshot("name", text)</code> compares with <code>snapshots/name.txt</code> beside the test file. <code>--update-snapshots</code> writes it.</li>
+<li><code>assertClose(actual, expected, within)</code> is for numbers, <code>timeout(millis) { ... }</code> for work that may hang.</li>
+<li><code>intercept(ExceptionType::class) { ... }</code> returns the matching exception. A different exception or no exception fails the test.</li>
+<li>Override <code>beforeAll()</code>, <code>beforeEach()</code>, <code>afterEach()</code> or <code>afterAll()</code> for setup and cleanup. Cleanup runs even on failure.</li>
+<li><code>evaluate()</code> returns individual outcomes without printing. Use <code>run()</code> for the CLI.</li>
+<li>Run a standalone file with <code>onion tests/math_test.on</code>. It throws the first failure after all cases have run.</li>
+<li>A failure shows its message and the line in your source. Pass <code>--stacktrace</code> to <code>onion</code> for the full JVM trace.</li>
+</ul>
+</div>
+<h3 id="file-based-tests">Kiểm thử theo tệp<a class="anchor" href="#file-based-tests" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tệp kiểm thử không cần bộ kiểm thử. Nó đạt khi chạy đến hết:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// src/main.on</span>
+<span class="k">def</span> <span class="f">twice</span>(n: <span class="t">Int</span>): <span class="t">Int</span> = n * <span class="n">2</span>
+
+<span class="c">// tests/main_test.on</span>
+<span class="t">Assert</span>::<span class="f">equals</span>(<span class="n">42</span>, <span class="f">twice</span>(<span class="n">21</span>))
+</code></pre></div>
+<p>Bài kiểm thử gọi các lớp và hàm cấp cao nhất của dự án theo tên:</p>
+<ul>
+<li>Hàm mà tệp kiểm thử khai báo được ưu tiên hơn hàm của dự án.</li>
+<li>Khi hai tệp của dự án cùng khai báo một hàm phù hợp, lời gọi là E0005.</li>
+<li>Các câu lệnh cấp cao nhất của dự án không chạy trong bài kiểm thử. Vì vậy, hàm được gọi mà đọc một <code>var</code> cấp cao nhất sẽ thấy <code>0</code>, <code>false</code> hoặc <code>null</code>. Hàm đọc một <code>val</code> cũng vậy, trừ khi giá trị của nó là hằng như <code>val limit = 10</code>.</li>
+<li>Bài kiểm thử không thấy các hàm của tệp kiểm thử khác.</li>
+</ul>
+<p>Các tệp chạy lần lượt theo thứ tự tên. Một tệp thất bại không làm dừng các tệp khác. Những gì bài kiểm thử in ra được hiển thị khi nó thất bại, hoặc với <code>--verbose</code>. Thất bại nêu rõ dòng:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion test
+test tests/summary_test.on ... FAILED
+
+1 tests, 0 passed, 1 failed
+error: tests/summary_test.on:4: AssertionError: Expected true but was false
+  4 | Assert::isTrue(words.size == 4)
+</code></pre></div>
+<h2 id="clean">Dọn dẹp<a class="anchor" href="#clean" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion clean</code> xóa thư mục <code>target/</code> của dự án và không xóa gì khác:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion clean
+Cleaned target
+</code></pre></div>
+<p>Lệnh từ chối khi <code>target</code> là liên kết tượng trưng.</p>
+<h2 id="script-and-repl-compatibility">Tương thích với script và REPL<a class="anchor" href="#script-and-repl-compatibility" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Tên lệnh chỉ có hiệu lực khi là đối số đầu tiên và được viết chính xác. <code>onion build.on</code> chạy script <code>build.on</code>, còn <code>onion repl</code> khởi động <a href="../repl/">REPL</a>.</p>
+<h2 id="deferred">Chưa hỗ trợ<a class="anchor" href="#deferred" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Dự án chưa thể làm những việc sau:</p>
+<ul>
+<li>nhiều mô-đun hoặc một workspace trong một dự án; hãy dùng <a href="#another-project-by-path">đường dẫn</a> thay thế</li>
+<li>các thư mục khác ngoài <code>src/</code> và <code>tests/</code></li>
+<li>chỉ biên dịch những tệp đã thay đổi</li>
+<li>chạy lại mỗi khi một tệp thay đổi; script có thể làm điều đó với <code>onion --watch</code></li>
+<li>script hoặc hook trong <code>onion.toml</code></li>
+</ul>
+<h2 id="next-steps">Bước tiếp theo<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../script-runner/">Trình chạy script (onion)</a> - Chạy trực tiếp một tệp Onion</li>
+<li><a href="../compiler/">Trình biên dịch (onionc)</a> - Biên dịch thành tệp lớp</li>
+<li><a href="../repl/">Shell REPL</a> - Lập trình tương tác</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/vi/tools/project-cli.md">Sửa trang này</a></p>
+<nav class="turn" aria-label="Trước / Tiếp">
+<a class="previous" rel="prev" href="../script-runner/"><span>Trước</span>Trình chạy script (onion)</a>
+<a class="next" rel="next" href="../repl/"><span>Tiếp</span>REPL</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Trên trang này"><p>Trên trang này</p><ul>
+<li><a href="#quick-start">Bắt đầu nhanh</a></li>
+<li><a href="#commands">Commands</a></li>
+<li class="sub"><a href="#onion-help">onion help</a></li>
+<li class="sub"><a href="#onion-init">onion init</a></li>
+<li class="sub"><a href="#onion-new-web">onion new --web</a></li>
+<li class="sub"><a href="#when-onion-run-fails">Khi onion run thất bại</a></li>
+<li class="sub"><a href="#onion-test-name">onion test &lt;name&gt;...</a></li>
+<li class="sub"><a href="#onion-test-report-xml">onion test --report-xml</a></li>
+<li class="sub"><a href="#onion-test-coverage">onion test --coverage</a></li>
+<li class="sub"><a href="#onion-check">onion check</a></li>
+<li class="sub"><a href="#onion-debug">onion debug</a></li>
+<li class="sub"><a href="#onion-explain">onion explain</a></li>
+<li class="sub"><a href="#onion-mcp">onion mcp</a></li>
+<li class="sub"><a href="#onion-search">onion search</a></li>
+<li class="sub"><a href="#onion-add">onion add</a></li>
+<li class="sub"><a href="#onion-outdated-onion-update">onion outdated, onion update</a></li>
+<li class="sub"><a href="#onion-remove">onion remove</a></li>
+<li class="sub"><a href="#onion-generate-migration-onion-db">onion generate migration, onion db:</a></li>
+<li class="sub"><a href="#onion-package">onion package</a></li>
+<li class="sub"><a href="#onion-publish">onion publish</a></li>
+<li class="sub"><a href="#onion-fmt">onion fmt</a></li>
+<li class="sub"><a href="#onion-migrate">onion migrate</a></li>
+<li class="sub"><a href="#onion-doc">onion doc</a></li>
+<li class="sub"><a href="#where-commands-work-and-exit-codes">Nơi các lệnh hoạt động, và mã thoát</a></li>
+<li><a href="#manifest">Tệp cấu hình dự án</a></li>
+<li class="sub"><a href="#dependencies">[dependencies]</a></li>
+<li class="sub"><a href="#test-dependencies">[test-dependencies]</a></li>
+<li class="sub"><a href="#another-project-by-path">Một dự án khác theo đường dẫn</a></li>
+<li class="sub"><a href="#a-project-from-git">Dự án từ git</a></li>
+<li class="sub"><a href="#repositories">[[repositories]]</a></li>
+<li class="sub"><a href="#where-libraries-are-kept">Nơi lưu các thư viện</a></li>
+<li class="sub"><a href="#onionlock">onion.lock</a></li>
+<li><a href="#source-layout">Bố cục mã nguồn</a></li>
+<li><a href="#build-cache">Bộ nhớ đệm bản dựng</a></li>
+<li><a href="#entrypoint-convention">Quy ước điểm vào</a></li>
+<li><a href="#testing">Kiểm thử</a></li>
+<li class="sub"><a href="#named-tests-in-onion">Named tests in Onion</a></li>
+<li class="sub"><a href="#file-based-tests">Kiểm thử theo tệp</a></li>
+<li><a href="#clean">Dọn dẹp</a></li>
+<li><a href="#script-and-repl-compatibility">Tương thích với script và REPL</a></li>
+<li><a href="#deferred">Chưa hỗ trợ</a></li>
+<li><a href="#next-steps">Bước tiếp theo</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Tìm kiếm">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Tìm trong tài liệu" aria-label="Tìm trong tài liệu" aria-controls="site-results"><button type="submit" class="icon" aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

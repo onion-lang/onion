@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Serveur de langage - Onion Programming Language</title>
+<meta name="description" content="Le serveur de langage d'Onion apporte des fonctions d'IDE aux fichiers .on. L'extension VSCode (vscode-onion/) l'utilise, et il s'intègre à tout éditeur…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Serveur de langage - Onion Programming Language">
+<meta property="og:description" content="Le serveur de langage d'Onion apporte des fonctions d'IDE aux fichiers .on. L'extension VSCode (vscode-onion/) l'utilise, et il s'intègre à tout éditeur…">
+<link rel="canonical" href="https://onion-lang.org/fr/tools/language-server/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/language-server/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/language-server/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/language-server/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/language-server/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/language-server/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/language-server/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/language-server/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/language-server/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/language-server/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/language-server/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/language-server/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/language-server/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/language-server/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/language-server/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copier" data-copied="Copié" data-none="Aucun résultat" data-results="résultats" data-failed="Impossible de charger l'index de recherche" data-prefix="fr/">
+<a class="skip" href="#site-main">Aller au contenu</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Rechercher"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Rechercher</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Langue: Français"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Français</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/language-server/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/tools/language-server/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/language-server/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/tools/language-server/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/language-server/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/language-server/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/tools/language-server/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" aria-current="true" href="./">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/language-server/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/language-server/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/tools/language-server/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/tools/language-server/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/tools/language-server/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/tools/language-server/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Basculer entre clair et sombre"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sections"><ul>
+<li><a href="../../">Accueil</a></li>
+<li><a href="../../getting-started/installation/">Premiers pas</a></li>
+<li><a href="../../guide/overview/">Guide du langage</a></li>
+<li><a href="../../guide/testing/">Travailler avec Onion</a></li>
+<li><a href="../../examples/overview/">Exemples</a></li>
+<li><a href="../compiler/" class="open">Outils</a></li>
+<li><a href="../../batteries/llm/">Batteries</a></li>
+<li><a href="../../reference/specification/">Référence</a></li>
+<li><a href="../../contributing/development/">Contribuer</a></li>
+<li><a href="../../../design/typed-boundaries/">Notes de conception</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Accueil</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Premiers pas</a></li>
+<li><a class="tab" href="../../guide/overview/">Guide du langage</a></li>
+<li><a class="tab" href="../../guide/testing/">Travailler avec Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Exemples</a></li>
+<li class="open"><a class="tab" href="../compiler/">Outils</a><ul>
+<li><a href="../compiler/">Compilateur (onionc)</a></li>
+<li><a href="../script-runner/">Lanceur de scripts (onion)</a></li>
+<li><a href="../project-cli/">CLI de projet</a></li>
+<li><a href="../repl/">REPL</a></li>
+<li><a href="../github-actions/">Intégration continue</a></li>
+<li><a href="./" aria-current="page">Serveur de langage</a></li>
+</ul></li>
+<li><a class="tab" href="../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../reference/specification/">Référence</a></li>
+<li><a class="tab" href="../../contributing/development/">Contribuer</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notes de conception</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="language-server-onion-lsp">Serveur de langage (<code>onion-lsp</code>)<a class="anchor" href="#language-server-onion-lsp" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Sur cette page</summary><ul>
+<li><a href="#starting-the-server">Démarrer le serveur</a></li>
+<li><a href="#supported-features">Supported features</a></li>
+<li class="sub"><a href="#project-diagnostics">Diagnostics du projet</a></li>
+<li class="sub"><a href="#member-completion">Complétion des membres</a></li>
+<li class="sub"><a href="#definition-and-hover">Définition et survol</a></li>
+<li class="sub"><a href="#references">Références</a></li>
+<li class="sub"><a href="#rename">Renommage</a></li>
+<li class="sub"><a href="#quick-fixes">Quick fixes</a></li>
+<li class="sub"><a href="#inlay-hints">Indications en ligne</a></li>
+<li class="sub"><a href="#semantic-tokens">Jetons sémantiques</a></li>
+<li class="sub"><a href="#formatting">Formatting</a></li>
+<li class="sub"><a href="#classpath-and-script-dependencies-using">Classpath et dépendances d'un script (//&gt; using)</a></li>
+<li><a href="#debugging">Débogage</a></li>
+<li><a href="#symbol-support">Symboles pris en charge</a></li>
+<li><a href="#vscode-integration">Intégration à VSCode</a></li>
+</ul></details>
+<p class="partly">Les parties en anglais sont nouvelles ou ont changé depuis la traduction de cette page.</p>
+<p>Le serveur de langage d'Onion apporte des fonctions d'IDE aux fichiers <code>.on</code>. L'extension VSCode (<code>vscode-onion/</code>) l'utilise, et il s'intègre à tout éditeur compatible avec le Language Server Protocol.</p>
+<h2 id="starting-the-server">Démarrer le serveur<a class="anchor" href="#starting-the-server" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion-lsp
+</code></pre></div>
+<p>Le serveur communique par stdin/stdout avec LSP.</p>
+<div class="english" lang="en">
+<h2 id="supported-features">Supported features<a class="anchor" href="#supported-features" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Feature / Description" tabindex="0"><table>
+<thead><tr><th>Feature</th><th>Description</th></tr>
+</thead>
+<tbody>
+<tr><td>Diagnostics</td><td>Compilation errors and warnings as you type, for the whole project</td></tr>
+<tr><td>Hover</td><td>The declaration, inferred type and doc comment of a name; documentation for keywords and built-in types</td></tr>
+<tr><td>Go to definition</td><td>Jump to what a name refers to, in any file of the project</td></tr>
+<tr><td>Find references</td><td>Every use of a name in the project, tests included</td></tr>
+<tr><td>Highlights</td><td>The other uses, in the file, of the name at the cursor</td></tr>
+<tr><td>Code completion</td><td>Members after <code>.</code>, <code>?.</code> and <code>::</code>; keywords, built-ins, modules, and user-defined symbols elsewhere</td></tr>
+<tr><td>Document symbols</td><td>Outline view of classes, interfaces, methods, enums, records, and fields</td></tr>
+<tr><td>Workspace symbols</td><td>Search symbols across the open documents and their projects</td></tr>
+<tr><td>Signature help</td><td>Method signatures while typing a call</td></tr>
+<tr><td>Rename symbol</td><td>Rename what the cursor is on, in every file of the project</td></tr>
+<tr><td>Quick fixes</td><td>Corrections for an error, such as adding an import</td></tr>
+<tr><td>Inlay hints</td><td>Inferred types and parameter names, shown in the text</td></tr>
+<tr><td>Formatting</td><td>Indents the code and tidies its spacing, sharing its implementation with <code>onion fmt</code></td></tr>
+<tr><td>Semantic tokens</td><td>Colours each identifier by what the document declares it to be</td></tr>
+</tbody></table></div>
+</div>
+<h3 id="project-diagnostics">Diagnostics du projet<a class="anchor" href="#project-diagnostics" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Un fichier qui a un <code>onion.toml</code> dans un répertoire parent est vérifié avec tous les fichiers de <code>src/</code>, comme <code>onion build</code> les compile. Rien n'a besoin d'être enregistré ou construit avant.</p>
+<ul>
+<li>Un document ouvert dans l'éditeur compte avec son texte non enregistré, nouveaux fichiers compris.</li>
+<li>Quand vous renommez une méthode dans un fichier, ceux qui utilisent encore l'ancien nom affichent l'erreur. Cela vaut aussi pour les fichiers que vous n'avez pas ouverts.</li>
+<li>Les fichiers fermés n'affichent que les erreurs. Les fichiers ouverts affichent aussi les avertissements.</li>
+<li>Tant qu'un fichier ne peut pas être analysé, il affiche ses erreurs de syntaxe. Les autres fichiers continuent d'utiliser sa dernière version analysable.</li>
+<li>Un fichier de <code>tests/</code> est vérifié par rapport à <code>src/</code> tant qu'il est ouvert.</li>
+</ul>
+<p>La vérification se fait en arrière-plan, la frappe n'est donc jamais ralentie.</p>
+<h3 id="member-completion">Complétion des membres<a class="anchor" href="#member-completion" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Après <code>.</code>, <code>?.</code> ou <code>::</code>, la liste contient les membres de ce qui précède, et rien d'autre.</p>
+<div class="table" role="region" aria-label="Vous tapez / Vous obtenez" tabindex="0"><table>
+<thead><tr><th>Vous tapez</th><th>Vous obtenez</th></tr>
+</thead>
+<tbody>
+<tr><td><code>s.</code> avec une <code>String</code></td><td>ses méthodes et les méthodes d'extension de <code>String</code></td></tr>
+<tr><td><code>xs.map { x -&gt; x.</code></td><td>les membres du type de l'élément</td></tr>
+<tr><td><code>this.</code></td><td>les membres privés aussi</td></tr>
+<tr><td><code>IO::</code>, <code>Color::</code></td><td>méthodes statiques, champs statiques, constantes d'énumération</td></tr>
+</tbody></table></div>
+<ul>
+<li>Les types viennent du compilateur : l'inférence et les contrôles de null comptent donc.</li>
+<li>Chaque entrée affiche ses paramètres et son type : <code>map((Int) -&gt; U): List[U]</code>.</li>
+<li>Une méthode surchargée n'apparaît qu'une fois, avec le nombre des autres surcharges.</li>
+<li>La ligne peut être inachevée, et les blocs qui l'entourent aussi.</li>
+<li>Quand le type est inconnu, la liste se rabat sur les méthodes et les champs déclarés dans les documents ouverts.</li>
+</ul>
+<h3 id="definition-and-hover">Définition et survol<a class="anchor" href="#definition-and-hover" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Les deux demandent au compilateur ce que désigne un nom, au lieu de chercher le même mot.</p>
+<ul>
+<li><code>a.run()</code> mène au <code>run</code> de la classe de <code>a</code>, et à la surcharge que choisissent les arguments.</li>
+<li>Une variable locale, un paramètre ou un paramètre de type mène à la déclaration de sa propre portée.</li>
+<li>Dans un projet, la définition peut se trouver dans un fichier que vous n'avez pas ouvert.</li>
+<li>Un nom de bibliothèque n'a pas de définition où aller. Le survol affiche sa signature.</li>
+<li>Le survol d'une variable déclarée sans type affiche le type inféré par le compilateur.</li>
+<li>Le survol affiche le commentaire <code>/** … */</code> placé au-dessus d'une classe, d'une méthode ou d'un champ.</li>
+</ul>
+<p>Dans du code que le compilateur ne peut pas encore résoudre, les deux se rabattent sur les déclarations de même nom.</p>
+<h3 id="references">Références<a class="anchor" href="#references" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>La recherche de références liste les endroits qui désignent la même chose, pas le même mot.</p>
+<ul>
+<li>Elle parcourt <code>src/</code> et <code>tests/</code>, ouverts ou non. Pour un script, elle parcourt le script.</li>
+<li>La méthode d'une interface, les méthodes qui l'implémentent et leurs redéfinitions comptent pour une seule.</li>
+<li>Les commentaires et les chaînes sont exclus ; le code d'une interpolation <code>#{ … }</code> compte.</li>
+</ul>
+<h3 id="rename">Renommage<a class="anchor" href="#rename" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Le renommage change un nom partout où il désigne la même chose, dans tous les fichiers du projet, tests compris.</p>
+<ul>
+<li>Une autre variable, un autre champ ou une autre méthode du même nom garde le sien.</li>
+<li>La méthode d'une interface est renommée avec ses implémentations et ses redéfinitions.</li>
+<li>Les commentaires et les chaînes restent tels quels. Le code d'une interpolation <code>#{ … }</code> est renommé.</li>
+<li>Un mot réservé s'écrit entre accents graves : <code>`class`</code>.</li>
+</ul>
+<p><strong>Le résultat est compilé avant que vous ne le voyiez.</strong> Chaque nom doit garder le même sens. Sinon, le renommage est refusé et le message dit pourquoi :</p>
+<div class="table" role="region" aria-label="Refusé quand / Exemple" tabindex="0"><table>
+<thead><tr><th>Refusé quand</th><th>Exemple</th></tr>
+</thead>
+<tbody>
+<tr><td>le nouveau nom entre en conflit, ou serait capturé</td><td>renommer <code>a</code> en <code>b</code> là où <code>b</code> est un paramètre</td></tr>
+<tr><td>une bibliothèque déclare le nom, ou une méthode qu'il redéfinit</td><td><code>toString</code></td></tr>
+<tr><td>un fichier ne peut pas être analysé</td><td>corrigez d'abord l'erreur de syntaxe</td></tr>
+<tr><td>du code avec des erreurs utilise le nom d'une façon inconnue</td><td>corrigez d'abord l'erreur</td></tr>
+</tbody></table></div>
+<p>Le renommage ne voit pas les noms en dehors du code. Vérifiez vous-même une clé JSON ou YAML que <code>derive!</code> tire d'un composant d'enregistrement, et une option de ligne de commande tirée d'un paramètre.</p>
+<div class="english" lang="en">
+<h3 id="quick-fixes">Quick fixes<a class="anchor" href="#quick-fixes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Put the cursor on an error and open the light bulb (<code>Ctrl+.</code> in VS Code).</p>
+<div class="table" role="region" aria-label="Error / Fix" tabindex="0"><table>
+<thead><tr><th>Error</th><th>Fix</th></tr>
+</thead>
+<tbody>
+<tr><td>a misspelled name</td><td>change it to the similar name the message gives</td></tr>
+<tr><td>E0003, an unknown type</td><td>import it, from the project, its dependencies, the standard library or the JDK</td></tr>
+<tr><td><code>readText(p)</code>, not imported by default</td><td>write <code>Files::readText(p)</code></td></tr>
+<tr><td>E0070, a value that may be null</td><td><code>?.</code>, <code>?[</code> or <code>!!</code></td></tr>
+<tr><td>E0042, a <code>match</code> that misses cases</td><td>add the cases</td></tr>
+<tr><td>E0037, abstract methods not implemented</td><td>write them, with their types and imports</td></tr>
+</tbody></table></div>
+<ul>
+<li>An import goes into the file's <code>import { … }</code> in alphabetical order, or starts one.</li>
+<li>A class has one import fix for each package that has that name. Everyday packages come first.</li>
+<li>Added cases and methods throw <code>UnsupportedOperationException</code> until you write them.</li>
+</ul>
+</div>
+<h3 id="inlay-hints">Indications en ligne<a class="anchor" href="#inlay-hints" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>L'éditeur montre ce que le code omet. Le texte gris ne fait pas partie du fichier.</p>
+<div class="table" role="region" aria-label="Vous écrivez / Vous voyez" tabindex="0"><table>
+<thead><tr><th>Vous écrivez</th><th>Vous voyez</th></tr>
+</thead>
+<tbody>
+<tr><td><code>val ys = xs.map { x -&gt; x.length() }</code></td><td><code>val ys: List[Int] = xs.map { x: String -&gt; x.length() }</code></td></tr>
+<tr><td><code>foreach (k, v) in m { … }</code></td><td><code>foreach (k: String, v: Int) in m { … }</code></td></tr>
+<tr><td><code>connect("db", 3, true)</code></td><td><code>connect(host: "db", retries: 3, verbose: true)</code></td></tr>
+</tbody></table></div>
+<ul>
+<li>Un type que la ligne montre déjà n'a pas d'indication : <code>val n = 1</code>, <code>val b = new StringBuilder()</code>.</li>
+<li>Seuls les arguments littéraux reçoivent un nom de paramètre. Un nom d'une seule lettre est omis.</li>
+<li>Le nom d'un paramètre unique est omis aussi, sauf si le littéral est <code>true</code>, <code>false</code> ou <code>null</code>.</li>
+<li>Un nombre venant d'une map ou d'une méthode Java s'affiche comme <code>Int</code>, bien qu'il puisse être null.</li>
+</ul>
+<p>Pour les désactiver dans VS Code, réglez <code>"editor.inlayHints.enabled": "off"</code>.</p>
+<h3 id="semantic-tokens">Jetons sémantiques<a class="anchor" href="#semantic-tokens" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>La coloration propre à un éditeur se fie à l'aspect d'un mot : <code>Greeter</code>, <code>greet</code> et <code>count</code> se ressemblent donc. Le serveur colore chaque nom selon ce que le document déclare qu'il est : classe, interface, énumération, enregistrement, méthode, champ ou variable locale.</p>
+<ul>
+<li><strong>Un nom dont il n'est pas sûr garde la couleur de l'éditeur.</strong> Cela comprend un mot qui n'est un mot-clé qu'à certains endroits, comme <code>conforms</code>.</li>
+<li><strong>Votre thème doit le prendre en charge.</strong> Dans VS Code, <code>"editor.semanticHighlighting.enabled": true</code> l'active pour n'importe quel thème.</li>
+</ul>
+<div class="english" lang="en">
+<h3 id="formatting">Formatting<a class="anchor" href="#formatting" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>The editor formats a file exactly as <code>onion fmt</code> does, so an editor and a CI check always agree.</p>
+<ul>
+<li>It indents the code and tidies the spacing. It never moves a line break.
+<a href="../project-cli/#onion-fmt">The rules</a></li>
+<li>Before it changes the file, it checks that the new text has the same tokens as the old. If not,
+the file stays as it is.</li>
+</ul>
+</div>
+<h3 id="classpath-and-script-dependencies-using">Classpath et dépendances d'un script (<code>//&gt; using</code>)<a class="anchor" href="#classpath-and-script-dependencies-using" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Un fichier qui a un <code>onion.toml</code> dans un répertoire parent est validé comme <code>onion build</code> le compile : avec les autres sources du projet et les dépendances déclarées dans <code>onion.toml</code>. Un fichier qui n'en a pas est un script autonome, validé avec <code>.</code> et les jars auxquels aboutissent ses <a href="../script-runner/">directives <code>//&gt; using dep</code></a> : même analyseur, même résolution et même cache qu'<code>onion script.on</code> et <code>onionc</code>, l'éditeur voit donc le même classpath qu'une exécution.</p>
+<ul>
+<li><strong>Un téléchargement ne bloque jamais l'éditeur.</strong> Jusqu'à l'arrivée des bibliothèques, une note sur les lignes des directives le signale et les erreurs du script sont retenues. Le fichier est ensuite vérifié de nouveau.</li>
+<li><strong>Une directive mal formée</strong> est une erreur à sa ligne et à sa colonne, avec le message qu'affichent <code>onion</code> et <code>onionc</code>. Le reste du fichier est toujours validé, avec les derniers jars obtenus par le script.</li>
+<li><strong>Une dépendance impossible à résoudre</strong> est une erreur sur les lignes des directives, avec le message de la résolution, et le fichier est validé sans elle. L'échec est mémorisé au lieu d'être retenté à chaque frappe ; enregistrer le fichier relance l'essai.</li>
+<li><strong>Dans un projet, les directives ne sont pas utilisées</strong>, car <code>onion build</code> ne les utilise pas ; un avertissement sur leurs lignes invite à déclarer la dépendance dans <code>onion.toml</code>. (<code>onion file.on</code> et <code>onionc file.on</code> les lisent toujours quand on leur donne directement le fichier.)</li>
+</ul>
+<h2 id="debugging">Débogage<a class="anchor" href="#debugging" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion-lsp --debug-adapter</code> est un débogueur pour les éditeurs. Il parle le <a href="https://microsoft.github.io/debug-adapter-protocol/">Debug Adapter Protocol</a> par stdin/stdout. Il lui faut un JDK ; un environnement Java sans le module <code>jdk.jdi</code> ne suffit pas.</p>
+<div class="table" role="region" aria-label="Vous pouvez / Remarques" tabindex="0"><table>
+<thead><tr><th>Vous pouvez</th><th>Remarques</th></tr>
+</thead>
+<tbody>
+<tr><td>Vous arrêter à une ligne</td><td>aussi seulement quand une condition est vraie (<code>count &gt; 10</code>), ou pour écrire un message (<code>count is {count}</code>) sans vous arrêter</td></tr>
+<tr><td>Vous arrêter sur une exception</td><td>non interceptée par défaut ; interceptée aussi, si vous le demandez</td></tr>
+<tr><td>Avancer pas à pas</td><td>par-dessus, dedans et dehors. La bibliothèque standard et les classes Java sont traversées sans arrêt, mais pas une lambda qu'elles appellent</td></tr>
+<tr><td>Regarder les variables</td><td>les enregistrements, les listes et les maps montrent leur contenu. Une lambda montre aussi les variables qu'elle partage avec la méthode qui l'entoure</td></tr>
+<tr><td>Évaluer une expression</td><td>dans la liste d'espions, au survol ou dans la console : champs, appels de méthodes, opérateurs, indices, <code>new</code>. Pas les lambdas</td></tr>
+</tbody></table></div>
+<p>Une configuration <code>launch</code> accepte ces clés :</p>
+<div class="table" role="region" aria-label="Clé / Valeur" tabindex="0"><table>
+<thead><tr><th>Clé</th><th>Valeur</th></tr>
+</thead>
+<tbody>
+<tr><td><code>program</code></td><td>le script à exécuter</td></tr>
+<tr><td><code>command</code></td><td><code>"run"</code> ou <code>"test"</code> à la place de <code>program</code> : exécute le projet ou ses tests</td></tr>
+<tr><td><code>args</code></td><td>arguments, sous forme de liste</td></tr>
+<tr><td><code>cwd</code></td><td>le répertoire d'exécution ; par défaut, celui du script</td></tr>
+<tr><td><code>env</code></td><td>variables d'environnement</td></tr>
+<tr><td><code>classpath</code></td><td>entrées de classpath supplémentaires pour un script, sous forme de liste</td></tr>
+<tr><td><code>vmArgs</code></td><td>options pour Java, sous forme de liste</td></tr>
+<tr><td><code>console</code></td><td><code>"internalConsole"</code> affiche la sortie dans le débogueur. Par défaut, un éditeur qui en est capable ouvre un terminal, où le programme peut aussi lire une saisie</td></tr>
+</tbody></table></div>
+<p>Une configuration <code>attach</code> accepte <code>host</code> (<code>127.0.0.1</code>), <code>port</code> (<code>5005</code>) et <code>cwd</code>, le répertoire du projet. Démarrez le programme de sorte qu'il <a href="../../guide/debugging/#with-jdb">attende un débogueur</a>. Il continue quand vous vous détachez.</p>
+<p>Par exemple, dans Neovim avec <a href="https://github.com/mfussenegger/nvim-dap">nvim-dap</a> :</p>
+<div class="code"><pre tabindex="0"><code class="language-text">local dap = require("dap")
+dap.adapters.onion = { type = "executable", command = "onion-lsp", args = { "--debug-adapter" } }
+dap.configurations.onion = {
+  { type = "onion", request = "launch", name = "Script", program = "${file}" },
+  { type = "onion", request = "launch", name = "Tests", command = "test", cwd = "${workspaceFolder}" },
+}
+</code></pre></div>
+<h2 id="symbol-support">Symboles pris en charge<a class="anchor" href="#symbol-support" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Le serveur de langage indexe les symboles suivants des documents ouverts :</p>
+<ul>
+<li>Classes, interfaces, énumérations et enregistrements</li>
+<li>Méthodes (<code>def</code>)</li>
+<li>Champs de classe (<code>val</code> / <code>var</code>)</li>
+<li>Arguments de méthode et variables locales</li>
+</ul>
+<p>Ils servent à la complétion, aux symboles du document et à ceux de l'espace de travail. Ces derniers couvrent aussi les classes, les méthodes et les champs des autres fichiers du projet d'un document ouvert.</p>
+<h2 id="vscode-integration">Intégration à VSCode<a class="anchor" href="#vscode-integration" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Installez l'<a href="https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang">extension Onion Language</a>. Elle démarre <code>onion-lsp</code> quand vous ouvrez un fichier <code>.on</code>, et débogue le fichier quand vous appuyez sur F5 : le <code>src/</code> d'un projet comme <code>onion run</code>, son <code>tests/</code> comme <code>onion test</code>, et tout autre fichier comme un script. <a href="../../getting-started/installation/#visual-studio-code">Installation</a> explique comment l'obtenir.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/fr/tools/language-server.md">Modifier cette page</a></p>
+<nav class="turn" aria-label="Précédent / Suivant">
+<a class="previous" rel="prev" href="../github-actions/"><span>Précédent</span>Intégration continue</a>
+<a class="next" rel="next" href="../../batteries/llm/"><span>Suivant</span>Batterie LLM (onion-llm)</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Sur cette page"><p>Sur cette page</p><ul>
+<li><a href="#starting-the-server">Démarrer le serveur</a></li>
+<li><a href="#supported-features">Supported features</a></li>
+<li class="sub"><a href="#project-diagnostics">Diagnostics du projet</a></li>
+<li class="sub"><a href="#member-completion">Complétion des membres</a></li>
+<li class="sub"><a href="#definition-and-hover">Définition et survol</a></li>
+<li class="sub"><a href="#references">Références</a></li>
+<li class="sub"><a href="#rename">Renommage</a></li>
+<li class="sub"><a href="#quick-fixes">Quick fixes</a></li>
+<li class="sub"><a href="#inlay-hints">Indications en ligne</a></li>
+<li class="sub"><a href="#semantic-tokens">Jetons sémantiques</a></li>
+<li class="sub"><a href="#formatting">Formatting</a></li>
+<li class="sub"><a href="#classpath-and-script-dependencies-using">Classpath et dépendances d'un script (//&gt; using)</a></li>
+<li><a href="#debugging">Débogage</a></li>
+<li><a href="#symbol-support">Symboles pris en charge</a></li>
+<li><a href="#vscode-integration">Intégration à VSCode</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Rechercher">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Rechercher dans la documentation" aria-label="Rechercher dans la documentation" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

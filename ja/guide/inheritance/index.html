@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/inheritance/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/inheritance/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/inheritance/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/inheritance/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/inheritance/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/inheritance/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/inheritance/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/inheritance/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/inheritance/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/inheritance/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/inheritance/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/inheritance/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/inheritance/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/inheritance/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -38,12 +43,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/inheritance/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/inheritance/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/inheritance/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/inheritance/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/inheritance/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/inheritance/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/inheritance/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/inheritance/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/inheritance/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/inheritance/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/inheritance/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/inheritance/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/inheritance/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -145,6 +155,18 @@
 
 <span class="k">class</span> <span class="t">Car</span>(b: <span class="t">String</span>, <span class="k">val</span> model: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Vehicle</span>(b) { }
 </code></pre></div>
+<p>ほかのメソッドを上書きまたは実装するメソッドは、戻り値の型を省けます。型は本体からではなく、上にあるメソッドから決まります：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Priced</span> { <span class="k">def</span> <span class="f">price</span>(): <span class="t">Double</span> }
+
+<span class="k">class</span> <span class="t">Book</span>(title: <span class="t">String</span>, cost: <span class="t">Double</span>) <span class="k">conforms</span> <span class="t">Priced</span> {
+  <span class="k">val</span> title = title
+  <span class="k">val</span> cost = cost
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">price</span>() = cost * <span class="n">1.1</span>          <span class="c">// Priced から Double に決まる</span>
+  <span class="k">def</span> <span class="f">toString</span>() = <span class="s">"Book: "</span> + title <span class="c">// Object から String に決まる</span>
+}
+</code></pre></div>
+<p>何も上書きしないメソッドには、今までどおり戻り値の型が必要です（E0051）。</p>
 <h2 id="_3">インターフェースの実装<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>conforms</code> でインターフェースを実装します。複数のインターフェースはカンマ区切りで列挙します：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">Comparable</span>; }
@@ -212,12 +234,15 @@ c.<span class="f">add</span>(<span class="n">5</span>)
 <li>本体からは、周りのローカル変数を読み書きできます。周りのクラスの private メンバーも使えます。</li>
 <li><code>this</code> は新しいオブジェクトです。周りのオブジェクトを使うには、先に名前を付けます：<code>val outer = this</code>。</li>
 <li>クラスにはコンストラクタの引数を渡せます：<code>new Thread("worker") { override def run(): void { ... } }</code>。</li>
+<li><code>L</code> が宣言しているメソッドは、戻り値の型を省けます：<code>new Comparator[String] { def compare(a: String, b: String) = a.length() - b.length() }</code>。</li>
 <li>型引数は期待される型から決まります：<code>val it: Iterator[Int] = new Iterator { ... }</code>。</li>
 <li>値の型は <code>L</code> です。<code>L</code> が宣言していないメソッドは、本体の中だけで見えます。</li>
 <li><code>if</code>、<code>while</code>、<code>foreach</code>、<code>match</code> の後では、式を括弧で囲みます。囲まないと <code>{</code> がブロックの始まりになります。</li>
 <li>フィールドには、周りのローカル変数と同じ名前を付けられません（E0007）。別パッケージのクラスの <code>protected</code> フィールドは使えません（E0014）。</li>
 </ul>
 <p>抽象メソッドが 1 つのインターフェースなら、ラムダのほうが短く書けます。</p>
+<p><code>{</code> の後ろが引数と矢印なら、ラムダになります。コンストラクタの最後の引数です。
+<code>new Handler("log") { event -&gt; println(event) }</code> は <code>new Handler("log", (event) -&gt; println(event))</code> と同じ意味です。</p>
 <h2 id="_5">継承とインターフェースの組み合わせ<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>extends</code> と <code>conforms</code> を組み合わせて使えます：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// 構文</span>

@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/classes-and-objects/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/classes-and-objects/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/classes-and-objects/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/classes-and-objects/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/classes-and-objects/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/classes-and-objects/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/classes-and-objects/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/classes-and-objects/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/classes-and-objects/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/classes-and-objects/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/classes-and-objects/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/classes-and-objects/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/classes-and-objects/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/classes-and-objects/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -38,12 +43,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/classes-and-objects/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/classes-and-objects/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/classes-and-objects/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/classes-and-objects/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/classes-and-objects/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/classes-and-objects/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/classes-and-objects/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/classes-and-objects/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/classes-and-objects/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/classes-and-objects/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/classes-and-objects/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/classes-and-objects/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/classes-and-objects/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -99,27 +109,29 @@
 <li><a href="#_2">クラス定義</a></li>
 <li><a href="#_3">プライマリコンストラクタ</a></li>
 <li><a href="#_4">コンストラクタ</a></li>
-<li class="sub"><a href="#_5">親クラスへの引数</a></li>
-<li class="sub"><a href="#_6">プライマリコンストラクタを持たないクラス</a></li>
-<li class="sub"><a href="#_7">フィールド初期化子</a></li>
-<li class="sub"><a href="#_8">検査例外</a></li>
-<li class="sub"><a href="#_9">コンストラクタ引数の中でできないこと</a></li>
-<li><a href="#_10">フィールドとアクセス修飾子</a></li>
-<li><a href="#_11">メソッド</a></li>
-<li class="sub"><a href="#_12">インスタンスメソッド</a></li>
-<li class="sub"><a href="#_13">メソッドのオーバーロード</a></li>
-<li class="sub"><a href="#_14">ゲッターとセッターメソッド</a></li>
+<li class="sub"><a href="#_5">生成時に動くコード</a></li>
+<li class="sub"><a href="#_6">親クラスへの引数</a></li>
+<li class="sub"><a href="#_7">プライマリコンストラクタを持たないクラス</a></li>
+<li class="sub"><a href="#_8">フィールド初期化子</a></li>
+<li class="sub"><a href="#_9">検査例外</a></li>
+<li class="sub"><a href="#_10">自作の例外</a></li>
+<li class="sub"><a href="#_11">コンストラクタ引数の中でできないこと</a></li>
+<li><a href="#_12">フィールドとアクセス修飾子</a></li>
+<li><a href="#_13">メソッド</a></li>
+<li class="sub"><a href="#_14">インスタンスメソッド</a></li>
+<li class="sub"><a href="#_15">メソッドのオーバーロード</a></li>
+<li class="sub"><a href="#_16">ゲッターとセッターメソッド</a></li>
 <li><a href="#this">this 参照</a></li>
 <li><a href="#static">staticメンバー</a></li>
 <li><a href="#records">Records</a></li>
-<li><a href="#_15">演算子オーバーロード</a></li>
-<li class="sub"><a href="#_16">金額と大きな数</a></li>
+<li><a href="#_17">演算子オーバーロード</a></li>
+<li class="sub"><a href="#_18">金額と大きな数</a></li>
 <li><a href="#enums">Enums</a></li>
 <li class="sub"><a href="#case-case">代数的データ型（case case）</a></li>
 <li class="sub"><a href="#case">独自の節が必要な case</a></li>
 <li><a href="#generic-classes">ジェネリッククラス</a></li>
-<li><a href="#_17">入れ子の型</a></li>
-<li><a href="#_18">次のステップ</a></li>
+<li><a href="#_19">入れ子の型</a></li>
+<li><a href="#_20">次のステップ</a></li>
 </ul></details>
 <p>Onion はクラス、継承、インターフェースを完全にサポートします。Java や Kotlin を書いたことがあれば、ほぼそのままの感覚で使えます。</p>
 <h2 id="_2">クラス定義<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -156,6 +168,15 @@
 <span class="k">val</span> p = <span class="k">new</span> <span class="t">Point</span>(<span class="n">3</span>, <span class="n">4</span>)        <span class="c">// p.x、p.y が使える</span>
 <span class="k">val</span> c = <span class="k">new</span> <span class="t">Conf</span>(port = <span class="n">9090</span>)  <span class="c">// host はデフォルト値 "localhost"</span>
 </code></pre></div>
+<p><code>val</code>/<code>var</code> の前に <code>private</code>、<code>protected</code>、<code>internal</code> を書くと、フィールドを外から隠せます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Session</span>(<span class="k">val</span> user: <span class="t">String</span>, <span class="k">private</span> <span class="k">val</span> key: <span class="t">String</span>, <span class="k">private</span> <span class="k">var</span> hits: <span class="t">Int</span> = <span class="n">0</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">touch</span>(): <span class="t">Int</span> { hits++; <span class="k">return</span> hits }
+}
+
+<span class="k">val</span> s = <span class="k">new</span> <span class="t">Session</span>(<span class="s">"ann"</span>, <span class="s">"k1"</span>)
+<span class="f">println</span>(s.user)      <span class="c">// s.key はエラー（E0014）</span>
+</code></pre></div>
 <p>プライマリコンストラクタを持つクラスにも <code>def this</code> でコンストラクタを追加できます。その場合、各 <code>def this</code> は <code>: this(...)</code> で<strong>プライマリコンストラクタに委譲</strong>します。詳しくは次節を参照してください。</p>
 <h2 id="_4">コンストラクタ<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Onion のコンストラクタは Scala / Kotlin と同じ primary / secondary モデルです。</p>
@@ -176,9 +197,28 @@
 <span class="k">val</span> b = <span class="k">new</span> <span class="t">Point</span>(<span class="n">3</span>)                     <span class="c">// y == 0</span>
 <span class="k">val</span> c = <span class="k">new</span> <span class="t">Point</span>()                      <span class="c">// x == 0, y == 0</span>
 </code></pre></div>
-<p>プライマリコンストラクタを持つクラスで、委譲しない <code>def this</code> はエラーです（<code>E0087</code>）。この規則ができる前は <code>class P(val x: Int) { def this { } }</code> がコンパイルでき、
-<code>new P().x</code> は <code>0</code> でした。</p>
-<h3 id="_5">親クラスへの引数<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>プライマリコンストラクタを持つクラスでは、引数があるのに委譲しない <code>def this</code> はエラーです（<code>E0087</code>）。</p>
+<h3 id="_5">生成時に動くコード<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>プライマリコンストラクタのあるクラスに引数のない <code>def this { ... }</code> を書くと、<code>new</code> のたびに動きます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Grid</span>(<span class="k">val</span> rows: <span class="t">Int</span>, <span class="k">val</span> cols: <span class="t">Int</span>, fill: (<span class="t">Int</span>, <span class="t">Int</span>) -&gt; <span class="t">Int</span>) {
+  <span class="k">val</span> cells: <span class="t">Int</span>[][] = <span class="k">new</span> <span class="t">Int</span>[rows][cols]
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="k">if</span> rows &lt; <span class="n">1</span> { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"rows: </span><span class="i">#{</span>rows<span class="i">}</span><span class="s">"</span>) }
+    <span class="k">foreach</span> r <span class="k">in</span> <span class="n">0</span>..&lt;rows { <span class="k">foreach</span> c <span class="k">in</span> <span class="n">0</span>..&lt;cols { cells[r][c] = <span class="f">fill</span>(r, c) } }
+  }
+  <span class="k">def</span> <span class="f">at</span>(r: <span class="t">Int</span>, c: <span class="t">Int</span>): <span class="t">Int</span> = cells[r][c]
+}
+
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Grid</span>(<span class="n">2</span>, <span class="n">3</span>, (r, c) -&gt; r * <span class="n">10</span> + c).<span class="f">at</span>(<span class="n">1</span>, <span class="n">2</span>))   <span class="c">// 12</span>
+</code></pre></div>
+<ul>
+<li>パラメータの格納とフィールド初期化子が済んだ後に動きます。</li>
+<li>プライマリコンストラクタのパラメータをすべて読めます。<code>val</code>/<code>var</code> パラメータの名前に代入すると、フィールドが変わります。</li>
+<li>書けるのは1つのクラスに1つだけです。<code>throws</code> は、メソッドと同じく本体の前に書きます。</li>
+<li>委譲する <code>def this : this(0) { }</code> は、これまでどおり普通のコンストラクタです。</li>
+</ul>
+<h3 id="_6">親クラスへの引数<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>親クラスのコンストラクタ引数は <code>extends</code> 節に書き、書けるのはそこだけです。セカンダリコンストラクタはプライマリに委譲することで親に到達します。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Animal</span>(<span class="k">val</span> name: <span class="t">String</span>)
 
@@ -190,7 +230,7 @@
 <p>パラメータリストが無くても <code>extends</code> に引数があれば、それを親に渡す引数なしのプライマリコンストラクタになります（Kotlin / Scala と同じ読み方です）。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Rex</span> <span class="k">extends</span> <span class="t">Animal</span>(<span class="s">"Rex"</span>) { }      <span class="c">// new Rex().name == "Rex"</span>
 </code></pre></div>
-<h3 id="_6">プライマリコンストラクタを持たないクラス<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h3>
+<h3 id="_7">プライマリコンストラクタを持たないクラス<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>パラメータリストも <code>extends</code> の引数も無いクラスにはプライマリコンストラクタがありません。その <code>def this</code> は暗黙に親クラスの引数なしコンストラクタを呼び、互いに委譲できます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Rectangle</span> {
   <span class="k">val</span> width: <span class="t">Int</span>
@@ -205,7 +245,7 @@
 }
 </code></pre></div>
 <p>このようなクラスから親クラスに引数を渡すことはできません。必要ならプライマリコンストラクタを書いてください。（以前は <code>def this(x) : (x) { }</code> という形でそれができましたが、この形はもうありません。コンパイラは <code>extends</code> 節を書くよう案内します。）</p>
-<h3 id="_7">フィールド初期化子<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h3>
+<h3 id="_8">フィールド初期化子<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>フィールド初期化子は、プライマリコンストラクタがパラメータを格納した<strong>後</strong>に実行されます。
 <code>val</code>/<code>var</code> の有無に関係なく、プライマリのパラメータをすべて読めます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Account</span>(<span class="k">val</span> opening: <span class="t">Int</span>) {
@@ -226,18 +266,23 @@
 <li>初期化子の中では、同じ名前のフィールドより優先されます。</li>
 <li>初期化子の中のラムダは、コンストラクタが終わった後もその値を保持します。</li>
 </ul>
-<p>値が型を示すときは、フィールドの型を省けます。<code>new T(...)</code>、リテラル、<code>(e as T)</code> の場合です。</p>
+<p>値が型を示すときは、フィールドの型を省けます。<code>new T(...)</code>、<code>1</code> や <code>re"\d+"</code> のようなリテラル、<code>(e as T)</code> の場合です。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Cache</span> {
   <span class="k">val</span> lock = <span class="k">new</span> java.util.concurrent.locks.<span class="t">ReentrantLock</span>()
   <span class="k">val</span> seen = <span class="k">new</span> java.util.<span class="t">HashSet</span>[<span class="t">String</span>]()
+  <span class="k">val</span> word = <span class="f">re</span><span class="s">"\w+"</span>
   <span class="k">var</span> hits = <span class="n">0</span>
 }
 </code></pre></div>
 <ul>
-<li>呼び出しやリストリテラルなど、ほかの値では型が必要です: <code>val history: List[Int] = []</code>。</li>
+<li>リストやマップのリテラルは、値がすべて同じ種類なら型を省けます: <code>val weights = ["a": 1, "b": 2]</code>。</li>
+<li>呼び出しや空のリストなど、ほかの値では型が必要です: <code>val history: List[Int] = []</code>。</li>
+<li>enum の定数でも型を省けます: <code>var state = State::IDLE</code>。</li>
+<li>ライブラリの定数や静的な呼び出しでも省けます: <code>val pool = Executors::newFixedThreadPool(4)</code>。同じプログラムの中のクラスを呼ぶときは、型が必要です（<code>E0135</code>）。<code>Math::abs(x)</code> のように、結果の型が引数で変わるときも同じです。</li>
+<li>コンストラクタの引数をそのまま入れるフィールドは、引数の型になります: <code>class Lru(limit: Int) { val max = limit }</code>。</li>
 <li><code>new T(...)</code> の型はちょうど <code>T</code> です。より広い型にしたいときは型を書きます: <code>val seen: Set[String] = ...</code>。</li>
 </ul>
-<h3 id="_8">検査例外<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h3>
+<h3 id="_9">検査例外<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>コンストラクタが投げる検査例外は、メソッドと同じく本体の前の <code>throws</code> で宣言します。
 Onion は検査しません。Java の呼び出し側は、捕捉するか宣言する必要があります。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.io.<span class="t">IOException</span> }
@@ -249,7 +294,17 @@ Onion は検査しません。Java の呼び出し側は、捕捉するか宣言
   }
 }
 </code></pre></div>
-<h3 id="_9">コンストラクタ引数の中でできないこと<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h3>
+<h3 id="_10">自作の例外<a class="anchor" href="#_10" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>メッセージと原因を、親クラスにそのまま渡します。原因は省略できます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">DeployFailed</span>(msg: <span class="t">String</span>, cause: <span class="t">Throwable</span>? = <span class="k">null</span>) <span class="k">extends</span> <span class="t">RuntimeException</span>(msg, cause)
+
+<span class="k">try</span> {
+  <span class="k">throw</span> <span class="k">new</span> <span class="t">DeployFailed</span>(<span class="s">"no space left"</span>)
+} <span class="k">catch</span> e: <span class="t">DeployFailed</span> {
+  <span class="f">println</span>(e.<span class="f">getMessage</span>())
+}
+</code></pre></div>
+<h3 id="_11">コンストラクタ引数の中でできないこと<a class="anchor" href="#_11" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>委譲引数を評価している時点ではオブジェクトがまだ存在しないので、<code>: this(...)</code> や
 <code>extends B(...)</code> の引数の中で <code>this</code> やフィールドを読むことはできません（<code>E0090</code>）。パラメータか定数を渡してください。クロージャは <code>this</code> を捕捉して後で実行されるので問題ありません。互いに委譲し合って循環するコンストラクタは、<code>new</code> でスタックオーバーフローする代わりに拒否されます（<code>E0088</code>）。record と enum は正準コンストラクタを持つため、別のコンストラクタは宣言できません（<code>E0089</code>）。</p>
 <p>record は、パラメータのない <code>def this</code> で成分を検査できます。</p>
@@ -267,7 +322,7 @@ Onion は検査しません。Java の呼び出し側は、捕捉するか宣言
 </ul>
 <p>プライマリコンストラクタは常に public です。private なコンストラクタ（ファクトリメソッドパターン）が欲しいクラスは、プライマリを宣言せず、デフォルト（private）セクションに
 <code>def this</code> を書きます。</p>
-<h2 id="_10">フィールドとアクセス修飾子<a class="anchor" href="#_10" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_12">フィールドとアクセス修飾子<a class="anchor" href="#_12" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>フィールドは<strong>デフォルトでprivate</strong>です。<code>public:</code> セクションで公開します：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">BankAccount</span> {
   <span class="k">var</span> balance: <span class="t">Double</span>    <span class="c">// private</span>
@@ -303,8 +358,8 @@ Onion は検査しません。Java の呼び出し側は、捕捉するか宣言
 <li><code>internal class</code> は、同じモジュールの中でだけ名前を書けます（外では E0015）。</li>
 <li>アクセス修飾子のない Java のメンバーやクラスも同じ規則です。パッケージと同じ名前のモジュールからだけ使えます。</li>
 </ul>
-<h2 id="_11">メソッド<a class="anchor" href="#_11" aria-hidden="true" tabindex="-1">#</a></h2>
-<h3 id="_12">インスタンスメソッド<a class="anchor" href="#_12" aria-hidden="true" tabindex="-1">#</a></h3>
+<h2 id="_13">メソッド<a class="anchor" href="#_13" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="_14">インスタンスメソッド<a class="anchor" href="#_14" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>インスタンスのデータを操作するメソッド：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Circle</span> {
   <span class="k">val</span> radius: <span class="t">Double</span>
@@ -322,7 +377,7 @@ Onion は検査しません。Java の呼び出し側は、捕捉するか宣言
 <span class="k">val</span> circle: <span class="t">Circle</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">5.0</span>)
 <span class="f">println</span>(<span class="s">"Area: "</span> + circle.<span class="f">area</span>())
 </code></pre></div>
-<h3 id="_13">メソッドのオーバーロード<a class="anchor" href="#_13" aria-hidden="true" tabindex="-1">#</a></h3>
+<h3 id="_15">メソッドのオーバーロード<a class="anchor" href="#_15" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>同じ名前で引数の異なる複数のメソッドを定義できます：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Printer</span> {
   <span class="k">public</span>:
@@ -344,7 +399,7 @@ printer.<span class="f">print</span>(<span class="n">42</span>)
 printer.<span class="f">print</span>(<span class="s">"Hello"</span>)
 printer.<span class="f">print</span>(<span class="n">3.14</span>)
 </code></pre></div>
-<h3 id="_14">ゲッターとセッターメソッド<a class="anchor" href="#_14" aria-hidden="true" tabindex="-1">#</a></h3>
+<h3 id="_16">ゲッターとセッターメソッド<a class="anchor" href="#_16" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Person</span> {
   <span class="k">var</span> name: <span class="t">String</span> = <span class="s">""</span>
   <span class="k">var</span> age: <span class="t">Int</span>
@@ -439,7 +494,7 @@ p.<span class="f">copy</span>(second = <span class="n">42</span>)         <span 
 <p><code>==</code>、<code>toString</code>、<code>copy</code>、パターンの対象になるのはコンポーネントだけです。</p>
 <p>本体で成分のアクセサを定義し直すことはできません。<code>Fraction</code> に <code>def num(): Int</code> を書くと
 E0010 になります。メソッド名を変えてください。<code>num(scale: Int)</code> のように引数のあるオーバーロードは書けます。</p>
-<h2 id="_15">演算子オーバーロード<a class="anchor" href="#_15" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_17">演算子オーバーロード<a class="anchor" href="#_17" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>二項演算子は左オペランドのメソッドにディスパッチされます（Kotlinスタイル）：<code>a + b</code> は <code>a.plus(b)</code> を呼び出します：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Vec</span> {
   <span class="k">val</span> x: <span class="t">Int</span>
@@ -454,7 +509,7 @@ E0010 になります。メソッド名を変えてください。<code>num(scal
 <span class="k">val</span> w = <span class="k">new</span> <span class="t">Vec</span>(<span class="n">1</span>, <span class="n">2</span>) * <span class="n">3</span>               <span class="c">// Vec(3, 6)</span>
 </code></pre></div>
 <p>単項の <code>-a</code> は <code>a.negate()</code> を呼び出します。</p>
-<h3 id="_16">金額と大きな数<a class="anchor" href="#_16" aria-hidden="true" tabindex="-1">#</a></h3>
+<h3 id="_18">金額と大きな数<a class="anchor" href="#_18" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>BigDecimal</code> と <code>BigInteger</code> では、これらの演算子をそのまま使えます：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.math.<span class="t">BigDecimal</span> }
 
@@ -462,12 +517,16 @@ E0010 になります。メソッド名を変えてください。<code>num(scal
 <span class="k">var</span> total = price * <span class="n">3</span> + <span class="k">new</span> <span class="t">BigDecimal</span>(<span class="s">"4.50"</span>)   <span class="c">// ちょうど 64.47</span>
 total -= <span class="k">new</span> <span class="t">BigDecimal</span>(<span class="s">"0.47"</span>)
 <span class="f">println</span>(-total / <span class="n">7</span>)                              <span class="c">// -9.142857142857142857142857142857143</span>
+<span class="f">println</span>(total &gt; <span class="n">0</span>)                               <span class="c">// true</span>
+<span class="f">println</span>(<span class="n">100</span> - total)                             <span class="c">// 36.00</span>
 </code></pre></div>
 <ul>
-<li>相手は同じ型か、<code>Int</code>、<code>Long</code> です。<code>Double</code> は正確な値ではないため E0001 になります。</li>
+<li>相手は同じ型か、<code>Int</code>、<code>Long</code> です。左右どちらに書いてもかまいません。<code>Double</code> は正確な値ではないため E0001 になります。</li>
 <li><code>BigDecimal</code> の <code>/</code> は有効数字34桁を残し、端数は偶数丸めにします。丸め方を選ぶときは
 <code>a.divide(b, 2, RoundingMode::HALF_UP)</code> を呼びます。</li>
-<li><code>==</code> は <code>equals</code> と同じく小数点以下の桁数も比べます。<code>1.0</code> と <code>1.00</code> は等しくありません。値だけを比べるときは <code>a.compareTo(b) == 0</code> を使います。</li>
+<li><code>==</code> は値を比べます。<code>1.0</code> と <code>1.00</code> は等しく、<code>0.00</code> に対する <code>a == 0</code> も成り立ちます。</li>
+<li><code>equals</code> は小数点以下の桁数も比べます。金額を持つコレクションやレコードも同じです。
+<code>1.0</code> と <code>1.00</code> では <code>[a].contains(b)</code> は false です。先に <code>a.setScale(2)</code> で桁数をそろえます。</li>
 </ul>
 <h2 id="enums">Enums<a class="anchor" href="#enums" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Enumsは標準JVM enumにコンパイルされます。データを持つenumも定義できます：</p>
@@ -482,7 +541,8 @@ total -= <span class="k">new</span> <span class="t">BigDecimal</span>(<span clas
 <span class="k">foreach</span> p: <span class="t">Planet</span> <span class="k">in</span> <span class="t">Planet</span>::<span class="f">values</span>() {
   <span class="f">println</span>(p.<span class="f">name</span>() + <span class="s">" = "</span> + p.<span class="f">mass</span>())
 }
-<span class="t">Planet</span>::<span class="f">valueOf</span>(<span class="s">"EARTH"</span>)     <span class="c">// java.lang.Enum.valueOf と同様に動作します</span>
+<span class="t">Planet</span>::<span class="f">valueOf</span>(<span class="s">"EARTH"</span>)                  <span class="c">// その名前の定数がなければ例外</span>
+<span class="s">"PLUTO"</span>.<span class="f">toEnumOrNull</span>(<span class="t">Planet</span>::<span class="k">class</span>)       <span class="c">// こちらは null</span>
 </code></pre></div>
 <p>Enumsは定数リストの後のアクセスセクションでメソッドを宣言できます——
 インスタンスメソッドは各定数のデータを、staticメソッドは <code>values()</code> を参照できます。
@@ -516,6 +576,19 @@ c.<span class="f">area</span>()                      <span class="c">// 12.56</s
 </code></pre></div>
 <p>product case（<code>case Circle(radius: Double)</code>）はアクセサ付きの型付きフィールドを持ち、singleton case（<code>case Origin</code>）は <code>new Origin()</code> で使う 0 フィールド case です。
 enum は case ごとに <code>record</code> を持つ <code>sealed interface</code> に desugar されるので、網羅性チェック（<code>E0042</code>）と <code>match</code> パターンマッチが自動で効きます。</p>
+<p>case は enum の名前を付けて書くこともできます。<code>new Shape.Circle(2.0)</code> や
+<code>case Shape.Circle(r) =&gt;</code> です。どちらの名前も同じクラスを指します。フィールドのない case は、名前だけでも（<code>case Origin =&gt;</code>）、enum の名前を付けても（<code>case Shape.Origin =&gt;</code>）調べられます。</p>
+<p>1つのモジュールの2つの enum が、同じ名前の case を持てます。その case は enum の名前を付けて書きます。<code>match</code> の中では、調べる値の型から決まるので付けません。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Request</span> { <span class="k">case</span> <span class="t">Text</span>(body: <span class="t">String</span>); <span class="k">case</span> <span class="t">Close</span> }
+<span class="k">enum</span> <span class="t">Reply</span> { <span class="k">case</span> <span class="t">Text</span>(status: <span class="t">Int</span>, body: <span class="t">String</span>); <span class="k">case</span> <span class="t">Close</span> }
+
+<span class="k">def</span> <span class="f">body</span>(r: <span class="t">Reply</span>): <span class="t">String</span> = r <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Text</span>(_, b) =&gt; b
+  <span class="k">case</span> <span class="t">Close</span> =&gt; <span class="s">""</span>
+}
+
+<span class="f">body</span>(<span class="k">new</span> <span class="t">Reply</span>.<span class="t">Text</span>(<span class="n">200</span>, <span class="s">"ok"</span>))      <span class="c">// new Text(..) だけでは E0003</span>
+</code></pre></div>
 <p><code>case</code> 形式の enum は <code>java.lang.Enum</code> ではなく sealed 階層なので、
 <code>values()</code>/<code>valueOf()</code>/<code>ordinal()</code> は付きません。それらが必要なときは上の定数形式を使ってください。</p>
 <p>sealed 階層であるがゆえに、<code>case</code> 形式の enum は型パラメータを取れます。
@@ -539,7 +612,7 @@ JVM がジェネリックな enum を許さないためです）。</p>
   <span class="k">case</span> <span class="t">Pong</span>(id: <span class="t">Int</span>)
 }
 
-<span class="k">record</span> <span class="t">Pang</span>(id: <span class="t">Int</span>) <span class="k">derive</span>!(<span class="t">Json</span>) <span class="k">conforms</span> <span class="t">Msg</span> {   <span class="c">// derive!/from は conforms の前</span>
+<span class="k">record</span> <span class="t">Pang</span>(id: <span class="t">Int</span>) <span class="k">derive</span>!(<span class="t">Json</span>) <span class="k">conforms</span> <span class="t">Msg</span> {
 <span class="k">public</span>:
   <span class="k">static</span> <span class="k">def</span> <span class="f">idIsKept</span>(): <span class="t">Boolean</span>
     <span class="k">ensures</span> result
@@ -569,6 +642,16 @@ JVM がジェネリックな enum を許さないためです）。</p>
 <span class="k">val</span> b2: <span class="t">Box</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">Box</span>[<span class="t">String</span>](<span class="s">"y"</span>)  <span class="c">// 明示指定 — 同じ結果</span>
 <span class="k">val</span> b3 = <span class="k">new</span> <span class="t">Box</span>(<span class="s">"z"</span>)                       <span class="c">// 引数から T を推論</span>
 </code></pre></div>
+<p>Javaのクラスも、引数から型引数が決まります：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.* }
+
+<span class="k">record</span> <span class="t">Job</span>(id: <span class="t">Int</span>, priority: <span class="t">Int</span>)
+
+<span class="k">val</span> ages = [<span class="s">"bob"</span>: <span class="n">27</span>, <span class="s">"ann"</span>: <span class="n">41</span>]
+<span class="k">val</span> sorted = <span class="k">new</span> <span class="t">TreeMap</span>(ages)                                        <span class="c">// TreeMap[String, Int]</span>
+<span class="k">val</span> copy = <span class="k">new</span> <span class="t">ArrayList</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>])                                   <span class="c">// ArrayList[Int]</span>
+<span class="k">val</span> queue = <span class="k">new</span> <span class="t">PriorityQueue</span>((a: <span class="t">Job</span>, b: <span class="t">Job</span>) -&gt; b.<span class="f">priority</span>() - a.<span class="f">priority</span>())   <span class="c">// PriorityQueue[Job]</span>
+</code></pre></div>
 <p>引数の型が違うときは、共通の型に決まります。関数でもコンストラクタでも同じです：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> {}
 <span class="k">record</span> <span class="t">Circle</span>(r: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
@@ -584,9 +667,24 @@ JVM がジェネリックな enum を許さないためです）。</p>
 <li>リストやマップのリテラルは、ほかの引数に合わせます。<code>Shape</code> と並ぶ <code>[new Square(2)]</code> は <code>List[Shape]</code> になります。</li>
 <li>変数に入ったリストの型は変わりません。ほかの引数がそのリストに合う必要があります。</li>
 </ul>
-<p>ラムダも、パラメータの型を書いてあれば手がかりになります：</p>
+<p>ラムダも手がかりになります。パラメータの型は、クラスやほかの引数から決まらないときだけ書きます：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Loader</span>[<span class="t">K</span>, <span class="t">V</span>](<span class="k">val</span> load: <span class="t">K</span> -&gt; <span class="t">V</span>) {}
 <span class="k">val</span> lengths = <span class="k">new</span> <span class="t">Loader</span>((k: <span class="t">String</span>) -&gt; k.<span class="f">length</span>())     <span class="c">// Loader[String, Int]</span>
+
+<span class="k">class</span> <span class="t">Grid</span>[<span class="t">T</span>](<span class="k">val</span> rows: <span class="t">Int</span>, <span class="k">val</span> cols: <span class="t">Int</span>, <span class="k">val</span> fill: (<span class="t">Int</span>, <span class="t">Int</span>) -&gt; <span class="t">T</span>) {}
+<span class="k">val</span> grid = <span class="k">new</span> <span class="t">Grid</span>(<span class="n">2</span>, <span class="n">3</span>, (r, c) -&gt; r * <span class="n">3</span> + c)          <span class="c">// Grid[Int]</span>
+
+<span class="k">def</span> <span class="f">size</span>(s: <span class="t">String</span>): <span class="t">Int</span> = s.<span class="f">length</span>()
+<span class="k">val</span> sizes = <span class="k">new</span> <span class="t">Loader</span>(size)                            <span class="c">// Loader[String, Int]</span>
+</code></pre></div>
+<p>ラムダとほかの引数の型が違うときは、ほかの引数で決まります。ラムダは、サブタイプや、より小さい数の型を返せます：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Clock</span> { <span class="k">def</span> <span class="f">now</span>(): <span class="t">Long</span> }
+<span class="k">class</span> <span class="t">FixedClock</span>(<span class="k">val</span> at: <span class="t">Long</span>) <span class="k">conforms</span> <span class="t">Clock</span> { <span class="k">public</span>: <span class="k">def</span> <span class="f">now</span>(): <span class="t">Long</span> = at }
+
+<span class="k">def</span> bind[<span class="t">T</span>](kind: <span class="t">Class</span>[<span class="t">T</span>], make: () -&gt; <span class="t">T</span>): <span class="t">T</span> = <span class="f">make</span>()
+
+<span class="k">val</span> clock = <span class="f">bind</span>(<span class="t">Clock</span>::<span class="k">class</span>) { <span class="k">new</span> <span class="t">FixedClock</span>(<span class="n">42L</span>) }  <span class="c">// T は Clock</span>
+<span class="c">// bind(Clock::class) { "x" }                           // E0000: Clock ではない</span>
 </code></pre></div>
 <p>引数からの推論は、すべての型パラメータが引数によって決まる場合にのみ働きます。決め手が無い場合、raw なジェネリック型は従来どおりエラーになります（E0066）。期待型を注釈するか、型引数を明示してください：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Empty</span>[<span class="t">T</span>] { <span class="k">public</span>: <span class="k">def</span> <span class="k">this</span> {} }
@@ -595,7 +693,7 @@ JVM がジェネリックな enum を許さないためです）。</p>
                             <span class="c">// `new Empty[String]()` と書くか、期待型を注釈する</span>
 </code></pre></div>
 <p>型引数は不変です（<code>Box[Dog]</code> は <code>Box[Animal]</code> ではありません。<a href="../variables-and-types/">変数と型</a>を参照）。</p>
-<h2 id="_17">入れ子の型<a class="anchor" href="#_17" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_19">入れ子の型<a class="anchor" href="#_19" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>クラス、レコード、enum の本体の中で、型を宣言できます。宣言できるのは <code>class</code>、<code>record</code>、<code>interface</code>、<code>enum</code> です。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Parser</span> {
   <span class="k">record</span> <span class="t">Pending</span>(name: <span class="t">String</span>, at: <span class="t">Int</span>)      <span class="c">// 最初のセクションより前: private</span>
@@ -631,7 +729,7 @@ JVM がジェネリックな enum を許さないためです）。</p>
 
 <span class="k">val</span> r: <span class="t">Res</span>[<span class="t">Int</span>, <span class="t">String</span>] = <span class="k">new</span> <span class="t">Res</span>.<span class="t">Ok</span>[<span class="t">Int</span>, <span class="t">String</span>](<span class="n">3</span>)
 </code></pre></div>
-<h2 id="_18">次のステップ<a class="anchor" href="#_18" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_20">次のステップ<a class="anchor" href="#_20" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../inheritance/">継承</a> - クラスの拡張とインターフェースの実装</li>
 <li><a href="../java-interop/">Javaとの相互運用</a> - Javaクラスの活用</li>
@@ -649,27 +747,29 @@ JVM がジェネリックな enum を許さないためです）。</p>
 <li><a href="#_2">クラス定義</a></li>
 <li><a href="#_3">プライマリコンストラクタ</a></li>
 <li><a href="#_4">コンストラクタ</a></li>
-<li class="sub"><a href="#_5">親クラスへの引数</a></li>
-<li class="sub"><a href="#_6">プライマリコンストラクタを持たないクラス</a></li>
-<li class="sub"><a href="#_7">フィールド初期化子</a></li>
-<li class="sub"><a href="#_8">検査例外</a></li>
-<li class="sub"><a href="#_9">コンストラクタ引数の中でできないこと</a></li>
-<li><a href="#_10">フィールドとアクセス修飾子</a></li>
-<li><a href="#_11">メソッド</a></li>
-<li class="sub"><a href="#_12">インスタンスメソッド</a></li>
-<li class="sub"><a href="#_13">メソッドのオーバーロード</a></li>
-<li class="sub"><a href="#_14">ゲッターとセッターメソッド</a></li>
+<li class="sub"><a href="#_5">生成時に動くコード</a></li>
+<li class="sub"><a href="#_6">親クラスへの引数</a></li>
+<li class="sub"><a href="#_7">プライマリコンストラクタを持たないクラス</a></li>
+<li class="sub"><a href="#_8">フィールド初期化子</a></li>
+<li class="sub"><a href="#_9">検査例外</a></li>
+<li class="sub"><a href="#_10">自作の例外</a></li>
+<li class="sub"><a href="#_11">コンストラクタ引数の中でできないこと</a></li>
+<li><a href="#_12">フィールドとアクセス修飾子</a></li>
+<li><a href="#_13">メソッド</a></li>
+<li class="sub"><a href="#_14">インスタンスメソッド</a></li>
+<li class="sub"><a href="#_15">メソッドのオーバーロード</a></li>
+<li class="sub"><a href="#_16">ゲッターとセッターメソッド</a></li>
 <li><a href="#this">this 参照</a></li>
 <li><a href="#static">staticメンバー</a></li>
 <li><a href="#records">Records</a></li>
-<li><a href="#_15">演算子オーバーロード</a></li>
-<li class="sub"><a href="#_16">金額と大きな数</a></li>
+<li><a href="#_17">演算子オーバーロード</a></li>
+<li class="sub"><a href="#_18">金額と大きな数</a></li>
 <li><a href="#enums">Enums</a></li>
 <li class="sub"><a href="#case-case">代数的データ型（case case）</a></li>
 <li class="sub"><a href="#case">独自の節が必要な case</a></li>
 <li><a href="#generic-classes">ジェネリッククラス</a></li>
-<li><a href="#_17">入れ子の型</a></li>
-<li><a href="#_18">次のステップ</a></li>
+<li><a href="#_19">入れ子の型</a></li>
+<li><a href="#_20">次のステップ</a></li>
 </ul></nav>
 </div>
 <dialog id="site-search" aria-label="検索">

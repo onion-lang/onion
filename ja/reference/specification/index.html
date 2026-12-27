@@ -13,6 +13,18 @@
 <link rel="canonical" href="https://onion-lang.org/ja/reference/specification/">
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/reference/specification/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/reference/specification/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/reference/specification/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/reference/specification/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/reference/specification/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/reference/specification/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/reference/specification/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/reference/specification/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/reference/specification/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/reference/specification/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/reference/specification/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/reference/specification/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/reference/specification/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/reference/specification/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -30,13 +42,18 @@
 <details class="languages" id="site-languages"><summary aria-label="言語: 日本語"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>日本語</span></summary><ul>
 <li><a lang="en" hreflang="en" href="../../../reference/specification/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
-<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/">简体中文</a></li>
-<li><a lang="es" hreflang="es" href="../../../es/">Español</a></li>
-<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/">Português (Brasil)</a></li>
-<li><a lang="ko" hreflang="ko" href="../../../ko/">한국어</a></li>
-<li><a lang="fr" hreflang="fr" href="../../../fr/">Français</a></li>
-<li><a lang="de" hreflang="de" href="../../../de/">Deutsch</a></li>
-<li><a lang="ru" hreflang="ru" href="../../../ru/">Русский</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/reference/specification/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/reference/specification/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/reference/specification/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/reference/specification/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/reference/specification/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/reference/specification/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/reference/specification/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/reference/specification/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/reference/specification/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/reference/specification/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/reference/specification/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/reference/specification/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -97,6 +114,7 @@
 <li class="sub"><a href="#_13">クラス</a></li>
 <li class="sub"><a href="#_14">インターフェース</a></li>
 <li class="sub"><a href="#_15">アノテーション型</a></li>
+<li class="sub"><a href="#using-annotations">アノテーションを付ける</a></li>
 <li class="sub"><a href="#_16">入れ子の型</a></li>
 <li class="sub"><a href="#records">Records</a></li>
 <li class="sub"><a href="#enums">Enums</a></li>
@@ -129,16 +147,23 @@
 <p>このページでは、現在のコンパイラによって実装されている Onion の構文と意味論を要約します。構文の正本はパーサー（<code>OnionFastParser.on</code>）です。</p>
 <h2 id="_2">字句構造<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="_3">キーワード<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h3>
-<div class="code"><pre tabindex="0"><code class="language-text">abstract    break       case        catch       class       continue
-def         do          else        enum        extends     extension
-false       final       finally     for         foreach     forward
-if          import      interface   is          module      new
-null        override    private     protected   public      record
-return      sealed      self          static      super
-synchronized this        throw       true        try         type
-val         var         while
+<div class="code"><pre tabindex="0"><code class="language-text">abstract     and          as           break        case         catch
+class        const        continue     def          do           else
+enum         extends      extension    false        final        finally
+for          foreach      forward      goto         if           import
+instance     interface    internal     is           module       new
+null         or           override     private      protected    public
+record       return       sealed       self         static       super
+synchronized this         throw        throws       trait        true
+try          type         val          var          volatile     while
+yield
 </code></pre></div>
 <p>キーワードはバッククォートでエスケープすれば識別子として使えます: <code>`class`</code>。</p>
+<p>次の2つは、キーワードになり得ない場所では、バッククォートなしで名前として使えます。</p>
+<ul>
+<li><code>type</code>、<code>record</code>、<code>instance</code>、<code>forward</code> は、後ろに宣言が続かなければ名前です。<code>val type = 1</code>、<code>record Token(type: Kind)</code>、<code>foreach record in rows { }</code> と書けます。</li>
+<li><code>class</code>、<code>this</code>、<code>super</code>、<code>new</code> 以外のキーワードは、<code>.</code>、<code>?.</code>、<code>::</code> の後と、シグネチャが続く <code>def</code> の後では名前です。<code>p.or(q)</code>、<code>token.type()</code>、<code>Thread::yield()</code>、<code>def is(kind: Kind): Boolean</code> と書けます。</li>
+</ul>
 <p><code>self</code> は予約語のままですが、廃止されました。使うとエラー E0117 になります。現在のインスタンスは <code>this</code> と書きます。</p>
 <h3 id="_4">識別子<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h3>
 <ul>
@@ -151,16 +176,17 @@ val         var         while
 <li>10進数: <code>42</code>、<code>1_000_000</code></li>
 <li>16進数: <code>0xFF</code>、<code>0xFF_FF</code></li>
 <li>2進数: <code>0b1010</code>、<code>0b1010_1010</code></li>
-<li>8進数: <code>077</code></li>
+<li>先頭の 0 は無視されます。<code>077</code> は 77 で、警告 W0039 が出ます。8進数は <code>"77".toInt(8)</code> と書きます</li>
 </ul>
 <p>接尾辞で型を選択: <code>B</code> (Byte)、<code>S</code> (Short)、<code>L</code> (Long)。接尾辞なしの整数は <code>Int</code>。</p>
 <p><strong>浮動小数点:</strong> <code>3.14</code>、<code>1.23e10</code>、<code>1_234.5</code> — デフォルトは <code>Double</code>。
 <code>f</code>/<code>F</code> で <code>Float</code>、<code>D</code> で明示的な <code>Double</code>。</p>
-<p><strong>文字列:</strong> <code>"text"</code>（通常のエスケープ付き）。<code>"""..."""</code> で複数行。文字列補間は <code>#{expr}</code> で式を埋め込みます（補間内の入れ子文字列リテラルも許可）。
-<code>#{expr,8}</code> は値を 8 桁に右寄せし、<code>#{expr,-8}</code> は左寄せします。</p>
+<p><strong>文字列:</strong> <code>"text"</code>（通常のエスケープ付き。<code>\u00e9</code> と <code>\u{1F600}</code> も書けます）。<code>"""..."""</code> で複数行。三重引用符の文字列は、引用符で終わることもできます: <code>"""say "hi""""</code>。文字列補間は <code>#{expr}</code> で式を埋め込みます（補間内の入れ子文字列リテラルも許可）。
+<code>#{expr,8}</code> は値を 8 桁に右寄せし、<code>#{expr,-8}</code> は左寄せします。
+<code>#{expr:.2f}</code> は数値の書式を、<code>#{day:yyyy-MM-dd}</code> は日付の書式を指定します（<a href="../stdlib/#format">Format</a> を参照）。</p>
 <p><strong>文字:</strong> <code>'A'</code>、<code>'\n'</code>。<strong>真偽値:</strong> <code>true</code>、<code>false</code>。<strong>Null:</strong> <code>null</code>。</p>
 <p><strong>コレクションリテラル:</strong> <code>[1, 2, 3]</code> は <code>List</code> を構築。<code>["a": 1, "b": 2]</code> は挿入順の <code>Map</code> を構築。<code>[:]</code> は空のマップ。</p>
-<p><strong>範囲:</strong> <code>a..b</code>（包含）、<code>a..&lt;b</code>（排他）— <code>foreach</code> で反復可能で、コレクションを実体化しません。</p>
+<p><strong>範囲:</strong> <code>a..b</code>（包含）、<code>a..&lt;b</code>（排他）— <code>foreach</code> で反復可能で、コレクションを実体化しません。2つの <code>Int</code> は <code>onion.Range</code> になります。<code>Long</code>、<code>Char</code>、<code>LocalDate</code> の範囲も反復できます。ほかの大小のある型の範囲では、<code>in</code> だけが使えます。<a href="../stdlib/#_40">ほかの値の範囲</a>を見てください。</p>
 <h2 id="_6">型システム<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="_7">プリミティブ型<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="table" role="region" aria-label="型 / サイズ" tabindex="0"><table>
@@ -186,17 +212,25 @@ val         var         while
 <p><code>T</code> は <code>null</code> を保持できません。<code>T?</code> は <code>null</code> を保持できます。<code>T → T?</code> は暗黙に拡大されます。<code>T? → T</code> はアンラップが必要です。</p>
 <ul>
 <li><code>x?.member</code> — 安全呼び出し、結果は nullable に拡大</li>
-<li><code>xs?[i]</code> — 安全インデックス</li>
-<li><code>x ?: default</code> — Elvis。フォールバックが null でない場合、結果型から null 性が失われる</li>
+<li><code>xs?[i]</code>、<code>xs?[1..3]</code> — 安全インデックス</li>
+<li><code>x ?: default</code> — Elvis。フォールバックが null でない場合、結果型から null 性が失われる。フォールバックにはブロック <code>x ?: { ... }</code> も書け、最後の式が値になる</li>
 <li><code>x!!</code> — 非 null アサーション（null のとき <code>NullPointerException</code> を投げる）</li>
-<li>スマートキャスト: <code>if x != null { ... }</code> は不変ローカルと一度も代入されないパラメータを狭める。<code>is</code> チェックも同様に狭め、<code>!(cond)</code> はどちらの分岐が狭まるかを入れ替える</li>
+<li>スマートキャスト: <code>if x != null { ... }</code> は不変ローカルと一度も代入されないパラメータを狭める。<code>is</code> チェックも同様に狭め、<code>!(cond)</code> はどちらの分岐が狭まるかを入れ替える。<code>if x is Closeable</code> の後も、<code>x: Shape</code> は <code>Shape</code> として使える。
+<code>Tree[Int]</code> に対する <code>x is Node</code> は <code>Node[Int]</code> になる</li>
+<li><code>var</code> は、null のチェックか <code>is</code> で確かめるか、null でない値を代入すると狭まり、再び代入され得るところまで続く。
+<code>if</code> の後では、すべての分岐の終わりで成り立つことが、そのまま成り立つ。変数に代入するループの前で成り立つことは、ループの先頭に戻るどの道でも成り立つなら、ループの中でも成り立つ</li>
+<li>いつも同じ値を返す経路（<code>task.due()</code> など）も同じように絞り込まれます。不変ローカル、
+<code>this</code>、static な <code>val</code> から、レコードの要素と <code>val</code> フィールドだけをたどるものです。レコードの中の <code>due()</code> は <code>this.due()</code> のことなので、同じように絞り込まれます。
+<code>a?.b() != null</code> は <code>a</code> と <code>a.b()</code> の両方を絞り込みます</li>
 <li><code>null</code> リテラルを non-null 型に代入すると警告（W0012）</li>
 <li><code>Object</code> はあらゆる nullable 値を受け入れる（Scala の <code>Any</code> のようなトップ型）</li>
 </ul>
 <h3 id="generics">ジェネリクス<a class="anchor" href="#generics" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>[]</code> 構文の消去ベースジェネリクス: <code>class Box[T]</code>、<code>def first[T](xs: List[T]): T</code>、
-<code>record Pair[A, B](first: A, second: B)</code>。ワイルドカード <code>?</code>、<code>? extends T</code>、
+<code>record Pair[A, B](first: A, second: B)</code>。ワイルドカード <code>?</code>（<code>_</code> とも書けます）、<code>? extends T</code>、
 <code>? super T</code> を型引数として受け入れます。</p>
+<p>型引数は不変です。例外は2つです。<code>Option</code>、<code>Result</code>、<code>Outcome</code>、<code>Future</code>、<code>Pair</code> は、各引数が求める型の派生型なら代入できます。関数型は、結果が派生型で、各パラメータが基底型なら代入できます。数値は変換しません。
+<code>Option[Int]</code> は <code>Option[Long]</code> ではありません。</p>
 <p>プリミティブ型も型引数として使えます。内部ではボックス化されます（<code>Int</code> -&gt; <code>Integer</code>）ので、<code>Comparator[Int]</code> のような Java 汎用インターフェースをプリミティブなパラメータ型で実装できます。コンパイラは消去されたボックス化された契約とプリミティブ実装の間のブリッジを生成します。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">IntComparator</span> <span class="k">conforms</span> <span class="t">Comparator</span>[<span class="t">Int</span>] {
 <span class="k">public</span>:
@@ -217,7 +251,7 @@ null チェックで狭めるまで</li>
 <li>Java クラスの型変数は <em>プラットフォーム</em>: 両方向で寛容</li>
 </ul>
 <h3 id="_9">型変換<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>拡大（<code>Byte → Short → Int → Long → Float → Double</code>、<code>Char → Int</code>）は自動です。縮小には <code>as</code>（またはレガシーな <code>$</code>）が必要。</p>
+<p>拡大（<code>Byte → Short → Int → Long → Float → Double</code>、<code>Char → Int</code>）は自動です。縮小には <code>as</code> が必要です。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> i: <span class="t">Int</span> = (<span class="n">3.14</span> <span class="k">as</span> <span class="t">Int</span>)
 </code></pre></div>
 <p><code>as</code> は参照キャストでもあります: <code>(obj as JButton).getText()</code>。
@@ -228,6 +262,8 @@ null チェックで狭めるまで</li>
 <span class="k">var</span> name: <span class="t">Type</span> = expr     <span class="c">// 可変</span>
 <span class="k">val</span> inferred = expr       <span class="c">// ローカル型推論</span>
 <span class="k">val</span> (a, b) = recordValue  <span class="c">// 分解（records / Map.Entry / List と配列は添字順）</span>
+<span class="k">val</span> (first, rest...) = xs <span class="c">// 最後の名前は、List や配列の残りを受け取ります</span>
+<span class="k">val</span> (a, (b, c)) = nested  <span class="c">// 要素もさらに分解できます。foreach と末尾のラムダでも同じです</span>
 </code></pre></div>
 <h3 id="_12">関数<a class="anchor" href="#_12" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">name</span>(param: <span class="t">Type</span>, opt: <span class="t">Type</span> = default): <span class="t">ReturnType</span> { body }
@@ -235,8 +271,7 @@ null チェックで狭めるまで</li>
 <span class="k">def</span> <span class="f">vararg</span>(parts: <span class="t">String</span>...): <span class="t">String</span> { ... }        <span class="c">// 可変長引数</span>
 <span class="k">def</span> generic[<span class="t">T</span>](x: <span class="t">T</span>): <span class="t">T</span> { ... }                     <span class="c">// メソッド型パラメータ</span>
 </code></pre></div>
-<p>呼び出し側は名前付き引数を渡せます（<code>f(b = 2, a = 1)</code>）。省略されたパラメータはデフォルトから埋められます。メソッド、コンストラクタ、records はすべて名前付き引数とデフォルトをサポートします。引数は書いた順に評価されます。<code>copy(..)</code> も同じです。ただし <code>extends A(..)</code> と
-<code>: this(..)</code> では、まだパラメータ順に評価されます（#2801）。</p>
+<p>呼び出し側は名前付き引数を渡せます（<code>f(b = 2, a = 1)</code>）。省略されたパラメータはデフォルトから埋められます（<code>T...</code> の前のパラメータも同じです）。メソッド、コンストラクタ、records はすべて名前付き引数とデフォルトをサポートします。最後の引数には <code>xs...</code> と書けます。<code>Iterable</code> か配列の要素が、<code>T...</code> のパラメータに入ります（<code>T...</code> のパラメータがなければE0133）。引数は書いた順に評価されます。</p>
 <h3 id="_13">クラス<a class="anchor" href="#_13" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Name</span> [<span class="t">TypeParams</span>] [(primary params)] [<span class="k">extends</span> <span class="t">Super</span>[(args)]] [<span class="k">conforms</span> <span class="t">I1</span>, <span class="t">I2</span>] {
   sections
@@ -247,7 +282,7 @@ null チェックで狭めるまで</li>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Point</span>(<span class="k">val</span> x: <span class="t">Int</span>, <span class="k">val</span> y: <span class="t">Int</span>)
 <span class="k">class</span> <span class="t">Dog</span>(name: <span class="t">String</span>, <span class="k">val</span> breed: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Animal</span>(name)
 </code></pre></div>
-<p><strong>セカンダリコンストラクタ</strong>は <code>def this</code> で宣言し、<code>: this(...)</code> で兄弟コンストラクタに委譲します。プライマリコンストラクタ（パラメータリスト、または <code>extends</code> の引数、またはその両方）を持つクラスでは、すべてのセカンダリはプライマリに委譲しなければなりません（E0087）。親クラスのコンストラクタを呼び、<code>val</code>/<code>var</code> パラメータをフィールドに格納するのはプライマリだけです。プライマリを持たないクラスでは、<code>def this</code> は暗黙に親クラスの引数なしコンストラクタを呼びます。</p>
+<p><strong>セカンダリコンストラクタ</strong>は <code>def this</code> で宣言し、<code>: this(...)</code> で兄弟コンストラクタに委譲します。プライマリコンストラクタ（パラメータリスト、または <code>extends</code> の引数、またはその両方）を持つクラスでは、すべてのセカンダリはプライマリに委譲しなければなりません（E0087）。例外は、引数のない <code>def this { ... }</code> です。1つだけ書けて、フィールド初期化子の後に毎回動きます。親クラスのコンストラクタを呼び、<code>val</code>/<code>var</code> パラメータをフィールドに格納するのはプライマリだけです。プライマリを持たないクラスでは、<code>def this</code> は暗黙に親クラスの引数なしコンストラクタを呼びます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="k">this</span>(params) : <span class="k">this</span>(args) { body }   <span class="c">// 兄弟コンストラクタへ委譲</span>
 <span class="k">def</span> <span class="k">this</span>(params) { body }                <span class="c">// プライマリを持たないクラスでのみ</span>
 <span class="k">def</span> <span class="k">this</span>(params) <span class="k">throws</span> <span class="t">E1</span>, <span class="t">E2</span> { body }  <span class="c">// `throws` はメソッドと同じ。`: this(args)` があればその後ろ</span>
@@ -271,11 +306,45 @@ Java と同じく、クラスファイルにサブタイプの一覧が入りま
 <p>Java のコードやリフレクションから使うアノテーション型を宣言します。</p>
 <ul>
 <li>要素の型は、プリミティブ、<code>String</code>、<code>Class</code>、enum、別のアノテーション、またはそれらの一次元配列です。</li>
-<li>既定値はリテラルです。配列ならリテラルのリストです。</li>
+<li>既定値は定数です。配列なら定数のリストです。使える定数は
+<a href="#using-annotations">アノテーションを付けるとき</a>と同じです。</li>
 <li><code>on</code> には <code>java.lang.annotation.ElementType</code> の名前を並べます。省略すると、どの宣言にも付けられます。</li>
 <li><code>retention</code> は <code>SOURCE</code>、<code>CLASS</code>、<code>RUNTIME</code>（既定）のどれかです。</li>
 </ul>
-<p>それ以外は E0120 です。Onion のコードで自分の宣言にアノテーションを付けることは、まだできません。</p>
+<p>それ以外は E0120 です。</p>
+<h3 id="using-annotations">アノテーションを付ける<a class="anchor" href="#using-annotations" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>@Name</code> または <code>@Name(...)</code> を、対象の前に書きます。アノテーション型は、Onion で宣言したものでも Java のものでも使えます。パッケージ名を付けて書くこともできます（<code>@jakarta.persistence.Id</code>）。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">annotation</span> <span class="t">Route</span>(path: <span class="t">String</span>, method: <span class="t">String</span> = <span class="s">"GET"</span>) <span class="k">on</span> <span class="t">METHOD</span>
+<span class="k">annotation</span> <span class="t">Param</span>(value: <span class="t">String</span>) <span class="k">on</span> <span class="t">PARAMETER</span>
+
+<span class="k">class</span> <span class="t">Users</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">val</span> <span class="t">BASE</span>: <span class="t">String</span> = <span class="s">"/users"</span>
+
+  <span class="a">@Route</span>(path = <span class="t">BASE</span> + <span class="s">"/find"</span>, method = <span class="s">"POST"</span>)
+  <span class="k">def</span> <span class="f">find</span>(<span class="a">@Param</span>(<span class="s">"id"</span>) id: <span class="t">Long</span>): <span class="t">String</span> = <span class="s">"user </span><span class="i">#{</span>id<span class="i">}</span><span class="s">"</span>
+}
+</code></pre></div>
+<p>クラス、レコード、インタフェース、enum、enum の定数、メソッド、コンストラクタ、フィールド、引数、トップレベルの関数、別の <code>annotation</code> 宣言の前に書けます。修飾子より前に置きます（<code>@Route("/") static def index()</code>）。</p>
+<div class="table" role="region" aria-label="要素の型 / 値" tabindex="0"><table>
+<thead><tr><th>要素の型</th><th>値</th></tr>
+</thead>
+<tbody>
+<tr><td>数値、<code>Boolean</code>、<code>Char</code>、<code>String</code></td><td>リテラル。または定数を <code>+</code>、<code>-</code>、<code>*</code> でつないだもの</td></tr>
+<tr><td>上のどれでも</td><td><code>static val</code> か Java の定数。<code>Users::BASE</code>、同じクラスの中では <code>BASE</code></td></tr>
+<tr><td>enum</td><td><code>RetentionPolicy::RUNTIME</code>、または <code>RUNTIME</code> だけ</td></tr>
+<tr><td><code>Class</code></td><td><code>User::class</code></td></tr>
+<tr><td>別のアノテーション</td><td><code>@Column(name = "id")</code></td></tr>
+<tr><td>配列</td><td>リスト <code>["a", "b"]</code>。値を1つだけ書くと、要素が1つのリストになります</td></tr>
+</tbody></table></div>
+<ul>
+<li>名前のない値は <code>value</code> に渡ります。名前付きの値と並べて書けます：<code>@Get("/", codes = 200)</code>。</li>
+<li>既定値のない要素には、必ず値を書きます。</li>
+<li>クラスの <code>val</code> 引数とレコードの要素では、引数、フィールド、アクセサ、<code>RECORD_COMPONENT</code> のうち、
+<code>on</code> が許すすべての場所に付きます。</li>
+<li><code>@Repeatable</code> のアノテーションは、2回以上書けます。</li>
+<li>この決まりに反するアノテーションは E0134 です。ただし、メソッドに付けた引数なしの <code>@Name</code> は警告 W0043 になり、効果がありません。</li>
+</ul>
 <h3 id="_16">入れ子の型<a class="anchor" href="#_16" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>クラス、レコード、enum の本体では、どのアクセスセクションにも <code>class</code>、<code>record</code>、
 <code>interface</code>、<code>enum</code> を宣言できます。インターフェースとトレイトの本体でも宣言できます。その型は
@@ -295,6 +364,7 @@ public です。</p>
 </code></pre></div>
 <p>コンポーネントは private final フィールドになり、public アクセサ <em>メソッド</em> が生成されます（<code>p.x()</code>）。<code>equals</code>/<code>hashCode</code>/<code>toString</code>/<code>copy</code> が生成されます。
 <code>copy</code> は完全なクローン、位置引数と名前付き部分コピーをサポートします（<code>p.copy(y = 9)</code>）。Records は <code>val (a, b) = p</code> と <code>match</code> パターンで分解できます。</p>
+<p>record は、JVM の上では <code>java.lang.Record</code> です。Java のコードや Jackson などのライブラリからは、Java の record として扱えます。</p>
 <p>record はクラスや enum と同じく <code>{ ... }</code> のメソッド本体——インスタンスメソッド・静的ファクトリ・private ヘルパー・演算子メソッド——を持てます。最初のアクセスセクションより前のメンバーは、クラスと同じく private です。メソッドは生成されたコンポーネントアクセサを参照できます：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Fraction</span>(num: <span class="t">Int</span>, den: <span class="t">Int</span>) {
 <span class="k">public</span>:
@@ -315,7 +385,8 @@ public です。</p>
 <code>null</code> を返します — スマートキャストや elvis 演算子と合成可能です。</li>
 <li><code>Access::parseAll(text: String): List[Access]</code> — <code>text</code> を行に分割し、各行をパースして <code>null</code> を落とし、マッチしたものを返します。</li>
 </ul>
-<p>サポートされるコンポーネント型は <code>String</code>（恒等）と、ラッパーでパース可能なプリミティブ <code>Int</code>、<code>Long</code>、<code>Double</code>、<code>Float</code>、<code>Boolean</code>、<code>Short</code>、<code>Byte</code> です。キャプチャグループ数はコンポーネント数と等しく、正規表現は有効である必要があります —
+<p>サポートされるコンポーネント型は、スカラーの <code>String</code>、<code>Int</code>、<code>Long</code>、<code>Double</code>、<code>Float</code>、<code>Boolean</code>、
+<code>Short</code>、<code>Byte</code> と、enum、<code>java.time</code> の値、<code>BigDecimal</code>、<code>BigInteger</code>、<code>UUID</code>、<code>URI</code>、そしてこれらすべての <code>T?</code> です。キャプチャグループ数はコンポーネント数と等しく、正規表現は有効である必要があります —
 両方ともコンパイル時にチェックされます（グループ/数の不一致は <strong>E0060</strong>、不正な正規表現は <strong>E0059</strong>）。サポートされていないコンポーネント型は <strong>E0061</strong> です。</p>
 <h4 id="shape"><code>shape</code> — レコードに名前付きの境界を与える<a class="anchor" href="#shape" aria-hidden="true" tabindex="-1">#</a></h4>
 <p><code>shape name = re"..."</code> 句は、<code>Shape[R]</code> を返す静的メソッドを合成します。テキストとレコードの、双方向になりうる第一級の対応です。<code>shape</code> はこの位置でのみ認識されるソフトキーワードなので、通常の識別子としても使えます。</p>
@@ -332,26 +403,22 @@ public です。</p>
   <span class="k">shape</span> cfg = yaml
 }
 </code></pre></div>
-<p>この場合、成分名が文書のキーになります。キーの欠落は defect です（<code>derive!(Json)</code> の <code>fromJson</code> は、レコード全体として <code>null</code> を返します）。型の不一致も defect で、文書が壊れている場合は失敗した行を報告します——
-<code>Json.JsonParseException</code> が持っていて <code>derive!</code> の経路が捨てていた位置情報です。未知のフォーマット名は <strong>E0076</strong> です。</p>
-<p><code>json</code>、<code>yaml</code>、<code>toml</code> の shape の成分はスカラーを超えられます。スカラーの <code>List[S]</code>、自身もそのような shape を宣言したレコードか <code>case</code> enum（最初の json shape、なければ最初の yaml か toml の shape で読む）、そのようなレコードの <code>List[R]</code>、そしてこれらすべての <code>T?</code>（キーが欠けても <code>null</code> でもよい）です。成分に既定値があれば、キーが欠けたときに使います（<code>config</code> も同じです）。構造の内側の欠陥はパスを持ち（<code>actions[2].owner</code>）、<code>jsonSchema()</code> は <code>json</code> の shape が読む文書を JSON Schema として記述します。ほかのフォーマットと正規表現の shape はスカラーのままです（句を名指しする <strong>E0061</strong>）。</p>
-<p>1つのレコードが<strong>複数の</strong> shape を、形式を混ぜて持てます。<code>from re"..."</code> も <code>derive!</code> も
-1パターン・フォーマットごとに固定名の静的メソッド1つしか許さないため、構造的にできなかったことです。正規表現形式の成分型、グループ数検査（<strong>E0060</strong>）、妥当性検査（<strong>E0059</strong>）は
-<code>from</code> と同じです。</p>
-<p><code>from</code> にはない点:</p>
+<p>この場合、成分名が文書のキーになります。キーがないことも、値の型が違うことも defect です。文書が壊れているときは、失敗した行を報告します。未知のフォーマット名は <strong>E0076</strong> です。</p>
+<p><code>json</code>、<code>yaml</code>、<code>toml</code> の shape の成分はスカラーを超えられます。enum、<code>java.time</code> の値、<code>BigDecimal</code>、
+<code>BigInteger</code>、<code>UUID</code>、<code>URI</code>、自身もそのような shape を宣言したレコードか <code>case</code> enum（最初の json shape、なければ最初の yaml か toml の shape で読む）、これらの <code>List[T]</code>、<code>Set[T]</code>、<code>Map[String, T]</code>、そしてこれらすべての <code>T?</code>（キーが欠けても <code>null</code> でもよい）です。成分に既定値があれば、キーが欠けたときに使います（<code>config</code> も同じです）。構造の内側の欠陥はパスを持ち（<code>actions[2].owner</code>）、<code>jsonSchema()</code> は <code>json</code> の shape が読む文書を JSON Schema として記述します。<code>config</code> と正規表現の shape は、リスト、マップ、入れ子のレコードを読めません（句を名指しする <strong>E0061</strong>）。</p>
+<p>1つのレコードが<strong>複数の</strong> shape を持てます。形式は混ぜても構いません。正規表現の shape では、成分の型、グループ数（<strong>E0060</strong>）、正規表現（<strong>E0059</strong>）を <code>from</code> と同じように検査します。</p>
+<p><code>from</code> にはない利点は次のとおりです。</p>
 <ul>
-<li><strong>失敗が位置を持つ値になる。</strong> <code>parse</code> は <code>Outcome[R]</code> を返すので、不一致と壊れたフィールドを区別できます（前者は文書全体に属するので <code>path</code> が空）。
-<code>from</code> の <code>parse</code> はどちらも <code>null</code> です。</li>
-<li><strong>壊れたフィールドを一度に全部報告する。</strong> <code>"abc,def"</code> を <code>Int</code> 2つとして読むと
-defect は2件です。1件目だけではありません。</li>
-<li><strong>行が黙って消えない。</strong> <code>eachLine</code> は行ごとに <code>Outcome</code> を返し、
-<code>Outcome::values</code> と <code>Outcome::defects</code> で読めた行と失敗した行（行番号つき）の両方が取れます。<code>parseAll</code> は痕跡なく捨てます。</li>
-<li><strong>書き戻せるかを正直に答える。</strong> パターンに一意な書き戻し方が無い場合（<code>\s+</code> 区切りなど）<code>canPrint()</code> が <code>false</code> になります。メソッドが単に存在しない、という形にはしません。</li>
+<li><strong>失敗が、位置を持つ値になります。</strong> <code>parse</code> は <code>Outcome[R]</code> を返し、どの defect も出どころを示します。テキスト全体が一致しなかったときは、defect の <code>path</code> が空です。<code>from</code> の <code>parse</code> は、どの失敗でも <code>null</code> を返します。</li>
+<li><strong>壊れたフィールドを一度に報告します。</strong> <code>"abc,def"</code> を <code>Int</code> 2つとして読むと、defect は2件です。</li>
+<li><strong>行がなくなりません。</strong> <code>eachLine</code> は行ごとに <code>Outcome</code> を返します。<code>Outcome::values</code> で読めた行を、
+<code>Outcome::defects</code> で失敗した行を番号つきで取り出せます。<code>parseAll</code> は失敗した行を捨てます。</li>
+<li><strong>書き戻せるかが分かります。</strong> <code>\s+</code> 区切りのように書き戻し方が一つに決まらないパターンでは、
+<code>canPrint()</code> が <code>false</code> になります。</li>
 </ul>
 <p>shape は呼び出しごとに再構築されるので、多くの入力を読むときは <code>val</code> に束ねてください。自分で宣言していない型に対する shape は、同じ構築を <code>onion.Shapes::regex</code> で書けます。</p>
 <h4 id="derive-record-serde"><code>derive!</code> — record serde 導出<a class="anchor" href="#derive-record-serde" aria-hidden="true" tabindex="-1">#</a></h4>
-<p>record のコンポーネントリストの後（または <code>from re"..."</code> 節の後、<code>conforms</code> スーパータイプの前）に
-<code>derive!(Format, ...)</code> を追加すると、コンパイラは record の形状からシリアライズメソッドを合成します。<code>!</code> 接尾辞は、型クラス制約ではなくマクロスタイルの展開を示します。</p>
+<p>record のコンポーネントリストの後に <code>derive!(Format, ...)</code> を書くと、コンパイラがシリアライズのメソッドを作ります。<code>from re"..."</code>、<code>derive!</code>、<code>conforms</code> の順序は自由です。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>, age: <span class="t">Int</span>) <span class="k">derive</span>!(<span class="t">Json</span>)
 <span class="k">record</span> <span class="t">Config</span>(host: <span class="t">String</span>, port: <span class="t">Int</span>, debug: <span class="t">Boolean</span>) <span class="k">derive</span>!(<span class="t">Json</span>, <span class="t">Yaml</span>)
 <span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) <span class="k">from</span> <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span> <span class="k">derive</span>!(<span class="t">Json</span>, <span class="t">Yaml</span>)
@@ -365,20 +432,18 @@ defect は2件です。1件目だけではありません。</li>
 <tr><td><code>Json</code></td><td><code>R::fromJson(s: String): R?</code></td><td><code>R::toJson(v: R): String</code></td></tr>
 <tr><td><code>Yaml</code></td><td><code>R::fromYaml(s: String): R?</code></td><td><code>R::toYaml(v: R): String</code></td></tr>
 </tbody></table></div>
-<p>合成されるメソッドは static です。値に対する呼び出し <code>v.toJson()</code> は <code>R::toJson(v)</code> を実行します。<code>toYaml</code> と <code>toMap</code> も同じです。同じ名前のメソッド、コンポーネント、拡張メソッドがあれば、そちらが優先されます。コンポーネントがこれらと同じ名前を持っても構いません。
+<p>合成されるメソッドは static です。値に対する呼び出し <code>v.toJson()</code> は <code>R::toJson(v)</code> を実行します。<code>toYaml</code> と <code>toMap</code> も同じです。同じ名前のメソッド、コンポーネント、拡張メソッドがあれば、そちらが優先されます。
 <code>record P(toJson: Int, n: Int) derive!(Json)</code> では、<code>p.toJson()</code> はコンポーネントのアクセサ、
-<code>P::toJson(p)</code> はシリアライザです。
-static メソッドと同名のアクセサは常に共存できるので、どちらもコンパイルされます。</p>
-<p><code>Json</code> はさらに <code>R::fromJsonList(s: String): List[R]</code> を、<code>Yaml</code> は
-<code>R::fromYamlList(s: String): List[R]</code> を合成します。それぞれトップレベルのシーケンス（JSON 配列、または flat mapping の YAML block シーケンス）を読み、各要素を
-<code>fromJson</code>/<code>fromYaml</code> と同じ規則で変換します — オブジェクト/マッピングでない要素や変換に失敗した要素は失敗ではなく読み飛ばします。これは <code>from re"..."</code> の <code>parseAll</code> が持つ「合わないものは読み飛ばす」という契約と同じです。入力が壊れている場合やトップレベルがシーケンスでない場合は <code>null</code> ではなく空の list を返します。</p>
-<p>4つの形式はすべて、単一の内部 <code>toMap</code> / <code>fromMap</code> コアを共有します。<code>toJson</code> と <code>toYaml</code> は両方とも <code>toMap</code> を呼び出し、結果の <code>Map</code> を <code>Json::stringify</code> または <code>Yaml::stringify</code> に渡します。<code>fromJson</code> と <code>fromYaml</code> はテキストを中間 <code>Map</code> にパースし（<code>Json::parse</code> または
-<code>Yaml::parse</code> 経由）、それを <code>fromMap</code> に渡します。つまり、コアシリアライズロジックは一度だけ記述され、新しい形式を追加するには stdlib でその <code>parse</code> / <code>stringify</code> ペアを登録するだけで済みます — マクロ自体は変更する必要がありません。</p>
-<p><code>from-R?</code> メソッドは、パース失敗または型変換エラー時に <code>null</code> を返し、例外は投げません。
-<code>to-R</code> メソッドは整形式の文字列を生成します。ただし <code>toYaml</code> は、NaN または無限大の成分があると <code>IllegalArgumentException</code> を投げます。YAML ではそれを読み戻せないためです。
-<code>toJson</code> はこの場合も例外を投げず、その成分を <code>null</code> と書きます。その結果を <code>fromJson</code> で読むと <code>null</code> が返ります。有限の値を持つスカラー成分に対しては、ラウンドトリップが成立します: <code>fromJson(toJson(v)) == v</code>。</p>
-<p>サポートされるコンポーネント型は8つのスカラー primitive です: <code>String</code>、<code>Int</code>、
-<code>Long</code>、<code>Double</code>、<code>Float</code>、<code>Boolean</code>、<code>Short</code>、<code>Byte</code>。それ以外の型の成分は <strong>E0062</strong> です。
+<code>P::toJson(p)</code> はシリアライザです。</p>
+<p><code>Json</code> は <code>R::fromJsonList(s: String): List[R]</code> も、<code>Yaml</code> は <code>R::fromYamlList(s: String): List[R]</code> も作ります。どちらもトップレベルのリストを読みます。合わない要素は読み飛ばします。テキストが壊れているとき、またはトップレベルがリストでないときは、空のリストを返します。</p>
+<ul>
+<li><code>fromJson</code> と <code>fromYaml</code> は、テキストを読めないときや値を変換できないときに <code>null</code> を返します。例外は投げません。</li>
+<li>NaN または無限大の成分があると、<code>toYaml</code> は <code>IllegalArgumentException</code> を投げます。YAML では読み戻せないためです。<code>toJson</code> はその成分を <code>null</code> と書き、それを <code>fromJson</code> で読むと <code>null</code> が返ります。</li>
+<li>有限の値なら、往復しても同じ値になります: <code>fromJson(toJson(v)) == v</code>。</li>
+</ul>
+<p>サポートされるコンポーネント型は、スカラーの <code>String</code>、<code>Int</code>、<code>Long</code>、<code>Double</code>、<code>Float</code>、<code>Boolean</code>、
+<code>Short</code>、<code>Byte</code> と、enum、<code>java.time</code> の値、<code>BigDecimal</code>、<code>BigInteger</code>、<code>UUID</code>、<code>URI</code>、そしてこれらすべての <code>T?</code> です。日付と enum は文字列、
+<code>BigDecimal</code> は全桁を保った数値として書き出します。それ以外の型の成分は <strong>E0062</strong> です。
 <code>derive!</code> は <code>from re"..."</code> と同じ record で共存できます。2つの機能は独立しています。</p>
 <h4 id="_17">契約の述語 — コンパイル時仕様チェック<a class="anchor" href="#_17" aria-hidden="true" tabindex="-1">#</a></h4>
 <p><code>Boolean</code> を返して <code>ensures result</code> と述べる <code>static def</code> は、<strong>契約の述語</strong>です。コンパイラは、型検査の後のビルド時に実行します（<code>--contracts check</code>、既定）。失敗した述語は実行時エラーではなく<strong>コンパイルエラー</strong>です。トップレベルでは、同じ述語を普通の <code>def</code> で書きます。</p>
@@ -397,7 +462,7 @@ static メソッドと同名のアクセサは常に共存できるので、ど�
 <p><strong>引数あり</strong> — 性質。コンパイラは各引数のサンプル値（境界値、負数、ランダム）を生成し、述語を実行します。偽になるサンプルがあれば <strong>E0113</strong> で失敗し、反例と、それを再現する
 <code>--contract-seed</code> / <code>--contract-samples</code> を報告します。引数は <code>derive!</code> が扱うスカラー型（<code>String</code>、<code>Int</code>、<code>Long</code>、<code>Double</code>、<code>Float</code>、<code>Boolean</code>、<code>Short</code>、<code>Byte</code>）か、その record 自身の型にできます。サンプルを作れない引数の型も E0113 で、黙って読み飛ばしません。</p>
 <p>述語の印は <code>ensures result</code> そのものだけです。<code>ensures result == (x &gt; 0)</code> のような別の事後条件を持つ <code>Boolean</code> の関数は、関数を説明するもので、実行されません。</p>
-<p>複数文の本体は最後に <code>return</code> を置きます。式の本体は <code>= expr</code> です。</p>
+<p>複数文の本体では、最後の式が値になります。途中で返すには <code>return</code> を使います。式の本体は <code>= expr</code> です。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">R</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) <span class="k">from</span> <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span> <span class="k">derive</span>!(<span class="t">Json</span>) {
 <span class="k">public</span>:
   <span class="k">static</span> <span class="k">def</span> <span class="f">textRoundtrip</span>(r: <span class="t">R</span>): <span class="t">Boolean</span>
@@ -408,7 +473,7 @@ static メソッドと同名のアクセサは常に共存できるので、ど�
     = <span class="t">R</span>::<span class="f">fromJson</span>(<span class="t">R</span>::<span class="f">toJson</span>(r)) == r
 }
 </code></pre></div>
-<p>目的は、仕様 — ドキュメントではなく機械検証される契約 — を言語の内側に持ち込むことです。上の <code>parse∘format == id</code> の性質はコンパイルのたびに検査されるので、文法の変更で往復が壊れると、ビルドがすぐに失敗します。</p>
+<p>この性質は、コンパイルのたびに検査されます。パターンを変えて往復が壊れると、ビルドが失敗します。</p>
 <h3 id="enums">Enums<a class="anchor" href="#enums" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Color</span> { <span class="t">RED</span>, <span class="t">GREEN</span>, <span class="t">BLUE</span> }
 
@@ -439,7 +504,9 @@ enum 自身の型の <code>static val</code>（<code>static val first: Color = C
 </code></pre></div>
 <p><code>case</code> 形式の enum は、case ごとに <code>record</code> を持つ <code>sealed interface</code> に desugar され（enum 本体のメソッドは interface のデフォルトメソッドになります）、網羅性（<code>E0042</code>）と
 <code>match</code> パターンマッチが効きます。product case はアクセサ付きの型付きフィールドを持ち、
-singleton case（<code>case Origin</code>）は <code>new Origin()</code> で使う 0 フィールド record です。この形式の
+singleton case（<code>case Origin</code>）は <code>new Origin()</code> で使う 0 フィールド record です。<code>Shape.Circle</code> は
+<code>Circle</code> と同じ record を指します。モジュールに <code>Circle</code> という別の型があるときは、<code>Shape.Circle</code> だけがこの record を指し、JVM 上の名前は <code>Shape$Circle</code> です。どちらの場合も、<code>Shape</code> を調べる <code>match</code> では
+<code>case Circle(r) =&gt;</code> や <code>case Origin =&gt;</code> と書けます。この形式の
 enum は sealed 階層であり <code>java.lang.Enum</code> ではないので、<code>values()</code>/<code>valueOf()</code>/<code>ordinal()</code>
 はありません。enum レベルの共有パラメータと <code>case</code> case の混在はコンパイルエラーです（E0098）。本体にフィールドや <code>def this</code> を書いた場合もエラーです（E0121）。</p>
 <p>この形式の enum は、最初のケースの前に JSON の shape を宣言できます。キー <code>type</code> にケースの名前が入り、その隣にケースのフィールドが並びます。</p>
@@ -464,11 +531,17 @@ enum は sealed 階層であり <code>java.lang.Enum</code> ではないので�
   <span class="k">def</span> <span class="f">shout</span>(): <span class="t">String</span> { <span class="k">return</span> <span class="k">this</span>.<span class="f">toUpperCase</span>() + <span class="s">"!"</span> }
 }
 </code></pre></div>
+<p>ブロックのメソッドの中では、ローカル変数、関数、値、クラスのどれにも当たらない名前は、レシーバーのメンバーです。
+<code>toUpperCase()</code> は <code>this.toUpperCase()</code>、<code>length</code> は <code>this.length</code> と同じです。</p>
 <p>ブロックは、キーワードの直後で型パラメータを宣言できます。型パラメータは、レシーバーの型とすべてのメソッドで使えます。呼び出しでは、レシーバーから推論されます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">extension</span>[<span class="t">T</span> <span class="k">extends</span> <span class="t">Comparable</span>[<span class="t">T</span>]] <span class="t">List</span>[<span class="t">T</span>] {
   <span class="k">def</span> <span class="f">biggest</span>(): <span class="t">T</span> { ... }
 }
+<span class="k">extension</span>[<span class="t">T</span> <span class="k">extends</span> <span class="t">Object</span>] <span class="t">List</span>[<span class="t">T</span>?] {     <span class="c">// null があり得る要素のリスト</span>
+  <span class="k">def</span> <span class="f">gaps</span>(): <span class="t">Int</span> = <span class="k">this</span>.count { x -&gt; x == <span class="k">null</span> }
+}
 </code></pre></div>
+<p>レシーバーは、型パラメータそのものでもかまいません。<code>extension[T] T</code> は、上限が受け取るすべての値に使えます。<code>?</code> を付けたレシーバーと、上限のない型パラメータは、null も受け取ります。そのため、<code>m</code> を宣言しているのがこうした拡張だけなら、null があり得る <code>x</code> でも、確認なしで <code>x.m()</code> と書けます。</p>
 <p>一緒にコンパイルするファイルは、互いの拡張を使えます。コンパイル済みライブラリの拡張は、そのモジュールをワイルドカードで import したファイルと、同じモジュールのファイルで使えます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { geo.text.* }        <span class="c">// モジュール geo.text のすべての拡張</span>
 <span class="f">println</span>(<span class="s">"a"</span>.<span class="f">shout</span>())
@@ -501,7 +574,15 @@ enum は sealed 階層であり <code>java.lang.Enum</code> ではないので�
 <code>import { geo.Names }</code> や <code>import { geo.Names as N }</code> は一つだけ取り込みます。</p>
 <h3 id="_21">ライブラリのトップレベルの関数と値<a class="anchor" href="#_21" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>import { geo.* }</code> は、モジュール <code>geo</code> のトップレベルの関数と値も取り込みます。同じモジュールのファイルには
-import は要りません。そのファイルの名前、静的 import、一緒にコンパイルしたファイルの名前が、ライブラリより優先されます。<code>internal def</code> は、そのモジュールの中でだけ使えます。</p>
+import は要りません。<code>internal def</code> は、そのモジュールの中でだけ使えます。</p>
+<p>名前だけの呼び出しに当てはまる関数がいくつもあるときは、次の順で、引数を受け取れる最初のものが選ばれます。</p>
+<ol>
+<li>そのファイル自身の関数</li>
+<li>そのファイルに書いた静的 import の関数（<code>import { onion.Csv::parse }</code>）</li>
+<li>一緒にコンパイルしたファイルの関数</li>
+<li>ライブラリの関数</li>
+<li>どのファイルにも取り込まれている関数：<code>Math</code>、<code>Strings</code>、<code>Regex</code>、<code>Csv</code> の関数と <code>println</code></li>
+</ol>
 <h3 id="_22">委譲<a class="anchor" href="#_22" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MyClass</span> <span class="k">conforms</span> <span class="t">Interface</span> {
   <span class="k">forward</span> <span class="k">val</span> member: <span class="t">Interface</span>
@@ -510,7 +591,7 @@ import は要りません。そのファイルの名前、静的 import、一緒
 </code></pre></div>
 <p><code>forward</code> は、インターフェースのメソッドをメンバーに自動的に委譲します。</p>
 <h2 id="_23">文と式<a class="anchor" href="#_23" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>制御フロー構造は式です。ブロックは最後の式を評価し、<code>if</code>/<code>match</code>/<code>try</code> は値を生成し、ループは <code>void</code> を評価し、<code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code> はボトム型です。</p>
+<p>制御フロー構造は式です。ブロックは最後の式を評価し、<code>if</code>/<code>match</code>/<code>try</code> は値を生成し、ループは <code>void</code> を評価し、<code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code> はボトム型です。戻り値の型を <code>Nothing</code> と書いたメソッドの呼び出しも同じです。その本体は末尾に到達できず（E0067）、オーバーライドできるのは同じ型のメソッドだけです。ほかの場所にはこの型を書けません。</p>
 <h3 id="_24">条件分岐<a class="anchor" href="#_24" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">if</span> cond { ... } <span class="k">else</span> <span class="k">if</span> cond2 { ... } <span class="k">else</span> { ... }
 <span class="k">val</span> label = <span class="k">if</span> ok { <span class="s">"yes"</span> } <span class="k">else</span> { <span class="s">"no"</span> }
@@ -534,6 +615,7 @@ import は要りません。そのファイルの名前、静的 import、一緒
 <span class="k">case</span> s: <span class="t">String</span> =&gt; ...                <span class="c">// 型パターン、s を狭めて束縛</span>
 <span class="k">case</span> <span class="t">Circle</span>(r) <span class="k">if</span> r &gt; <span class="n">9</span> =&gt; ...       <span class="c">// record 分解 + ガード</span>
 <span class="k">case</span> <span class="t">Rect</span>(w, _) =&gt; ...               <span class="c">// _ はコンポーネントを無視</span>
+<span class="k">case</span> [first, rest...] =&gt; ...         <span class="c">// リストや配列を要素に分ける</span>
 <span class="k">case</span> <span class="f">re</span><span class="s">"(\w+)@(\w+)"</span> (u, h) =&gt; ...   <span class="c">// 正規表現パターン: キャプチャグループを束縛</span>
 <span class="k">case</span> other =&gt; ...                    <span class="c">// 小文字で始まる名前は値を束縛</span>
 <span class="k">case</span> _ =&gt; ...                        <span class="c">// それ以外</span>
@@ -542,13 +624,20 @@ import は要りません。そのファイルの名前、静的 import、一緒
 <ul>
 <li><code>match</code> は値の後ろに書きます: <code>value match { ... }</code>。どの演算子よりも弱く結合するので、
 <code>a + b match { ... }</code> は <code>a + b</code> に対するマッチです。</li>
-<li><code>|</code> は選択肢を区切ります。選択肢の中では名前を束縛できません（E0100）。ガードは 1 つで、すべての選択肢にかかります。<code>|</code> を使う値そのものは括弧で囲みます: <code>case (A | B) =&gt;</code>。</li>
+<li><code>|</code> は選択肢を区切ります。選択肢はすべて同じ名前を束縛するか、何も束縛しません（E0100）：<code>case Add(l, r) | Sub(l, r) =&gt;</code>。名前の型は、それぞれの値に共通の型です。ガードは 1 つで、すべての選択肢にかかります。<code>|</code> を使う値そのものは括弧で囲みます: <code>case (A | B) =&gt;</code>。</li>
+<li><code>name @ pattern</code> は、パターンに合った値を束縛します。パターンを書ける場所ならどこでも使えます: <code>case v @ TVar(id) =&gt;</code>。名前の型は、パターンが調べる型です。選択肢はかっこで囲みます: <code>op @ ("+" | "-")</code>。<code>@TVar</code> はアノテーションなので、<code>@</code> の後に空白を置きます。</li>
+<li><code>|</code> は、レコードやリストのパターンの1つの場所でも使えます: <code>case Bin("+" | "-", l, r) =&gt;</code>。</li>
 <li>小文字で始まる名前は値を束縛します。大文字で始まる名前と、バッククォートで囲んだ名前（<code>case `limit` =&gt;</code>）は、値と比較します。enum に対するマッチでは、定数の名前は常にその定数です。</li>
+<li>レコードパターンやリストパターンの中では、大文字で始まる名前は、その名前の定数、値、フィールドのないケースがあれば比較になります（<code>case Paint(RED, n) =&gt;</code>）。どこにもない名前は束縛になります。</li>
+<li><code>case Cell.Blank =&gt;</code> は、フィールドのないケースを型の名前から書いたものです。その書き方で値を読める場合は、値と比較します。</li>
+<li>リストパターンは <code>List</code> か配列を要素に分けます（<code>[]</code>、<code>[a, b]</code>、<code>[first, rest...]</code>、<code>[_..., last]</code>）。<code>...</code> がなければ、要素の数が一致する必要があります。<code>...</code> の前には名前か <code>_</code> を書きます。1つのパターンに1回だけ使え、新しい <code>List</code> になります。網羅性は、長さも数えて調べます。</li>
+<li>正規表現パターンは、要素やレコードの成分の位置にも書けます（<code>case ["get", re"id=(\d+)" (id)] =&gt;</code>）。グループの名前もその場で付けます。</li>
+<li>1つのパターンの中で、同じ名前は1回だけ使えます。<code>P(a, a)</code> は E0007 です。</li>
 <li>ケースの本体は次の <code>case</code> まで続きます。次のケースへ落ちることはありません。</li>
 <li><code>match</code> がキーワードになるのはこの位置だけです。<code>match</code> という名前のメソッドや変数も使えます。</li>
 </ul>
 <p><code>sealed</code> インターフェースと enum に対するマッチングは、<code>case _</code> がない場合に網羅性をチェックします（E0042）。網羅的なマッチは式として使えます。</p>
-<p>正規表現パターンは、<code>String</code> の対象に対して <strong>アンカー付き</strong> の正規表現リテラルでマッチし（対象全体がマッチする必要がある）、キャプチャグループを <code>String</code> のローカルに束縛します。ガードは束縛されたグループを使えます。パターンはリテラルなので、コンパイル時に検証されます。不正な正規表現は E0059、キャプチャグループ/束縛数の不一致は E0060 です。</p>
+<p>正規表現パターンは、<code>String</code>（<code>String?</code> も可。null はどれにも合いません）の対象に対して <strong>アンカー付き</strong> の正規表現リテラルでマッチし（対象全体がマッチする必要がある）、キャプチャグループを <code>String</code> のローカルに束縛します。ガードは束縛されたグループを使えます。パターンはリテラルなので、コンパイル時に検証されます。不正な正規表現は E0059、キャプチャグループ/束縛数の不一致は E0060 です。</p>
 <h3 id="_26">例外<a class="anchor" href="#_26" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">try</span> { ... }
 <span class="k">catch</span> e: <span class="t">IllegalArgumentException</span> | <span class="t">IllegalStateException</span> { ... }  <span class="c">// 複数キャッチ</span>
@@ -572,23 +661,25 @@ list.map { x -&gt; x * <span class="n">2</span> }                 <span class="c
 <span class="k">do</span>[<span class="t">List</span>]   { x &lt;- [<span class="n">1</span>, <span class="n">2</span>]; y &lt;- [<span class="s">"a"</span>, <span class="s">"b"</span>]; <span class="k">yield</span> x + y }   <span class="c">// 内包表記</span>
 </code></pre></div>
 <p><code>x &lt;- e; rest</code> は <code>e.bind((x) -&gt; rest)</code> に脱糖されます。<code>yield e2</code> の直前の束縛は
-<code>e.map((x) -&gt; e2)</code> になります。<code>bind</code>/<code>map</code> を持つ（インスタンスまたは拡張メソッド）任意の型が do 記法で使えます: <code>Option</code>、<code>Result</code>、<code>Future</code>、<code>List</code>（内包表記）、およびユーザー型。スクリプトのトップレベルでも動作します。</p>
+<code>e.map((x) -&gt; e2)</code> になります。<code>bind</code>/<code>map</code> を持つ（インスタンスまたは拡張メソッド）任意の型が do 記法で使えます: <code>Option</code>、<code>Result</code>、<code>Future</code>、<code>List</code>（内包表記）、およびユーザー型。自作のクラスでは、<code>bind</code> の代わりに <code>flatMap</code> という名前も使えます。スクリプトのトップレベルでも動作します。</p>
 <h3 id="_28">スキーム接頭辞リテラル<a class="anchor" href="#_28" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> p    = <span class="f">re</span><span class="s">"\d+-\d+"</span>                        <span class="c">// コンパイル済み Pattern（RAW: \\ エスケープなし）</span>
 <span class="k">val</span> text = <span class="f">file</span><span class="s">"notes.txt"</span>.<span class="f">text</span>()             <span class="c">// FileResource: text/lines/csv/csvRows/json/yaml/toml/xml/write/append</span>
 <span class="k">val</span> rows = <span class="f">file</span><span class="s">"data.csv"</span>.<span class="f">csvRows</span>()           <span class="c">// Map（ヘッダ -&gt; 値）の List、RFC 4180</span>
 <span class="k">val</span> body = <span class="f">http</span><span class="s">"https://api.example.com"</span>.<span class="f">get</span>() <span class="c">// HttpResource: get/getJson/post/postJson/put/delete</span>
 </code></pre></div>
-<p><code>prefix"raw"</code> は、<strong>任意の識別子接頭辞</strong>に対する修飾なし呼び出し <code>prefix("raw")</code> の糖衣です。組み込みの <code>re</code>/<code>file</code>/<code>http</code>（デフォルト static import <code>onion.Resources</code> で解決）だけでなく、その名前の関数を定義すれば独自の接頭辞を作れます — <code>sql"SELECT ..."</code> は
-<code>sql("SELECT ...")</code> を呼び出します（新しい機構は不要）。リテラル形式と関数形式（動的値の場合の <code>file(path)</code>）は等価です。本体は raw です — バックスラッシュはそのまま通過し、
-<code>\"</code> はバックスラッシュを消費せずに引用符をエスケープします。</p>
-<p>識別子は引用符に直接隣接している必要があります。<code>prefix"..."</code> はスキームリテラルですが、
-<code>prefix "..."</code>（空白あり）は識別子＋文字列です。予約語に直接続く文字列はスキームリテラルに
-<strong>なりません</strong> — <code>return"x"</code> は <code>return("x")</code> ではなく <code>return "x"</code> として再字句解析されます。未定義の接頭辞は lexer エラーではなく通常の「メソッドが見つかりません」エラーです。</p>
+<p><code>prefix"raw"</code> は、<code>prefix("raw")</code> という呼び出しの意味です。<strong>どの識別子でも</strong>接頭辞になります。
+<code>re</code>、<code>file</code>、<code>http</code>、<code>duration</code> は、デフォルトで import される <code>onion.Resources</code> の関数です。関数を定義すれば、自分の接頭辞を作れます。<code>sql"SELECT ..."</code> は <code>sql("SELECT ...")</code> を呼びます。リテラルでない値には、関数を呼びます: <code>file(path)</code>。</p>
+<ul>
+<li>本体は raw です。バックスラッシュはそのままの文字です。<code>\"</code> は引用符で、バックスラッシュも残ります。</li>
+<li><code>prefix"""raw"""</code> は、複数行にわたって書け、引用符も含められます: <code>sql"""SELECT "id" FROM t"""</code>。補間はされません。</li>
+<li>接頭辞と引用符の間に空白は置けません。</li>
+<li>キーワードは接頭辞になりません。<code>return"x"</code> は <code>return "x"</code> の意味です。</li>
+<li>未定義の接頭辞は、通常の「メソッドが見つかりません」エラーです。</li>
+</ul>
 <h4 id="shape_1">shape でリソースを読む<a class="anchor" href="#shape_1" aria-hidden="true" tabindex="-1">#</a></h4>
-<p><code>file"…"</code> と <code>http"…"</code> はそれぞれ固定のメニューを持ちます —— <code>file"…"</code> は
-<code>text</code>、<code>lines</code>、<code>json</code>、<code>yaml</code>、<code>toml</code>、<code>xml</code>、<code>csv</code>、<code>csvRows</code>、<code>http"…"</code> は <code>get</code>、<code>getJson</code>、
-<code>post</code>、<code>postJson</code>、<code>put</code>、<code>delete</code> —— どのゲッタを呼ぶかでパース方法が決まるため、読み方の集合が閉じています。<code>read(shape)</code> はこれを開きます。</p>
+<p><code>file"…"</code> には決まったゲッタがあります: <code>text</code>、<code>lines</code>、<code>json</code>、<code>yaml</code>、<code>toml</code>、<code>xml</code>、<code>csv</code>、<code>csvRows</code>。
+<code>http"…"</code> には <code>get</code>、<code>getJson</code>、<code>post</code>、<code>postJson</code>、<code>put</code>、<code>delete</code> があります。リソースを自分の型として読むには、<code>read</code> に shape を渡します。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) {
   <span class="k">shape</span> doc = json
   <span class="k">shape</span> line = <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span>
@@ -598,26 +689,27 @@ list.map { x -&gt; x * <span class="n">2</span> }                 <span class="c
 <span class="k">val</span> many = <span class="f">file</span><span class="s">"points.txt"</span>.<span class="f">eachLine</span>(<span class="t">Pt</span>::<span class="f">line</span>())   <span class="c">// List[Outcome[Pt]]</span>
 <span class="k">val</span> api  = <span class="f">http</span><span class="s">"https://example.com/p"</span>.<span class="f">read</span>(<span class="t">Pt</span>::<span class="f">doc</span>())
 </code></pre></div>
-<p>すべての defect がファイルパスまたは URL を持つので、失敗が<em>どの</em>リソースのものか分かります。ファイルが読めない、リクエストが失敗した場合も例外ではなく defect です。存在しないかもしれないものを読むのは、境界では普通のことだからです。</p>
-<p>メソッド名が <code>as</code> ではなく <code>read</code> なのは、<code>as</code> がキャスト用のキーワードだからです。</p>
+<p>どの defect も、ファイル名か URL を示します。読めないファイルや失敗したリクエストも、例外ではなく
+defect になります。</p>
 <h3 id="_29">パイプライン演算子<a class="anchor" href="#_29" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="n">5</span> |&gt; double               <span class="c">// double(5)</span>
 <span class="n">5</span> |&gt; <span class="f">add</span>(<span class="n">3</span>)               <span class="c">// add(5, 3) — 第1引数注入</span>
 xs.map { x -&gt; x * <span class="n">2</span> }
   |&gt; println              <span class="c">// |&gt; の前の改行でパイプラインを継続</span>
+<span class="s">"7"</span> |&gt; { s -&gt; s + <span class="s">"!"</span> }   <span class="c">// その場のラムダ。`s` は値の型になる</span>
 </code></pre></div>
-<p><code>e |&gt; f(args...)</code> は <code>e</code> を第1引数として注入します。右辺は裸の関数名、修飾なし呼び出し、またはメソッド/static 呼び出しにできます。優先順位は代入と <code>||</code> の間です。</p>
+<p><code>e |&gt; f(args...)</code> は <code>e</code> を第1引数として注入します。右辺は裸の関数名、修飾なし呼び出し、メソッド/static 呼び出し、またはラムダにできます。ラムダは <code>e</code> を引数にして呼ばれます。<code>m[key] |&gt;</code> の後では、引数は <code>T?</code> です。優先順位は代入と <code>||</code> の間です。</p>
 <h3 id="_30">演算子<a class="anchor" href="#_30" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>優先順位（高い順）:</p>
 <ol>
 <li>メンバーアクセス / static アクセス / インデックス: <code>.</code> <code>?.</code> <code>::</code> <code>[]</code> <code>?[]</code></li>
-<li>後置: <code>++</code> <code>--</code> <code>!!</code> / キャスト <code>as</code>、<code>$</code></li>
+<li>後置: <code>++</code> <code>--</code> <code>!!</code> / キャスト <code>as</code></li>
 <li>単項: <code>!</code> <code>-</code> <code>+</code> <code>~</code></li>
 <li>乗算: <code>*</code> <code>/</code> <code>%</code></li>
 <li>加算: <code>+</code> <code>-</code></li>
-<li>シフト: <code>&lt;&lt;</code> <code>&gt;&gt;</code> <code>&gt;&gt;&gt;</code>（コレクションでの <code>&lt;&lt;</code> は追加）</li>
+<li>シフト: <code>&lt;&lt;</code> <code>&gt;&gt;</code> <code>&gt;&gt;&gt;</code>（コレクションでの <code>&lt;&lt;</code> は追加。ラムダは波かっこで続けて書けます: <code>handlers &lt;&lt; { e -&gt; log(e) }</code>）</li>
 <li>範囲: <code>..</code> <code>..&lt;</code></li>
-<li>関係: <code>&lt;</code> <code>&gt;</code> <code>&lt;=</code> <code>&gt;=</code> <code>is</code></li>
+<li>関係: <code>&lt;</code> <code>&gt;</code> <code>&lt;=</code> <code>&gt;=</code> <code>is</code> <code>in</code> <code>!in</code></li>
 <li>等価: <code>==</code> <code>!=</code>（値）、<code>===</code> <code>!==</code>（参照）</li>
 <li>ビット AND: <code>&amp;</code></li>
 <li>ビット XOR: <code>^</code></li>
@@ -628,9 +720,11 @@ xs.map { x -&gt; x * <span class="n">2</span> }
 </ol>
 <p>各行はその下の行より強く結合します。<code>6 | 1 &amp; 2</code> は <code>(6 | 1) &amp; 2</code> ではなく
 <code>6 | (1 &amp; 2)</code>、<code>a || b &amp;&amp; c</code> は <code>(a || b) &amp;&amp; c</code> ではなく <code>a || (b &amp;&amp; c)</code> です。</p>
-<p>オブジェクトの <code>==</code> は値の等価性（<code>equals</code>）で、<code>null</code> と等しいのは <code>null</code> だけです。<code>===</code> は参照を比較します。
+<p>オブジェクトの <code>==</code> は値の等価性（<code>equals</code>）で、<code>null</code> と等しいのは <code>null</code> だけです。<code>===</code> は参照を比較します。2つの数値は、型が違っても値で比べます。null になり得る数値でも同じで、<code>1L</code> を持つ <code>Long?</code> は <code>1</code> と等しくなります。
 null でない <code>Comparable</code>（String、BigDecimal、LocalDate、<code>Comparable</code> に適合するクラス）に対する
-<code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> は <code>a.compareTo(b) &lt; 0</code> などを意味します。オペランドのいずれかが <code>String</code> の場合、<code>+</code> は文字列連結を行います。</p>
+<code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> は <code>a.compareTo(b) &lt; 0</code> などを意味します。
+<code>BigDecimal</code> や <code>BigInteger</code> と並ぶ <code>Int</code> と <code>Long</code> は、<code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>+</code> <code>-</code> <code>*</code> <code>/</code> <code>%</code> の左右どちらでも、相手の型の値として扱います。
+<code>x in xs</code> は <code>xs.contains(x)</code>、<code>x !in xs</code> は <code>!xs.contains(x)</code> と同じです。Mapの <code>contains</code> はキーを調べます。オペランドのいずれかが <code>String</code> の場合、<code>+</code> は文字列連結を行います。</p>
 <h2 id="_31">インポートとモジュール<a class="anchor" href="#_31" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> my.pkg
 
@@ -658,16 +752,32 @@ null でない <code>Comparable</code>（String、BigDecimal、LocalDate、<code
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(name: <span class="t">String</span>, count: <span class="t">Int</span> = <span class="n">3</span>, loud: <span class="t">Boolean</span> = <span class="k">false</span>): <span class="t">void</span> { ... }
 <span class="c">// $ onion greet.on world --count 5 --loud</span>
 </code></pre></div>
-<p>必須パラメータは位置引数です。デフォルト付きパラメータは <code>--name</code> フラグになります（<code>Boolean</code> のデフォルトはプレゼンススイッチになります）。camelCase の名前は kebab-case
-でも受け付け（<code>makeSample: Boolean = false</code> は <code>--make-sample</code> と <code>--makeSample</code> のどちらでも指定できます）、使用法の行には kebab-case の綴りを表示します。フラグが一致してしまう2つのパラメータ（<code>parseURL</code> と <code>parseUrl</code> はどちらも <code>--parse-url</code>）はコンパイルエラー（<code>E0093</code>）です。値は宣言型に変換され、フラグがない場合はデフォルト式が評価され、エラー時はシグネチャから使用法の行が導出されます。<code>main</code> が <code>Int</code> を返すと、それがプログラムの終了コードになります。
-<code>onion run</code> とパッケージした jar は、0 以外のどの値でも <code>1</code> で終了します。<code>onion</code> コマンドラインでは、スクリプトファイル以降のすべてがそのままスクリプトに渡されます。</p>
-<p>上記のスカラー限定の形に加えて、次の2つのパラメータ形も受け付けられます:</p>
+<ul>
+<li>既定値のないパラメータは位置引数です。既定値のあるものは <code>--name</code> フラグになり、<code>Boolean</code> ならスイッチになります。</li>
+<li>camelCase の名前は kebab-case でも指定できます。<code>makeSample</code> は <code>--make-sample</code> と <code>--makeSample</code> のどちらでも受け付けます。<code>parseURL</code> と <code>parseUrl</code> のように、同じフラグになる2つのパラメータは
+<strong>E0093</strong> です。</li>
+<li>値は宣言した型に変換されます。フラグがないときは既定値を計算します。エラーのときは使用法を1行で表示します。</li>
+<li><code>main</code> が <code>Int</code> を返すと、それが終了コードになります。<code>onion run</code> とパッケージした jar は、0 以外のどの値でも <code>1</code> で終了します。</li>
+<li><code>onion</code> のコマンドラインで、スクリプトファイルより後ろはすべてスクリプトに渡されます。</li>
+</ul>
+<p>配列を受け取る形が、さらに2つあります。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> { ... }              <span class="c">// 生の argv（未パース）</span>
 <span class="k">def</span> <span class="f">main</span>(cmd: <span class="t">String</span>, files: <span class="t">String</span>[]): <span class="t">void</span> { ... } <span class="c">// スカラーの接頭列 + rest コレクタ</span>
 </code></pre></div>
-<p>単一の <code>String[]</code> パラメータは、パースされていない生のコマンドライン引数を受け取ります（従来の Java 流のエントリーポイント）。それ以外がスカラーであるパラメータ列の <em>末尾</em> にある <code>String[]</code> パラメータは、代わりに必須の先頭パラメータを消費したあとの残りの引数すべてを集めます。それ以外の位置にある <code>String[]</code>
-パラメータ — 後ろにさらにパラメータが続く先頭や、途中にあるもの — はコンパイルエラーです。唯一のパラメータ（生の argv）か、最後のパラメータ（rest コレクタ）のどちらかでなければなりません。</p>
-<p>rest コレクタは <code>List[String]</code> とも書けます（<code>def main(cmd: String, files: List[String])</code>）。集める引数は同じで、リストとして受け取ります。<code>String[]</code> と同じく、唯一のパラメータにもできます（<code>def main(files: List[String])</code> はすべての引数を受け取ります）。既定値は付けられません。位置が違うもの・既定値付きのものは E0095 です。</p>
+<ul>
+<li>唯一のパラメータが <code>String[]</code> なら、コマンドラインをそのまま受け取ります。</li>
+<li>末尾の <code>String[]</code> は、必須の引数より後ろの引数をすべて集めます。</li>
+<li>どちらも <code>List[String]</code> と書けます。その場合はリストで受け取ります。</li>
+<li>ほかの位置にある <code>String[]</code> と、既定値の付いた <code>String[]</code> は <strong>E0095</strong> です。</li>
+</ul>
+<p>変換できる型の <code>List[T]</code> は、<code>main</code> でも <code>tool</code> でも、フラグと並べられます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(files: <span class="t">List</span>[<span class="t">String</span>], tags: <span class="t">List</span>[<span class="t">String</span>] = [], depth: <span class="t">Int</span> = <span class="n">3</span>): <span class="t">void</span> { ... }
+<span class="c">// $ onion index.on a.md b.md --tags x --tags y</span>
+</code></pre></div>
+<ul>
+<li>既定値がなければ、残りの位置引数をすべて受け取ります。1つもなくてもかまいません。既定値のない最後のパラメータでなければなりません。そうでなければ <strong>E0095</strong>（<code>main</code>）か <strong>E0081</strong>（<code>tool</code>）です。</li>
+<li>既定値があれば、繰り返し指定できるフラグになります。指定した値は、既定値と置き換わります。</li>
+</ul>
 <h2 id="_33">クラスファイル<a class="anchor" href="#_33" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="_34">パラメータ名とデフォルト値<a class="anchor" href="#_34" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>コンパイル済みのクラスは、パラメータの名前とデフォルト値を保ちます。呼び出し側は、引数を名前で渡すことも、デフォルト値のある引数を省くこともできます。</p>
@@ -744,7 +854,7 @@ TypeArgument   ::= '*' | '+' Type | '-' Type | Type
 <p><code>--warn off|on|error</code> でレベルを設定します。<code>--Wno codes</code> で特定の警告を抑制します。注目: W0006 未使用パラメータ、W0012 null リテラルが非 nullable 型に流れる。</p>
 <h2 id="_36">現在の制限<a class="anchor" href="#_36" aria-hidden="true" tabindex="-1">#</a></h2>
 <ol>
-<li>ジェネリクスは消去ベース（型引数は不変 — 変性・ワイルドカード・reified 型情報はなし）。ただし、型パラメータの null 性はコンパイル時に追跡される</li>
+<li>ジェネリクスは消去されます。実行時に型引数の情報はありません。型引数は不変で、変性の代わりにワイルドカードを使います。<code>Option</code>、<code>Result</code>、<code>Outcome</code>、<code>Future</code>、<code>Pair</code> と関数型は、取り出す値の派生関係に従います</li>
 <li>末尾呼び出し最適化は直接自己再帰と相互自己再帰をカバー。一般的な CPS は対象外</li>
 <li>一部の診断メッセージは理想的にはパイプラインのより早い段階で報告されるべき</li>
 </ol>
@@ -783,6 +893,7 @@ TypeArgument   ::= '*' | '+' Type | '-' Type | Type
 <li class="sub"><a href="#_13">クラス</a></li>
 <li class="sub"><a href="#_14">インターフェース</a></li>
 <li class="sub"><a href="#_15">アノテーション型</a></li>
+<li class="sub"><a href="#using-annotations">アノテーションを付ける</a></li>
 <li class="sub"><a href="#_16">入れ子の型</a></li>
 <li class="sub"><a href="#records">Records</a></li>
 <li class="sub"><a href="#enums">Enums</a></li>

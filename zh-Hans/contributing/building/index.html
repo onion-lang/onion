@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>从源码构建 - Onion Programming Language</title>
+<meta name="description" content="你需要 Git 和 17 或更高版本的 JDK。除此之外不用安装任何东西。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="从源码构建 - Onion Programming Language">
+<meta property="og:description" content="你需要 Git 和 17 或更高版本的 JDK。除此之外不用安装任何东西。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hans/contributing/building/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/contributing/building/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/contributing/building/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/contributing/building/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/contributing/building/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/contributing/building/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/contributing/building/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/contributing/building/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/contributing/building/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/contributing/building/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/contributing/building/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/contributing/building/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/contributing/building/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/contributing/building/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/contributing/building/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="复制" data-copied="已复制" data-none="没有找到结果" data-results="条结果" data-failed="无法加载搜索索引" data-prefix="zh-Hans/">
+<a class="skip" href="#site-main">跳到正文</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="菜单" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="语言: 简体中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>简体中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../contributing/building/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/contributing/building/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/contributing/building/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/contributing/building/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/contributing/building/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/contributing/building/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/contributing/building/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/contributing/building/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/contributing/building/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/contributing/building/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/contributing/building/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/contributing/building/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/contributing/building/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="栏目"><ul>
+<li><a href="../../">首页</a></li>
+<li><a href="../../getting-started/installation/">快速入门</a></li>
+<li><a href="../../guide/overview/">语言指南</a></li>
+<li><a href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">示例</a></li>
+<li><a href="../../tools/compiler/">工具</a></li>
+<li><a href="../../batteries/llm/">扩展库</a></li>
+<li><a href="../../reference/specification/">参考</a></li>
+<li><a href="../development/" class="open">参与贡献</a></li>
+<li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="菜单"><ul>
+<li><a class="tab" href="../../">首页</a></li>
+<li><a class="tab" href="../../getting-started/installation/">快速入门</a></li>
+<li><a class="tab" href="../../guide/overview/">语言指南</a></li>
+<li><a class="tab" href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">示例</a></li>
+<li><a class="tab" href="../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../reference/specification/">参考</a></li>
+<li class="open"><a class="tab" href="../development/">参与贡献</a><ul>
+<li><a href="../development/">开发指南</a></li>
+<li><a href="./" aria-current="page">从源码构建</a></li>
+<li><a href="../syntax-highlighting/">语法高亮</a></li>
+<li><a href="../../../RELEASING/">Releasing&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="building-from-source">从源码构建<a class="anchor" href="#building-from-source" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本页内容</summary><ul>
+<li><a href="#tasks">任务</a></li>
+<li><a href="#how-the-build-works">构建的过程</a></li>
+<li><a href="#using-the-result">使用构建结果</a></li>
+<li><a href="#one-suite">运行单个测试套件</a></li>
+<li><a href="#benchmarks">基准测试</a></li>
+<li><a href="#troubleshooting">故障排除</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></details>
+<p>你需要 Git 和 17 或更高版本的 JDK。除此之外不用安装任何东西。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">git clone https://github.com/onion-lang/onion.git
+cd onion
+./build.on build
+target/standalone/dist/bin/onion run/Hello.on
+</code></pre></div>
+<p>构建脚本是 <code>build.on</code>，一个 Onion 脚本。它由签入仓库的种子编译器 <code>bootstrap/seed/onion-seed.jar</code> 运行。</p>
+<p>在 Windows 上，通过 Java 启动：</p>
+<div class="code"><pre tabindex="0"><code class="language-powershell">java -jar bootstrap/seed/onion-seed.jar build.on build
+target\standalone\dist\bin\onion.bat run\Hello.on
+</code></pre></div>
+<h2 id="tasks">任务<a class="anchor" href="#tasks" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>在检出目录的根目录运行 <code>./build.on &lt;task&gt;</code>。</p>
+<div class="table" role="region" aria-label="任务 / 作用 / target/standalone/ 中的结果" tabindex="0"><table>
+<thead><tr><th>任务</th><th>作用</th><th><code>target/standalone/</code> 中的结果</th></tr>
+</thead>
+<tbody>
+<tr><td><code>build</code></td><td>构建编译器、库和工具</td><td><code>dist/onion.jar</code>, <code>dist/lib/</code>, <code>dist/bin/</code></td></tr>
+<tr><td><code>test</code></td><td>运行 <code>test-onion</code>、<code>test-llm</code> 和 <code>test-scripts</code></td><td><code>onion-tests.xml</code>, <code>llm-tests.xml</code></td></tr>
+<tr><td><code>test-onion</code></td><td>测试编译器、库和工具</td><td><code>onion-tests.xml</code></td></tr>
+<tr><td><code>test-bootstrap</code></td><td>只检查编译器能否逐字节地重现自身。<code>test-onion</code> 已包含此项</td><td></td></tr>
+<tr><td><code>test-llm</code></td><td>构建并测试 <a href="../../batteries/llm/">LLM 扩展库</a></td><td><code>onion-llm.jar</code>, <code>llm-tests.xml</code></td></tr>
+<tr><td><code>test-scripts</code></td><td>测试仓库自己的脚本，并构建本站点</td><td></td></tr>
+<tr><td><code>assembly</code></td><td>把编译器及其依赖打包成一个 JAR</td><td><code>onion-assembly.jar</code></td></tr>
+<tr><td><code>dist</code></td><td>打包发行版</td><td><code>onion-dist.zip</code></td></tr>
+<tr><td><code>maven</code></td><td>排好发布到 Maven Central 的文件</td><td><code>maven/</code></td></tr>
+<tr><td><code>release</code></td><td>一并运行 <code>test</code>、<code>assembly</code> 和 <code>dist</code></td><td>除 <code>maven/</code> 外的以上全部</td></tr>
+<tr><td><code>update-seed</code></td><td>用刚构建的编译器替换种子</td><td><code>bootstrap/seed/onion-seed.jar</code></td></tr>
+</tbody></table></div>
+<p>一次构建约需 15 秒。完整的测试套件在 4 核上约需 8 分钟。</p>
+<div class="table" role="region" aria-label="选项 / 含义" tabindex="0"><table>
+<thead><tr><th>选项</th><th>含义</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--language en</code> 或 <code>--language ja</code></td><td>测试运行时的区域设置。默认使用本机的设置</td></tr>
+<tr><td><code>--offline</code></td><td>缺少依赖时报错，而不是下载</td></tr>
+<tr><td><code>--with-maven</code></td><td>与 <code>test</code> 一起使用时，同时执行 <code>maven</code> 的工作</td></tr>
+<tr><td><code>--version X.Y.Z</code></td><td><code>maven</code> 写入的版本号，默认为 <code>0.0.0-local</code></td></tr>
+</tbody></table></div>
+<p>首次构建会从 Maven Central 下载依赖。<code>project/dependencies.lock</code> 用校验和固定每一个依赖。</p>
+<p>每次构建都从源码开始，所以没有需要清理的东西。删除 <code>target</code> 即可移除全部输出，包括下载的依赖。</p>
+<h2 id="how-the-build-works">构建的过程<a class="anchor" href="#how-the-build-works" aria-hidden="true" tabindex="-1">#</a></h2>
+<ol>
+<li>种子编译 <code>src/main/onion</code>。</li>
+<li>种子参照这些类编译 <code>src/main/onion-late</code>。</li>
+<li>新的编译器重新编译两棵源码树。最终结果只包含这些类。</li>
+</ol>
+<p>两棵 Onion 源码树都只能使用种子能理解的语法。<a href="https://github.com/onion-lang/onion/blob/main/src/main/onion/README.md"><code>src/main/onion/README.md</code></a> 解释了这个顺序。</p>
+<h2 id="using-the-result">使用构建结果<a class="anchor" href="#using-the-result" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>target/standalone/dist</code> 是一套完整的安装：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="k">export</span> PATH=<span class="s">"$PWD/target/standalone/dist/bin:$PATH"</span>
+onion run/Hello.on           <span class="c"># run a script</span>
+onionc -d /tmp run/Hello.on  <span class="c"># compile to class files</span>
+onion repl                   <span class="c"># start the REPL</span>
+</code></pre></div>
+<p><code>onion-assembly.jar</code> 可以单独运行。<code>java -jar</code> 启动编译器 <code>onionc</code>。要运行脚本，请指定入口点：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on assembly
+java -jar target/standalone/onion-assembly.jar -d /tmp run/Hello.on
+java -cp target/standalone/onion-assembly.jar onion.tools.OnionCli run/Hello.on
+</code></pre></div>
+<h2 id="one-suite">运行单个测试套件<a class="anchor" href="#one-suite" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>先进行构建。然后把共用的测试辅助代码编译一次，就能把任何测试文件当作脚本运行：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on build
+cd src/test/onion
+bin=../../../target/standalone/dist/bin
+$bin/onionc -d ../../../target/test-helpers src/*.on
+$bin/onion -classpath ../../../target/test-helpers tests/HelloWorld_test.on
+</code></pre></div>
+<ul>
+<li>请在 <code>src/test/onion</code> 中运行；测试以此为起点查找仓库。</li>
+<li>修改编译器后，回到根目录再次运行 <code>./build.on build</code>。</li>
+<li>要使用日语区域设置，请设置 <code>ONION_JAVA_OPTS=-Duser.language=ja</code>。</li>
+<li><code>Db_test.on</code> 还需要 H2 数据库驱动。把 <code>CLASSPATH</code> 设为 <code>target/standalone/dependencies</code> 中的 <code>h2-*.jar</code>，它由 <code>./build.on test-onion</code> 下载。</li>
+</ul>
+<h2 id="benchmarks">基准测试<a class="anchor" href="#benchmarks" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp target/standalone/dist/onion.jar onion.tools.BenchmarkRunner
+</code></pre></div>
+<p>报告写入 <code>target/readiness/benchmark-v3.json</code>。如果只想快速确认基准测试能运行，请使用最小的设置：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp target/standalone/dist/onion.jar onion.tools.BenchmarkRunner --warmups 0 --iterations 1
+</code></pre></div>
+<p>这套基准测试测量：</p>
+<ul>
+<li>在预热过的 JVM 中编译 <code>run/Hello.on</code>、<code>run/TodoManager.on</code> 和 <code>run/StatsApp.on</code>；</li>
+<li>一个全新的 <code>onion run/Hello.on</code> 进程，包括 JVM 的启动和关闭；</li>
+<li>向一个不断增长的 REPL 会话输入代码；</li>
+<li>一起编译 <code>benchmarks/fixtures/automation-project/</code> 下的 20 个文件。</li>
+</ul>
+<p>每一项测量 25 次，超时为 30 秒。全新进程预热 3 次，其余预热 8 次；<code>--warmups N</code> 会改变所有项的次数。报告保留原始时间、中位数和 p95，以及测量时的设置和机器信息。</p>
+<p>以下上限是第一个实用里程碑：</p>
+<div class="table" role="region" aria-label="测量项 / 中位数 / p95" tabindex="0"><table>
+<thead><tr><th>测量项</th><th class="right">中位数</th><th class="right">p95</th></tr>
+</thead>
+<tbody>
+<tr><td>全新的 <code>onion Hello.on</code> 进程</td><td class="right">1.5 s</td><td class="right">2.5 s</td></tr>
+<tr><td>编译 <code>Hello.on</code>（已预热）</td><td class="right">150 ms</td><td class="right">300 ms</td></tr>
+<tr><td>编译 <code>StatsApp.on</code>（已预热）</td><td class="right">750 ms</td><td class="right">1.2 s</td></tr>
+<tr><td>REPL 的下一次输入</td><td class="right">100 ms</td><td class="right">250 ms</td></tr>
+<tr><td>20 个文件、约 2,000 行的项目</td><td class="right">2.0 s</td><td class="right">3.0 s</td></tr>
+</tbody></table></div>
+<p>这些上限只在基准机器上强制执行：Ubuntu 24.04 x86-64、Eclipse Adoptium Temurin JDK 21、两个处理器、4 GiB 内存、2 GiB 最大堆和 G1。在那里，结果超过上限就算基准测试失败。在其他机器上，报告显示 <code>informational</code>。</p>
+<p>要查看一次编译的时间花在哪里，请使用 <code>--profile-compile</code>：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">target/standalone/dist/bin/onionc -d /tmp --profile-compile run/Hello.on
+</code></pre></div>
+<p><code>benchmarks/runtime/Idioms.on</code> 测量的则是生成的代码。它把自然的写法与手写循环作比较；比值接近 1 表示自然的写法没有额外开销：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">target/standalone/dist/bin/onion benchmarks/runtime/Idioms.on
+</code></pre></div>
+<p>Web 服务器有自己的脚本，用来与 nginx 比较速度，以及测试数小时的持续负载：参见 <a href="https://github.com/onion-lang/onion/blob/main/benchmarks/server/README.md">benchmarks/server</a>。</p>
+<p><a href="https://github.com/onion-lang/onion/blob/main/benchmarks/languages/README.md">benchmarks/languages</a> 把一些小程序与 Go 和 Rust 的同样程序作比较。</p>
+<h2 id="troubleshooting">故障排除<a class="anchor" href="#troubleshooting" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="消息 / 解决办法" tabindex="0"><table>
+<thead><tr><th>消息</th><th>解决办法</th></tr>
+</thead>
+<tbody>
+<tr><td><code>run this from the root of the checkout</code></td><td>用 <code>cd</code> 进入 <code>build.on</code> 所在的目录</td></tr>
+<tr><td><code>Missing offline dependency</code></td><td>不带 <code>--offline</code> 运行一次</td></tr>
+<tr><td><code>HTTP 429 fetching ...</code></td><td>Maven Central 正在限制你的地址；请稍后再试</td></tr>
+<tr><td><code>Unexpected contents: ...</code></td><td>删除消息中指出的文件，然后重新构建</td></tr>
+<tr><td><code>UnsupportedClassVersionError</code></td><td><code>java -version</code> 显示的 JDK 低于 17；在 macOS 上运行 <code>export JAVA_HOME=$(/usr/libexec/java_home -v 17)</code></td></tr>
+</tbody></table></div>
+<h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../development/">开发指南</a> - 为 Onion 做贡献</li>
+<li><a href="../../reference/compiler-architecture/">编译器架构</a> - 内部结构</li>
+<li><a href="../development/#testing-strategy">测试</a> - 编写测试</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hans/contributing/building.md">编辑此页</a></p>
+<nav class="turn" aria-label="上一页 / 下一页">
+<a class="previous" rel="prev" href="../development/"><span>上一页</span>开发指南</a>
+<a class="next" rel="next" href="../syntax-highlighting/"><span>下一页</span>语法高亮</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本页内容"><p>本页内容</p><ul>
+<li><a href="#tasks">任务</a></li>
+<li><a href="#how-the-build-works">构建的过程</a></li>
+<li><a href="#using-the-result">使用构建结果</a></li>
+<li><a href="#one-suite">运行单个测试套件</a></li>
+<li><a href="#benchmarks">基准测试</a></li>
+<li><a href="#troubleshooting">故障排除</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜索文档" aria-label="搜索文档" aria-controls="site-results"><button type="submit" class="icon" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

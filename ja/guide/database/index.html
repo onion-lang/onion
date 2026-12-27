@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/database/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/database/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/database/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/database/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/database/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/database/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/database/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/database/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/database/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/database/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/database/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/database/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/database/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/database/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -38,12 +43,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/database/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/database/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/database/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/database/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/database/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/database/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/database/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/database/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/database/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/database/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/database/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/database/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/database/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -154,6 +164,7 @@ bob: age unknown
 <ul>
 <li><strong>列は、同じ名前の要素に入ります。</strong> <code>created_at</code> は <code>createdAt</code> に入ります。</li>
 <li><strong>NULL になりうる列</strong>には、<code>?</code> の付いた要素が要ります。それ以外の所に NULL が来ると、列の名前を示すエラーになります。</li>
+<li><strong>列のない要素</strong>には、既定値が要ります。例：<code>tags: List[String] = []</code></li>
 </ul>
 <h2 id="sql">値から SQL を組み立てない<a class="anchor" href="#sql" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>?</code> と書いて値を渡します。ドライバは値を SQL と別に送るので、どんな値も文を変えられません。</p>
@@ -166,6 +177,22 @@ db.<span class="f">update</span>(<span class="s">"create table users(name varcha
 db.<span class="f">update</span>(<span class="s">"insert into users values (?)"</span>, name)       <span class="c">// 正しい</span>
 <span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from users"</span>))
 <span class="c">// db.update("insert into users values ('#{name}')")  // 誤り: 値が SQL になる</span>
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">1
+</code></pre></div>
+<p>List は、長さに関係なく <code>in (?)</code> に渡せます。enum の定数は、名前で書き込みます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">enum</span> <span class="t">Status</span> { <span class="t">OPEN</span>, <span class="t">PAID</span>, <span class="t">SHIPPED</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table orders(id int, status varchar(10))"</span>)
+db.<span class="f">update</span>(<span class="s">"insert into orders values (?, ?)"</span>, <span class="n">1</span>, <span class="t">Status</span>::<span class="t">OPEN</span>)
+db.<span class="f">update</span>(<span class="s">"insert into orders values (?, ?)"</span>, <span class="n">2</span>, <span class="t">Status</span>::<span class="t">SHIPPED</span>)
+
+<span class="k">val</span> wanted = [<span class="t">Status</span>::<span class="t">OPEN</span>, <span class="t">Status</span>::<span class="t">PAID</span>]
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from orders where status in (?)"</span>, wanted))
 db.<span class="f">close</span>()
 </code></pre></div>
 <div class="code"><pre tabindex="0"><code class="language-text">1
@@ -197,6 +224,7 @@ db.<span class="f">close</span>()
 <ul>
 <li>ブロックが終わると確定し、例外が出ると取り消します。</li>
 <li>ブロックの結果がそのまま返ります。例: <code>val id = db.transaction { t -&gt; t.insert("...") }</code></li>
+<li>ブロックが <code>Result.Err</code> を返したときも取り消し、その <code>Err</code> を返します。</li>
 <li>中の文にはすべて、ブロックに渡された接続（ここでは <code>t</code>）を使います。</li>
 <li>短く済ませます。トランザクションの途中で、ほかのサービスを呼ばないでください。</li>
 </ul>
@@ -287,9 +315,9 @@ db.<span class="f">close</span>()
 admin
 [20261223093000_create_users]
 </code></pre></div>
-<p>スクリプトには <code>db/migrate</code> がないので、この例のようにマイグレーションを自分で持ちます。すべての呼び出しは<a href="../../reference/stdlib/#_66">リファレンス</a>にあります。</p>
+<p>スクリプトには <code>db/migrate</code> がないので、この例のようにマイグレーションを自分で持ちます。すべての呼び出しは<a href="../../reference/stdlib/#_73">リファレンス</a>にあります。</p>
 <h2 id="_8">サーバーで使う<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>一つの接続は、一つのスレッドだけで使います。サーバーではプールを使います。呼び出しごとに接続を貸し出します。</p>
+<p>サーバーではプールを使います。呼び出しごとに接続を貸し出します。接続が一つだけだと、一度に一つのことしかできないため、スレッドが互いに待ちます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
   onion.<span class="t">Db</span>
   onion.<span class="t">Server</span>

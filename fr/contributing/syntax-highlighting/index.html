@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coloration syntaxique - Onion Programming Language</title>
+<meta name="description" content="Deux outils colorent le code Onion. Tous deux suivent l'analyseur syntaxique du compilateur.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Coloration syntaxique - Onion Programming Language">
+<meta property="og:description" content="Deux outils colorent le code Onion. Tous deux suivent l'analyseur syntaxique du compilateur.">
+<link rel="canonical" href="https://onion-lang.org/fr/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/contributing/syntax-highlighting/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copier" data-copied="Copié" data-none="Aucun résultat" data-results="résultats" data-failed="Impossible de charger l'index de recherche" data-prefix="fr/">
+<a class="skip" href="#site-main">Aller au contenu</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Rechercher"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Rechercher</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Langue: Français"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Français</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../contributing/syntax-highlighting/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/contributing/syntax-highlighting/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/contributing/syntax-highlighting/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/contributing/syntax-highlighting/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/contributing/syntax-highlighting/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/contributing/syntax-highlighting/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/contributing/syntax-highlighting/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" aria-current="true" href="./">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/contributing/syntax-highlighting/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/contributing/syntax-highlighting/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/contributing/syntax-highlighting/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/contributing/syntax-highlighting/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/contributing/syntax-highlighting/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/contributing/syntax-highlighting/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Basculer entre clair et sombre"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sections"><ul>
+<li><a href="../../">Accueil</a></li>
+<li><a href="../../getting-started/installation/">Premiers pas</a></li>
+<li><a href="../../guide/overview/">Guide du langage</a></li>
+<li><a href="../../guide/testing/">Travailler avec Onion</a></li>
+<li><a href="../../examples/overview/">Exemples</a></li>
+<li><a href="../../tools/compiler/">Outils</a></li>
+<li><a href="../../batteries/llm/">Batteries</a></li>
+<li><a href="../../reference/specification/">Référence</a></li>
+<li><a href="../development/" class="open">Contribuer</a></li>
+<li><a href="../../../design/typed-boundaries/">Notes de conception</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Accueil</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Premiers pas</a></li>
+<li><a class="tab" href="../../guide/overview/">Guide du langage</a></li>
+<li><a class="tab" href="../../guide/testing/">Travailler avec Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Exemples</a></li>
+<li><a class="tab" href="../../tools/compiler/">Outils</a></li>
+<li><a class="tab" href="../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../reference/specification/">Référence</a></li>
+<li class="open"><a class="tab" href="../development/">Contribuer</a><ul>
+<li><a href="../development/">Guide de développement</a></li>
+<li><a href="../building/">Compiler depuis les sources</a></li>
+<li><a href="./" aria-current="page">Coloration syntaxique</a></li>
+<li><a href="../../../RELEASING/">Releasing&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notes de conception</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="syntax-highlighting">Coloration syntaxique<a class="anchor" href="#syntax-highlighting" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Sur cette page</summary><ul>
+<li><a href="#adding-a-keyword">Ajouter un mot-clé</a></li>
+<li><a href="#the-drift-test">Le test de décalage</a></li>
+<li><a href="#building-the-docs">Construire la documentation</a></li>
+<li><a href="#github">GitHub</a></li>
+</ul></details>
+<p>Deux outils colorent le code Onion. Tous deux suivent l'analyseur syntaxique du compilateur.</p>
+<div class="table" role="region" aria-label="Quoi / Fichier / D'où viennent les mots-clés" tabindex="0"><table>
+<thead><tr><th>Quoi</th><th>Fichier</th><th>D'où viennent les mots-clés</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>Source de référence</strong></td><td><code>TokenKinds.on</code> et l'analyseur syntaxique (<code>src/main/onion-late/onion/compiler/parser/</code>)</td><td>le compilateur</td></tr>
+<tr><td>Ce site de documentation</td><td><code>tools/site/src/Highlighter.on</code></td><td>mots-clés stricts et littéraux tirés de l'analyseur lexical du compilateur ; mots-clés contextuels énumérés à la main</td></tr>
+<tr><td>Grammaire TextMate, pour VS Code et d'autres éditeurs</td><td><code>vscode-onion/syntaxes/onion.tmLanguage.json</code></td><td>énumérés à la main</td></tr>
+</tbody></table></div>
+<ul>
+<li>Un <strong>mot-clé strict</strong> est un mot que l'analyseur lexical lit toujours comme un mot-clé, tel que <code>class</code>.</li>
+<li>Un <strong>mot-clé contextuel</strong> n'est un mot-clé qu'à une seule position, tel que <code>tool</code> ou <code>shape</code>. Partout ailleurs, c'est un nom ordinaire.</li>
+</ul>
+<h2 id="adding-a-keyword">Ajouter un mot-clé<a class="anchor" href="#adding-a-keyword" aria-hidden="true" tabindex="-1">#</a></h2>
+<ol>
+<li>Ajoutez un mot-clé strict à <code>TokenKinds.on</code>, ou un mot-clé contextuel au fichier de l'analyseur qui le lit.</li>
+<li>Ajoutez-le à <code>vscode-onion/syntaxes/onion.tmLanguage.json</code>.</li>
+<li>Ajoutez aussi un mot-clé contextuel à <code>isSoftKeyword</code> dans <code>tools/site/src/Highlighter.on</code>.</li>
+<li>Construisez, puis <a href="../building/#one-suite">exécutez</a> <code>SyntaxHighlightingDrift_test.on</code>.</li>
+</ol>
+<p>Ne colorez un mot-clé contextuel que là où l'analyseur l'accepte : <code>val shape = 1</code> doit rester sans couleur. Dans la grammaire TextMate, utilisez une anticipation telle que <code>\btool\b(?=\s+[a-zA-Z_]\w*\s*\()</code>.</p>
+<p>Gardez les règles de mots-clés de TextMate avant celle des chaînes préfixées. Le compilateur lit <code>return"x"</code> comme un mot-clé et une chaîne, pas comme un appel à <code>return</code>.</p>
+<p>Le site utilise l'analyseur lexical du compilateur d'amorçage. Un nouveau mot-clé strict y prend sa couleur après le prochain <code>./build.on update-seed</code>.</p>
+<h2 id="the-drift-test">Le test de décalage<a class="anchor" href="#the-drift-test" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>src/test/onion/tests/SyntaxHighlightingDrift_test.on</code> lit les mots-clés dans l'analyseur syntaxique et échoue quand :</p>
+<ul>
+<li>il manque un mot-clé à la grammaire TextMate, ou elle en garde un que l'analyseur a abandonné ;</li>
+<li>il manque à la grammaire TextMate les chaînes brutes, <code>|&gt;</code> ou les noms entre accents graves ;</li>
+<li>il manque au site un mot-clé contextuel.</li>
+</ul>
+<h2 id="building-the-docs">Construire la documentation<a class="anchor" href="#building-the-docs" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp bootstrap/seed/onion-seed.jar onion.tools.CompilerFrontend -d target/site-tool tools/site/src/*.on
+java -cp bootstrap/seed/onion-seed.jar:target/site-tool onion.site.Main build
+</code></pre></div>
+<p>Le site est écrit dans <code>site/</code>. Pour l'afficher, utilisez le serveur web du JDK 18 ou ultérieur :</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">jwebserver -d <span class="s">"$PWD/site"</span>
+</code></pre></div>
+<p>La construction échoue, et nomme le fichier, quand elle trouve :</p>
+<ul>
+<li>un lien rompu ;</li>
+<li>une page absente de la navigation dans <code>docs/site.json</code> ;</li>
+<li>un bloc de code <code>onion</code> que l'analyseur lexical du compilateur ne peut pas lire ;</li>
+<li>un bloc de code dont le nom de langage est inconnu.</li>
+</ul>
+<p><code>./build.on test-scripts</code> et <code>.github/workflows/docs.yml</code> font les mêmes vérifications.</p>
+<h2 id="github">GitHub<a class="anchor" href="#github" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Les blocs de code <code>onion</code> n'ont pas de couleur sur github.com, et ce dépôt ne peut rien y changer. GitHub ne colore que les langages de <a href="https://github.com/github-linguist/linguist">github-linguist</a>, qui exige au moins 2000 fichiers répartis dans de nombreux dépôts.</p>
+<p>Les fichiers <code>.on</code>, eux, sont colorés. <code>.gitattributes</code> demande à GitHub de les afficher comme du Scala, dont la syntaxe est proche, et les écarte des statistiques de langages :</p>
+<div class="code"><pre tabindex="0"><code class="language-text">*.on linguist-language=Scala linguist-detectable=false
+</code></pre></div>
+<p>Les mots communs, comme <code>def</code>, <code>val</code> et <code>class</code>, ressortent bien. Les mots propres à Onion, comme <code>conforms</code> et <code>foreach</code>, restent sans couleur.</p>
+<p>Gardez l'étiquette <code>onion</code> sur les blocs de code. Les tests qui compilent les exemples de la documentation les trouvent grâce à elle.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/fr/contributing/syntax-highlighting.md">Modifier cette page</a></p>
+<nav class="turn" aria-label="Précédent / Suivant">
+<a class="previous" rel="prev" href="../building/"><span>Précédent</span>Compiler depuis les sources</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Sur cette page"><p>Sur cette page</p><ul>
+<li><a href="#adding-a-keyword">Ajouter un mot-clé</a></li>
+<li><a href="#the-drift-test">Le test de décalage</a></li>
+<li><a href="#building-the-docs">Construire la documentation</a></li>
+<li><a href="#github">GitHub</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Rechercher">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Rechercher dans la documentation" aria-label="Rechercher dans la documentation" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

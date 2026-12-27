@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/production/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/production/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/production/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/production/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/production/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/production/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/production/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/production/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/production/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/production/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/production/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/production/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/production/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/production/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/production/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/production/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/production/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/production/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/production/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/production/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/production/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/production/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/production/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/production/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/production/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/production/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/production/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="../overview/">언어 가이드</a></li>
 <li><a href="../testing/" class="open">실무에서 쓰기</a></li>
 <li><a href="../../examples/overview/">예제</a></li>
-<li><a href="../../../tools/compiler/">도구</a></li>
-<li><a href="../../../batteries/llm/">배터리</a></li>
-<li><a href="../../../reference/specification/">레퍼런스</a></li>
-<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../tools/compiler/">도구</a></li>
+<li><a href="../../batteries/llm/">배터리</a></li>
+<li><a href="../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../contributing/development/">기여하기</a></li>
 <li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
 </ul></nav>
 </header>
@@ -73,10 +83,10 @@
 <li><a href="../style/">코딩 스타일</a></li>
 </ul></li>
 <li><a class="tab" href="../../examples/overview/">예제</a></li>
-<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
-<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
-<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
-<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../contributing/development/">기여하기</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
@@ -90,11 +100,12 @@
 <li><a href="#metrics">메트릭</a></li>
 <li><a href="#health-checks">상태 확인</a></li>
 <li><a href="#stopping-and-deploying">중지와 배포</a></li>
-<li><a href="#work-in-the-background">백그라운드 작업</a></li>
+<li><a href="#work-in-the-background">Work in the background</a></li>
 <li><a href="#without-a-container">컨테이너 없이</a></li>
 <li><a href="#before-the-first-user">첫 사용자를 맞이하기 전에</a></li>
 <li><a href="#next-steps">다음 단계</a></li>
 </ul></details>
+<p class="partly">영어로 된 부분은 새로 생겼거나 번역한 뒤에 바뀐 내용입니다.</p>
 <p>Onion으로 만든 서비스는 Java만 있으면 되는 jar 하나입니다. 이 페이지에서는 거기서 출발해 설정, 로그, 메트릭을 갖추고 깔끔하게 멈추는 컨테이너까지 만듭니다.</p>
 <h2 id="the-service">서비스<a class="anchor" href="#the-service" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>아래 내용은 모두 이 <code>src/main.on</code>을 사용합니다.</p>
@@ -250,8 +261,9 @@ docker run -p 8080:8080 -m 512m -e DB_URL=jdbc:postgresql://db/app svc --port 80
 <li><code>server.onStop { db.close() }</code>는 마지막 요청이 끝난 뒤, 요청이 쓰던 것을 닫습니다. 이 일에 직접 만든 종료 훅(shutdown hook)을 쓰지 마세요. 아직 요청에 응답하는 중에 실행됩니다.</li>
 <li>종료 코드 143은 SIGTERM을 받은 뒤의 정상 종료입니다.</li>
 </ul>
-<h2 id="work-in-the-background">백그라운드 작업<a class="anchor" href="#work-in-the-background" aria-hidden="true" tabindex="-1">#</a></h2>
-<p><code>Concurrent::every</code>는 오래된 데이터 삭제 같은 일을 서비스 안에서 반복합니다.</p>
+<div class="english" lang="en">
+<h2 id="work-in-the-background">Work in the background<a class="anchor" href="#work-in-the-background" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Concurrent::every</code> repeats work inside the service, such as deleting what is out of date:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> runs = <span class="t">Concurrent</span>::<span class="f">counter</span>()
 <span class="k">val</span> cleanup = <span class="t">Concurrent</span>::<span class="f">every</span>(<span class="n">20L</span>) { runs.<span class="f">increment</span>() }
 
@@ -262,11 +274,15 @@ cleanup.<span class="f">close</span>()
 <div class="code"><pre tabindex="0"><code class="language-text">true
 </code></pre></div>
 <ul>
-<li>바로 한 번 실행하고, 이전 실행이 끝난 뒤 정해진 간격이 지나면 다시 실행합니다. 실행이 겹치는 일은 없습니다.</li>
-<li>실행 중에 예외가 나면 오류로 기록하고, 작업은 계속됩니다.</li>
-<li><code>close()</code>는 진행 중인 실행을 기다립니다. 서버에서는 데이터베이스보다 작업을 먼저 멈추세요: <code>server.onStop { cleanup.close() }</code> 다음에 <code>server.onStop { db.close() }</code>.</li>
-<li>서비스의 복제본이 여러 개면 각각 실행합니다. 트랜잭션 안에서 <code>select ... for update</code>를 써서 누가 일할지 데이터베이스가 정하게 하세요.</li>
+<li>It runs at once, and again when the pause has passed since the last run ended. Runs never overlap.</li>
+<li>A run that throws is logged as an error, and the work goes on.</li>
+<li><code>close()</code> waits for the run in progress. In a server, stop the work before the database:
+<code>server.onStop { cleanup.close() }</code>, then <code>server.onStop { db.close() }</code>.</li>
+<li>For given times, write them as in a crontab: <code>Cron::run("30 3 * * *") { backup() }</code>. It is closed the same way.</li>
+<li>With several copies of the service, each one runs it. Let the database decide who does the work, with
+<code>select ... for update</code> in a transaction.</li>
 </ul>
+</div>
 <h2 id="without-a-container">컨테이너 없이<a class="anchor" href="#without-a-container" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>일반 컴퓨터에서는 systemd 유닛이 같은 일을 합니다.</p>
 <div class="code"><pre tabindex="0"><code class="language-ini"><span class="k">[Service]</span>
@@ -283,16 +299,16 @@ WantedBy=multi-user.target
 </code></pre></div>
 <h2 id="before-the-first-user">첫 사용자를 맞이하기 전에<a class="anchor" href="#before-the-first-user" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
-<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>HTTPS:</strong> <code>Server::startHttps</code>로 서버 자체에 인증서를 두거나, 앞에 프록시를 두고 <code>server.behindProxy(true)</code>를 씁니다. <a href="../../../reference/stdlib/#https">HTTPS</a>를 참고하세요.</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>HTTPS:</strong> <code>Server::startHttps</code>로 서버 자체에 인증서를 두거나, 앞에 프록시를 두고 <code>server.behindProxy(true)</code>를 씁니다. <a href="../../reference/stdlib/#https">HTTPS</a>를 참고하세요.</li>
 <li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>요청 제한:</strong> 클라이언트마다 <code>server.limitRequests(600, 60L)</code>, 로그인에는 <code>RateLimit</code>을 씁니다.</li>
 <li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>시간 제한:</strong> 다른 서비스를 호출할 때마다 둡니다: <code>Http::request("GET", url).timeoutSeconds(5)</code>.</li>
 <li class="task"><input type="checkbox" disabled aria-label="to do"> 데이터베이스용 <strong>풀</strong>. 크기는 <a href="../database/">데이터베이스</a>의 설명을 따릅니다.</li>
-<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong><code>onion.lock</code></strong> 을 커밋했고, 배포할 것을 <a href="../../../tools/github-actions/">CI</a>가 빌드합니다.</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong><code>onion.lock</code></strong> 을 커밋했고, 배포할 것을 <a href="../../tools/github-actions/">CI</a>가 빌드합니다.</li>
 <li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>중지 테스트:</strong> 느린 요청이 처리되는 동안 SIGTERM을 보내고, 그 요청이 끝나는지 확인합니다.</li>
 </ul>
 <h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
-<li><a href="../web-apps/">웹 앱</a>과 표준 라이브러리의 <a href="../../../reference/stdlib/#server">Server</a></li>
+<li><a href="../web-apps/">웹 앱</a>과 표준 라이브러리의 <a href="../../reference/stdlib/#server">Server</a></li>
 <li><a href="../debugging/">디버깅</a> - 멈춰 있거나 운영 환경에서만 실패하는 프로그램</li>
 </ul>
 <footer class="page-end">
@@ -312,7 +328,7 @@ WantedBy=multi-user.target
 <li><a href="#metrics">메트릭</a></li>
 <li><a href="#health-checks">상태 확인</a></li>
 <li><a href="#stopping-and-deploying">중지와 배포</a></li>
-<li><a href="#work-in-the-background">백그라운드 작업</a></li>
+<li><a href="#work-in-the-background">Work in the background</a></li>
 <li><a href="#without-a-container">컨테이너 없이</a></li>
 <li><a href="#before-the-first-user">첫 사용자를 맞이하기 전에</a></li>
 <li><a href="#next-steps">다음 단계</a></li>

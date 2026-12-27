@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shape - Onion Programming Language</title>
+<meta name="description" content="Shape menjelaskan bagaimana teks dan nilai bertipe saling bersesuaian. Anda mendeklarasikannya sekali; penguraian, pencetakan, dan pelaporan kegagalan semuanya…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Shape - Onion Programming Language">
+<meta property="og:description" content="Shape menjelaskan bagaimana teks dan nilai bertipe saling bersesuaian. Anda mendeklarasikannya sekali; penguraian, pencetakan, dan pelaporan kegagalan semuanya…">
+<link rel="canonical" href="https://onion-lang.org/id/guide/shapes/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/shapes/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/shapes/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/shapes/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/shapes/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/shapes/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/shapes/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/shapes/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/shapes/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/shapes/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/shapes/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/shapes/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/shapes/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/shapes/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/shapes/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Salin" data-copied="Tersalin" data-none="Tidak ada hasil" data-results="hasil" data-failed="Indeks pencarian tidak dapat dimuat" data-prefix="id/">
+<a class="skip" href="#site-main">Langsung ke isi</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Cari"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Cari</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Bahasa: Bahasa Indonesia"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Bahasa Indonesia</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/shapes/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/shapes/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/shapes/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/shapes/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/shapes/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/shapes/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/shapes/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/shapes/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/shapes/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/shapes/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/shapes/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/shapes/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/shapes/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" aria-current="true" href="./">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Ganti terang/gelap"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bagian"><ul>
+<li><a href="../../">Beranda</a></li>
+<li><a href="../../getting-started/installation/">Memulai</a></li>
+<li><a href="../overview/" class="open">Panduan Bahasa</a></li>
+<li><a href="../testing/">Bekerja dengan Onion</a></li>
+<li><a href="../../examples/overview/">Contoh</a></li>
+<li><a href="../../tools/compiler/">Alat</a></li>
+<li><a href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a href="../../reference/specification/">Referensi</a></li>
+<li><a href="../../contributing/development/">Berkontribusi</a></li>
+<li><a href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Beranda</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Memulai</a></li>
+<li class="open"><a class="tab" href="../overview/">Panduan Bahasa</a><ul>
+<li><a href="../overview/">Ikhtisar</a></li>
+<li><a href="../basic-syntax/">Sintaks Dasar</a></li>
+<li><a href="../variables-and-types/">Variabel dan Tipe</a></li>
+<li><a href="../control-flow/">Alur Kendali</a></li>
+<li><a href="../functions/">Fungsi</a></li>
+<li><a href="../classes-and-objects/">Kelas dan Objek</a></li>
+<li><a href="../inheritance/">Pewarisan</a></li>
+<li><a href="../null-safety/">Keamanan Null</a></li>
+<li><a href="../lambda-expressions/">Ekspresi Lambda</a></li>
+<li><a href="../collections/">Koleksi</a></li>
+<li><a href="../type-classes/">Kelas Tipe</a></li>
+<li><a href="./" aria-current="page">Shape</a></li>
+<li><a href="../tools/">Tool dan Kapabilitas</a></li>
+<li><a href="../macros/">Makro</a></li>
+<li><a href="../web-apps/">Aplikasi Web</a></li>
+<li><a href="../../tools/ai-agents/">Agen AI</a></li>
+<li><a href="../scripting/">Penulisan Skrip</a></li>
+<li><a href="../java-interop/">Interoperabilitas Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Bekerja dengan Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Contoh</a></li>
+<li><a class="tab" href="../../tools/compiler/">Alat</a></li>
+<li><a class="tab" href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a class="tab" href="../../reference/specification/">Referensi</a></li>
+<li><a class="tab" href="../../contributing/development/">Berkontribusi</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="shapes">Shape<a class="anchor" href="#shapes" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Di halaman ini</summary><ul>
+<li><a href="#from-re-or-shape">from re"…" atau shape?</a></li>
+<li><a href="#derive-or-json-shape">derive!(Json, Yaml) atau shape doc = json?</a></li>
+<li><a href="#the-problem-it-solves">Masalah yang diselesaikannya</a></li>
+<li><a href="#declaring-a-shape">Mendeklarasikan shape</a></li>
+<li><a href="#reading">Membaca</a></li>
+<li><a href="#reading-many-lines">Membaca banyak baris</a></li>
+<li><a href="#writing">Menulis</a></li>
+<li><a href="#documents">Dokumen</a></li>
+<li class="sub"><a href="#lists-nested-records-and-absent-keys">List, record bersarang, dan kunci yang tidak ada</a></li>
+<li class="sub"><a href="#dates-money-and-enums">Tanggal, uang, dan enum</a></li>
+<li class="sub"><a href="#default-values">Nilai bawaan</a></li>
+<li class="sub"><a href="#what-each-format-reads">Yang dibaca setiap format</a></li>
+<li class="sub"><a href="#one-of-several">Salah satu dari beberapa</a></li>
+<li class="sub"><a href="#a-json-schema-for-structured-output">JSON Schema untuk keluaran terstruktur</a></li>
+<li><a href="#files-and-urls">Files and URLs</a></li>
+<li><a href="#lossless-shapes-l1-and-l2">Shape tanpa kehilangan: L1 dan L2</a></li>
+<li class="sub"><a href="#editing-a-file-through-the-lens">Menyunting berkas lewat lensa</a></li>
+<li><a href="#checking-a-shape-at-build-time">Memeriksa shape saat build</a></li>
+<li><a href="#writing-your-own-shape">Menulis shape sendiri</a></li>
+<li><a href="#when-to-reach-for-shapes-directly">Kapan memakai Shapes secara langsung</a></li>
+<li><a href="#see-also">Lihat juga</a></li>
+</ul></details>
+<p class="partly">Bagian berbahasa Inggris adalah bagian baru, atau berubah setelah halaman ini diterjemahkan.</p>
+<p><strong>Shape</strong> menjelaskan bagaimana teks dan nilai bertipe saling bersesuaian. Anda mendeklarasikannya sekali; penguraian, pencetakan, dan pelaporan kegagalan semuanya berasal dari satu deskripsi itu.</p>
+<h2 id="from-re-or-shape"><code>from re"…"</code> atau <code>shape</code>?<a class="anchor" href="#from-re-or-shape" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Keduanya menurunkan pengurai untuk record dari sebuah regex. Bedanya terletak pada apa yang Anda peroleh saat gagal.</p>
+<div class="table" role="region" aria-label="Anda memerlukan / Tulis" tabindex="0"><table>
+<thead><tr><th>Anda memerlukan</th><th>Tulis</th></tr>
+</thead>
+<tbody>
+<tr><td>sebuah nilai atau <code>null</code>; melewati baris yang salah</td><td><code>record R(...) from re"…"</code> → <code>R::parse</code>, <code>R::parseAll</code></td></tr>
+<tr><td>alasan sebuah baris gagal, atau menulis kembali dengan <code>print</code></td><td><code>record R(...) { shape name = re"…" }</code> → <code>R::name()</code></td></tr>
+<tr><td>beberapa format untuk satu record</td><td>beberapa klausa <code>shape</code> (<code>from</code> boleh berada di sampingnya)</td></tr>
+</tbody></table></div>
+<p>Singkatnya: <code>from</code> jika Anda hanya peduli pada yang cocok; <code>shape</code> jika Anda juga peduli pada sisanya.</p>
+<h2 id="derive-or-json-shape"><code>derive!(Json, Yaml)</code> atau <code>shape doc = json</code>?<a class="anchor" href="#derive-or-json-shape" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Keduanya mengubah record menjadi JSON dan sebaliknya. Bedanya terletak pada jangkauan dan apa yang Anda peroleh saat gagal.</p>
+<div class="table" role="region" aria-label="/ derive!(Json, Yaml) / shape doc = json" tabindex="0"><table>
+<thead><tr><th></th><th><code>derive!(Json, Yaml)</code></th><th><code>shape doc = json</code></th></tr>
+</thead>
+<tbody>
+<tr><td>Komponen</td><td>skalar, tanggal, enum, <code>T?</code></td><td>skalar, tanggal, enum, <code>T?</code>, <code>List</code>, <code>Map</code>, record bersarang</td></tr>
+<tr><td>Kegagalan</td><td><code>null</code></td><td><code>Outcome</code> dengan setiap cacat dan jalurnya</td></tr>
+<tr><td>Format</td><td>JSON dan YAML</td><td>JSON; juga <code>= yaml</code>, <code>= toml</code></td></tr>
+<tr><td>Panggilan</td><td><code>u.toJson()</code>, <code>User::fromJson(s)</code></td><td><code>Doc::doc().print(d)</code>, <code>Doc::doc().parse(s)</code></td></tr>
+<tr><td>Tambahan</td><td><code>toMap</code> / <code>fromMap</code></td><td><code>jsonSchema()</code>, hukum</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong><code>derive!(Json, Yaml)</code>:</strong> record datar, Anda menginginkan panggilan satu baris, atau memerlukan YAML.</li>
+<li><strong><code>shape doc = json</code>:</strong> record memiliki list atau record bersarang, Anda harus menyatakan <em>mengapa</em> masukan gagal, atau memerlukan JSON Schema.</li>
+</ul>
+<h2 id="the-problem-it-solves">Masalah yang diselesaikannya<a class="anchor" href="#the-problem-it-solves" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Membaca baris log menjadi record sejak dulu bisa dilakukan:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>)
+  <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+
+<span class="k">val</span> rows = <span class="t">Access</span>::<span class="f">parseAll</span>(logText)
+</code></pre></div>
+<p>Jalankan itu pada seribu baris dengan lima baris rusak, dan Anda memperoleh 995 baris. Lima lainnya hilang: tidak dihitung, tidak dilaporkan, dan tidak dapat dibedakan dari berkas yang memang hanya berisi 995 baris. <code>Access::parse</code> mengembalikan <code>null</code> untuk baris seperti itu, sama seperti untuk baris yang sama sekali bukan entri log akses.</p>
+<h2 id="declaring-a-shape">Mendeklarasikan shape<a class="anchor" href="#declaring-a-shape" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>) {
+  <span class="k">shape</span> common = <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+}
+</code></pre></div>
+<p><code>shape name = ...</code> memberi nama pada batasnya, jadi sebuah record dapat memiliki sebanyak yang diperlukan:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>) {
+  <span class="k">shape</span> common = <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+  <span class="k">shape</span> tabbed = <span class="f">re</span><span class="s">"(\S+)\t(\w+)\t(\S+)\t(\d+)"</span>
+  <span class="k">shape</span> doc    = json
+}
+</code></pre></div>
+<p><code>shape</code> adalah kata kunci lunak: tetap dapat dipakai sebagai pengenal biasa.</p>
+<h2 id="reading">Membaca<a class="anchor" href="#reading" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>parse</code> mengembalikan <code>Outcome</code>: sebuah nilai, atau <strong>semua</strong> alasan mengapa nilainya tidak ada.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> o = <span class="t">Access</span>::<span class="f">common</span>().<span class="f">parse</span>(line)
+<span class="k">if</span> o.<span class="f">isOk</span>() { <span class="f">println</span>(o.<span class="f">get</span>().<span class="f">path</span>()) }
+<span class="k">else</span>        { <span class="f">println</span>(o.<span class="f">describe</span>()) }
+</code></pre></div>
+<p>Sebuah cacat mengetahui asalnya dan apa yang diharapkan:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="t">Access</span>::<span class="f">common</span>().<span class="f">parse</span>(<span class="s">"10.0.0.1 GET"</span>)
+<span class="c">// ip: ... no. The whole line did not match:</span>
+<span class="c">//   expected "match of /(\S+) (\w+) (\S+) (\d+)/", found "10.0.0.1 GET"</span>
+
+<span class="t">Access</span>::<span class="f">common</span>().<span class="f">parse</span>(<span class="s">"10.0.0.1 GET /x 99999999999"</span>)
+<span class="c">//   status: expected Int, found 99999999999      &lt;- a broken field, not a non-match</span>
+</code></pre></div>
+<p>Perbedaan itulah yang tidak dapat dinyatakan <code>from re"..."</code>: ia mengembalikan <code>null</code> untuk keduanya.</p>
+<h2 id="reading-many-lines">Membaca banyak baris<a class="anchor" href="#reading-many-lines" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> each = <span class="t">Access</span>::<span class="f">common</span>().<span class="f">eachLine</span>(logText)
+
+<span class="k">val</span> rows    = <span class="t">Outcome</span>::<span class="f">values</span>(each)     <span class="c">// the 995 that read</span>
+<span class="k">val</span> defects = <span class="t">Outcome</span>::<span class="f">defects</span>(each)    <span class="c">// the 5 that did not, with line numbers</span>
+
+<span class="k">foreach</span> d: <span class="t">Defect</span> <span class="k">in</span> defects {
+  <span class="f">println</span>(<span class="s">"line "</span> + d.<span class="f">origin</span>().<span class="f">line</span>() + <span class="s">": "</span> + d.<span class="f">expected</span>())
+}
+</code></pre></div>
+<p>Gunakan <code>lines()</code> jika hasil sebagian tidak bermakna: semuanya atau tidak sama sekali, dan cacat setiap baris yang salah dilaporkan bersama-sama.</p>
+<h2 id="writing">Menulis<a class="anchor" href="#writing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Shape mencetak selain mengurai, dan keduanya selaras:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s = <span class="t">Access</span>::<span class="f">common</span>()
+s.<span class="f">parse</span>(s.<span class="f">print</span>(row)).<span class="f">get</span>() == row     <span class="c">// true</span>
+</code></pre></div>
+<p>Tidak semua pola dapat dicetak. <code>\s+</code> sebagai pemisah tidak memiliki satu penulisan pasti (berapa spasi?), jadi shape seperti itu hanya bisa membaca dan menyatakannya:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) {
+  <span class="k">shape</span> loose = <span class="f">re</span><span class="s">"(-?\d+)\s+(-?\d+)"</span>
+}
+
+<span class="t">Pt</span>::<span class="f">loose</span>().<span class="f">canPrint</span>()     <span class="c">// false</span>
+</code></pre></div>
+<p>Ini pertanyaan yang dapat Anda ajukan, bukan metode yang diam-diam tidak ada.</p>
+<p>Beberapa shape dapat mencetak tetapi tetap menolak nilai tertentu, jika mencetaknya akan merusak perjalanan bolak-balik. <code>lines()</code> dan <code>sepBy(separator)</code> menggabungkan hasil cetak setiap elemen dengan pembatas (baris baru, atau teks pemisah), agar saat dibaca kembali batas yang sebenarnya dapat dibedakan dari isi elemen. Jika hasil cetak sebuah elemen sudah berisi pembatas itu, penggabungan akan diam-diam memecahnya menjadi elemen tambahan palsu. Alih-alih mencetak yang salah, keduanya melempar <code>IllegalArgumentException</code> yang menyebut indeks elemen bermasalah:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> intList: <span class="t">Shape</span>[<span class="t">List</span>[<span class="t">Int</span>]] = intShape.<span class="f">sepBy</span>(<span class="s">","</span>)
+intList.<span class="f">print</span>(evilInts)   <span class="c">// throws: element at index 1 contains the separator, ...</span>
+</code></pre></div>
+<p><code>shape name = config</code> memiliki perlindungan yang sama satu tingkat di atasnya: baris <code>key = value</code> berlanjut sampai akhir baris, jadi nilai yang teksnya berisi ganti baris juga tidak dapat diwakili. <code>print</code> dan <code>printLossless</code> melempar exception yang menyebut field bermasalah, alih-alih menyisipkan entri palsu.</p>
+<h2 id="documents">Dokumen<a class="anchor" href="#documents" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Menyebut format alih-alih pola akan membaca dokumen terstruktur, dengan nama komponen sebagai kunci:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Person</span>(name: <span class="t">String</span>, age: <span class="t">Int</span>) {
+  <span class="k">shape</span> doc = json
+}
+
+<span class="t">Person</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">age</span><span class="e">\"</span><span class="s">: 30}"</span>)
+<span class="c">//   name: expected String, found absent</span>
+</code></pre></div>
+<p>Format yang didukung adalah <code>json</code>, <code>yaml</code>, <code>toml</code>, dan <code>config</code>. Nama yang tidak dikenal adalah kesalahan kompilasi (E0076).</p>
+<h3 id="lists-nested-records-and-absent-keys">List, record bersarang, dan kunci yang tidak ada<a class="anchor" href="#lists-nested-records-and-absent-keys" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Shape <code>json</code>, <code>yaml</code>, atau <code>toml</code> membaca struktur, bukan hanya skalar. Di luar tipe skalar, komponennya boleh berupa:</p>
+<ul>
+<li><code>List[S]</code> untuk skalar <code>S</code>: array JSON dari skalar itu</li>
+<li><code>R</code>, record yang mendeklarasikan shape json, yaml, atau toml sendiri: objek bersarang</li>
+<li><code>List[R]</code> dari record seperti itu: array objek</li>
+<li>enum dengan <code>case</code> yang mendeklarasikan shape json: <a href="#one-of-several">salah satu dari beberapa objek</a></li>
+<li>enum tanpa <code>case</code>: nama sebuah konstanta</li>
+<li>nilai <code>java.time</code>, <code>BigDecimal</code>, <code>BigInteger</code>, <code>UUID</code>, atau <code>URI</code>: <a href="#dates-money-and-enums">lihat di bawah</a></li>
+<li><code>Map[String, T]</code> dari salah satu di atas: objek dengan kunci apa pun</li>
+<li><code>T?</code> dari salah satu di atas: kuncinya boleh tidak ada atau <code>null</code>, dan komponennya lalu bernilai <code>null</code></li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Action</span>(owner: <span class="t">String</span>, task: <span class="t">String</span>) {
+  <span class="k">shape</span> doc = json
+}
+
+<span class="k">record</span> <span class="t">Summary</span>(title: <span class="t">String</span>, decisions: <span class="t">List</span>[<span class="t">String</span>], actions: <span class="t">List</span>[<span class="t">Action</span>], lead: <span class="t">Action</span>?) {
+  <span class="k">shape</span> doc = json
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">nested</span>(): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+  {
+    <span class="k">val</span> v = <span class="k">new</span> <span class="t">Summary</span>(<span class="s">"sync"</span>, [<span class="s">"ship"</span>], [<span class="k">new</span> <span class="t">Action</span>(<span class="s">"sato"</span>, <span class="s">"review"</span>)], <span class="k">null</span>)
+    <span class="k">return</span> <span class="t">Summary</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="t">Summary</span>::<span class="f">doc</span>().<span class="f">print</span>(v)).<span class="f">get</span>() == v
+  }
+}
+</code></pre></div>
+<p>Record bersarang dibaca lewat shape json <strong>pertama</strong> menurut urutan deklarasi, atau shape yaml atau toml pertama jika tidak ada shape json. Record itu boleh dideklarasikan di mana saja, bahkan boleh berisi dirinya sendiri (<code>record Node(name: String, kids: List[Node])</code>).</p>
+<p>Kegagalan tetap dikumpulkan, dan masing-masing menyebut jalur lengkap ke tempat terjadinya. Elemen yang salah tidak pernah menyembunyikan elemen lainnya:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="t">Summary</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">title</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">t</span><span class="e">\"</span><span class="s">, </span><span class="e">\"</span><span class="s">decisions</span><span class="e">\"</span><span class="s">: [</span><span class="e">\"</span><span class="s">a</span><span class="e">\"</span><span class="s">, 3], </span><span class="e">\"</span><span class="s">actions</span><span class="e">\"</span><span class="s">: [{</span><span class="e">\"</span><span class="s">owner</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">o</span><span class="e">\"</span><span class="s">}, 5]}"</span>)
+<span class="c">//   decisions[1]: expected String, found 3</span>
+<span class="c">//   actions[0].task: expected String, found absent</span>
+<span class="c">//   actions[1]: expected object, found 5</span>
+</code></pre></div>
+<p>Shape <code>yaml</code> membaca berkas workflow atau compose dengan cara yang sama, shape <code>toml</code> membaca <code>Cargo.toml</code>, dan cacatnya menyebut nomor baris:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Step</span>(name: <span class="t">String</span>?, uses: <span class="t">String</span>?, run: <span class="t">String</span>?) { <span class="k">shape</span> doc = yaml }
+<span class="k">record</span> <span class="t">Job</span>(steps: <span class="t">List</span>[<span class="t">Step</span>]) { <span class="k">shape</span> doc = yaml }
+
+<span class="k">val</span> job = <span class="t">Job</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="t">Files</span>::<span class="f">readText</span>(<span class="s">"job.yaml"</span>))
+job.<span class="f">defects</span>().forEach { d -&gt; <span class="f">println</span>(d) }
+<span class="c">// &lt;input&gt;:4: steps[1].run: expected String, found 5</span>
+</code></pre></div>
+<h3 id="dates-money-and-enums">Tanggal, uang, dan enum<a class="anchor" href="#dates-money-and-enums" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tipe-tipe ini tidak memerlukan shape sendiri:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.math.<span class="t">BigDecimal</span>
+  java.time.<span class="t">LocalDate</span>
+}
+
+<span class="k">enum</span> <span class="t">State</span> { <span class="t">DRAFT</span>, <span class="t">SENT</span>, <span class="t">PAID</span> }
+
+<span class="k">record</span> <span class="t">Invoice</span>(number: <span class="t">String</span>, due: <span class="t">LocalDate</span>, state: <span class="t">State</span>, amounts: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">BigDecimal</span>]) {
+  <span class="k">shape</span> doc = json
+}
+
+<span class="k">val</span> text = <span class="s">"""{"number": "A-1", "due": "2026-01-31", "state": "SENT", "amounts": {"JPY": 1200, "USD": 19.99}}"""</span>
+<span class="k">val</span> invoice = <span class="t">Invoice</span>::<span class="f">doc</span>().<span class="f">parse</span>(text).<span class="f">get</span>()
+<span class="f">println</span>(invoice.<span class="f">due</span>().<span class="f">plusDays</span>(<span class="n">30L</span>))       <span class="c">// 2026-03-02</span>
+<span class="f">println</span>(invoice.<span class="f">amounts</span>()[<span class="s">"USD"</span>])          <span class="c">// 19.99</span>
+
+<span class="t">Invoice</span>::<span class="f">doc</span>().<span class="f">parse</span>(text.<span class="f">replace</span>(<span class="s">"SENT"</span>, <span class="s">"sent"</span>)).<span class="f">defects</span>().forEach { d -&gt; <span class="f">println</span>(d) }
+<span class="c">// &lt;input&gt;:1: state: expected "DRAFT" or "SENT" or "PAID", found "sent"</span>
+</code></pre></div>
+<div class="table" role="region" aria-label="Komponen / Di dalam dokumen" tabindex="0"><table>
+<thead><tr><th>Komponen</th><th>Di dalam dokumen</th></tr>
+</thead>
+<tbody>
+<tr><td><code>LocalDate</code>, <code>LocalTime</code>, <code>LocalDateTime</code>, <code>OffsetDateTime</code>, <code>Instant</code></td><td>teks ISO 8601; di TOML, tipe tanggalnya sendiri</td></tr>
+<tr><td><code>Duration</code></td><td><code>1h30m</code>, <code>2d 4h</code>, <code>1.5s</code>, <code>250ms</code>, atau teks ISO 8601 seperti <code>PT1H30M</code>. Ditulis sebagai ISO 8601</td></tr>
+<tr><td><code>BigDecimal</code>, <code>BigInteger</code></td><td>bilangan, dibaca dengan semua digitnya; teks yang berisi bilangan juga dibaca</td></tr>
+<tr><td>enum</td><td>nama konstanta, persis</td></tr>
+<tr><td><code>UUID</code>, <code>URI</code></td><td>teks</td></tr>
+</tbody></table></div>
+<h3 id="default-values">Nilai bawaan<a class="anchor" href="#default-values" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Nilai bawaan komponen dipakai jika kuncinya tidak ada, dalam dokumen <code>json</code>, <code>yaml</code>, <code>toml</code>, atau <code>config</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Service</span>(host: <span class="t">String</span>, port: <span class="t">Int</span> = <span class="n">8080</span>, note: <span class="t">String</span>? = <span class="s">"none"</span>) {
+  <span class="k">shape</span> doc = json
+}
+
+<span class="f">println</span>(<span class="t">Service</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">host</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">a</span><span class="e">\"</span><span class="s">}"</span>).<span class="f">get</span>())
+<span class="f">println</span>(<span class="t">Service</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">host</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">a</span><span class="e">\"</span><span class="s">, </span><span class="e">\"</span><span class="s">note</span><span class="e">\"</span><span class="s">: null}"</span>).<span class="f">get</span>())
+<span class="c">// Service(host=a, port=8080, note=none)</span>
+<span class="c">// Service(host=a, port=8080, note=null)</span>
+</code></pre></div>
+<ul>
+<li>Kunci yang ada dibaca seperti biasa. Nilai yang salah adalah cacat, dan tidak beralih ke nilai bawaan.</li>
+<li><code>null</code> yang ditulis eksplisit dipertahankan untuk <code>T?</code>. Untuk komponen lain, itu adalah cacat.</li>
+<li>Nilai bawaan boleh membaca komponen sebelumnya: <code>record Span(from: Int, to: Int = from + 1)</code>.</li>
+<li><code>print</code> menulis setiap komponen. <code>parseLossless</code> dan <code>printLossless</code> dari shape <code>config</code> tidak menambah baris untuk nilai bawaan yang dipakai. Shape <code>config</code> tidak dapat menulis <code>null</code> untuk komponen yang memiliki nilai bawaan, dan melempar <code>IllegalArgumentException</code>.</li>
+<li>Shape regex dan <code>derive!</code> tidak memakai nilai bawaan.</li>
+</ul>
+<h3 id="what-each-format-reads">Yang dibaca setiap format<a class="anchor" href="#what-each-format-reads" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Hanya <code>json</code>, <code>yaml</code>, dan <code>toml</code> yang membaca daftar, map, dan record bersarang. Shape regex atau <code>config</code> membaca satu nilai per komponen: skalar, tanggal, enum, <code>BigDecimal</code>, <code>UUID</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.time.<span class="t">Instant</span> }
+
+<span class="k">enum</span> <span class="t">Level</span> { <span class="t">INFO</span>, <span class="t">WARN</span>, <span class="t">ERROR</span> }
+<span class="k">record</span> <span class="t">Line</span>(at: <span class="t">Instant</span>, level: <span class="t">Level</span>, text: <span class="t">String</span>) <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\w+) (.*)"</span>
+
+<span class="k">val</span> line = <span class="t">Line</span>::<span class="f">parse</span>(<span class="s">"2026-12-24T10:00:00Z WARN disk is full"</span>)
+<span class="f">println</span>(line?.<span class="f">level</span>())                                        <span class="c">// WARN</span>
+<span class="f">println</span>(<span class="t">Line</span>::<span class="f">parse</span>(<span class="s">"2026-12-24T10:00:00Z LOUD disk"</span>))        <span class="c">// null: no such Level</span>
+</code></pre></div>
+<p>Karena semua shape sebuah record membaca komponen yang sama, record yang mencampurnya pun demikian. E0061 menyebut klausa yang tidak dapat membaca komponen itu.</p>
+<p>Shape regex atau <code>config</code> juga menerima <code>T?</code>, sama seperti yang lain: kunci yang tidak ada, atau grup tangkapan yang tidak ikut dalam pencocokan, dibaca sebagai <code>null</code>, bukan nilai pengganti bukan-null yang diperoleh komponen non-nullable yang hilang (<code>""</code> untuk <code>String</code>). <code>derive!(Json, Yaml)</code> juga menerima <code>T?</code>: kunci yang hilang atau null JSON dibaca sebagai <code>null</code>, dan komponen <code>null</code> ditulis sebagai <code>null</code> JSON/YAML yang sesungguhnya, bukan kunci yang dihilangkan. Pada keduanya, kunci yang ada tetapi tipenya salah tetap menggagalkan seluruh record.</p>
+<h3 id="one-of-several">Salah satu dari beberapa<a class="anchor" href="#one-of-several" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Enum dengan <code>case</code> membaca objek yang merupakan salah satu dari beberapa jenis. Kunci <code>type</code> menyatakan yang mana:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Event</span> {
+  <span class="k">shape</span> doc = json
+  <span class="k">case</span> <span class="t">Renamed</span>(title: <span class="t">String</span>)
+  <span class="k">case</span> <span class="t">Left</span>(number: <span class="t">Int</span>)
+  <span class="k">case</span> <span class="t">Closed</span>
+}
+
+<span class="t">Event</span>::<span class="f">doc</span>().<span class="f">parse</span>(text) <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Outcome</span>.<span class="t">Ok</span>(<span class="t">Renamed</span>(title)) =&gt; <span class="f">println</span>(<span class="s">"now "</span> + title)
+  <span class="k">case</span> <span class="t">Outcome</span>.<span class="t">Ok</span>(event) =&gt; <span class="f">println</span>(<span class="s">"something else: "</span> + event)
+  <span class="k">case</span> <span class="t">Outcome</span>.<span class="t">Bad</span>(defects) =&gt; <span class="k">foreach</span> d <span class="k">in</span> defects { <span class="f">println</span>(d) }
+}
+</code></pre></div>
+<div class="table" role="region" aria-label="Nilai / Teks" tabindex="0"><table>
+<thead><tr><th>Nilai</th><th>Teks</th></tr>
+</thead>
+<tbody>
+<tr><td><code>new Renamed("Plan")</code></td><td><code>{"type":"Renamed","title":"Plan"}</code></td></tr>
+<tr><td><code>new Closed()</code></td><td><code>{"type":"Closed"}</code></td></tr>
+</tbody></table></div>
+<ul>
+<li>Klausanya berada sebelum <code>case</code> pertama.</li>
+<li><code>type</code> yang tidak dikenal atau tidak ada adalah cacat pada <code>type</code> yang mencantumkan daftar case.</li>
+<li>JSON Schema-nya berupa <code>anyOf</code>, dan tipe TypeScript-nya berupa union.</li>
+</ul>
+<h3 id="a-json-schema-for-structured-output">JSON Schema untuk keluaran terstruktur<a class="anchor" href="#a-json-schema-for-structured-output" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Shape json dapat menggambarkan dokumen yang dibacanya sebagai JSON Schema, bentuk yang diterima mode keluaran terstruktur sebuah LLM. Dengan begitu record menjadi satu-satunya deskripsi jawaban, bukan record ditambah skema tulisan tangan yang harus terus diselaraskan:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="t">Summary</span>::<span class="f">doc</span>().<span class="f">jsonSchema</span>()
+<span class="c">// {"type":"object",</span>
+<span class="c">//  "properties":{"title":{"type":"string"},</span>
+<span class="c">//                "decisions":{"type":"array","items":{"type":"string"}},</span>
+<span class="c">//                "actions":{"type":"array","items":{"type":"object", ... }},</span>
+<span class="c">//                "lead":{"anyOf":[{"type":"object", ... },{"type":"null"}]}},</span>
+<span class="c">//  "required":["title","decisions","actions"],</span>
+<span class="c">//  "additionalProperties":false}</span>
+</code></pre></div>
+<p>Setiap objek tertutup (<code>additionalProperties: false</code>) dan mewajibkan setiap komponen non-nullable tanpa nilai bawaan; komponen nullable menerima <code>null</code>. Bilangan bulat menjadi <code>integer</code>, <code>Double</code>/<code>Float</code> menjadi <code>number</code>. Skemanya berupa teks JSON; <code>Json::parse</code> mengubahnya menjadi map untuk disisipkan ke isi permintaan.</p>
+<p><code>hasJsonSchema()</code> menjawab apakah sebuah shape dapat melakukan ini: hanya shape json yang dapat, dan <code>jsonSchema()</code> dari shape lain melempar exception alih-alih menggambarkan dokumen yang tidak dibacanya.</p>
+<p><code>describe(component, text)</code> memasang <code>"description"</code> pada satu komponen, yaitu petunjuk field yang biasa dibawa skema tulisan tangan. Mutu keluaran terstruktur bergantung padanya, dan ini tidak memerlukan perubahan bahasa:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> schema = <span class="t">Summary</span>::<span class="f">doc</span>()
+  .<span class="f">describe</span>(<span class="s">"title"</span>, <span class="s">"a one-line summary of the decision"</span>)
+  .<span class="f">describe</span>(<span class="s">"risk"</span>, <span class="s">"1 (low) to 5 (high)"</span>)
+  .<span class="f">jsonSchema</span>()
+</code></pre></div>
+<p>Metode ini mengembalikan shape baru; penguraian dan pencetakan tidak berubah, dan panggilannya dapat dirangkai. Ia melempar <code>UnsupportedOperationException</code> di tempat <code>jsonSchema()</code> juga akan melempar, dan <code>IllegalArgumentException</code> untuk nama komponen yang tidak dimiliki shape.</p>
+<div class="english" lang="en">
+<h2 id="files-and-urls">Files and URLs<a class="anchor" href="#files-and-urls" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> one  = <span class="f">file</span><span class="s">"person.json"</span>.<span class="f">read</span>(<span class="t">Person</span>::<span class="f">doc</span>())
+<span class="k">val</span> many = <span class="f">file</span><span class="s">"access.log"</span>.<span class="f">eachLine</span>(<span class="t">Access</span>::<span class="f">common</span>())
+<span class="k">val</span> api  = <span class="f">http</span><span class="s">"https://example.com/p"</span>.<span class="f">read</span>(<span class="t">Person</span>::<span class="f">doc</span>())
+<span class="k">val</span> rows = <span class="f">file</span><span class="s">"people.csv"</span>.<span class="f">csv</span>(<span class="t">Person</span>::<span class="f">doc</span>())      <span class="c">// a List[Person], one for each row</span>
+</code></pre></div>
+<p>A CSV file is read through a <code>json</code> shape whose components are single values; see
+<a href="../../reference/stdlib/#csv-module">the Csv module</a>.</p>
+<p>Every defect carries the path or URL, so a failure says <em>which</em> resource. An unreadable
+file is a defect too, not an exception — reading something that might not be there is the
+ordinary case at a boundary.</p>
+<p>The method is <code>read</code>, not <code>as</code>: <code>as</code> is the cast keyword.</p>
+</div>
+<h2 id="lossless-shapes-l1-and-l2">Shape tanpa kehilangan: L1 dan L2<a class="anchor" href="#lossless-shapes-l1-and-l2" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Setiap shape yang dapat mencetak menjamin <strong>L1</strong>, hukum bolak-balik: <code>parse(print(v)) == Ok(v)</code>. Hukum sebaliknya, <strong>L2</strong>, <code>print(parse(t)) == t</code>, umumnya tidak berlaku, karena alasan yang biasa: <code>"007"</code> adalah <code>Int</code> yang sah tetapi dicetak kembali sebagai <code>"7"</code>, dan dua dokumen yang hanya berbeda spasinya diurai sama. Shape yang juga memenuhi L2 bersifat <strong>tanpa kehilangan (lossless)</strong>, dan di atas sifat itulah penyuntingan lalu penulisan kembali dibangun.</p>
+<p><code>shape name = config</code> adalah shape tanpa kehilangan yang pertama: dokumen <code>key = value</code> berkomentar. <code>parseLossless</code> mengembalikan nilai bersama <code>Residue</code>, yaitu semua yang tidak dipakai shape: komentar, baris kosong, urutan kunci, spasi, kunci yang tidak dikenal, dan penulisan asli setiap nilai. <code>printLossless</code> menyatukan kembali keduanya:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Server</span>(host: <span class="t">String</span>, port: <span class="t">Int</span>, debug: <span class="t">Boolean</span>) {
+  <span class="k">shape</span> cfg = config
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">l2</span>(): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+  {
+    <span class="k">val</span> t = <span class="s">"# prod</span><span class="e">\n</span><span class="s">host = h</span><span class="e">\n</span><span class="s">port = 007</span><span class="e">\n</span><span class="s">debug = true</span><span class="e">\n</span><span class="s">"</span>
+    <span class="k">val</span> r = <span class="t">Server</span>::<span class="f">cfg</span>().<span class="f">parseLossless</span>(t).<span class="f">get</span>()
+    <span class="k">return</span> <span class="t">Server</span>::<span class="f">cfg</span>().<span class="f">printLossless</span>(r.<span class="f">value</span>(), r.<span class="f">residue</span>()) == t
+  }
+}
+</code></pre></div>
+<p>Intinya ada pada predikat <code>ensures result</code>: L2 bukan komentar, melainkan diperiksa mesin saat build, dan shape yang tidak lagi memenuhinya tidak akan bisa dikompilasi. Penyuntingan melewati pasangan yang sama: ubah satu komponen dan hanya nilainya yang dicetak ulang; komponen yang <em>tidak berubah</em> mempertahankan penulisan aslinya, jadi <code>007</code> tetap <code>007</code> kecuali program benar-benar mengubah port-nya.</p>
+<p>Sifat tanpa kehilangan adalah klaim, bukan bawaan: <code>isLossless()</code> menjawab dengan jujur, shape yang berkehilangan menolak <code>parseLossless</code> alih-alih berpura-pura dengan residue kosong, dan residue hanya diterima oleh shape yang menghasilkannya.</p>
+<p>Nilai <code>String</code> dalam berkas config mengikuti satu aturan: teks dalam tanda kutip ganda diambil apa adanya, selain itu spasi di kedua ujungnya dipangkas. <code>print</code> memberi tanda kutip pada nilai hanya jika perlu (ada spasi di ujungnya, diawali <code>"</code>, atau berisi <code> #</code>), jadi perjalanan bolak-balik L1 tidak pernah kehilangan spasi:</p>
+<div class="table" role="region" aria-label="Di dalam berkas / Dibaca sebagai" tabindex="0"><table>
+<thead><tr><th>Di dalam berkas</th><th>Dibaca sebagai</th></tr>
+</thead>
+<tbody>
+<tr><td><code>name = "Alice"</code></td><td><code>Alice</code></td></tr>
+<tr><td><code>name =   Alice  </code></td><td><code>Alice</code></td></tr>
+<tr><td><code>name = "  Alice  "</code></td><td><code> Alice </code></td></tr>
+<tr><td><code>name = Alice   # admin</code></td><td><code>Alice</code></td></tr>
+<tr><td><code>name = "A #1"  # admin</code></td><td><code>A #1</code></td></tr>
+<tr><td><code>name = a#b</code></td><td><code>a#b</code></td></tr>
+</tbody></table></div>
+<p>Spasi yang diikuti <code>#</code> memulai komentar akhir baris, pada komponen mana pun. Beri tanda kutip pada nilai yang memerlukan <code> #</code>. Penyuntingan lewat <code>printLossless</code> mempertahankan komentar baris itu.</p>
+<p>Di dalam tanda kutip, <code>\"</code> adalah tanda kutip dan <code>\\</code> garis miring terbalik; garis miring terbalik lain dibiarkan apa adanya. Nilai berkutip tanpa <code>"</code> penutup, atau dengan <code>"</code> polos di dalamnya, adalah <code>Defect</code> pada barisnya.</p>
+<h3 id="editing-a-file-through-the-lens">Menyunting berkas lewat lensa<a class="anchor" href="#editing-a-file-through-the-lens" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>Lossless</code> adalah lensa: <code>edit</code> memusatkan perubahan pada nilai, <code>render</code> menyusun kembali teks melalui residue. Karena <code>file"..."</code> membaca dengan setia setiap byte, tugas "ubah satu kunci di config tanpa merusaknya", yang selalu salah dikerjakan penyunting config dadakan, cukup tiga baris; dan penulisan kembalinya adalah efek yang dideklarasikan dan diperiksa jika berada dalam <code>tool</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> lens = <span class="f">file</span>(path).<span class="f">readLossless</span>(<span class="t">Server</span>::<span class="f">cfg</span>()).<span class="f">get</span>()
+<span class="k">val</span> out  = lens.edit { v -&gt; v.<span class="f">copy</span>(port = <span class="n">9090</span>) }.<span class="f">render</span>()
+<span class="t">Files</span>::<span class="f">writeText</span>(path, out)
+</code></pre></div>
+<p>Setelah itu <code>diff</code> menunjukkan tepat satu baris yang berubah. Demonya (<code>run/ConfigEditDemo.on</code>) menjalankannya sebagai tool, jadi <code>--plan</code> menampilkan pembacaan dan penulisan sebelum apa pun terjadi.</p>
+<h2 id="checking-a-shape-at-build-time">Memeriksa shape saat build<a class="anchor" href="#checking-a-shape-at-build-time" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>static def</code> yang mengembalikan <code>Boolean</code> dan menyatakan <code>ensures result</code> berjalan saat kompilasi, jadi sifat bolak-balik dapat diperiksa mesin. Jika memiliki parameter, pemeriksaannya memakai sampel:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) {
+  <span class="k">shape</span> text = <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span>
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">roundtrip</span>(p: <span class="t">Pt</span>): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="t">Pt</span>::<span class="f">text</span>().<span class="f">parse</span>(<span class="t">Pt</span>::<span class="f">text</span>().<span class="f">print</span>(p)).<span class="f">get</span>() == p
+}
+</code></pre></div>
+<p>Predikat yang tipe parameternya tidak dapat dibuat sampelnya adalah kesalahan (E0113), bukan dilewati diam-diam: pemeriksaan yang tidak berjalan tidak boleh terlihat seperti pemeriksaan yang lulus.</p>
+<h2 id="writing-your-own-shape">Menulis shape sendiri<a class="anchor" href="#writing-your-own-shape" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Turunan yang disertakan (<code>re""</code>, <code>json</code>, <code>yaml</code>, <code>toml</code>, <code>config</code>) sengaja merupakan himpunan tertutup; hukumnya ikut bersamanya. Untuk format yang belum pernah dikenal kompilator, seperti rekaman lebar tetap, pembingkaian biner, atau protokol khusus, implementasikan <code>onion.Shape[T]</code> secara langsung:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">FixedWidth</span> <span class="k">conforms</span> <span class="t">Shape</span>[<span class="t">Person</span>] {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">def</span> <span class="f">parse</span>(text: <span class="t">String</span>, origin: <span class="t">Origin</span>): <span class="t">Outcome</span>[<span class="t">Person</span>] { ... }
+  <span class="k">def</span> <span class="f">canPrint</span>(): <span class="t">Boolean</span> = <span class="k">true</span>
+  <span class="k">def</span> <span class="f">print</span>(v: <span class="t">Person</span>): <span class="t">String</span> { ... }
+  <span class="k">def</span> <span class="f">describe</span>(): <span class="t">String</span> = <span class="s">"fixed-width Person"</span>
+}
+
+<span class="k">def</span> <span class="f">fixedWidthL1</span>(): <span class="t">Boolean</span>
+  <span class="k">ensures</span> result
+{
+  <span class="k">val</span> s = <span class="k">new</span> <span class="t">FixedWidth</span>()
+  <span class="k">val</span> v = <span class="k">new</span> <span class="t">Person</span>(<span class="s">"KOTA"</span>, <span class="n">42</span>)
+  <span class="k">return</span> s.<span class="f">parse</span>(s.<span class="f">print</span>(v)).<span class="f">get</span>() == v
+}
+</code></pre></div>
+<p>Kombinator <code>eachLine</code>, <code>sepBy</code>, <code>xmap</code>, dan <code>orElse</code> tersedia begitu saja, dan kegagalan memakai kosakata <code>Outcome</code>/<code>Defect</code> yang sama dengan semua shape yang disertakan.</p>
+<p>Build memeriksa sifat bolak-balik shape yang Anda tulis, tanpa diminta. Ia membuat nilai sampel dan mengharuskan <code>parse(print(v))</code> mengembalikan <code>v</code>:</p>
+<ul>
+<li>Nilai yang tidak kembali adalah kesalahan kompilasi (<strong>E0114</strong>), dan pesannya menampilkan nilai itu.</li>
+<li>Timpa <code>printable(v)</code> jika shape hanya dapat mencetak sebagian nilai.</li>
+<li>Tipe nilai yang tidak dapat dibuat sampelnya memberi peringatan W0022, dan shape yang melakukan I/O memberi W0023.</li>
+<li>Shape yang hanya mengurai menyatakannya dengan <code>canPrint(): false</code>, dan tidak diperiksa.</li>
+</ul>
+<p>Predikat seperti <code>fixedWidthL1</code> menambahkan nilai yang Anda pilih sendiri. Jika salah, itu E0113.</p>
+<h2 id="when-to-reach-for-shapes-directly">Kapan memakai <code>Shapes</code> secara langsung<a class="anchor" href="#when-to-reach-for-shapes-directly" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion.Shapes</code> menyediakan empat konstruksi yang sama dengan yang diturunkan <code>shape name = ...</code>, sebagai API biasa, untuk shape atas tipe yang tidak Anda deklarasikan:</p>
+<ul>
+<li><code>Shapes::regex</code>: bentuk <code>re"..."</code></li>
+<li><code>Shapes::json</code>: bentuk <code>json</code>; overload lima argumennya menerima tag komponen yang diperluas (<code>List[Int]</code>, <code>Nested</code>, <code>?</code> di akhir) dan satu thunk shape bersarang per komponen</li>
+<li><code>Shapes::yaml</code>: bentuk <code>yaml</code></li>
+<li><code>Shapes::toml</code>: bentuk <code>toml</code></li>
+<li><code>Shapes::config</code>: bentuk <code>config</code>, tanpa kehilangan (<code>parseLossless</code>/<code>printLossless</code>) seperti <code>shape name = config</code></li>
+</ul>
+<h2 id="see-also">Lihat juga<a class="anchor" href="#see-also" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../scripting/">Membuat Skrip</a>: literal berawalan, <code>|&gt;</code>, CLI otomatis</li>
+<li><a href="../../reference/specification/#records">Spesifikasi bahasa</a></li>
+<li><code>run/BrokenLogDemo.on</code>: semuanya dalam satu program</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/id/guide/shapes.md">Sunting halaman ini</a></p>
+<nav class="turn" aria-label="Sebelumnya / Berikutnya">
+<a class="previous" rel="prev" href="../type-classes/"><span>Sebelumnya</span>Kelas Tipe</a>
+<a class="next" rel="next" href="../tools/"><span>Berikutnya</span>Tool dan Kapabilitas</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Di halaman ini"><p>Di halaman ini</p><ul>
+<li><a href="#from-re-or-shape">from re"…" atau shape?</a></li>
+<li><a href="#derive-or-json-shape">derive!(Json, Yaml) atau shape doc = json?</a></li>
+<li><a href="#the-problem-it-solves">Masalah yang diselesaikannya</a></li>
+<li><a href="#declaring-a-shape">Mendeklarasikan shape</a></li>
+<li><a href="#reading">Membaca</a></li>
+<li><a href="#reading-many-lines">Membaca banyak baris</a></li>
+<li><a href="#writing">Menulis</a></li>
+<li><a href="#documents">Dokumen</a></li>
+<li class="sub"><a href="#lists-nested-records-and-absent-keys">List, record bersarang, dan kunci yang tidak ada</a></li>
+<li class="sub"><a href="#dates-money-and-enums">Tanggal, uang, dan enum</a></li>
+<li class="sub"><a href="#default-values">Nilai bawaan</a></li>
+<li class="sub"><a href="#what-each-format-reads">Yang dibaca setiap format</a></li>
+<li class="sub"><a href="#one-of-several">Salah satu dari beberapa</a></li>
+<li class="sub"><a href="#a-json-schema-for-structured-output">JSON Schema untuk keluaran terstruktur</a></li>
+<li><a href="#files-and-urls">Files and URLs</a></li>
+<li><a href="#lossless-shapes-l1-and-l2">Shape tanpa kehilangan: L1 dan L2</a></li>
+<li class="sub"><a href="#editing-a-file-through-the-lens">Menyunting berkas lewat lensa</a></li>
+<li><a href="#checking-a-shape-at-build-time">Memeriksa shape saat build</a></li>
+<li><a href="#writing-your-own-shape">Menulis shape sendiri</a></li>
+<li><a href="#when-to-reach-for-shapes-directly">Kapan memakai Shapes secara langsung</a></li>
+<li><a href="#see-also">Lihat juga</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Cari">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Cari di dokumentasi" aria-label="Cari di dokumentasi" aria-controls="site-results"><button type="submit" class="icon" aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

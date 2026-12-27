@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/production/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/production/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/production/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/production/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/production/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/production/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/production/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/production/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/production/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/production/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/production/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/production/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/production/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/production/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/production/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/production/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/production/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/production/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/production/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/production/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/production/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/production/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/production/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/production/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/production/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/production/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/production/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="../overview/">语言指南</a></li>
 <li><a href="../testing/" class="open">用 Onion 工作</a></li>
 <li><a href="../../examples/overview/">示例</a></li>
-<li><a href="../../../tools/compiler/">工具</a></li>
-<li><a href="../../../batteries/llm/">扩展库</a></li>
-<li><a href="../../../reference/specification/">参考</a></li>
-<li><a href="../../../contributing/development/">参与贡献</a></li>
+<li><a href="../../tools/compiler/">工具</a></li>
+<li><a href="../../batteries/llm/">扩展库</a></li>
+<li><a href="../../reference/specification/">参考</a></li>
+<li><a href="../../contributing/development/">参与贡献</a></li>
 <li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
 </ul></nav>
 </header>
@@ -73,10 +83,10 @@
 <li><a href="../style/">代码风格</a></li>
 </ul></li>
 <li><a class="tab" href="../../examples/overview/">示例</a></li>
-<li><a class="tab" href="../../../tools/compiler/">工具</a></li>
-<li><a class="tab" href="../../../batteries/llm/">扩展库</a></li>
-<li><a class="tab" href="../../../reference/specification/">参考</a></li>
-<li><a class="tab" href="../../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../contributing/development/">参与贡献</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
@@ -90,11 +100,12 @@
 <li><a href="#metrics">指标</a></li>
 <li><a href="#health-checks">健康检查</a></li>
 <li><a href="#stopping-and-deploying">停止与部署</a></li>
-<li><a href="#work-in-the-background">后台的工作</a></li>
+<li><a href="#work-in-the-background">Work in the background</a></li>
 <li><a href="#without-a-container">不使用容器</a></li>
 <li><a href="#before-the-first-user">迎接第一个用户之前</a></li>
 <li><a href="#next-steps">下一步</a></li>
 </ul></details>
+<p class="partly">英文部分是新增的，或在翻译之后有过改动。</p>
 <p>用 Onion 编写的服务就是一个 jar，只需要 Java 就能运行。本页从这里讲起，一直到带有设置、日志、指标并能干净停止的容器。</p>
 <h2 id="the-service">服务<a class="anchor" href="#the-service" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>下面的内容都使用这个 <code>src/main.on</code>：</p>
@@ -250,8 +261,9 @@ docker run -p 8080:8080 -m 512m -e DB_URL=jdbc:postgresql://db/app svc --port 80
 <li><code>server.onStop { db.close() }</code> 会在最后一个请求之后关闭请求所用的资源。不要为此使用你自己的关闭钩子（shutdown hook）：它运行时，请求还在处理中。</li>
 <li>退出代码 143 是收到 SIGTERM 后的正常结束。</li>
 </ul>
-<h2 id="work-in-the-background">后台的工作<a class="anchor" href="#work-in-the-background" aria-hidden="true" tabindex="-1">#</a></h2>
-<p><code>Concurrent::every</code> 在服务内重复执行工作，例如删除过期的数据：</p>
+<div class="english" lang="en">
+<h2 id="work-in-the-background">Work in the background<a class="anchor" href="#work-in-the-background" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Concurrent::every</code> repeats work inside the service, such as deleting what is out of date:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> runs = <span class="t">Concurrent</span>::<span class="f">counter</span>()
 <span class="k">val</span> cleanup = <span class="t">Concurrent</span>::<span class="f">every</span>(<span class="n">20L</span>) { runs.<span class="f">increment</span>() }
 
@@ -262,11 +274,15 @@ cleanup.<span class="f">close</span>()
 <div class="code"><pre tabindex="0"><code class="language-text">true
 </code></pre></div>
 <ul>
-<li>它会立刻执行一次，之后每次在上一次执行结束并经过间隔时间后再执行。各次执行绝不会重叠。</li>
-<li>某次执行抛出异常时，会作为错误记入日志，工作继续进行。</li>
-<li><code>close()</code> 会等待正在进行的那次执行。在服务器中，请先停止后台工作，再关闭数据库：先 <code>server.onStop { cleanup.close() }</code>，然后 <code>server.onStop { db.close() }</code>。</li>
-<li>服务有多个副本时，每个副本都会执行。请让数据库决定由谁来做，在事务中使用 <code>select ... for update</code>。</li>
+<li>It runs at once, and again when the pause has passed since the last run ended. Runs never overlap.</li>
+<li>A run that throws is logged as an error, and the work goes on.</li>
+<li><code>close()</code> waits for the run in progress. In a server, stop the work before the database:
+<code>server.onStop { cleanup.close() }</code>, then <code>server.onStop { db.close() }</code>.</li>
+<li>For given times, write them as in a crontab: <code>Cron::run("30 3 * * *") { backup() }</code>. It is closed the same way.</li>
+<li>With several copies of the service, each one runs it. Let the database decide who does the work, with
+<code>select ... for update</code> in a transaction.</li>
 </ul>
+</div>
 <h2 id="without-a-container">不使用容器<a class="anchor" href="#without-a-container" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>在普通机器上，systemd 单元可以做到同样的事：</p>
 <div class="code"><pre tabindex="0"><code class="language-ini"><span class="k">[Service]</span>
@@ -283,16 +299,16 @@ WantedBy=multi-user.target
 </code></pre></div>
 <h2 id="before-the-first-user">迎接第一个用户之前<a class="anchor" href="#before-the-first-user" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
-<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>HTTPS：</strong>用 <code>Server::startHttps</code> 在服务器自身配置证书，或者在前面放置代理并使用 <code>server.behindProxy(true)</code>。参见 <a href="../../../reference/stdlib/#https">HTTPS</a>。</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>HTTPS：</strong>用 <code>Server::startHttps</code> 在服务器自身配置证书，或者在前面放置代理并使用 <code>server.behindProxy(true)</code>。参见 <a href="../../reference/stdlib/#https">HTTPS</a>。</li>
 <li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>限流：</strong>对每个客户端使用 <code>server.limitRequests(600, 60L)</code>，对登录使用 <code>RateLimit</code>。</li>
 <li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>时限：</strong>对其他服务的每次调用都要设置：<code>Http::request("GET", url).timeoutSeconds(5)</code>。</li>
 <li class="task"><input type="checkbox" disabled aria-label="to do"> 数据库使用<strong>连接池</strong>，大小按<a href="../database/">数据库</a>中的说明确定。</li>
-<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong><code>onion.lock</code></strong> 已提交，并且由 <a href="../../../tools/github-actions/">CI</a> 构建你所部署的内容。</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong><code>onion.lock</code></strong> 已提交，并且由 <a href="../../tools/github-actions/">CI</a> 构建你所部署的内容。</li>
 <li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>测试停止过程：</strong>在一个慢请求期间发送 SIGTERM，确认该请求能够完成。</li>
 </ul>
 <h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
-<li><a href="../web-apps/">Web 应用</a>，以及标准库中的 <a href="../../../reference/stdlib/#server">Server</a></li>
+<li><a href="../web-apps/">Web 应用</a>，以及标准库中的 <a href="../../reference/stdlib/#server">Server</a></li>
 <li><a href="../debugging/">调试</a> - 程序卡住，或只在生产环境失败</li>
 </ul>
 <footer class="page-end">
@@ -312,7 +328,7 @@ WantedBy=multi-user.target
 <li><a href="#metrics">指标</a></li>
 <li><a href="#health-checks">健康检查</a></li>
 <li><a href="#stopping-and-deploying">停止与部署</a></li>
-<li><a href="#work-in-the-background">后台的工作</a></li>
+<li><a href="#work-in-the-background">Work in the background</a></li>
 <li><a href="#without-a-container">不使用容器</a></li>
 <li><a href="#before-the-first-user">迎接第一个用户之前</a></li>
 <li><a href="#next-steps">下一步</a></li>

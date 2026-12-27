@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/variables-and-types/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/variables-and-types/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/variables-and-types/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/variables-and-types/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/variables-and-types/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/variables-and-types/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/variables-and-types/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/variables-and-types/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/variables-and-types/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/variables-and-types/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/variables-and-types/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/variables-and-types/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/variables-and-types/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/variables-and-types/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -38,12 +43,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/variables-and-types/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/variables-and-types/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/variables-and-types/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/variables-and-types/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/variables-and-types/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/variables-and-types/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/variables-and-types/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/variables-and-types/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/variables-and-types/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/variables-and-types/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/variables-and-types/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/variables-and-types/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/variables-and-types/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -145,13 +155,24 @@ arr[<span class="n">0</span>] = <span class="n">10</span>
 </code></pre></div>
 <h3 id="nothing">ボトム型（Nothing）<a class="anchor" href="#nothing" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>Nothing</code> はすべての型のサブタイプであり、<code>return</code>・<code>throw</code>・<code>break</code>・<code>continue</code> のような、決して値を返さない式に使われます。</p>
+<p>必ず例外を投げる関数や、終わらない関数の戻り値の型にも書けます。その呼び出しは、値が必要な場所に置けます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">fail</span>(message: <span class="t">String</span>): <span class="t">Nothing</span> { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(message) }
+
+<span class="k">def</span> <span class="f">port</span>(text: <span class="t">String</span>): <span class="t">Int</span> = text.<span class="f">toIntOrNull</span>() ?: <span class="f">fail</span>(<span class="s">"not a port: </span><span class="i">#{</span>text<span class="i">}</span><span class="s">"</span>)
+<span class="f">println</span>(<span class="f">port</span>(<span class="s">"8080"</span>))   <span class="c">// 8080</span>
+</code></pre></div>
+<ul>
+<li><code>if x == null { fail("no x") }</code> の後では、<code>x</code> は null ではありません。</li>
+<li>本体の末尾に到達する可能性があると、E0067 になります。</li>
+<li>この型を書けるのは <code>def</code> の戻り値だけです。変数、引数、<code>() -&gt; Nothing</code> には書けません。</li>
+</ul>
 <h2 id="_6">型キャスト<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>as</code> 演算子を使います。メソッドチェーンには括弧が必要です。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> btn = (event.source <span class="k">as</span> <span class="t">JButton</span>)
 <span class="k">val</span> text = (obj <span class="k">as</span> <span class="t">JButton</span>).<span class="f">getText</span>()
 </code></pre></div>
 <ul>
-<li>拡大変換（<code>Int</code> → <code>Long</code> → <code>Double</code>）は自動です</li>
+<li>拡大変換（<code>Int</code> → <code>Long</code> → <code>Double</code>）は自動です。リストや Map から取り出した数も同じです（<code>val n: Long = xs[0]</code>）</li>
 <li>縮小変換は明示的な <code>as</code> が必要です</li>
 </ul>
 <h2 id="_7">変数スコープ<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -196,6 +217,14 @@ mx = mx + <span class="n">1</span>
 <p>リストと配列は、添字の順に分解します。要素が名前より少ないと、例外を投げます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> (key, value) = <span class="s">"name=Alice"</span>.<span class="f">split</span>(<span class="s">"="</span>, <span class="n">2</span>)   <span class="c">// key = "name", value = "Alice"</span>
 </code></pre></div>
+<p>最後の名前に <code>...</code> を付けると、残りの要素を受け取ります。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> (command, args...) = <span class="s">"add milk eggs"</span>.<span class="f">split</span>(<span class="s">" "</span>)   <span class="c">// command = "add", args = ["milk", "eggs"]</span>
+</code></pre></div>
+<p>要素も、その場で分解できます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Line</span>(from: <span class="t">Point</span>, to: <span class="t">Point</span>)
+
+<span class="k">val</span> ((x1, y1), (x2, _)) = <span class="k">new</span> <span class="t">Line</span>(<span class="k">new</span> <span class="t">Point</span>(<span class="n">1</span>, <span class="n">2</span>), <span class="k">new</span> <span class="t">Point</span>(<span class="n">3</span>, <span class="n">4</span>))   <span class="c">// x1 = 1, y1 = 2, x2 = 3</span>
+</code></pre></div>
 <p><code>_</code> は値を使わないという意味で、何度でも書けます: <code>val (_, _, year) = date.split("/")</code>。
 <code>foreach</code>（<a href="../control-flow/">制御構文</a>）と<a href="../lambda-expressions/#_3">トレイリングラムダ</a>でも、同じように分解できます。</p>
 <h2 id="_10">ジェネリック型<a class="anchor" href="#_10" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -221,6 +250,18 @@ list.<span class="f">add</span>(<span class="n">1</span>)
 <span class="c">// val wide: Box[Animal] = bd  // エラー E0000: Box[Dog] は Box[Animal] ではない</span>
 </code></pre></div>
 <p>不変性は型<em>引数</em>に適用されるもので、ジェネリッククラス自体は通常の派生関係に従います（例: <code>ArrayList[String]</code> は <code>List[String]</code>）。</p>
+<p>中身を取り出すだけの型は、型引数の派生関係に従います。<code>Option</code>、<code>Result</code>、<code>Outcome</code>、<code>Future</code>、
+<code>Pair</code> がそうです。関数も、結果についてはそうなります。引数については逆です。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Refusal</span> {}
+<span class="k">record</span> <span class="t">Overdrawn</span>(by: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Refusal</span>
+
+<span class="k">def</span> <span class="f">withdraw</span>(sum: <span class="t">Int</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">Overdrawn</span>] = <span class="t">Result</span>::<span class="f">err</span>(<span class="k">new</span> <span class="t">Overdrawn</span>(sum))
+<span class="k">def</span> <span class="f">order</span>(sum: <span class="t">Int</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">Refusal</span>] = <span class="f">withdraw</span>(sum)   <span class="c">// Overdrawn は Refusal</span>
+
+<span class="k">val</span> make: <span class="t">Object</span> -&gt; <span class="t">Overdrawn</span> = o -&gt; <span class="k">new</span> <span class="t">Overdrawn</span>(<span class="n">1</span>)
+<span class="k">val</span> wide: <span class="t">String</span> -&gt; <span class="t">Refusal</span> = make
+</code></pre></div>
+<p><code>List</code>、<code>Map</code>、自分で書いたクラスの型引数は、同じでなければなりません。</p>
 <h2 id="_12">次のステップ<a class="anchor" href="#_12" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../null-safety/">Null安全</a> - nullable型とスマートキャスト</li>

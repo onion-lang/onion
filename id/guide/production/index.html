@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Berjalan di Produksi - Onion Programming Language</title>
+<meta name="description" content="Layanan yang ditulis dalam Onion adalah satu jar yang hanya memerlukan Java. Halaman ini dimulai dari sana hingga menjadi kontainer dengan pengaturan, log,…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Berjalan di Produksi - Onion Programming Language">
+<meta property="og:description" content="Layanan yang ditulis dalam Onion adalah satu jar yang hanya memerlukan Java. Halaman ini dimulai dari sana hingga menjadi kontainer dengan pengaturan, log,…">
+<link rel="canonical" href="https://onion-lang.org/id/guide/production/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/production/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/production/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/production/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/production/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/production/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/production/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/production/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/production/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/production/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/production/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/production/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/production/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/production/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/production/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Salin" data-copied="Tersalin" data-none="Tidak ada hasil" data-results="hasil" data-failed="Indeks pencarian tidak dapat dimuat" data-prefix="id/">
+<a class="skip" href="#site-main">Langsung ke isi</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Cari"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Cari</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Bahasa: Bahasa Indonesia"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Bahasa Indonesia</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/production/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/production/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/production/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/production/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/production/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/production/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/production/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/production/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/production/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/production/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/production/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/production/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/production/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" aria-current="true" href="./">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Ganti terang/gelap"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bagian"><ul>
+<li><a href="../../">Beranda</a></li>
+<li><a href="../../getting-started/installation/">Memulai</a></li>
+<li><a href="../overview/">Panduan Bahasa</a></li>
+<li><a href="../testing/" class="open">Bekerja dengan Onion</a></li>
+<li><a href="../../examples/overview/">Contoh</a></li>
+<li><a href="../../tools/compiler/">Alat</a></li>
+<li><a href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a href="../../reference/specification/">Referensi</a></li>
+<li><a href="../../contributing/development/">Berkontribusi</a></li>
+<li><a href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Beranda</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Memulai</a></li>
+<li><a class="tab" href="../overview/">Panduan Bahasa</a></li>
+<li class="open"><a class="tab" href="../testing/">Bekerja dengan Onion</a><ul>
+<li><a href="../testing/">Pengujian</a></li>
+<li><a href="../debugging/">Debugging</a></li>
+<li><a href="../database/">Basis Data</a></li>
+<li><a href="./" aria-current="page">Berjalan di Produksi</a></li>
+<li><a href="../style/">Panduan Gaya</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/overview/">Contoh</a></li>
+<li><a class="tab" href="../../tools/compiler/">Alat</a></li>
+<li><a class="tab" href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a class="tab" href="../../reference/specification/">Referensi</a></li>
+<li><a class="tab" href="../../contributing/development/">Berkontribusi</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="running-in-production">Menjalankan di Produksi<a class="anchor" href="#running-in-production" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Di halaman ini</summary><ul>
+<li><a href="#the-service">Layanannya</a></li>
+<li><a href="#package-it">Mengemas</a></li>
+<li><a href="#settings">Pengaturan</a></li>
+<li><a href="#docker">Docker</a></li>
+<li><a href="#logs">Log</a></li>
+<li><a href="#metrics">Metrik</a></li>
+<li><a href="#health-checks">Pemeriksaan kesehatan</a></li>
+<li><a href="#stopping-and-deploying">Penghentian dan deploy</a></li>
+<li><a href="#work-in-the-background">Work in the background</a></li>
+<li><a href="#without-a-container">Tanpa kontainer</a></li>
+<li><a href="#before-the-first-user">Sebelum pengguna pertama</a></li>
+<li><a href="#next-steps">Langkah Berikutnya</a></li>
+</ul></details>
+<p class="partly">Bagian berbahasa Inggris adalah bagian baru, atau berubah setelah halaman ini diterjemahkan.</p>
+<p>Layanan yang ditulis dalam Onion adalah satu jar yang hanya memerlukan Java. Halaman ini dimulai dari sana hingga menjadi kontainer dengan pengaturan, log, metrik, dan penghentian yang bersih.</p>
+<h2 id="the-service">Layanannya<a class="anchor" href="#the-service" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Semua yang di bawah ini menggunakan <code>src/main.on</code> berikut:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Db</span>
+  onion.<span class="t">Server</span>
+}
+
+<span class="k">def</span> <span class="f">main</span>(port: <span class="t">Int</span> = <span class="n">8080</span>, metricsPort: <span class="t">Int</span> = <span class="n">9100</span>): <span class="t">void</span> {
+  <span class="k">val</span> db = <span class="t">Db</span>::<span class="f">pool</span>(<span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_URL"</span>, <span class="s">"jdbc:h2:mem:app"</span>), <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_USER"</span>, <span class="s">""</span>),
+    <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_PASSWORD"</span>, <span class="s">""</span>))
+
+  <span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(port)
+  server.<span class="f">accessLog</span>()
+  server.onStop { db.<span class="f">close</span>() }
+  server.<span class="f">get</span>(<span class="s">"/health"</span>) { req -&gt; <span class="t">Server</span>::<span class="f">text</span>(<span class="s">"ok"</span>) }
+  server.<span class="f">get</span>(<span class="s">"/ready"</span>) { req -&gt;
+    db.<span class="f">queryValue</span>(<span class="s">"select 1"</span>)
+    <span class="t">Server</span>::<span class="f">text</span>(<span class="s">"ok"</span>)
+  }
+
+  <span class="t">Server</span>::<span class="f">start</span>(metricsPort).<span class="f">get</span>(<span class="s">"/metrics"</span>) { req -&gt; <span class="t">Server</span>::<span class="f">text</span>(server.<span class="f">metrics</span>()) }
+  <span class="t">Log</span>::<span class="f">info</span>(<span class="s">"listening"</span>, [<span class="s">"port"</span>: server.<span class="f">port</span>()])
+  server.<span class="f">await</span>()
+}
+</code></pre></div>
+<p><code>Server::start(port)</code> mendengarkan di semua alamat, seperti yang diperlukan kontainer. <code>Server::start("localhost", port)</code> hanya dapat dijangkau dari mesin yang sama.</p>
+<h2 id="package-it">Mengemas<a class="anchor" href="#package-it" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion package
+Packaged /home/me/svc/target/svc-0.1.0.jar
+$ java -jar target/svc-0.1.0.jar --port 8080
+</code></pre></div>
+<p>Jar memuat kelas Anda, pustaka, dan runtime Onion. Berkas di luar <code>src/</code>, seperti halaman di <code>web/</code>, tidak ada di dalamnya. Sertakan berkas itu di samping jar.</p>
+<h2 id="settings">Pengaturan<a class="anchor" href="#settings" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Jenis / Tempat" tabindex="0"><table>
+<thead><tr><th>Jenis</th><th>Tempat</th></tr>
+</thead>
+<tbody>
+<tr><td>Yang dipilih operator saat memulai, seperti port</td><td>Parameter <code>main</code>. Ia memiliki tipe, nilai bawaan, dan satu baris di <code>--help</code></td></tr>
+<tr><td>Yang berbeda antar lingkungan, seperti alamat</td><td>Variabel lingkungan: <code>Config::getEnv("DB_URL", "...")</code></td></tr>
+<tr><td>Rahasia</td><td>Variabel lingkungan tanpa nilai bawaan yang dapat dipakai. Jangan pernah di kode sumber, jar, atau flag</td></tr>
+<tr><td>Banyak pengaturan yang saling berkaitan</td><td>Sebuah berkas, dibaca menjadi record. Lihat <a href="../shapes/">Shape</a></td></tr>
+</tbody></table></div>
+<p>Baca semuanya di awal <code>main</code>, ke dalam satu record. Dengan begitu, pengaturan yang hilang langsung menghentikan program, bukan pada permintaan pertama yang memerlukannya:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Settings</span>(svcDbUrl: <span class="t">String</span>, svcApiKey: <span class="t">String</span>, svcWorkers: <span class="t">Int</span> = <span class="n">4</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">try</span> {
+  <span class="k">val</span> settings = <span class="t">Config</span>::<span class="f">env</span>(<span class="t">Settings</span>::<span class="f">doc</span>())     <span class="c">// SVC_DB_URL, SVC_API_KEY, SVC_WORKERS</span>
+  <span class="f">println</span>(settings.<span class="f">svcWorkers</span>())
+} <span class="k">catch</span> e: <span class="t">IllegalStateException</span> { <span class="f">println</span>(e.<span class="f">getMessage</span>()) }
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">the environment lacks settings, or has wrong ones:
+  SVC_DB_URL: not set (String)
+  SVC_API_KEY: not set (String)
+</code></pre></div>
+<ul>
+<li><code>svcDbUrl</code> membaca <code>SVC_DB_URL</code>. Field dengan nilai bawaan, atau <code>T?</code>, boleh tidak disertakan.</li>
+<li>Variabel kosong dianggap tidak diatur.</li>
+<li>Dalam pengujian, berikan sebuah map: <code>Config::env(Settings::doc(), ["SVC_DB_URL": "jdbc:h2:mem:"])</code>.</li>
+</ul>
+<h2 id="docker">Docker<a class="anchor" href="#docker" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>Dockerfile</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-dockerfile">FROM eclipse-temurin:21-jdk AS build
+RUN curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --version=v0.171.0
+ENV PATH=<span class="s">"/root/.local/bin:$PATH"</span>
+WORKDIR /app
+COPY onion.toml onion.lock* ./
+COPY src src
+COPY tests tests
+RUN onion test &amp;&amp; onion package -o app.jar
+
+FROM eclipse-temurin:21-jre
+RUN useradd --system app
+USER app
+WORKDIR /app
+COPY --from=build /app/app.jar .
+ENV ONION_LOG_FORMAT=json
+EXPOSE 8080
+ENTRYPOINT [<span class="s">"java"</span>, <span class="s">"-XX:MaxRAMPercentage=75"</span>, <span class="s">"-jar"</span>, <span class="s">"app.jar"</span>]
+</code></pre></div>
+<p><strong><code>.dockerignore</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">target
+.git
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">docker build -t svc .
+docker run -p 8080:8080 -m 512m -e DB_URL=jdbc:postgresql://db/app svc --port 8080
+</code></pre></div>
+<ul>
+<li><strong>Image kedua tidak memiliki kompilator</strong>, hanya runtime Java dan jar Anda.</li>
+<li><strong><code>MaxRAMPercentage</code></strong> memberi heap tiga perempat memori kontainer. Tanpa itu, Java hanya mengambil seperempat.</li>
+<li><strong>Pertahankan tanda kurung siku pada <code>ENTRYPOINT</code>.</strong> Tanpanya, ada shell di antaranya, dan program mungkin tidak pernah tahu bahwa ia harus berhenti.</li>
+<li>Untuk aplikasi web, tambahkan <code>COPY web web</code> ke image kedua.</li>
+</ul>
+<h2 id="logs">Log<a class="anchor" href="#logs" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Log</code> menulis ke standard error, tempat Docker, systemd, dan Kubernetes mengumpulkannya:</p>
+<div class="table" role="region" aria-label="Variabel / Atur ke" tabindex="0"><table>
+<thead><tr><th>Variabel</th><th>Atur ke</th></tr>
+</thead>
+<tbody>
+<tr><td><code>ONION_LOG_FORMAT</code></td><td><code>json</code>: satu objek per baris, untuk pengumpul log</td></tr>
+<tr><td><code>ONION_LOG</code></td><td>biasanya <code>info</code>, <code>debug</code> saat Anda mencari sesuatu, <code>warn</code> untuk masalah saja</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-text">{"time":"2026-12-22T23:45:23.119+00:00","level":"info","message":"request","id":"e93a92977821b81a","method":"GET","path":"/health","status":200,"ms":31,"bytes":2,"client":"127.0.0.1"}
+</code></pre></div>
+<ul>
+<li><code>server.accessLog()</code> menulis baris itu untuk setiap permintaan. Exception mendapat baris dengan <code>id</code> yang sama.</li>
+<li>Sertakan <code>id</code> di baris Anda sendiri juga: <code>Log::info("paid", ["id": req.id(), "order": order])</code>.</li>
+<li>Catat field, bukan kalimat, agar Anda dapat mencarinya. Jangan pernah mencatat kata sandi atau token.</li>
+</ul>
+<h2 id="metrics">Metrik<a class="anchor" href="#metrics" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>server.metrics()</code> adalah teks yang dibaca Prometheus: permintaan menurut rute dan status, lamanya, koneksi yang terbuka, dan memori. Layanan di atas memberinya port tersendiri, sehingga Anda dapat menutupnya dari luar.</p>
+<p>Tiga peringatan untuk memulai:</p>
+<div class="table" role="region" aria-label="Pantau / Karena" tabindex="0"><table>
+<thead><tr><th>Pantau</th><th>Karena</th></tr>
+</thead>
+<tbody>
+<tr><td>Porsi <code>http_requests_total</code> dengan <code>status</code> 500 ke atas</td><td>ada yang rusak</td></tr>
+<tr><td>Persentil ke-95 dari <code>http_request_duration_seconds</code></td><td>ada yang lambat</td></tr>
+<tr><td><code>http_requests_waiting</code> di atas 0 selama beberapa menit</td><td>semua handler sedang sibuk</td></tr>
+</tbody></table></div>
+<h2 id="health-checks">Pemeriksaan kesehatan<a class="anchor" href="#health-checks" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Rute / Pertanyaannya / Saat gagal" tabindex="0"><table>
+<thead><tr><th>Rute</th><th>Pertanyaannya</th><th>Saat gagal</th></tr>
+</thead>
+<tbody>
+<tr><td><code>/health</code></td><td>Apakah prosesnya hidup? Tidak boleh bertanya ke basis data</td><td>mulai ulang</td></tr>
+<tr><td><code>/ready</code></td><td>Dapatkah ia bekerja sekarang?</td><td>jangan kirim permintaan kepadanya</td></tr>
+</tbody></table></div>
+<p>Jika <code>/health</code> bertanya ke basis data, satu masalah basis data akan memulai ulang setiap salinan layanan Anda.</p>
+<p>Di Kubernetes:</p>
+<div class="code"><pre tabindex="0"><code class="language-yaml">containers:
+  - name: svc
+    image: svc
+    ports:
+      - containerPort: 8080
+    envFrom:
+      - secretRef:
+          name: svc
+    resources:
+      limits:
+        memory: 512Mi
+    livenessProbe:
+      httpGet: { path: /health, port: 8080 }
+      periodSeconds: 10
+    readinessProbe:
+      httpGet: { path: /ready, port: 8080 }
+      periodSeconds: 5
+</code></pre></div>
+<h2 id="stopping-and-deploying">Penghentian dan deploy<a class="anchor" href="#stopping-and-deploying" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Saat menerima SIGTERM atau Ctrl-C, server yang berada di <code>await()</code> tidak menerima koneksi baru, menyelesaikan permintaan yang ada, lalu berakhir. Deploy tidak memutus siapa pun.</p>
+<ul>
+<li>Server menunggu 5 detik. <code>server.graceSeconds(20)</code> memberi waktu lebih. Tetaplah di bawah batas sistem, yaitu 10 detik di Docker dan 30 detik di Kubernetes.</li>
+<li><code>server.onStop { db.close() }</code> menutup apa yang digunakan permintaan, setelah permintaan terakhir. Jangan gunakan shutdown hook sendiri untuk ini: hook itu berjalan selagi permintaan masih dijawab.</li>
+<li>Kode keluar 143 adalah akhir yang normal setelah SIGTERM.</li>
+</ul>
+<div class="english" lang="en">
+<h2 id="work-in-the-background">Work in the background<a class="anchor" href="#work-in-the-background" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Concurrent::every</code> repeats work inside the service, such as deleting what is out of date:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> runs = <span class="t">Concurrent</span>::<span class="f">counter</span>()
+<span class="k">val</span> cleanup = <span class="t">Concurrent</span>::<span class="f">every</span>(<span class="n">20L</span>) { runs.<span class="f">increment</span>() }
+
+<span class="t">Timing</span>::<span class="f">sleep</span>(<span class="n">500L</span>)     <span class="c">// the service does its work</span>
+cleanup.<span class="f">close</span>()
+<span class="f">println</span>(runs.<span class="f">get</span>() &gt; <span class="n">1L</span>)
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">true
+</code></pre></div>
+<ul>
+<li>It runs at once, and again when the pause has passed since the last run ended. Runs never overlap.</li>
+<li>A run that throws is logged as an error, and the work goes on.</li>
+<li><code>close()</code> waits for the run in progress. In a server, stop the work before the database:
+<code>server.onStop { cleanup.close() }</code>, then <code>server.onStop { db.close() }</code>.</li>
+<li>For given times, write them as in a crontab: <code>Cron::run("30 3 * * *") { backup() }</code>. It is closed the same way.</li>
+<li>With several copies of the service, each one runs it. Let the database decide who does the work, with
+<code>select ... for update</code> in a transaction.</li>
+</ul>
+</div>
+<h2 id="without-a-container">Tanpa kontainer<a class="anchor" href="#without-a-container" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Di mesin biasa, unit systemd melakukan hal yang sama:</p>
+<div class="code"><pre tabindex="0"><code class="language-ini"><span class="k">[Service]</span>
+User=svc
+WorkingDirectory=/opt/svc
+Environment=ONION_LOG_FORMAT=json
+EnvironmentFile=/etc/svc.env
+ExecStart=/usr/bin/java -Xmx512m -jar app.jar --port 8080
+SuccessExitStatus=143
+Restart=on-failure
+
+<span class="k">[Install]</span>
+WantedBy=multi-user.target
+</code></pre></div>
+<h2 id="before-the-first-user">Sebelum pengguna pertama<a class="anchor" href="#before-the-first-user" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>HTTPS:</strong> sertifikat di server itu sendiri, dengan <code>Server::startHttps</code>, atau proxy di depannya dan <code>server.behindProxy(true)</code>. Lihat <a href="../../reference/stdlib/#https">HTTPS</a>.</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>Batas:</strong> <code>server.limitRequests(600, 60L)</code> untuk setiap klien, dan <code>RateLimit</code> untuk login.</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>Batas waktu</strong> pada setiap pemanggilan ke layanan lain: <code>Http::request("GET", url).timeoutSeconds(5)</code>.</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>Pool</strong> untuk basis data, dengan ukuran seperti dijelaskan di <a href="../database/">Basis Data</a>.</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong><code>onion.lock</code></strong> sudah di-commit, dan <a href="../../tools/github-actions/">CI</a> membangun apa yang Anda deploy.</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>Uji penghentian:</strong> kirim SIGTERM saat ada permintaan yang lambat, dan pastikan permintaan itu selesai.</li>
+</ul>
+<h2 id="next-steps">Langkah Berikutnya<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../web-apps/">Aplikasi Web</a> dan <a href="../../reference/stdlib/#server">Server</a> di pustaka standar</li>
+<li><a href="../debugging/">Debugging</a> - Program yang macet, atau hanya gagal di produksi</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/id/guide/production.md">Sunting halaman ini</a></p>
+<nav class="turn" aria-label="Sebelumnya / Berikutnya">
+<a class="previous" rel="prev" href="../database/"><span>Sebelumnya</span>Basis Data</a>
+<a class="next" rel="next" href="../style/"><span>Berikutnya</span>Panduan Gaya</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Di halaman ini"><p>Di halaman ini</p><ul>
+<li><a href="#the-service">Layanannya</a></li>
+<li><a href="#package-it">Mengemas</a></li>
+<li><a href="#settings">Pengaturan</a></li>
+<li><a href="#docker">Docker</a></li>
+<li><a href="#logs">Log</a></li>
+<li><a href="#metrics">Metrik</a></li>
+<li><a href="#health-checks">Pemeriksaan kesehatan</a></li>
+<li><a href="#stopping-and-deploying">Penghentian dan deploy</a></li>
+<li><a href="#work-in-the-background">Work in the background</a></li>
+<li><a href="#without-a-container">Tanpa kontainer</a></li>
+<li><a href="#before-the-first-user">Sebelum pengguna pertama</a></li>
+<li><a href="#next-steps">Langkah Berikutnya</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Cari">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Cari di dokumentasi" aria-label="Cari di dokumentasi" aria-controls="site-results"><button type="submit" class="icon" aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

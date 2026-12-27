@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/overview/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/overview/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/overview/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/overview/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/overview/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/overview/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/overview/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/overview/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/overview/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/overview/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/overview/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/overview/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/overview/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/overview/">
 <link rel="icon" href="../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" aria-current="true" href="./">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../ja/guide/overview/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/guide/overview/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/guide/overview/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../es/guide/overview/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/guide/overview/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../ko/guide/overview/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../fr/guide/overview/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../de/guide/overview/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../ru/guide/overview/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/guide/overview/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/guide/overview/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/guide/overview/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/guide/overview/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -335,7 +345,7 @@ could not read. Most tools give you 995 rows and no sign the other five existed.
 <h2 id="current-limitations">Current Limitations<a class="anchor" href="#current-limitations" aria-hidden="true" tabindex="-1">#</a></h2>
 <ol>
 <li><strong>Robustness</strong> - The compiler enforces a no-crash / no-miscompile bar via a mutation fuzzer, a crash-reproducer corpus, and codegen-correctness tests; if you do hit a crash or miscompilation, please file a minimal repro</li>
-<li><strong>Erasure generics</strong> - No reified type info; type arguments are invariant (no variance or wildcards)</li>
+<li><strong>Erasure generics</strong> - No reified type info; type arguments are invariant, except in <code>Option</code>, <code>Result</code>, <code>Outcome</code>, <code>Future</code>, <code>Pair</code> and functions</li>
 <li><strong>Tail-call optimization</strong> - Covers direct and mutual self-recursion, not general continuation-passing style</li>
 <li><strong>Diagnostics</strong> - Some errors are reported later in the pipeline than ideal</li>
 </ol>

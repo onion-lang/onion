@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>給 Java 程式設計師 - Onion Programming Language</title>
+<meta name="description" content="Onion 編譯出的類別檔與 Java 相同，並可直接呼叫 Java 函式庫。本頁列出寫法不同的地方，以及會讓您意外的地方。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="給 Java 程式設計師 - Onion Programming Language">
+<meta property="og:description" content="Onion 編譯出的類別檔與 Java 相同，並可直接呼叫 Java 函式庫。本頁列出寫法不同的地方，以及會讓您意外的地方。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hant/guide/from-java/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/from-java/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/from-java/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/from-java/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/from-java/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/from-java/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/from-java/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/from-java/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/from-java/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/from-java/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/from-java/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/from-java/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/from-java/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/from-java/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/from-java/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="複製" data-copied="已複製" data-none="找不到結果" data-results="筆結果" data-failed="無法載入搜尋索引" data-prefix="zh-Hant/">
+<a class="skip" href="#site-main">跳到內容</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="選單" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜尋"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜尋</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="語言: 繁體中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>繁體中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/from-java/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/from-java/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/from-java/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" aria-current="true" href="./">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/from-java/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/from-java/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/from-java/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/from-java/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/from-java/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/from-java/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/from-java/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/from-java/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/from-java/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/from-java/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切換淺色/深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="章節"><ul>
+<li><a href="../../">首頁</a></li>
+<li><a href="../../getting-started/installation/" class="open">開始使用</a></li>
+<li><a href="../overview/">語言指南</a></li>
+<li><a href="../testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">範例</a></li>
+<li><a href="../../tools/compiler/">工具</a></li>
+<li><a href="../../batteries/llm/">擴充套件</a></li>
+<li><a href="../../reference/specification/">參考資料</a></li>
+<li><a href="../../contributing/development/">參與貢獻</a></li>
+<li><a href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="選單"><ul>
+<li><a class="tab" href="../../">首頁</a></li>
+<li class="open"><a class="tab" href="../../getting-started/installation/">開始使用</a><ul>
+<li><a href="../../getting-started/installation/">安裝</a></li>
+<li><a href="../../getting-started/hello-world/">Hello World</a></li>
+<li><a href="../../getting-started/quick-start/">快速入門</a></li>
+<li><a href="./" aria-current="page">給 Java 程式設計師</a></li>
+<li><a href="../from-kotlin/">給 Kotlin 程式設計師</a></li>
+<li><a href="../from-python/">給 Python 程式設計師</a></li>
+</ul></li>
+<li><a class="tab" href="../overview/">語言指南</a></li>
+<li><a class="tab" href="../testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">範例</a></li>
+<li><a class="tab" href="../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../batteries/llm/">擴充套件</a></li>
+<li><a class="tab" href="../../reference/specification/">參考資料</a></li>
+<li><a class="tab" href="../../contributing/development/">參與貢獻</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">設計筆記</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="onion-for-java-programmers">給 Java 程式設計師的 Onion<a class="anchor" href="#onion-for-java-programmers" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本頁內容</summary><ul>
+<li><a href="#the-same-program">同一個程式</a></li>
+<li><a href="#spelling">Spelling</a></li>
+<li><a href="#classes">類別</a></li>
+<li><a href="#what-will-surprise-you">會讓您意外的地方</a></li>
+<li><a href="#using-java-libraries">使用 Java 函式庫</a></li>
+<li><a href="#your-tools">您的工具</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></details>
+<p class="partly">英文部分是新增的內容，或在本頁翻譯之後有所變更。</p>
+<p>Onion 編譯出的類別檔與 Java 相同，並可直接呼叫 Java 函式庫。本頁列出寫法不同的地方，以及會讓您意外的地方。</p>
+<h2 id="the-same-program">同一個程式<a class="anchor" href="#the-same-program" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Order</span>(customer: <span class="t">String</span>, amount: <span class="t">Int</span>)
+
+<span class="k">def</span> <span class="f">totals</span>(orders: <span class="t">List</span>[<span class="t">Order</span>]): <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] {
+  <span class="k">val</span> result: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [:]
+  <span class="k">foreach</span> o <span class="k">in</span> orders {
+    result[o.<span class="f">customer</span>()] = result.<span class="f">getOrDefault</span>(o.<span class="f">customer</span>(), <span class="n">0</span>) + o.<span class="f">amount</span>()
+  }
+  <span class="k">return</span> result
+}
+
+<span class="k">val</span> orders = [<span class="k">new</span> <span class="t">Order</span>(<span class="s">"ann"</span>, <span class="n">30</span>), <span class="k">new</span> <span class="t">Order</span>(<span class="s">"bob"</span>, <span class="n">5</span>), <span class="k">new</span> <span class="t">Order</span>(<span class="s">"ann"</span>, <span class="n">12</span>)]
+<span class="k">foreach</span> (name, total) <span class="k">in</span> <span class="f">totals</span>(orders) { <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>name<span class="i">}</span><span class="s">: </span><span class="i">#{</span>total<span class="i">}</span><span class="s">"</span>) }
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">ann: 42
+bob: 5
+</code></pre></div>
+<p>沒有 <code>public static void main</code>，沒有分號，外面也不必包一層類別。把它存成 <code>totals.on</code>，用 <code>onion totals.on</code> 執行。</p>
+<div class="english" lang="en">
+<h2 id="spelling">Spelling<a class="anchor" href="#spelling" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Java / Onion" tabindex="0"><table>
+<thead><tr><th>Java</th><th>Onion</th></tr>
+</thead>
+<tbody>
+<tr><td><code>final int n = 1;</code> / <code>int n = 1;</code></td><td><code>val n = 1</code> / <code>var n = 1</code></td></tr>
+<tr><td><code>int</code>, <code>long</code>, <code>boolean</code></td><td><code>Int</code>, <code>Long</code>, <code>Boolean</code></td></tr>
+<tr><td><code>List&lt;String&gt;</code></td><td><code>List[String]</code></td></tr>
+<tr><td><code>String[] a = new String[3]</code></td><td><code>val a: String[] = new String[3]</code></td></tr>
+<tr><td><code>int add(int a, int b) { return a + b; }</code></td><td><code>def add(a: Int, b: Int): Int = a + b</code></td></tr>
+<tr><td><code>if (x &gt; 0) { ... }</code></td><td><code>if x &gt; 0 { ... }</code></td></tr>
+<tr><td><code>for (var x : xs) { ... }</code></td><td><code>foreach x in xs { ... }</code></td></tr>
+<tr><td><code>switch (v) { case 1 -&gt; ...; default -&gt; ... }</code></td><td><code>v match { case 1 =&gt; ... case _ =&gt; ... }</code></td></tr>
+<tr><td><code>cond ? a : b</code></td><td><code>if cond { a } else { b }</code></td></tr>
+<tr><td><code>(Dog) animal</code></td><td><code>animal as Dog</code></td></tr>
+<tr><td><code>animal instanceof Dog</code></td><td><code>animal is Dog</code></td></tr>
+<tr><td><code>Math.max(1, 2)</code>, <code>System.out</code></td><td><code>Math::max(1, 2)</code>, <code>System::out</code></td></tr>
+<tr><td><code>String.class</code></td><td><code>String::class</code></td></tr>
+<tr><td><code>String::trim</code> as a function</td><td><code>String::trim</code></td></tr>
+<tr><td><code>log::add</code>, <code>this::add</code></td><td><code>log::add</code>, <code>this::add</code></td></tr>
+<tr><td><code>"a" + x + "b"</code></td><td>the same, or <code>"a#{x}b"</code></td></tr>
+<tr><td><code>import java.util.*;</code></td><td><code>import { java.util.* }</code></td></tr>
+<tr><td><code>catch (IOException e)</code></td><td><code>catch e: IOException</code></td></tr>
+<tr><td><code>try (var in = open()) { ... }</code></td><td><code>try (val in = open()) { ... }</code></td></tr>
+<tr><td><code>class A extends B implements C</code></td><td><code>class A extends B conforms C</code></td></tr>
+</tbody></table></div>
+</div>
+<h2 id="classes">類別<a class="anchor" href="#classes" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Greeter</span> {
+  <span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>): <span class="t">String</span>
+}
+
+<span class="k">class</span> <span class="t">Polite</span>(title: <span class="t">String</span>) <span class="k">conforms</span> <span class="t">Greeter</span> {
+  <span class="k">val</span> prefix: <span class="t">String</span> = <span class="s">"Dear "</span> + title
+  <span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>): <span class="t">String</span> {
+    count += <span class="n">1</span>
+    <span class="k">return</span> <span class="s">"</span><span class="i">#{</span>prefix<span class="i">}</span><span class="s"> </span><span class="i">#{</span>name<span class="i">}</span><span class="s"> (</span><span class="i">#{</span>count<span class="i">}</span><span class="s">)"</span>
+  }
+  <span class="k">static</span> <span class="k">def</span> <span class="f">formal</span>(): <span class="t">Polite</span> = <span class="k">new</span> <span class="t">Polite</span>(<span class="s">"Dr."</span>)
+}
+
+<span class="k">val</span> g = <span class="t">Polite</span>::<span class="f">formal</span>()
+<span class="f">println</span>(g.<span class="f">greet</span>(<span class="s">"Ito"</span>))
+<span class="f">println</span>(g.<span class="f">greet</span>(<span class="s">"Sato"</span>))
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">Dear Dr. Ito (1)
+Dear Dr. Sato (2)
+</code></pre></div>
+<ul>
+<li><strong>存取權限以區段表示，不必寫在每個成員上。</strong> <code>public:</code> 之後的一切都是公開的。第一個區段之前的成員是私有的。</li>
+<li><strong>類別名稱後面的參數</strong>就是建構子。要再寫一個建構子，請用 <code>def this(...) { ... }</code>。</li>
+<li><strong>不必寫 getter。</strong> <code>class Point(val x: Int)</code> 會讓 <code>x</code> 成為公開欄位。單純的資料請用 <code>record</code>。</li>
+</ul>
+<h2 id="what-will-surprise-you">會讓您意外的地方<a class="anchor" href="#what-will-surprise-you" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="在 Java / 在 Onion" tabindex="0"><table>
+<thead><tr><th>在 Java</th><th>在 Onion</th></tr>
+</thead>
+<tbody>
+<tr><td><code>==</code> 比較參考</td><td><code>==</code> 比較值，遇到 <code>null</code> 也安全。<code>===</code> 比較參考</td></tr>
+<tr><td>任何參考都可能是 <code>null</code></td><td>只有 <code>String?</code> 可以。編譯器會要求您先檢查</td></tr>
+<tr><td>受檢例外必須宣告</td><td>任何例外都不必宣告或捕捉</td></tr>
+<tr><td><code>[1, 2]</code> 不是運算式</td><td>它是可以修改的 <code>List[Int]</code>。<code>["a": 1]</code> 是 <code>Map</code></td></tr>
+<tr><td><code>list.get(0)</code>, <code>map.get("a")</code></td><td><code>list[0]</code>, <code>map["a"]</code></td></tr>
+<tr><td><code>list.stream().map(f).toList()</code></td><td><code>list.map(f)</code></td></tr>
+<tr><td><code>if</code> 和 <code>switch</code> 決定要做什麼</td><td><code>if</code>、<code>match</code> 和 <code>try</code> 本身也是值</td></tr>
+<tr><td>lambda 需要介面，例如 <code>BiFunction</code></td><td><code>(Int, Int) -&gt; Int</code> 也是一種型別</td></tr>
+<tr><td><code>? extends T</code></td><td>沒有萬用字元。<code>List[Dog]</code> 不是 <code>List[Animal]</code></td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">lookup</span>(id: <span class="t">Int</span>): <span class="t">String</span>? = <span class="k">if</span> id == <span class="n">1</span> { <span class="s">"ann"</span> } <span class="k">else</span> { <span class="k">null</span> }
+
+<span class="k">val</span> name = <span class="f">lookup</span>(<span class="n">2</span>)
+<span class="f">println</span>(name ?: <span class="s">"nobody"</span>)            <span class="c">// a default</span>
+<span class="f">println</span>(name?.<span class="f">length</span>() ?: <span class="n">0</span>)         <span class="c">// a call only when it is there</span>
+
+<span class="k">val</span> found = <span class="f">lookup</span>(<span class="n">1</span>)
+<span class="k">if</span> found != <span class="k">null</span> { <span class="f">println</span>(found.<span class="f">toUpperCase</span>()) }   <span class="c">// found is a String in here</span>
+
+<span class="k">val</span> words = [<span class="s">"pear"</span>, <span class="s">"fig"</span>, <span class="s">"apple"</span>]
+<span class="f">println</span>(words.filter { w -&gt; w.length &gt; <span class="n">3</span> }.<span class="f">map</span>(<span class="t">String</span>::toUpperCase).<span class="f">sorted</span>())
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">nobody
+0
+ANN
+[APPLE, PEAR]
+</code></pre></div>
+<p>把 <code>name</code> 當成不可能為 null 來使用，會是編譯錯誤：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">lookup</span>(id: <span class="t">Int</span>): <span class="t">String</span>? = <span class="k">if</span> id == <span class="n">1</span> { <span class="s">"ann"</span> } <span class="k">else</span> { <span class="k">null</span> }
+<span class="k">val</span> name: <span class="t">String</span> = <span class="f">lookup</span>(<span class="n">2</span>)
+</code></pre></div>
+<h2 id="using-java-libraries">使用 Java 函式庫<a class="anchor" href="#using-java-libraries" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>寫出函式庫的名稱，匯入類別，然後呼叫。不必寫任何包裝：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.time.<span class="t">LocalDate</span>
+  java.util.concurrent.<span class="t">Executors</span>
+}
+
+<span class="f">println</span>(<span class="t">LocalDate</span>::<span class="f">of</span>(<span class="n">2026</span>, <span class="n">1</span>, <span class="n">31</span>).<span class="f">plusMonths</span>(<span class="n">1L</span>))
+
+<span class="k">val</span> pool = <span class="t">Executors</span>::<span class="f">newFixedThreadPool</span>(<span class="n">2</span>)
+<span class="k">val</span> answer = pool.<span class="f">submit</span>(() -&gt; <span class="n">6</span> * <span class="n">7</span>)     <span class="c">// a lambda is a Callable where Java wants one</span>
+<span class="f">println</span>(answer.<span class="f">get</span>())
+pool.<span class="f">shutdown</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">2026-02-28
+42
+</code></pre></div>
+<p>對於 Java 方法傳回的值，Onion 不知道它是否可能為 null。您可以像在 Java 中一樣直接使用它。如果您知道它可能是 null，請在型別後面加上 <code>?</code>。</p>
+<h2 id="your-tools">您的工具<a class="anchor" href="#your-tools" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="您使用的 / 在這裡" tabindex="0"><table>
+<thead><tr><th>您使用的</th><th>在這裡</th></tr>
+</thead>
+<tbody>
+<tr><td><code>javac</code>, <code>java</code></td><td><code>onionc</code>, <code>onion</code></td></tr>
+<tr><td>Maven 或 Gradle</td><td><code>onion.toml</code>，搭配 <code>onion build</code>、<code>onion test</code>、<code>onion package</code></td></tr>
+<tr><td><code>mvn dependency:tree</code>、鎖定版本的外掛</td><td><code>onion.lock</code>，由建置產生</td></tr>
+<tr><td>JUnit</td><td><code>onion.test.FunSuite</code>。請見<a href="../testing/">測試</a></td></tr>
+<tr><td>IDE</td><td><a href="../../tools/language-server/">語言伺服器</a></td></tr>
+<tr><td>除錯器</td><td>任何 JVM 除錯器。請見<a href="../debugging/">除錯</a></td></tr>
+</tbody></table></div>
+<h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../null-safety/">Null 安全</a>與<a href="../classes-and-objects/">類別與物件</a></li>
+<li><a href="../shapes/">Shape</a> - 把 JSON、日誌與設定讀成記錄</li>
+<li><a href="../java-interop/">Java 互通</a></li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hant/guide/from-java.md">編輯此頁</a></p>
+<nav class="turn" aria-label="上一頁 / 下一頁">
+<a class="previous" rel="prev" href="../../getting-started/quick-start/"><span>上一頁</span>快速入門</a>
+<a class="next" rel="next" href="../from-kotlin/"><span>下一頁</span>給 Kotlin 程式設計師</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本頁內容"><p>本頁內容</p><ul>
+<li><a href="#the-same-program">同一個程式</a></li>
+<li><a href="#spelling">Spelling</a></li>
+<li><a href="#classes">類別</a></li>
+<li><a href="#what-will-surprise-you">會讓您意外的地方</a></li>
+<li><a href="#using-java-libraries">使用 Java 函式庫</a></li>
+<li><a href="#your-tools">您的工具</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜尋">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜尋文件" aria-label="搜尋文件" aria-controls="site-results"><button type="submit" class="icon" aria-label="關閉"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

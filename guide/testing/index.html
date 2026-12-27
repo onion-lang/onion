@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/testing/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/testing/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/testing/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/testing/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/testing/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/testing/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/testing/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/testing/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/testing/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/testing/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/testing/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/testing/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/testing/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/testing/">
 <link rel="icon" href="../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" aria-current="true" href="./">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../ja/guide/testing/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/guide/testing/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/guide/testing/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../es/guide/testing/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/guide/testing/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../ko/guide/testing/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../fr/guide/testing/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../de/guide/testing/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../ru/guide/testing/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/guide/testing/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/guide/testing/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/guide/testing/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/guide/testing/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -86,10 +96,13 @@
 <li><a href="#checks">Checks</a></li>
 <li><a href="#one-test-for-each-case">One test for each case</a></li>
 <li><a href="#set-up-and-clean-up">Set up and clean up</a></li>
+<li><a href="#leave-out-a-test-that-cannot-run-here">Leave out a test that cannot run here</a></li>
+<li><a href="#compare-with-a-kept-file">Compare with a kept file</a></li>
 <li><a href="#replace-what-a-test-cannot-use">Replace what a test cannot use</a></li>
 <li><a href="#a-web-server">A web server</a></li>
 <li><a href="#rules-that-hold-for-every-value">Rules that hold for every value</a></li>
 <li><a href="#work-in-the-background">Work in the background</a></li>
+<li><a href="#measure-the-speed">Measure the speed</a></li>
 <li><a href="#see-what-the-tests-miss">See what the tests miss</a></li>
 <li><a href="#on-every-push">On every push</a></li>
 <li><a href="#next-steps">Next Steps</a></li>
@@ -147,12 +160,17 @@ test tests/cart_test.on / CartSuite / refuses a negative count ... ok
 <tbody>
 <tr><td><code>assertEquals(actual, expected)</code></td><td>the values are equal; lists, records and arrays by content</td></tr>
 <tr><td><code>assertNotEquals(actual, other)</code></td><td>they are not</td></tr>
+<tr><td><code>assertClose(actual, expected, 0.001)</code></td><td>two numbers are at most that far apart</td></tr>
+<tr><td><code>assertSnapshot("name", text)</code></td><td>the text is the one kept in a file (<a href="#compare-with-a-kept-file">below</a>)</td></tr>
+<tr><td><code>timeout(2000L) { ... }</code></td><td>the block finishes within that many milliseconds</td></tr>
 <tr><td><code>assert(condition)</code>, <code>assert(condition, "message")</code></td><td>the condition is true</td></tr>
 <tr><td><code>intercept(SomeException::class) { ... }</code></td><td>the block throws it; returns the exception</td></tr>
 <tr><td><code>fail("message")</code></td><td>never</td></tr>
+<tr><td><code>skip("reason")</code></td><td>always: the test ends there and counts as skipped</td></tr>
 </tbody></table></div>
 <p><code>assertEquals</code> takes the actual value first. <code>Assert::equals(expected, actual)</code>, for scripts, has them
-the other way round.</p>
+the other way round. A third argument, <code>assertEquals(actual, expected, "after the refund")</code>, comes first
+in the message of a failure.</p>
 <h2 id="one-test-for-each-case">One test for each case<a class="anchor" href="#one-test-for-each-case" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>test</code> is an ordinary call, so a loop makes many:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
@@ -204,6 +222,55 @@ the other way round.</p>
 
 <span class="k">new</span> <span class="t">ReportSuite</span>().<span class="f">run</span>()
 </code></pre></div>
+<h2 id="leave-out-a-test-that-cannot-run-here">Leave out a test that cannot run here<a class="anchor" href="#leave-out-a-test-that-cannot-run-here" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.lang.<span class="t">System</span>::getenv
+  onion.test.<span class="t">FunSuite</span>
+}
+
+<span class="k">class</span> <span class="t">StorageSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"uploads a file"</span>) {
+      <span class="k">if</span> <span class="f">getenv</span>(<span class="s">"STORAGE_KEY"</span>) == <span class="k">null</span> { <span class="f">skip</span>(<span class="s">"needs STORAGE_KEY"</span>) }
+      <span class="c">// ...</span>
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">StorageSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">test tests/storage_test.on / StorageSuite / uploads a file ... skipped: needs STORAGE_KEY
+
+1 tests, 0 passed, 1 skipped, 0 failed
+</code></pre></div>
+<p>A skipped test does not fail the run. <code>skip</code> in <code>beforeAll</code> leaves out the whole suite.</p>
+<h2 id="compare-with-a-kept-file">Compare with a kept file<a class="anchor" href="#compare-with-a-kept-file" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A long text, such as a report or a page, is easier to check as a file than inside the test:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">def</span> <span class="f">receipt</span>(items: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>]): <span class="t">String</span> =
+  <span class="t">Text</span>::<span class="f">table</span>([<span class="s">"Item"</span>, <span class="s">"Yen"</span>], items.toList.map { e -&gt; [e.key, e.value] })
+
+<span class="k">class</span> <span class="t">ReceiptSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"prints a receipt"</span>) { <span class="f">assertSnapshot</span>(<span class="s">"receipt"</span>, <span class="f">receipt</span>([<span class="s">"pen"</span>: <span class="n">120</span>, <span class="s">"ink"</span>: <span class="n">900</span>])) }
+  }
+}
+
+<span class="k">new</span> <span class="t">ReceiptSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<ol>
+<li><code>onion test --update-snapshots</code> writes <code>tests/snapshots/receipt.txt</code>. Read it, and commit it.</li>
+<li>From then on <code>onion test</code> fails when the text is another one, and shows the lines that differ.</li>
+<li>If the new text is right, run <code>onion test --update-snapshots</code> again. The commit then shows the change.</li>
+</ol>
+<ul>
+<li><code>assertSnapshot("page.html", html)</code> names the file itself.</li>
+<li>A missing file is a failure, so a snapshot that was not committed does not pass in CI.</li>
+<li>Leave out what is different each time, such as the date.</li>
+</ul>
 <h2 id="replace-what-a-test-cannot-use">Replace what a test cannot use<a class="anchor" href="#replace-what-a-test-cannot-use" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Take the clock, the network or a paid service as an interface. The test passes its own:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
@@ -279,6 +346,27 @@ compiled, against values the compiler makes up:</p>
 </code></pre></div>
 <div class="code"><pre tabindex="0"><code class="language-text">42
 </code></pre></div>
+<h2 id="measure-the-speed">Measure the speed<a class="anchor" href="#measure-the-speed" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Bench</code> says how long a piece of code takes and how much memory it asks for:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> line = <span class="s">"2026-12-27,ann,pen,3"</span>
+<span class="k">val</span> comma = <span class="f">re</span><span class="s">","</span>
+
+<span class="k">val</span> bench = <span class="k">new</span> <span class="t">Bench</span>()
+bench.<span class="f">measure</span>(<span class="s">"split"</span>) { line.<span class="f">split</span>(<span class="s">","</span>) }
+bench.<span class="f">measure</span>(<span class="s">"regex"</span>) { comma.<span class="f">split</span>(line) }
+bench.<span class="f">compare</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">split                        57.1 ns   ±0.8%         176 B    17,513,135/s
+regex                         201 ns   ±1.1%         528 B     4,975,124/s
+
+split  fastest
+regex  3.52 times as long
+</code></pre></div>
+<ul>
+<li>The columns are the time of one run, how much it varied, the memory it asked for, and runs per second.</li>
+<li>End the block with the value it works out. Work whose result nothing uses may be left out by the JVM.</li>
+<li>Compare numbers from one machine only, with nothing else running on it.</li>
+</ul>
 <h2 id="see-what-the-tests-miss">See what the tests miss<a class="anchor" href="#see-what-the-tests-miss" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion test --coverage
 </code></pre></div>
@@ -306,10 +394,13 @@ marks each line that no test reached. Read it for gaps, and do not chase a numbe
 <li><a href="#checks">Checks</a></li>
 <li><a href="#one-test-for-each-case">One test for each case</a></li>
 <li><a href="#set-up-and-clean-up">Set up and clean up</a></li>
+<li><a href="#leave-out-a-test-that-cannot-run-here">Leave out a test that cannot run here</a></li>
+<li><a href="#compare-with-a-kept-file">Compare with a kept file</a></li>
 <li><a href="#replace-what-a-test-cannot-use">Replace what a test cannot use</a></li>
 <li><a href="#a-web-server">A web server</a></li>
 <li><a href="#rules-that-hold-for-every-value">Rules that hold for every value</a></li>
 <li><a href="#work-in-the-background">Work in the background</a></li>
+<li><a href="#measure-the-speed">Measure the speed</a></li>
 <li><a href="#see-what-the-tests-miss">See what the tests miss</a></li>
 <li><a href="#on-every-push">On every push</a></li>
 <li><a href="#next-steps">Next Steps</a></li>

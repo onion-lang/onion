@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tổng quan - Onion Programming Language</title>
+<meta name="description" content="Phần này đưa ra các ví dụ thực tế về chương trình Onion, minh họa nhiều tính năng của ngôn ngữ và các mẫu lập trình.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Tổng quan - Onion Programming Language">
+<meta property="og:description" content="Phần này đưa ra các ví dụ thực tế về chương trình Onion, minh họa nhiều tính năng của ngôn ngữ và các mẫu lập trình.">
+<link rel="canonical" href="https://onion-lang.org/vi/examples/overview/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/examples/overview/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/examples/overview/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/examples/overview/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/examples/overview/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/examples/overview/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/examples/overview/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/examples/overview/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/examples/overview/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/examples/overview/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/examples/overview/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/examples/overview/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/examples/overview/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/examples/overview/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Sao chép" data-copied="Đã sao chép" data-none="Không tìm thấy gì" data-results="kết quả" data-failed="Không tải được chỉ mục tìm kiếm" data-prefix="vi/">
+<a class="skip" href="#site-main">Đến nội dung</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Tìm kiếm</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Ngôn ngữ: Tiếng Việt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Tiếng Việt</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../examples/overview/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/examples/overview/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/examples/overview/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/examples/overview/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/examples/overview/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/examples/overview/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/examples/overview/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/examples/overview/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/examples/overview/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/examples/overview/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/examples/overview/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" aria-current="true" href="./">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/examples/overview/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Chuyển giữa sáng và tối"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Mục"><ul>
+<li><a href="../../">Trang chủ</a></li>
+<li><a href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a href="../../guide/overview/">Hướng dẫn ngôn ngữ</a></li>
+<li><a href="../../guide/testing/">Làm việc với Onion</a></li>
+<li><a href="./" class="open">Ví dụ</a></li>
+<li><a href="../../tools/compiler/">Công cụ</a></li>
+<li><a href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a href="../../reference/specification/">Tham khảo</a></li>
+<li><a href="../../contributing/development/">Đóng góp</a></li>
+<li><a href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Trang chủ</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a class="tab" href="../../guide/overview/">Hướng dẫn ngôn ngữ</a></li>
+<li><a class="tab" href="../../guide/testing/">Làm việc với Onion</a></li>
+<li class="open"><a class="tab" href="./">Ví dụ</a><ul>
+<li><a href="./" aria-current="page">Tổng quan</a></li>
+<li><a href="../basic/">Chương trình cơ bản</a></li>
+<li><a href="../oop/">Ví dụ hướng đối tượng</a></li>
+<li><a href="../tools/">Công cụ</a></li>
+<li><a href="../functional/">Lập trình hàm</a></li>
+<li><a href="../scripting/">Script và dòng lệnh</a></li>
+<li><a href="../json-http/">JSON và HTTP</a></li>
+<li><a href="../async/">Bất đồng bộ và đồng thời</a></li>
+<li><a href="../error-handling/">Xử lý lỗi</a></li>
+</ul></li>
+<li><a class="tab" href="../../tools/compiler/">Công cụ</a></li>
+<li><a class="tab" href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a class="tab" href="../../reference/specification/">Tham khảo</a></li>
+<li><a class="tab" href="../../contributing/development/">Đóng góp</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="examples-overview">Tổng quan về ví dụ<a class="anchor" href="#examples-overview" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Trên trang này</summary><ul>
+<li><a href="#example-programs">Các chương trình ví dụ</a></li>
+<li class="sub"><a href="#basic-programs">Chương trình cơ bản</a></li>
+<li class="sub"><a href="#object-oriented-examples">Ví dụ hướng đối tượng</a></li>
+<li class="sub"><a href="#functional-programming">Lập trình hàm</a></li>
+<li class="sub"><a href="#practical-use-cases">Tình huống thực tế</a></li>
+<li><a href="#running-examples">Chạy các ví dụ</a></li>
+<li class="sub"><a href="#using-the-script-runner">Dùng trình chạy script</a></li>
+<li class="sub"><a href="#compiling-and-running">Biên dịch rồi chạy</a></li>
+<li><a href="#example-index">Danh mục ví dụ</a></li>
+<li><a href="#learning-path">Lộ trình học</a></li>
+<li class="sub"><a href="#beginner">Người mới</a></li>
+<li class="sub"><a href="#intermediate">Trung cấp</a></li>
+<li class="sub"><a href="#advanced">Nâng cao</a></li>
+<li class="sub"><a href="#practical">Thực tế</a></li>
+<li><a href="#next-steps">Bước tiếp theo</a></li>
+</ul></details>
+<p>Phần này đưa ra các ví dụ thực tế về chương trình Onion, minh họa nhiều tính năng của ngôn ngữ và các mẫu lập trình.</p>
+<h2 id="example-programs">Các chương trình ví dụ<a class="anchor" href="#example-programs" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Mọi ví dụ đều nằm trong thư mục <code>run/</code> của kho Onion.</p>
+<h3 id="basic-programs">Chương trình cơ bản<a class="anchor" href="#basic-programs" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li><a href="../basic/#hello-world">Hello World</a> - Xuất đơn giản</li>
+<li><a href="../basic/#arrays">Mảng</a> - Thao tác với mảng</li>
+<li><a href="../basic/#user-input">Dữ liệu người dùng nhập</a> - Đọc dữ liệu nhập</li>
+</ul>
+<h3 id="object-oriented-examples">Ví dụ hướng đối tượng<a class="anchor" href="#object-oriented-examples" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li><a href="../oop/#classes-and-objects">Lớp và đối tượng</a> - Hướng đối tượng cơ bản</li>
+<li><a href="../oop/#inheritance">Kế thừa</a> - Mở rộng lớp</li>
+<li><a href="../oop/#interfaces">Interface</a> - Hiện thực interface</li>
+</ul>
+<h3 id="functional-programming">Lập trình hàm<a class="anchor" href="#functional-programming" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li><a href="../functional/#lambda-expressions">Biểu thức lambda</a> - Hàm ẩn danh</li>
+<li><a href="../functional/#closures">Closure</a> - Bắt giữ biến</li>
+<li><a href="../functional/#recursion">Đệ quy</a> - Thuật toán đệ quy</li>
+</ul>
+<h3 id="practical-use-cases">Tình huống thực tế<a class="anchor" href="#practical-use-cases" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li><a href="../scripting/">Viết script và CLI</a> - Đối số dòng lệnh, chạy tiến trình, đọc ghi tệp</li>
+<li><a href="../json-http/">JSON và HTTP</a> - Phân tích JSON/YAML, cơ bản về HTTP client</li>
+<li><a href="../async/">Bất đồng bộ và đồng thời</a> - Future, kết hợp bất đồng bộ, ký pháp do</li>
+<li><a href="../error-handling/">Xử lý lỗi</a> - Option, Result, các mẫu kiểm tra hợp lệ</li>
+</ul>
+<h2 id="running-examples">Chạy các ví dụ<a class="anchor" href="#running-examples" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="using-the-script-runner">Dùng trình chạy script<a class="anchor" href="#using-the-script-runner" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">cd run
+onion Hello.on
+</code></pre></div>
+<h3 id="compiling-and-running">Biên dịch rồi chạy<a class="anchor" href="#compiling-and-running" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc Hello.on
+java -cp <span class="s">"/path/to/onion.jar:."</span> HelloMain
+</code></pre></div>
+<p>Các câu lệnh của <code>Hello.on</code> trở thành lớp <code>HelloMain</code>. <code>onion.jar</code> nằm trong thư mục cài đặt Onion. Trên Windows, hãy viết <code>;</code> thay cho <code>:</code>.</p>
+<h2 id="example-index">Danh mục ví dụ<a class="anchor" href="#example-index" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Tệp / Mô tả / Chủ đề" tabindex="0"><table>
+<thead><tr><th>Tệp</th><th>Mô tả</th><th>Chủ đề</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Hello.on</code></td><td>Hello World</td><td>Nhập xuất cơ bản</td></tr>
+<tr><td><code>Array.on</code></td><td>Thao tác với mảng</td><td>Mảng, vòng lặp</td></tr>
+<tr><td><code>StringCat.on</code></td><td>Nối chuỗi</td><td>Chuỗi, mảng</td></tr>
+<tr><td><code>ReadLine.on</code></td><td>Dữ liệu người dùng nhập</td><td>Nhập xuất, chuỗi</td></tr>
+<tr><td><code>List.on</code></td><td>Danh sách động</td><td>ArrayList, toán tử <code>&lt;&lt;</code></td></tr>
+<tr><td><code>Foreach.on</code></td><td>Vòng lặp foreach</td><td>Duyệt, tập hợp</td></tr>
+<tr><td><code>Match.on</code></td><td>Khớp mẫu</td><td>Biểu thức <code>match</code></td></tr>
+<tr><td><code>LineFilter.on</code></td><td>Lọc bằng lambda</td><td>Lambda, closure</td></tr>
+<tr><td><code>LineCounter.on</code></td><td>Xử lý tệp</td><td>Đệ quy, nhập xuất</td></tr>
+<tr><td><code>Factorial.on</code></td><td>Đệ quy</td><td>Hàm đệ quy</td></tr>
+<tr><td><code>Primes.on</code></td><td>Sàng Eratosthenes và phân tích thừa số</td><td>Mảng boolean, vòng lặp for/while</td></tr>
+<tr><td><code>Delegation.on</code></td><td>Mẫu ủy quyền</td><td>Interface, forward</td></tr>
+<tr><td><code>Calculator.on</code></td><td>Máy tính có giao diện đồ họa</td><td>Swing, xử lý sự kiện</td></tr>
+<tr><td><code>Bean.on</code></td><td>Mẫu JavaBean</td><td>Tuần tự hóa, getter/setter</td></tr>
+<tr><td><code>OrderReport.on</code></td><td>Đường ống dữ liệu lớn hơn</td><td>Record, enum, đường ống tập hợp</td></tr>
+<tr><td><code>DeptReport.on</code></td><td>Đường ống nhóm và tổng hợp CSV</td><td>Csv, record, <code>groupBy</code>, Stats</td></tr>
+<tr><td><code>ExprEval.on</code></td><td>Bộ tính biểu thức</td><td>Interface, đa hình</td></tr>
+<tr><td><code>AdtExpr.on</code></td><td>Bộ tính biểu thức dưới dạng enum ADT</td><td>Các <code>case</code> của <code>enum</code>, <code>match</code>, tính đầy đủ</td></tr>
+<tr><td><code>StatsApp.on</code></td><td>Xử lý thống kê</td><td>Generic, phương thức mở rộng</td></tr>
+<tr><td><code>TodoManager.on</code></td><td>Trình quản lý công việc</td><td>Record, enum, phương thức mở rộng</td></tr>
+<tr><td><code>ShapeProcessor.on</code></td><td>Hình học</td><td>Kế thừa, phương thức mở rộng</td></tr>
+<tr><td><code>TextAnalyzer.on</code></td><td>Thống kê văn bản</td><td>Phương thức mở rộng cho String/List</td></tr>
+<tr><td><code>WordStats.on</code></td><td>Thống kê văn bản theo tần suất từ</td><td>Chuỗi, <code>countBy</code>, record</td></tr>
+<tr><td><code>LogSummary.on</code></td><td>Phân tích log bắt đầu từ shape</td><td><code>record ... from re"..."</code>, <code>countBy</code></td></tr>
+<tr><td><code>ConfigApp.on</code></td><td>CLI và tệp cấu hình</td><td>Args, YAML, <code>derive!(Yaml)</code></td></tr>
+<tr><td><code>JsonApiClient.on</code></td><td>JSON và HTTP client</td><td>Http, Json, record</td></tr>
+<tr><td><code>AsyncDownloader.on</code></td><td>Các future đồng thời</td><td>Future, ký pháp do</td></tr>
+<tr><td><code>ShellPipeline.on</code></td><td>Đường ống tiến trình shell</td><td>Proc, đọc ghi tệp</td></tr>
+<tr><td><code>ResultValidation.on</code></td><td>Kiểm tra hợp lệ kèm lỗi</td><td>Option, Result</td></tr>
+<tr><td><code>StaticImports.on</code></td><td>Import phương thức tĩnh</td><td><code>import { Class::method }</code></td></tr>
+<tr><td><code>UnitConverter.on</code></td><td>Bộ đổi đơn vị trên CLI</td><td>Phương thức mở rộng, Args</td></tr>
+<tr><td><code>SetOperations.on</code></td><td>Đại số tập hợp</td><td>Phương thức của <code>Set</code> (hợp, giao, hiệu)</td></tr>
+<tr><td><code>PrimitivePredicate.on</code></td><td>Lọc bằng vị từ kiểu nguyên thủy</td><td><code>java.util.function.Predicate[Int]</code>, <code>removeIf</code></td></tr>
+<tr><td><code>PrimitiveFunctionalInterfaces.on</code></td><td>Functional interface của Java với kiểu nguyên thủy</td><td><code>Predicate</code>, <code>Supplier</code>, <code>Function</code> với đối số kiểu nguyên thủy</td></tr>
+<tr><td><code>SortWithPrimitiveComparator.on</code></td><td>Sắp xếp bằng bộ so sánh kiểu nguyên thủy</td><td><code>java.util.Comparator[Int]</code>, cầu nối lambda nguyên thủy</td></tr>
+<tr><td><code>CollectionUtilities.on</code></td><td>Tiện ích cho map/danh sách</td><td>Phương thức của <code>Map</code> (<code>mapValues</code>), sắp xếp tùy chỉnh</td></tr>
+<tr><td><code>FizzBuzz.on</code></td><td>FizzBuzz kinh điển</td><td>Vòng lặp, phép chia lấy dư, điều kiện</td></tr>
+<tr><td><code>Fibonacci.on</code></td><td>Fibonacci đệ quy và lặp</td><td>Đệ quy, vòng lặp, <code>Timing</code></td></tr>
+<tr><td><code>DataClass.on</code></td><td>Minh họa <code>equals</code>/<code>hashCode</code>/<code>copy</code> của record</td><td>Record, <code>toString</code>, <code>copy</code></td></tr>
+<tr><td><code>Bidirectional.on</code></td><td>Một record, mọi chiều</td><td><code>from re"..."</code>, <code>derive!(Json, Yaml)</code>, <code>ensures result</code></td></tr>
+<tr><td><code>CsvProcessor.on</code></td><td>Phân tích tiêu đề CSV và tổng hợp</td><td><code>Csv::parseWithHeader</code></td></tr>
+<tr><td><code>CliArgsDemo.on</code></td><td>Tự phân tích đối số CLI</td><td><code>onion.Args</code></td></tr>
+<tr><td><code>FileWordCounter.on</code></td><td>Đếm từ trong tệp</td><td>Đọc ghi tệp, <code>BufferedReader</code></td></tr>
+<tr><td><code>Generics.on</code></td><td>Lớp hộp generic</td><td>Lớp generic, tham số kiểu</td></tr>
+<tr><td><code>PairSample.on</code></td><td>Lớp cặp generic</td><td>Lớp generic, nhiều tham số kiểu</td></tr>
+<tr><td><code>Extension.on</code></td><td>Phương thức mở rộng trên kiểu có sẵn</td><td>Khối <code>extension</code></td></tr>
+<tr><td><code>NullSafety.on</code></td><td>Kiểu nullable và truy cập an toàn</td><td><code>T?</code>, toán tử gọi an toàn <code>?.</code></td></tr>
+<tr><td><code>ValVarInference.on</code></td><td>Suy luận kiểu với <code>val</code>/<code>var</code></td><td>Suy luận kiểu cục bộ, khả biến và bất biến</td></tr>
+<tr><td><code>PrimitivePrint.on</code></td><td>In giá trị nguyên thủy</td><td><code>IO::println</code>/<code>IO::print</code></td></tr>
+<tr><td><code>FunctionTypesSample.on</code></td><td>Tham số kiểu hàm</td><td>Kiểu hàm, lambda</td></tr>
+<tr><td><code>JavaCollectionsSample.on</code></td><td>Tương tác với tập hợp của Java</td><td><code>java.util.ArrayList</code>, <code>Collections</code></td></tr>
+<tr><td><code>JavaGenerics.on</code></td><td>Tương tác với generic của Java</td><td><code>java.util.ArrayList[String]</code></td></tr>
+<tr><td><code>GuessNumber.on</code></td><td>Trò chơi đoán số</td><td><code>BufferedReader</code>, luồng điều khiển</td></tr>
+<tr><td><code>TodoApp.on</code></td><td>Danh sách việc cần làm tương tác trên CLI</td><td><code>ArrayList</code>, nhập xuất console</td></tr>
+<tr><td><code>HttpJsonClient.on</code></td><td>HTTP và JSON client</td><td><code>onion.Http</code></td></tr>
+<tr><td><code>RegexLogParser.on</code></td><td>Phân tích dòng log</td><td>Mẫu khớp biểu thức chính quy <code>re"..."</code></td></tr>
+<tr><td><code>RecordLaws.on</code></td><td>Quy tắc của record, kiểm tra lúc biên dịch</td><td><code>ensures result</code> trên <code>static def</code></td></tr>
+<tr><td><code>SchemePrefix.on</code></td><td>Literal có tiền tố do người dùng định nghĩa</td><td>Literal chuỗi thô <code>prefix"..."</code></td></tr>
+<tr><td><code>ShapeFirst.on</code></td><td>Tham quan cách viết script bắt đầu từ shape</td><td><code>re"..."</code>, đường ống, ký pháp do, CLI tự động</td></tr>
+<tr><td><code>FixedWidthDemo.on</code></td><td>Thể hiện <code>Shape</code> do người dùng viết</td><td><code>onion.Shape</code>, Outcome/Defect, <code>printable</code></td></tr>
+<tr><td><code>JsonYamlShapeDemo.on</code></td><td>Shape JSON/YAML có tên trên record</td><td><code>shape name = json</code>/<code>yaml</code></td></tr>
+<tr><td><code>ConfigEditDemo.on</code></td><td>Sửa cấu hình không mất mát</td><td>Lens, <code>Residue</code>, giữ chú thích và thứ tự</td></tr>
+<tr><td><code>BrokenLogDemo.on</code></td><td>Phân tích log có thể thất bại một phần</td><td><code>onion.Shape</code>, <code>Outcome::values</code>/<code>defects</code></td></tr>
+<tr><td><code>ToolDemo.on</code></td><td>CLI suy ra từ khai báo <code>tool</code></td><td><code>tool</code>, khả năng, <code>--help</code>/<code>--contract</code>/<code>--plan</code></td></tr>
+<tr><td><code>ArchiveDemo.on</code></td><td>Nén zip, giải nén và chuyển đổi hai chiều với gzip</td><td><code>onion.Archive</code></td></tr>
+</tbody></table></div>
+<h2 id="learning-path">Lộ trình học<a class="anchor" href="#learning-path" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="beginner">Người mới<a class="anchor" href="#beginner" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li>Bắt đầu với <code>Hello.on</code> - Cú pháp cơ bản</li>
+<li>Thử <code>Array.on</code> - Cấu trúc dữ liệu</li>
+<li>Khám phá <code>Foreach.on</code> - Duyệt</li>
+</ol>
+<h3 id="intermediate">Trung cấp<a class="anchor" href="#intermediate" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li>Nghiên cứu <code>Factorial.on</code> - Đệ quy</li>
+<li>Học từ <code>LineFilter.on</code> - Lambda</li>
+<li>Xem lại <code>Bean.on</code> - Các mẫu hướng đối tượng</li>
+<li>Thử <code>UnitConverter.on</code> - Phương thức mở rộng và đối số CLI</li>
+</ol>
+<h3 id="advanced">Nâng cao<a class="anchor" href="#advanced" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li>Phân tích <code>Calculator.on</code> - Lập trình giao diện đồ họa</li>
+<li>Hiểu <code>Delegation.on</code> - Mẫu thiết kế</li>
+<li>Xem xét <code>LineCounter.on</code> - Xử lý tệp</li>
+</ol>
+<h3 id="practical">Thực tế<a class="anchor" href="#practical" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li><code>ConfigApp.on</code> - Dựng trình nạp cấu hình điều khiển bằng CLI</li>
+<li><code>JsonApiClient.on</code> - Phân tích JSON và gọi API HTTP</li>
+<li><code>AsyncDownloader.on</code> - Chạy các tác vụ đồng thời</li>
+<li><code>ShellPipeline.on</code> - Điều phối các lệnh shell</li>
+<li><code>ResultValidation.on</code> - Xử lý lỗi theo phong cách hàm</li>
+</ol>
+<h2 id="next-steps">Bước tiếp theo<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../basic/">Ví dụ cơ bản</a> - Chương trình đơn giản</li>
+<li><a href="../oop/">Ví dụ hướng đối tượng</a> - Mã hướng đối tượng</li>
+<li><a href="../functional/">Ví dụ lập trình hàm</a> - Lập trình hàm</li>
+<li><a href="../scripting/">Ví dụ viết script</a> - CLI và tự động hóa tiến trình</li>
+<li><a href="../json-http/">Ví dụ JSON và HTTP</a> - Mạng và định dạng dữ liệu</li>
+<li><a href="../async/">Ví dụ bất đồng bộ</a> - Lập trình đồng thời</li>
+<li><a href="../error-handling/">Ví dụ xử lý lỗi</a> - Kiểm tra hợp lệ và lỗi</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/vi/examples/overview.md">Sửa trang này</a></p>
+<nav class="turn" aria-label="Trước / Tiếp">
+<a class="previous" rel="prev" href="../../guide/style/"><span>Trước</span>Hướng dẫn phong cách</a>
+<a class="next" rel="next" href="../basic/"><span>Tiếp</span>Chương trình cơ bản</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Trên trang này"><p>Trên trang này</p><ul>
+<li><a href="#example-programs">Các chương trình ví dụ</a></li>
+<li class="sub"><a href="#basic-programs">Chương trình cơ bản</a></li>
+<li class="sub"><a href="#object-oriented-examples">Ví dụ hướng đối tượng</a></li>
+<li class="sub"><a href="#functional-programming">Lập trình hàm</a></li>
+<li class="sub"><a href="#practical-use-cases">Tình huống thực tế</a></li>
+<li><a href="#running-examples">Chạy các ví dụ</a></li>
+<li class="sub"><a href="#using-the-script-runner">Dùng trình chạy script</a></li>
+<li class="sub"><a href="#compiling-and-running">Biên dịch rồi chạy</a></li>
+<li><a href="#example-index">Danh mục ví dụ</a></li>
+<li><a href="#learning-path">Lộ trình học</a></li>
+<li class="sub"><a href="#beginner">Người mới</a></li>
+<li class="sub"><a href="#intermediate">Trung cấp</a></li>
+<li class="sub"><a href="#advanced">Nâng cao</a></li>
+<li class="sub"><a href="#practical">Thực tế</a></li>
+<li><a href="#next-steps">Bước tiếp theo</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Tìm kiếm">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Tìm trong tài liệu" aria-label="Tìm trong tài liệu" aria-controls="site-results"><button type="submit" class="icon" aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

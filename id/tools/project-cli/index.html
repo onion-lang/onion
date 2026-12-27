@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CLI Proyek - Onion Programming Language</title>
+<meta name="description" content="Perintah onion membuat, membangun, menjalankan, menguji, dan membagikan proyek. Proyek adalah direktori yang berisi onion.toml, kode sumber di src/, dan…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="CLI Proyek - Onion Programming Language">
+<meta property="og:description" content="Perintah onion membuat, membangun, menjalankan, menguji, dan membagikan proyek. Proyek adalah direktori yang berisi onion.toml, kode sumber di src/, dan…">
+<link rel="canonical" href="https://onion-lang.org/id/tools/project-cli/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/project-cli/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/project-cli/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/project-cli/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/project-cli/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/project-cli/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/project-cli/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/project-cli/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/project-cli/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/project-cli/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/project-cli/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/project-cli/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/project-cli/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/project-cli/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/project-cli/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Salin" data-copied="Tersalin" data-none="Tidak ada hasil" data-results="hasil" data-failed="Indeks pencarian tidak dapat dimuat" data-prefix="id/">
+<a class="skip" href="#site-main">Langsung ke isi</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Cari"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Cari</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Bahasa: Bahasa Indonesia"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Bahasa Indonesia</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/project-cli/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/tools/project-cli/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/project-cli/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/tools/project-cli/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/project-cli/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/project-cli/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/tools/project-cli/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/project-cli/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/project-cli/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/project-cli/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/tools/project-cli/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/tools/project-cli/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/tools/project-cli/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" aria-current="true" href="./">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Ganti terang/gelap"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bagian"><ul>
+<li><a href="../../">Beranda</a></li>
+<li><a href="../../getting-started/installation/">Memulai</a></li>
+<li><a href="../../guide/overview/">Panduan Bahasa</a></li>
+<li><a href="../../guide/testing/">Bekerja dengan Onion</a></li>
+<li><a href="../../examples/overview/">Contoh</a></li>
+<li><a href="../compiler/" class="open">Alat</a></li>
+<li><a href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a href="../../reference/specification/">Referensi</a></li>
+<li><a href="../../contributing/development/">Berkontribusi</a></li>
+<li><a href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Beranda</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Memulai</a></li>
+<li><a class="tab" href="../../guide/overview/">Panduan Bahasa</a></li>
+<li><a class="tab" href="../../guide/testing/">Bekerja dengan Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Contoh</a></li>
+<li class="open"><a class="tab" href="../compiler/">Alat</a><ul>
+<li><a href="../compiler/">Kompilator (onionc)</a></li>
+<li><a href="../script-runner/">Penjalan Skrip (onion)</a></li>
+<li><a href="./" aria-current="page">CLI Proyek</a></li>
+<li><a href="../repl/">REPL</a></li>
+<li><a href="../github-actions/">Integrasi Berkelanjutan</a></li>
+<li><a href="../language-server/">Language Server</a></li>
+</ul></li>
+<li><a class="tab" href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a class="tab" href="../../reference/specification/">Referensi</a></li>
+<li><a class="tab" href="../../contributing/development/">Berkontribusi</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="project-cli">CLI Proyek<a class="anchor" href="#project-cli" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Di halaman ini</summary><ul>
+<li><a href="#quick-start">Mulai Cepat</a></li>
+<li><a href="#commands">Commands</a></li>
+<li class="sub"><a href="#onion-help">onion help</a></li>
+<li class="sub"><a href="#onion-init">onion init</a></li>
+<li class="sub"><a href="#onion-new-web">onion new --web</a></li>
+<li class="sub"><a href="#when-onion-run-fails">Ketika onion run gagal</a></li>
+<li class="sub"><a href="#onion-test-name">onion test &lt;name&gt;...</a></li>
+<li class="sub"><a href="#onion-test-report-xml">onion test --report-xml</a></li>
+<li class="sub"><a href="#onion-test-coverage">onion test --coverage</a></li>
+<li class="sub"><a href="#onion-check">onion check</a></li>
+<li class="sub"><a href="#onion-debug">onion debug</a></li>
+<li class="sub"><a href="#onion-explain">onion explain</a></li>
+<li class="sub"><a href="#onion-mcp">onion mcp</a></li>
+<li class="sub"><a href="#onion-search">onion search</a></li>
+<li class="sub"><a href="#onion-add">onion add</a></li>
+<li class="sub"><a href="#onion-outdated-onion-update">onion outdated, onion update</a></li>
+<li class="sub"><a href="#onion-remove">onion remove</a></li>
+<li class="sub"><a href="#onion-generate-migration-onion-db">onion generate migration, onion db:</a></li>
+<li class="sub"><a href="#onion-package">onion package</a></li>
+<li class="sub"><a href="#onion-publish">onion publish</a></li>
+<li class="sub"><a href="#onion-fmt">onion fmt</a></li>
+<li class="sub"><a href="#onion-migrate">onion migrate</a></li>
+<li class="sub"><a href="#onion-doc">onion doc</a></li>
+<li class="sub"><a href="#where-commands-work-and-exit-codes">Tempat perintah bekerja, dan kode keluar</a></li>
+<li><a href="#manifest">Manifes</a></li>
+<li class="sub"><a href="#dependencies">[dependencies]</a></li>
+<li class="sub"><a href="#test-dependencies">[test-dependencies]</a></li>
+<li class="sub"><a href="#another-project-by-path">Proyek lain melalui jalur</a></li>
+<li class="sub"><a href="#a-project-from-git">Proyek dari git</a></li>
+<li class="sub"><a href="#repositories">[[repositories]]</a></li>
+<li class="sub"><a href="#where-libraries-are-kept">Tempat pustaka disimpan</a></li>
+<li class="sub"><a href="#onionlock">onion.lock</a></li>
+<li><a href="#source-layout">Tata Letak Kode Sumber</a></li>
+<li><a href="#build-cache">Cache Build</a></li>
+<li><a href="#entrypoint-convention">Konvensi Titik Masuk</a></li>
+<li><a href="#testing">Pengujian</a></li>
+<li class="sub"><a href="#named-tests-in-onion">Named tests in Onion</a></li>
+<li class="sub"><a href="#file-based-tests">Pengujian berbasis berkas</a></li>
+<li><a href="#clean">Membersihkan</a></li>
+<li><a href="#script-and-repl-compatibility">Kompatibilitas Skrip dan REPL</a></li>
+<li><a href="#deferred">Ditangguhkan</a></li>
+<li><a href="#next-steps">Langkah Berikutnya</a></li>
+</ul></details>
+<p class="partly">Bagian berbahasa Inggris adalah bagian baru, atau berubah setelah halaman ini diterjemahkan.</p>
+<p>Perintah <code>onion</code> membuat, membangun, menjalankan, menguji, dan membagikan proyek. Proyek adalah direktori yang berisi <code>onion.toml</code>, kode sumber di <code>src/</code>, dan pengujian di <code>tests/</code>. Tidak ada lagi yang perlu disiapkan.</p>
+<p>Satu berkas tidak memerlukan proyek: <code>onion file.on</code> <a href="../script-runner/">menjalankannya</a>.</p>
+<h2 id="quick-start">Mulai Cepat<a class="anchor" href="#quick-start" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion new hello
+cd hello
+onion run
+onion test
+</code></pre></div>
+<p><code>onion new hello</code> membuat:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">hello/
+├── onion.toml
+├── src/
+│   └── main.on
+└── tests/
+    └── main_test.on
+</code></pre></div>
+<p>Keluaran yang dihasilkan berada di <code>hello/target/</code>, yang dihapus oleh <code>onion clean</code>. Repositori Git tidak diinisialisasi, dan jalur yang sudah ada tidak pernah ditimpa.</p>
+<p>Manifes yang dihasilkan:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[package]</span>
+name = <span class="s">"hello"</span>
+version = <span class="s">"0.1.0"</span>
+</code></pre></div>
+<p>Program yang dihasilkan:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="s">"Hello, hello!"</span>)
+}
+</code></pre></div>
+<p>Pengujian yang dihasilkan:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">class</span> <span class="t">MainSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"addition"</span>) {
+      <span class="f">assertEquals</span>(<span class="n">2</span> + <span class="n">2</span>, <span class="n">4</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">MainSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<div class="english" lang="en">
+<h2 id="commands">Commands<a class="anchor" href="#commands" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-text">onion help [&lt;command&gt;]
+onion new [--web] &lt;name&gt;
+onion init [--web] [&lt;name&gt;]
+onion build [--verbose]
+onion run [--verbose] [-- &lt;arguments...&gt;]
+onion test [--verbose] [--coverage] [--update-snapshots] [--report-xml &lt;path&gt;] [&lt;name&gt;...]
+onion check [--format text|json|github] [--deny-warnings] [&lt;path&gt;...]
+onion debug [--at &lt;place&gt;] [--trace &lt;function&gt;] [...] &lt;source.on&gt; | run | test
+onion explain &lt;code&gt;
+onion mcp [--read-only]
+onion search [&lt;word&gt;...]
+onion add [--test] &lt;group:artifact[:version]&gt;
+onion add --path &lt;dir&gt;
+onion add --git &lt;url&gt; [--tag &lt;tag&gt; | --rev &lt;commit&gt;]
+onion remove &lt;name&gt;...
+onion outdated
+onion update [--major] [&lt;name&gt;...]
+onion generate migration &lt;Name&gt; [&lt;column&gt;:&lt;type&gt;...]
+onion generate seeds
+onion db:migrate [--to &lt;version&gt;] [--no-dump] [--database &lt;url&gt;]
+onion db:rollback [--steps &lt;n&gt;] [--no-dump] [--database &lt;url&gt;]
+onion db:migrate:redo [--steps &lt;n&gt;] [--no-dump] [--database &lt;url&gt;]
+onion db:migrate:status [--database &lt;url&gt;]
+onion db:schema:load [--database &lt;url&gt;]
+onion db:schema:dump [--database &lt;url&gt;]
+onion db:seed [--database &lt;url&gt;]
+onion db:setup [--database &lt;url&gt;]
+onion package [--native] [-o &lt;file&gt;]
+onion publish [--dry-run | --release]
+onion clean
+onion doc [-d &lt;dir&gt;] [&lt;source.on&gt;...]
+onion fmt [--check] [&lt;path&gt;...]
+onion migrate [--check] [-classpath &lt;path&gt;] &lt;path&gt;...
+</code></pre></div>
+</div>
+<h3 id="onion-help"><code>onion help</code><a class="anchor" href="#onion-help" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>onion help</code> mencantumkan semua perintah, masing-masing dengan satu baris penjelasan. <code>onion help &lt;command&gt;</code>, atau <code>onion &lt;command&gt; --help</code>, menunjukkan cara menulisnya dan arti opsi-opsinya:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion help package
+Write one jar that runs with java -jar, or one native program.
+
+Usage:
+  onion package [--native] [-o &lt;file&gt;]
+
+Options:
+  --native             Write a program that needs no Java and starts in milliseconds (needs GraalVM)
+  -o &lt;file&gt;            Where to write it
+</code></pre></div>
+<p>Perintah yang salah ketik mendapat saran dan keluar dengan <code>2</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion buidl
+error: `buidl` is neither an onion command nor a file.
+Did you mean `onion build`?
+`onion help` lists the commands.
+</code></pre></div>
+<p>Yang mengikuti <code>--</code> adalah milik program: <code>onion run -- --help</code> menampilkan bantuan program itu sendiri.</p>
+<h3 id="onion-init"><code>onion init</code><a class="anchor" href="#onion-init" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menjadikan direktori saat ini sebuah proyek:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ cd notes
+$ onion init
+Created /home/me/notes/src/main.on
+Created /home/me/notes/tests/main_test.on
+Created /home/me/notes/onion.toml
+</code></pre></div>
+<ul>
+<li><strong>Namanya</strong> adalah nama direktori, dengan karakter lain diubah menjadi <code>-</code>. <code>onion init &lt;name&gt;</code> menetapkannya.</li>
+<li><strong>Tidak ada yang sudah ada yang diubah.</strong> <code>src/main.on</code> hanya ditulis jika <code>src/</code> tidak memiliki berkas <code>.on</code>, dan <code>tests/main_test.on</code> hanya jika <code>tests/</code> tidak memiliki pengujian.</li>
+<li><strong>Berkas <code>.on</code> di luar <code>src/</code></strong> dicantumkan, tidak dipindahkan. Pindahkan sendiri yang termasuk dalam proyek.</li>
+</ul>
+<h3 id="onion-new-web"><code>onion new --web</code><a class="anchor" href="#onion-new-web" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Membuat aplikasi web: API JSON bertipe, halaman yang menggunakannya, dan sebuah pengujian. Lihat <a href="../../guide/web-apps/">Aplikasi Web</a>.</p>
+<ul>
+<li><code>onion init --web</code> membuatnya di direktori saat ini.</li>
+<li>Perintah ini menolak, tanpa menulis apa pun, jika <code>src/</code>, <code>tests/</code>, atau <code>web/</code> sudah ada.</li>
+</ul>
+<h3 id="when-onion-run-fails">Ketika <code>onion run</code> gagal<a class="anchor" href="#when-onion-run-fails" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Exception yang tidak ditangkap dilaporkan dengan berkas, baris, dan pemanggilan yang mengarah ke sana. Kode keluarnya <code>1</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion run
+src/ink.on:2: error: IllegalArgumentException: negative count: ink
+  2 |   if n &lt; 0 { throw new IllegalArgumentException("negative count: " + name) }
+  called from src/main.on:2 (main)
+  (onion run --verbose shows the full JVM trace)
+</code></pre></div>
+<p><code>--verbose</code> menambahkan stack trace Java.</p>
+<h3 id="onion-test-name"><code>onion test &lt;name&gt;...</code><a class="anchor" href="#onion-test-name" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Hanya menjalankan pengujian yang namanya memuat salah satu teks yang diberikan:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion test "adds two"
+test tests/math_test.on / MathSuite / adds two integers ... ok
+
+1 tests, 1 passed, 0 failed
+</code></pre></div>
+<ul>
+<li><strong>Yang dicari</strong> adalah nama yang dicetak <code>onion test</code>: <code>&lt;file&gt; / &lt;suite&gt; / &lt;test&gt;</code>. Huruf besar dan kecil dibedakan.</li>
+<li><strong>Jalur sebuah berkas</strong> menjalankan seluruh berkas: <code>onion test math_test</code>.</li>
+<li><strong>Berkas tanpa suite</strong> hanya dijalankan jika jalurnya cocok.</li>
+<li><strong>Tidak ada yang cocok adalah kesalahan</strong>, dengan kode keluar <code>1</code>, sehingga nama yang salah eja tidak tampak seperti berhasil.</li>
+<li>Setiap berkas pengujian tetap dikompilasi. Berkas yang gagal dikompilasi hanya dicatat, kecuali jika jalurnya cocok.</li>
+<li>Berkas yang mendeklarasikan suite dijalankan untuk menemukan pengujiannya, sehingga kode tingkat atasnya sendiri ikut berjalan.</li>
+</ul>
+<h3 id="onion-test-report-xml"><code>onion test --report-xml</code><a class="anchor" href="#onion-test-report-xml" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menulis hasil sebagai JUnit XML, agar CI dapat menunjukkan pengujian mana yang gagal:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion test --report-xml target/test-reports/junit.xml
+</code></pre></div>
+<p>Ringkasan dan kode keluarnya tetap sama. Laporan yang tidak dapat ditulis adalah kesalahan tersendiri.</p>
+<h3 id="onion-test-coverage"><code>onion test --coverage</code><a class="anchor" href="#onion-test-coverage" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menunjukkan baris <code>src/</code> mana yang dijalankan oleh pengujian:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion test --coverage
+test tests/math_test.on / MathSuite / adds two integers ... ok
+
+1 tests, 1 passed, 0 failed
+Line coverage: 83.3% (35 of 42 lines)
+Wrote /home/me/calc/target/coverage/index.html and /home/me/calc/target/coverage/cobertura.xml
+</code></pre></div>
+<div class="table" role="region" aria-label="Berkas / Untuk" tabindex="0"><table>
+<thead><tr><th>Berkas</th><th>Untuk</th></tr>
+</thead>
+<tbody>
+<tr><td><code>target/coverage/index.html</code></td><td>Manusia: persentase setiap berkas, dan kode sumbernya dengan baris yang dijalankan dan yang tidak</td></tr>
+<tr><td><code>target/coverage/cobertura.xml</code></td><td>CI: format Cobertura, yang dibaca GitLab, Jenkins, Azure DevOps, dan Codecov</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Hanya baris berisi kode yang dihitung.</strong> Baris kosong, komentar, atau kurung kurawal penutup tidak dihitung.</li>
+<li><strong>Sebuah baris dihitung sudah dijalankan jika bagian mana pun dari kodenya dijalankan.</strong> <code>if a { b() } else { c() }</code> dalam satu baris tidak menunjukkan cabang mana yang dijalankan.</li>
+<li><strong>Dengan nama pengujian</strong>, laporan hanya mencakup pengujian itu. Setiap kali dijalankan, laporan diganti.</li>
+<li><strong>Tidak diukur:</strong> pengujian itu sendiri, dependensi, penginisialisasi field, dan program yang dijalankan pengujian sebagai proses lain.</li>
+<li>Kode keluar tetap hanya menyatakan apakah pengujian lulus.</li>
+</ul>
+<h3 id="onion-check"><code>onion check</code><a class="anchor" href="#onion-check" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menemukan kesalahan dan peringatan tanpa menjalankan apa pun:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion check
+src/main.on:3:14: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  3 | val x: Int = "s"
+    |              ~~~
+Checked 12 file(s): 1 error(s), 0 warning(s)
+</code></pre></div>
+<ul>
+<li><strong>Di dalam proyek</strong>, perintah ini memeriksa setiap berkas di bawah <code>src/</code> dan <code>tests/</code>. <code>onion build</code> tidak mengompilasi pengujian.</li>
+<li><strong>Dengan jalur</strong>, perintah ini memeriksa skrip dan direktori tersebut. Berkas sebuah proyek diperiksa bersama seluruh proyeknya, sedangkan skrip diperiksa sendiri.</li>
+<li><strong>Kode Anda tidak dijalankan,</strong> dan tidak ada yang ditulis ke dalam proyek. Predikat kontrak yang dievaluasi saat build juga tidak dievaluasi: <code>onion build</code> masih dapat melaporkan <code>E0113</code>. Proyek Onion lain yang menjadi dependensinya melalui jalur atau git adalah pengecualian: proyek itu dibangun lebih dahulu, seperti dalam build.</li>
+<li><strong>Kode keluar</strong> adalah <code>1</code> jika ada kesalahan. <code>--deny-warnings</code> membuatnya <code>1</code> juga untuk peringatan.</li>
+<li><strong><code>--hook</code></strong> ditujukan bagi agen pengodean, setelah penyuntingan: <a href="../ai-agents/#checking-from-another-agent">Onion dengan Agen AI</a>.</li>
+</ul>
+<div class="table" role="region" aria-label="--format / Untuk" tabindex="0"><table>
+<thead><tr><th><code>--format</code></th><th>Untuk</th></tr>
+</thead>
+<tbody>
+<tr><td><code>text</code></td><td>Manusia. Ini bawaannya</td></tr>
+<tr><td><code>json</code></td><td>Program: <code>diagnostics</code> memuat berkas, posisi, tingkat keparahan, kode, dan pesan dari masing-masing</td></tr>
+<tr><td><code>github</code></td><td>GitHub Actions, yang menampilkan setiap pesan pada barisnya di pull request</td></tr>
+</tbody></table></div>
+<h3 id="onion-debug"><code>onion debug</code><a class="anchor" href="#onion-debug" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menjalankan proyek (<code>onion debug run</code>), pengujiannya (<code>onion debug test &lt;name&gt;</code>), atau sebuah skrip, dan melaporkan variabel pada exception, baris, dan fungsi. Lihat <a href="../../guide/debugging/#see-the-variables-without-stepping">Debugging</a>.</p>
+<h3 id="onion-explain"><code>onion explain</code><a class="anchor" href="#onion-explain" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menjelaskan arti kode kesalahan atau peringatan, dari dokumentasi versi yang terpasang:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion explain E0066
+`E0066` — Raw generic type not allowed
+
+A generic type was used without type arguments. ...
+</code></pre></div>
+<p>Perintah ini tidak memerlukan jaringan. Pada locale Jepang, teksnya berbahasa Jepang.</p>
+<h3 id="onion-mcp"><code>onion mcp</code><a class="anchor" href="#onion-mcp" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menjalankan server Model Context Protocol, agar agen AI dapat memeriksa dan menjalankan kode Onion serta mencari informasi. Lihat <a href="../ai-agents/">Onion dengan Agen AI</a>.</p>
+<h3 id="onion-search"><code>onion search</code><a class="anchor" href="#onion-search" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mencari pustaka Onion dalam daftar publik, dan mencetak perintah untuk menambahkan masing-masing:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion search claude
+onion-llm - Calls Claude and reads the answer back as a typed record
+  https://github.com/onion-lang/onion
+  onion add org.onion-lang:onion-llm
+</code></pre></div>
+<ul>
+<li><strong>Setiap kata harus cocok</strong> dengan nama, deskripsi, atau alamat. Huruf besar dan kecil dianggap sama. Tanpa kata, seluruh daftar dicetak.</li>
+<li><strong>Hanya pustaka Onion yang dicantumkan.</strong> Untuk pustaka Java, cari di <a href="https://central.sonatype.com">central.sonatype.com</a>.</li>
+<li><strong>Untuk menambahkan pustaka Anda</strong>, buka pull request yang menambahkan beberapa baris ke <a href="https://github.com/onion-lang/onion/blob/main/libraries.toml">libraries.toml</a>. Pustaka itu harus ada di Maven Central, atau di repositori git yang memiliki tag versi. Tercantum dalam daftar bukan berarti kodenya telah ditinjau.</li>
+</ul>
+<h3 id="onion-add"><code>onion add</code><a class="anchor" href="#onion-add" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menambahkan dependensi ke <code>onion.toml</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion add com.google.code.gson:gson
+Resolving com.google.code.gson:gson:2.15.0
+Added "com.google.code.gson:gson" = "2.15.0"
+$ onion add --path ../greeter
+Added greeter = { path = "../greeter" }
+</code></pre></div>
+<ul>
+<li><strong>Tanpa versi</strong>, perintah ini mengambil versi terbaru yang bukan prarilis, dari repositori proyek lalu Maven Central. <code>group:artifact:version</code> menentukan versinya.</li>
+<li><strong>Perintah ini memeriksa lebih dahulu.</strong> Pustaka yang tidak dapat diselesaikan tidak mengubah apa pun.</li>
+<li><strong>Pustaka yang sudah ada</strong> mendapat versi baru, di tempatnya.</li>
+<li><strong><code>--test</code></strong> menambahkannya <a href="#test-dependencies">hanya untuk pengujian</a>.</li>
+<li><strong><code>--path &lt;dir&gt;</code></strong> menambahkan <a href="#another-project-by-path">proyek Onion lain</a> dengan namanya sendiri.</li>
+<li><strong><code>--git &lt;url&gt;</code></strong> menambahkan <a href="#a-project-from-git">proyek Onion di repositori git</a> dengan namanya sendiri. Perintah ini mengambil tag versi terbaru, seperti <code>v1.2.0</code>; <code>--tag</code> dan <code>--rev</code> menentukannya.</li>
+<li><strong>Bagian lain berkas tetap apa adanya</strong>, termasuk komentar.</li>
+</ul>
+<p><code>onion.lock</code> diperbarui oleh <code>build</code>, <code>run</code>, atau <code>test</code> berikutnya.</p>
+<h3 id="onion-outdated-onion-update"><code>onion outdated</code>, <code>onion update</code><a class="anchor" href="#onion-outdated-onion-update" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>outdated</code> mencantumkan dependensi yang memiliki versi lebih baru. <code>update</code> mengambil versi yang seharusnya tidak merusak kode Anda:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion outdated
+Library                    Now       Compatible  Newest
+com.google.code.gson:gson  2.10.1    2.15.0      2.15.0
+com.google.guava:guava     31.1-jre  -           33.8.0-jre
+$ onion update
+Changed com.google.code.gson:gson from 2.10.1 to 2.15.0
+com.google.guava:guava 33.8.0-jre may break your code. To take it: onion update --major com.google.guava:guava
+</code></pre></div>
+<ul>
+<li><strong>Kompatibel</strong> berarti angka pertamanya sama: 2.10 ke 2.15. Sebelum 1.0, artinya dua angka pertamanya sama: 0.4.1 ke 0.4.9. Ini hanya konvensi; sebuah pustaka mungkin tidak mematuhinya, jadi jalankan pengujian Anda.</li>
+<li><strong><code>--major</code></strong> mengambil versi terbaru, berapa pun angkanya.</li>
+<li><strong>Nama</strong> membatasi pembaruan: <code>onion update gson</code>. Tulis <code>group:artifact</code> jika dua pustaka memiliki nama pendek yang sama.</li>
+<li><strong>Semua atau tidak sama sekali.</strong> Jika versi-versi baru tidak dapat diselesaikan bersama, <code>onion.toml</code> tetap seperti semula.</li>
+<li><strong>Dependensi git</strong> berpindah ke tag versi yang lebih baru. Dependensi dengan <code>rev</code>, dan dengan <code>path</code>, dibiarkan.</li>
+<li><strong>Prarilis dilewati</strong>, kecuali jika Anda sedang memakainya. Varian tetap seperti adanya: <code>-jre</code> tidak pernah menjadi <code>-android</code>.</li>
+</ul>
+<h3 id="onion-remove"><code>onion remove</code><a class="anchor" href="#onion-remove" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mengeluarkan dependensi dari <code>onion.toml</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion remove gson
+Removed "com.google.code.gson:gson" = "2.15.0"
+</code></pre></div>
+<h3 id="onion-generate-migration-onion-db"><code>onion generate migration</code>, <code>onion db:</code><a class="anchor" href="#onion-generate-migration-onion-db" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mengubah tabel basis data selangkah demi selangkah. <a href="../../guide/database/#change-the-schema">Panduan basis data</a> menunjukkan cara memakainya, dan <a href="../../reference/stdlib/#schema-migrations">referensi</a> menjelaskan apa yang dapat ditulis dalam sebuah migrasi.</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion generate migration AddEmailToUsers email:string:uniq
+Created db/migrate/20261223093000_add_email_to_users.on
+$ onion db:migrate --database jdbc:sqlite:app.db
+</code></pre></div>
+<ul>
+<li><strong>Namanya menentukan apa yang ditulis.</strong> <code>Create&lt;Table&gt;</code>, <code>Add&lt;What&gt;To&lt;Table&gt;</code>, dan <code>Remove&lt;What&gt;From&lt;Table&gt;</code> menggunakan kolom-kolomnya. Nama lain menghasilkan <code>change</code> kosong.</li>
+<li><strong>Sebuah kolom</strong> berbentuk <code>&lt;name&gt;:&lt;type&gt;</code>. <code>!</code> setelah tipe melarang NULL. <code>:index</code> atau <code>:uniq</code> di akhir menambahkan indeks. Tipenya adalah <code>string</code>, <code>text</code>, <code>integer</code>, <code>bigint</code>, <code>float</code>, <code>decimal</code>, <code>boolean</code>, <code>date</code>, <code>time</code>, <code>datetime</code>, <code>binary</code>, <code>json</code>, <code>uuid</code>, dan <code>references</code>.</li>
+<li><strong>Nama berkas</strong> terdiri dari waktu dalam UTC dan nama kelas. Build gagal jika kelasnya bernama lain.</li>
+<li><strong>Basis data</strong> adalah <code>--database &lt;url&gt;</code>, atau jika tidak ada, <code>DATABASE_URL</code>. Keduanya menerima alamat JDBC, <code>postgres://user:password@host/name</code>, <code>mysql://...</code>, <code>mariadb://...</code>, atau <code>sqlite:&lt;file&gt;</code>. Driver-nya harus ada di <code>[dependencies]</code>.</li>
+<li><code>db:migrate --to &lt;version&gt;</code> maju atau mundur ke suatu versi. <code>--to 0</code> membatalkan semuanya.</li>
+<li><code>db:rollback</code> dan <code>db:migrate:redo</code> menerima <code>--steps &lt;n&gt;</code>.</li>
+<li><strong><code>db/schema.on</code></strong> ditulis setelah masing-masing dari ketiga perintah ini jika tabelnya berubah. <code>--no-dump</code> membiarkannya, untuk server yang tidak memiliki pohon kode sumber. <code>db:schema:dump</code> menulisnya kapan saja.</li>
+<li><code>db:schema:load</code> membuat tabel-tabel <code>db/schema.on</code> di basis data kosong. <code>db:seed</code> menjalankan <code>db/seeds.on</code>, yang dibuat oleh <code>onion generate seeds</code>. <code>db:setup</code> melakukan keduanya.</li>
+<li><code>--verbose</code> menambahkan stack trace Java pada kesalahan.</li>
+</ul>
+<h3 id="onion-package"><code>onion package</code><a class="anchor" href="#onion-package" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menulis proyek sebagai satu jar yang berjalan hanya dengan Java, versi 17 atau lebih baru. Onion tidak perlu dipasang di sana:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion package
+Packaged /home/me/hello/target/hello-0.1.0.jar
+$ java -jar target/hello-0.1.0.jar
+Hello, hello!
+</code></pre></div>
+<ul>
+<li><strong>Berkasnya</strong> adalah <code>target/&lt;name&gt;-&lt;version&gt;.jar</code>. <code>-o &lt;file.jar&gt;</code> menulisnya di tempat lain, relatif terhadap direktori saat ini.</li>
+<li><strong>Jar itu memuat</strong> kelas-kelas proyek, dependensi yang sudah diselesaikan, dan pustaka runtime Onion. Kompilator tidak disertakan.</li>
+<li><strong>Jar itu menjalankan apa yang dijalankan <code>onion run</code></strong>, jadi proyek harus memiliki tepat satu <a href="#entrypoint-convention">titik masuk</a>. Argumen langsung diteruskan ke program: <code>java -jar app.jar --help</code>.</li>
+<li><strong>Kode keluar</strong> adalah <code>1</code> jika <code>main</code> mengembalikan angka bukan nol atau melempar exception. Exception yang tidak ditangkap mencetak stack trace Java.</li>
+<li><strong>Masukan yang sama menghasilkan byte yang sama.</strong> Entri-entrinya memiliki waktu dan urutan yang tetap.</li>
+</ul>
+<p>Jar dependensi digabungkan ke dalam satu jar:</p>
+<div class="table" role="region" aria-label="Ada di lebih dari satu jar / Yang terjadi" tabindex="0"><table>
+<thead><tr><th>Ada di lebih dari satu jar</th><th>Yang terjadi</th></tr>
+</thead>
+<tbody>
+<tr><td><code>META-INF/services/*</code></td><td>Daftar penyedia digabungkan</td></tr>
+<tr><td>Berkas lain apa pun</td><td>Yang pertama menang, menurut urutan classpath</td></tr>
+<tr><td>Tanda tangan, manifes, atau <code>module-info.class</code> sebuah jar</td><td>Tidak disertakan</td></tr>
+</tbody></table></div>
+<h4 id="a-native-program">Program native<a class="anchor" href="#a-native-program" aria-hidden="true" tabindex="-1">#</a></h4>
+<p><code>onion package --native</code> menulis satu berkas yang dapat dieksekusi, yang tidak memerlukan Java dan mulai dalam hitungan milidetik:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion package --native
+Building hello with native-image. This takes a minute or two.
+Packaged /home/me/hello/target/hello
+$ ./target/hello
+Hello, hello!
+</code></pre></div>
+<p>Perintah ini memerlukan <code>native-image</code> dari <a href="https://www.graalvm.org/downloads/">GraalVM</a> untuk JDK 21 atau lebih baru. Onion mencari di <code>GRAALVM_HOME</code>, lalu <code>JAVA_HOME</code>, lalu di <code>PATH</code>.</p>
+<div class="table" role="region" aria-label="/ onion package / onion package --native" tabindex="0"><table>
+<thead><tr><th></th><th><code>onion package</code></th><th><code>onion package --native</code></th></tr>
+</thead>
+<tbody>
+<tr><td>Berjalan di</td><td>Sistem apa pun dengan Java 17</td><td>Sistem dan prosesor tempat program itu dibangun</td></tr>
+<tr><td>Waktu mulai</td><td>Sekitar 0,1 detik atau lebih</td><td>Beberapa milidetik</td></tr>
+<tr><td>Perhitungan panjang</td><td>Lebih cepat: JVM mengoptimalkan selagi berjalan</td><td>Sering kali lebih lambat</td></tr>
+<tr><td>Cocok untuk</td><td>Server, pekerjaan pengolahan data</td><td>Alat baris perintah, container kecil</td></tr>
+</tbody></table></div>
+<p><strong>Pustaka yang mencari kelas berdasarkan nama dapat gagal saat dijalankan.</strong> Banyak pustaka menyertakan daftar yang diperlukan <code>native-image</code>. Untuk yang tidak, lihat <a href="https://www.graalvm.org/latest/reference-manual/native-image/metadata/">panduannya</a>. Pustaka Onion sendiri, record, dan JSON tidak memerlukan apa pun.</p>
+<h3 id="onion-publish"><code>onion publish</code><a class="anchor" href="#onion-publish" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menaruh pustaka di Maven Central, tempat siapa pun dapat menambahkannya dengan <code>onion add group:name</code>. Untuk membagikannya tanpa akun, <a href="#a-project-from-git">repositori git</a> sudah cukup.</p>
+<p><strong>Sekali saja:</strong></p>
+<ol>
+<li>Masuk ke <a href="https://central.sonatype.com">central.sonatype.com</a> dan verifikasi sebuah namespace. Masuk dengan GitHub memberi Anda <code>io.github.&lt;user&gt;</code>.</li>
+<li>Buat token pengguna di <a href="https://central.sonatype.com/usertoken">central.sonatype.com/usertoken</a>. Isi <code>CENTRAL_USERNAME</code> dan <code>CENTRAL_PASSWORD</code> dengan kedua bagiannya.</li>
+<li>Buat kunci GPG dengan <code>gpg --gen-key</code>, lalu kirim bagian publiknya ke server kunci: <code>gpg --keyserver keyserver.ubuntu.com --send-keys &lt;key id&gt;</code>. <code>gpg</code> menanyakan frasa sandi; atur <code>PGP_PASSPHRASE</code> di tempat yang tidak memungkinkannya bertanya, seperti di CI.</li>
+<li>Jelaskan pustaka itu di <code>onion.toml</code>. Semua kunci wajib diisi:</li>
+</ol>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[publish]</span>
+group = <span class="s">"io.github.someone"</span>
+description = <span class="s">"Greets people"</span>
+license = <span class="s">"MIT"</span>                      <span class="c"># an SPDX name; "MIT OR Apache-2.0" for a choice</span>
+repository = <span class="s">"https://github.com/someone/greeter"</span>
+developer = <span class="s">"Some One"</span>
+</code></pre></div>
+<p><strong>Untuk setiap versi:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion publish --dry-run
+Checked io.github.someone:greeter:1.0.0. Nothing was signed or uploaded:
+  target/publish/io/github/someone/greeter/1.0.0/greeter-1.0.0.jar
+  ...
+$ onion publish
+Uploaded io.github.someone:greeter:1.0.0 as deployment 2f6c...
+Maven Central accepted io.github.someone:greeter:1.0.0. Press Publish to release it, for good: https://central.sonatype.com/publishing/deployments
+</code></pre></div>
+<ul>
+<li><strong>Rilis bersifat permanen.</strong> Rilis tidak dapat diubah maupun dihapus. Karena itu <code>onion publish</code> berhenti sebelum langkah terakhir, dan Anda yang menekan Publish di halaman tersebut. <code>--release</code> melakukan langkah itu juga.</li>
+<li><strong><code>--dry-run</code></strong> tidak memerlukan akun maupun kunci. Setelah itu <code>target/publish</code> menjadi repositori Maven: tulis URL <code>file:</code>-nya di <a href="#repositories"><code>[[repositories]]</code></a> proyek lain untuk mencoba pustaka itu.</li>
+<li><strong>Yang dipublikasikan:</strong> kelas-kelas, POM dengan dependensinya, kode sumber, dan halaman yang dibuat <code>onion doc</code>. Pengguna dapat memanggil fungsi tingkat atas pustaka itu dengan namanya.</li>
+<li><strong>Setiap berkas memerlukan <code>module</code>.</strong> Tanpanya, sebuah kelas dapat bentrok dengan kelas pustaka lain.</li>
+<li><strong>Program milik proyek itu sendiri tidak disertakan:</strong> yaitu berkas yang dijalankan <code>onion run</code>. Pustaka tidak boleh menggunakannya.</li>
+<li><strong>Dependensinya juga harus sudah dipublikasikan.</strong> Dependensi <code>path</code> dan <code>git</code> serta snapshot ditolak.</li>
+</ul>
+<div class="english" lang="en">
+<h3 id="onion-fmt"><code>onion fmt</code><a class="anchor" href="#onion-fmt" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Indents the code and tidies its spacing. In a project it formats everything under <code>src/</code> and <code>tests/</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt
+</code></pre></div>
+<p>With paths it formats those files and directories, also outside a project:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt scripts/
+</code></pre></div>
+<p><code>--check</code> writes nothing, lists the files that would change, and exits with <code>1</code> if there are any. Use it in CI:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt --check
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+<span class="k">val</span> total=args.length+<span class="n">1</span>
+    <span class="k">if</span> total&gt;<span class="n">1</span> {
+  <span class="f">println</span>(<span class="s">"many"</span>)
+      } <span class="k">else</span> { <span class="f">println</span>(<span class="s">"one"</span>) }
+}
+</code></pre></div>
+<p>becomes</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="k">val</span> total = args.length + <span class="n">1</span>
+  <span class="k">if</span> total &gt; <span class="n">1</span> {
+    <span class="f">println</span>(<span class="s">"many"</span>)
+  } <span class="k">else</span> { <span class="f">println</span>(<span class="s">"one"</span>) }
+}
+</code></pre></div>
+<p>The rules:</p>
+<div class="table" role="region" aria-label="What / How" tabindex="0"><table>
+<thead><tr><th>What</th><th>How</th></tr>
+</thead>
+<tbody>
+<tr><td>A block</td><td>Two spaces further in than the line it belongs to</td></tr>
+<tr><td><code>public:</code>, <code>private:</code></td><td>At the level of the <code>class</code></td></tr>
+<tr><td><code>case</code></td><td>Two spaces further in than <code>match</code>; what it does, two more</td></tr>
+<tr><td><code>else</code>, <code>catch</code>, <code>finally</code></td><td>Under their <code>if</code> or <code>try</code></td></tr>
+<tr><td>A line that goes on with the one above (<code>.map</code>, an argument, a value after <code>=</code>)</td><td>Keeps its distance from it</td></tr>
+<tr><td>A comment on its own line</td><td>Stands with the code below it</td></tr>
+<tr><td>A tab at the start of a line</td><td>Becomes spaces</td></tr>
+<tr><td>Operators, commas, braces</td><td><code>a+b</code> becomes <code>a + b</code>, <code>f(a ,b)</code> becomes <code>f(a, b)</code>, <code>{x}</code> becomes <code>{ x }</code></td></tr>
+<tr><td>A minus sign</td><td><code>f(- 1)</code> becomes <code>f(-1)</code></td></tr>
+<tr><td>A missing newline at the end of the file</td><td>Added</td></tr>
+</tbody></table></div>
+<p>It leaves these alone:</p>
+<ul>
+<li><strong>Line breaks.</strong> A line break can end a statement, so moving one could change the program.</li>
+<li><strong>Several spaces in a row, and spaces inside <code>( )</code>.</strong> They often line up columns.</li>
+<li><strong>The indentation of a file with a syntax error.</strong> Fix the error first; <code>onion check</code> shows it.</li>
+</ul>
+<p>Before it writes a file, it checks that the new text has the same tokens and comments as the old one.
+If not, the file stays as it was and the command reports a bug.</p>
+</div>
+<h3 id="onion-migrate"><code>onion migrate</code><a class="anchor" href="#onion-migrate" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menulis ulang kode yang diterima Onion lama agar dapat dikompilasi saat ini. Perintah ini mengubah berkas di tempatnya dan mencetak setiap perubahan:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion migrate scripts/
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">scripts/old.on:5:3: ret -&gt; yield
+Migrated 1 of 4 file(s)
+</code></pre></div>
+<div class="table" role="region" aria-label="Apa / Sebelum / Sesudah" tabindex="0"><table>
+<thead><tr><th>Apa</th><th>Sebelum</th><th>Sesudah</th></tr>
+</thead>
+<tbody>
+<tr><td>Pencocokan pola</td><td><code>select n { case 1, 2: a() else: b() }</code></td><td><code>n match { case 1 | 2 =&gt; a() case _ =&gt; b() }</code></td></tr>
+<tr><td>Objek itu sendiri</td><td><code>self</code></td><td><code>this</code></td></tr>
+<tr><td>Tipe fungsi</td><td><code>Function1[Int, Int]</code></td><td><code>Int -&gt; Int</code></td></tr>
+<tr><td>Nilai akhir blok <code>do</code></td><td><code>ret a + b</code></td><td><code>yield a + b</code></td></tr>
+<tr><td>Bilangan bulat acak</td><td><code>OnionMath::randomInt(1, 6)</code></td><td><code>Rand::nextInt(1, 7)</code></td></tr>
+<tr><td><code>law</code> sebuah record</td><td><code>law rt(p: Pt) { e }</code></td><td><code>public: static def rt(p: Pt): Boolean ensures result = e</code></td></tr>
+<tr><td>Sebuah <code>example</code></td><td><code>example { e }</code></td><td><code>static def example1(): Boolean ensures result = e</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Sebutkan berkas-berkas satu program bersama-sama:</strong> <code>onion migrate src/ tests/</code>. Migrasikan skrip yang tidak berkaitan satu per satu. Di dalam direktori, berkas <code>.on</code> akan dicari.</li>
+<li><strong><code>--check</code></strong> tidak menulis apa pun, mencetak apa yang akan berubah, dan keluar dengan <code>1</code> jika ada yang akan berubah.</li>
+<li><strong>Hanya kode yang berubah.</strong> String, komentar, dan spasi tetap apa adanya. Kode di dalam <code>#{...}</code> pada string juga diubah.</li>
+<li><strong>Kompilator yang memutuskan.</strong> Jika kata lama seperti <code>ret</code> atau <code>self</code> mungkin merupakan nama buatan Anda, berkas hanya diubah jika tidak dapat dikompilasi seperti tertulis dan dapat dikompilasi setelahnya.</li>
+<li><strong>Perintah ini tidak menebak.</strong> Yang tidak dapat diputuskannya dicetak beserta barisnya dan kesalahan dari kompilator, dan berkas tetap seperti semula. Kode keluarnya kemudian <code>1</code>. Perbaiki kesalahan itu, atau ubah barisnya secara manual.</li>
+<li><strong><code>-classpath &lt;path&gt;</code></strong> menyebutkan kelas yang berasal dari tempat lain, seperti jar sebuah pustaka.</li>
+</ul>
+<p><a href="../../migration/pre-1.0/">Migrasi ke 1.0</a> menjelaskan setiap perubahan, termasuk yang tidak memiliki penulisan ulang otomatis.</p>
+<h3 id="onion-doc"><code>onion doc</code><a class="anchor" href="#onion-doc" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menulis dokumentasi API sebagai HTML. Di dalam proyek, perintah ini mendokumentasikan <code>src/</code> ke <code>target/doc</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion doc
+</code></pre></div>
+<p><code>-d &lt;dir&gt;</code> menulis di tempat lain. Dengan berkas sumber, perintah ini juga bekerja di luar proyek:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion doc -d api src/main.on src/util.on
+</code></pre></div>
+<p>Halaman-halamannya menampilkan komentar <code>/** … */</code> pada kelas, antarmuka, record, enum, dan metode.</p>
+<h3 id="where-commands-work-and-exit-codes">Tempat perintah bekerja, dan kode keluar<a class="anchor" href="#where-commands-work-and-exit-codes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Perintah proyek mencari <code>onion.toml</code> di direktori saat ini, lalu di setiap direktori di atasnya. Jadi perintah itu juga bekerja dari <code>src/</code> atau direktori lain mana pun dalam proyek.</p>
+<div class="table" role="region" aria-label="Kode keluar / Arti" tabindex="0"><table>
+<thead><tr><th>Kode keluar</th><th>Arti</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0</code></td><td>Berhasil</td></tr>
+<tr><td><code>1</code></td><td>Proyek, manifes, build, sebuah pengujian, atau program gagal</td></tr>
+<tr><td><code>2</code></td><td>Baris perintahnya salah</td></tr>
+</tbody></table></div>
+<h2 id="manifest">Manifes<a class="anchor" href="#manifest" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion.toml</code> memerlukan <code>[package]</code> dengan dua kunci:</p>
+<ul>
+<li><code>name</code>: sebuah huruf, lalu huruf, angka, <code>_</code>, dan <code>-</code>.</li>
+<li><code>version</code>: versi <a href="https://semver.org/spec/v2.0.0.html">SemVer 2.0</a>, seperti <code>0.1.0</code>.</li>
+</ul>
+<p>Kunci atau tabel yang tidak dikenal Onion adalah kesalahan, sehingga yang salah eja tidak luput dari perhatian.</p>
+<h3 id="dependencies"><code>[dependencies]</code><a class="anchor" href="#dependencies" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Pustaka dari Maven, satu per baris, sebagai <code>"group:artifact" = "version"</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[package]</span>
+name = <span class="s">"report"</span>
+version = <span class="s">"0.1.0"</span>
+
+<span class="k">[dependencies]</span>
+<span class="s">"org.postgresql:postgresql"</span> = <span class="s">"42.7.3"</span>
+<span class="s">"com.fasterxml.jackson.core:jackson-databind"</span> = <span class="s">"2.17.0"</span>
+</code></pre></div>
+<ul>
+<li><strong>Beri tanda kutip pada namanya,</strong> karena memuat titik dua.</li>
+<li><strong>Versinya harus tepat.</strong> Rentang (<code>[1.0,2.0)</code>), <code>1.+</code>, <code>LATEST</code>, <code>RELEASE</code>, dan <code>latest.*</code> adalah kesalahan. Versi <code>-SNAPSHOT</code> diterima.</li>
+<li><strong>Pustaka yang diperlukan sebuah pustaka</strong> ikut serta, baik saat kompilasi maupun saat dijalankan.</li>
+<li><strong>Pustaka yang tidak ditemukan</strong> membuat build gagal, dengan pesan yang menyebutkan namanya.</li>
+</ul>
+<p>Satu skrip menulis <code>//&gt; using dep "group:artifact:version"</code> di bagian atasnya: lihat <a href="../script-runner/">Penjalan Skrip</a>.</p>
+<h3 id="test-dependencies"><code>[test-dependencies]</code><a class="anchor" href="#test-dependencies" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Pustaka yang hanya digunakan pengujian, ditulis seperti di <code>[dependencies]</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[test-dependencies]</span>
+<span class="s">"com.h2database:h2"</span> = <span class="s">"2.3.232"</span>
+</code></pre></div>
+<p><code>onion add --test com.h2database:h2</code> menuliskan entrinya untuk Anda.</p>
+<ul>
+<li><strong><code>onion test</code> dan <code>onion check</code></strong> menggunakannya untuk berkas di <code>tests/</code>, begitu pula editor.</li>
+<li><strong><code>build</code>, <code>run</code>, <code>package</code>, dan <code>publish</code></strong> mengabaikannya. Pustaka itu tidak diunduh, tidak ada dalam jar paket, dan tidak diminta dari pengguna pustaka Anda.</li>
+<li><strong>Versi program yang menang.</strong> Jika keduanya memerlukan sebuah pustaka, pengujian berjalan dengan versi yang dipakai program saat berjalan. Pada kali pertama dijalankan, sebuah catatan dicetak jika itu bukan versi yang Anda tulis.</li>
+<li><strong><code>onion.lock</code> menguncinya</strong> dalam bagian tersendiri, <code>[test]</code>. Perubahan pada <code>[dependencies]</code> membuang bagian itu, jadi jalankan <code>onion test</code> sebelum Anda melakukan commit berkas itu.</li>
+<li>Pustaka yang ada di kedua tabel adalah kesalahan. Begitu pula proyek melalui jalur atau git: tulislah di <code>[dependencies]</code>.</li>
+</ul>
+<h3 id="another-project-by-path">Proyek lain melalui jalur<a class="anchor" href="#another-project-by-path" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>[dependencies]</code> juga dapat menyebutkan proyek Onion lain dengan direktorinya:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
+greeter = { path = <span class="s">"../greeter"</span> }
+</code></pre></div>
+<p>Kuncinya adalah <code>name</code> dalam <code>onion.toml</code> proyek itu. Jalurnya relatif terhadap <code>onion.toml</code> proyek ini.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// greeter/src/greet.on</span>
+<span class="k">def</span> <span class="f">shout</span>(s: <span class="t">String</span>): <span class="t">String</span> = s.<span class="f">toUpperCase</span>()
+
+<span class="c">// app/src/main.on</span>
+<span class="f">println</span>(<span class="f">shout</span>(<span class="s">"hello"</span>))
+</code></pre></div>
+<ul>
+<li><strong>Yang dapat Anda gunakan:</strong> kelas-kelasnya, dan fungsi tingkat atasnya dengan nama. Fungsi dalam programnya sendiri (berkas yang akan dijalankan <code>onion run</code>) tidak disertakan.</li>
+<li><strong>Kapan dibangun:</strong> <code>build</code>, <code>run</code>, <code>test</code>, dan <code>package</code> membangunnya lebih dahulu, seperti <code>onion build</code> di direktorinya. Perubahan di sana juga membangun ulang proyek ini.</li>
+<li><strong>Dependensinya sendiri ikut serta</strong>, baik jalur maupun koordinat Maven. <code>onion.lock</code> proyek ini mencatat yang dari Maven. Jika dua proyek meminta versi pustaka yang berbeda, versi yang lebih baru digunakan.</li>
+<li><strong>Nama kelas harus berbeda.</strong> Kelas yang ada di kedua proyek adalah kesalahan yang menyebutkan namanya. Kode tingkat atas sebuah berkas dihitung sebagai kelas: <code>util.on</code> di kedua proyek bentrok sebagai <code>utilMain</code>. Ganti nama salah satunya, atau awali dengan <code>module &lt;name&gt;</code>. Dua program <code>src/main.on</code> tidak masalah, selama tidak ada yang lain memakai milik pustaka.</li>
+<li>Proyek yang saling bergantung secara melingkar adalah kesalahan.</li>
+</ul>
+<h3 id="a-project-from-git">Proyek dari git<a class="anchor" href="#a-project-from-git" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Proyek Onion di repositori git juga dapat menjadi dependensi. Tidak ada yang perlu memublikasikannya di mana pun:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
+greeter = { git = <span class="s">"https://github.com/someone/greeter"</span>, tag = <span class="s">"v1.0.0"</span> }
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion run
+Fetching https://github.com/someone/greeter v1.0.0
+Hello, app
+</code></pre></div>
+<p>Proyek itu digunakan seperti <a href="#another-project-by-path">proyek yang disebutkan dengan jalur</a>. Untuk membagikan pustaka dengan cara ini, lakukan push dengan <code>onion.toml</code> di tingkat teratas repositori, dan beri tag pada commit-nya.</p>
+<ul>
+<li><strong><code>tag</code> atau <code>rev</code>:</strong> berikan salah satu. <code>rev</code> adalah commit lengkap, 40 digit heksadesimal. Branch tidak diterima, karena dapat berpindah.</li>
+<li><strong>URL-nya</strong> adalah <code>https://</code>, <code>ssh://</code>, <code>git@host:path</code>, atau <code>file://</code>. Repositori privat bekerja dengan kunci ssh dan credential helper git milik Anda sendiri. Kata sandi di dalam URL ditolak.</li>
+<li><strong><code>onion.lock</code> mencatat commit</strong> setiap tag. Tag yang kemudian dipindahkan tidak mengubah apa pun sampai Anda menghapus <code>onion.lock</code>.</li>
+<li><strong>Perintah <code>git</code> harus terpasang.</strong> Perintah itu hanya dipakai untuk commit yang belum dimiliki mesin ini. Berkas-berkasnya disimpan di direktori cache Onion, jadi <code>onion clean</code> tidak menyebabkan pengambilan ulang.</li>
+<li><strong>Dua pustaka yang meminta versi berbeda</strong> dari pustaka ketiga adalah kesalahan. Tambahkan yang akan dipakai ke <code>[dependencies]</code> Anda sendiri; entri Anda yang menang. Entri itu juga dapat berupa <code>path</code>, untuk mencoba perubahan Anda sendiri.</li>
+<li>Sebuah pustaka hanya dapat menyebutkan proyek lain dengan jalur di dalam repositorinya sendiri. Submodul git tidak diambil, dan tautan simbolis tidak diikuti.</li>
+</ul>
+<h3 id="repositories"><code>[[repositories]]</code><a class="anchor" href="#repositories" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Repositori Maven tambahan. Repositori ini dicari menurut urutan penulisannya, <strong>sebelum</strong> Maven Central:</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[[repositories]</span>]
+url = <span class="s">"https://nexus.example.com/repository/maven-public"</span>
+</code></pre></div>
+<p>URL-nya absolut dan diawali dengan <code>http</code>, <code>https</code>, atau <code>file</code>. Tulis satu <code>[[repositories]]</code> untuk masing-masing.</p>
+<h3 id="where-libraries-are-kept">Tempat pustaka disimpan<a class="anchor" href="#where-libraries-are-kept" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Pustaka yang diunduh disimpan di <code>ivy/</code> di bawah direktori cache Onion, dan semua proyek menggunakannya. <code>ONION_CACHE_DIR</code> memindahkan direktori itu. Pustaka dari repositori <code>file</code> digunakan di tempatnya berada.</p>
+<h3 id="onionlock"><code>onion.lock</code><a class="anchor" href="#onionlock" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Build menulis <code>onion.lock</code> di samping <code>onion.toml</code>. <strong>Lakukan commit untuk berkas itu</strong>, dan semua orang membangun dengan pustaka yang sama.</p>
+<ul>
+<li><strong>Berkas itu mencatat</strong> versi dan SHA-256 setiap pustaka, termasuk yang diperlukan pustaka Anda.</li>
+<li><strong>Berkas itu ditulis ulang</strong> jika Anda mengubah versi di <code>[dependencies]</code> atau sebuah repositori. Mengubah urutan baris tidak dihitung.</li>
+<li><strong>Untuk <a href="#a-project-from-git">dependensi git</a></strong>, berkas itu menyimpan commit yang ditunjuk oleh tag tersebut.</li>
+<li><strong><code>onion clean</code> membiarkannya.</strong></li>
+<li><strong>Jaringan tidak diperlukan</strong> setelah sebuah build menemukan pustakanya, sampai berkas kunci berubah, berkas pustaka hilang, atau Anda menjalankan <code>onion clean</code>.</li>
+</ul>
+<p>Build berhenti jika isi sebuah berkas tidak sesuai dengan berkas kunci:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">error: Resolved dependencies do not match onion.lock:
+different bytes for the same file:
+  postgresql-42.7.3.jar
+    locked 8f3a...
+    found  1c90...
+A published version's bytes should never change. Check the repository, or delete onion.lock
+to accept what it is serving now.
+</code></pre></div>
+<p>Build juga berhenti jika versinya berbeda:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">error: Resolved dependencies do not match onion.lock:
+not in the lock: lib-2.0.0.jar
+missing: lib-1.0.0.jar
+resolved versions differ from the lock:
+  com.example:lib  locked 1.0.0  resolved 2.0.0
+The artifacts resolved differently from the ones the lock records; no file's bytes changed.
+Delete onion.lock to resolve again and record the new answer.
+</code></pre></div>
+<h2 id="source-layout">Tata Letak Kode Sumber<a class="anchor" href="#source-layout" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Berkas / Adalah" tabindex="0"><table>
+<thead><tr><th>Berkas</th><th>Adalah</th></tr>
+</thead>
+<tbody>
+<tr><td><code>src/**/*.on</code></td><td>Programnya. Setidaknya satu diperlukan</td></tr>
+<tr><td><code>db/migrate/</code>, <code>db/schema.on</code>, <code>db/seeds.on</code></td><td>Juga bagian dari program: <a href="../../guide/database/">basis data</a></td></tr>
+<tr><td><code>tests/**/*_test.on</code></td><td>Pengujian. Tidak ada pun tidak masalah</td></tr>
+</tbody></table></div>
+<p>Tautan simbolis tidak diikuti.</p>
+<h2 id="build-cache">Cache Build<a class="anchor" href="#build-cache" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion build</code> mengompilasi proyek sekali dan menyimpan hasilnya di <code>target/</code>. <code>run</code> dan <code>test</code> juga menggunakannya:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion build
+Built hello (1 classes)
+$ onion build
+Built hello (cached)
+</code></pre></div>
+<ul>
+<li><strong>Semuanya dikompilasi ulang</strong> jika kode sumber, <code>onion.toml</code>, pustaka, versi Java, atau Onion sendiri berubah. Anda tidak pernah memerlukan <code>onion clean</code> untuk itu.</li>
+<li><strong>Build yang gagal</strong> mempertahankan kelas-kelas dari build terakhir yang berhasil.</li>
+</ul>
+<h2 id="entrypoint-convention">Konvensi Titik Masuk<a class="anchor" href="#entrypoint-convention" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion run</code> menjalankan satu-satunya berkas di <code>src/</code> yang merupakan program:</p>
+<ol>
+<li><code>src/main.on</code>, jika memiliki pernyataan di tingkat atas, seperti <code>println("hi")</code> atau <code>val n = 1</code>.</li>
+<li>Berkas yang mendeklarasikan fungsi tingkat atas <code>main</code>.</li>
+<li>Berkas yang mendeklarasikan <code>tool</code> tingkat atas, dan tidak memiliki <code>main</code> maupun pernyataan di tingkat atas.</li>
+</ol>
+<p>Jika tidak ada berkas seperti itu, atau ada lebih dari satu, perintah ini berhenti dan menyatakan apa yang ditemukannya.</p>
+<p>Argumen setelah <code>--</code> diteruskan ke program. Sebuah <a href="../../guide/tools/">tool</a> kemudian menjawab seperti di dalam skrip:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion run -- --help
+usage: meeting-summary &lt;notes&gt; &lt;out&gt;
+  ...
+$ onion run -- samples/notes.md out.json --plan
+plan: `summarize` would
+  read    derived from notes = samples/notes.md
+  write   derived from out = out.json
+  ...
+</code></pre></div>
+<p>Baris cara pakai menampilkan nama proyek.</p>
+<h2 id="testing">Pengujian<a class="anchor" href="#testing" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="english" lang="en">
+<h3 id="named-tests-in-onion">Named tests in Onion<a class="anchor" href="#named-tests-in-onion" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Save this as <code>tests/math_test.on</code> and run <code>onion test</code>. The standard library
+includes <code>onion.test.FunSuite</code>. No external test framework is required.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">class</span> <span class="t">MathSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"adds two integers"</span>) {
+      <span class="f">assertEquals</span>(<span class="n">2</span> + <span class="n">3</span>, <span class="n">5</span>)
+    }
+
+    <span class="f">test</span>(<span class="s">"rejects invalid input"</span>) {
+      <span class="k">val</span> error = <span class="f">intercept</span>(<span class="t">IllegalArgumentException</span>::<span class="k">class</span>) {
+        <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"negative size"</span>)
+      }
+      <span class="f">assertEquals</span>(error.<span class="f">getMessage</span>(), <span class="s">"negative size"</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">MathSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<p>The constructor registers cases. <code>run()</code> executes them in declaration order.
+A failed assertion does not prevent the next case from running. Each case gets
+its own result in the terminal and in <code>--report-xml</code>. The file shares a single
+output capture, shown once on failure or with <code>--verbose</code>.</p>
+<ul>
+<li><code>assert(condition)</code> accepts an optional message. <code>fail(message)</code> fails immediately.</li>
+<li><code>assertEquals(actual, expected)</code> and <code>assertNotEquals(actual, expected)</code> compare values, including arrays.</li>
+<li><code>skip("reason")</code> ends a test without a failure. The summary, and <code>--report-xml</code>, count it as skipped.</li>
+<li><code>assertSnapshot("name", text)</code> compares with <code>snapshots/name.txt</code> beside the test file. <code>--update-snapshots</code> writes it.</li>
+<li><code>assertClose(actual, expected, within)</code> is for numbers, <code>timeout(millis) { ... }</code> for work that may hang.</li>
+<li><code>intercept(ExceptionType::class) { ... }</code> returns the matching exception. A different exception or no exception fails the test.</li>
+<li>Override <code>beforeAll()</code>, <code>beforeEach()</code>, <code>afterEach()</code> or <code>afterAll()</code> for setup and cleanup. Cleanup runs even on failure.</li>
+<li><code>evaluate()</code> returns individual outcomes without printing. Use <code>run()</code> for the CLI.</li>
+<li>Run a standalone file with <code>onion tests/math_test.on</code>. It throws the first failure after all cases have run.</li>
+<li>A failure shows its message and the line in your source. Pass <code>--stacktrace</code> to <code>onion</code> for the full JVM trace.</li>
+</ul>
+</div>
+<h3 id="file-based-tests">Pengujian berbasis berkas<a class="anchor" href="#file-based-tests" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Berkas pengujian tidak memerlukan suite. Berkas itu lulus jika berjalan sampai akhir:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// src/main.on</span>
+<span class="k">def</span> <span class="f">twice</span>(n: <span class="t">Int</span>): <span class="t">Int</span> = n * <span class="n">2</span>
+
+<span class="c">// tests/main_test.on</span>
+<span class="t">Assert</span>::<span class="f">equals</span>(<span class="n">42</span>, <span class="f">twice</span>(<span class="n">21</span>))
+</code></pre></div>
+<p>Pengujian memanggil kelas dan fungsi tingkat atas proyek dengan namanya:</p>
+<ul>
+<li>Fungsi yang dideklarasikan berkas pengujian menang atas milik proyek.</li>
+<li>Jika dua berkas proyek mendeklarasikan fungsi yang cocok, pemanggilannya menjadi E0005.</li>
+<li>Pernyataan tingkat atas proyek tidak dijalankan dalam pengujian. Karena itu, fungsi yang dipanggil dan membaca <code>var</code> tingkat atas mendapati <code>0</code>, <code>false</code>, atau <code>null</code>. Begitu pula fungsi yang membaca <code>val</code>, kecuali jika nilainya konstanta seperti <code>val limit = 10</code>.</li>
+<li>Pengujian tidak melihat fungsi berkas pengujian lain.</li>
+</ul>
+<p>Berkas-berkas dijalankan satu demi satu, menurut urutan namanya. Berkas yang gagal tidak menghentikan yang lain. Apa yang dicetak pengujian ditampilkan ketika gagal, atau dengan <code>--verbose</code>. Kegagalan menyebutkan barisnya:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion test
+test tests/summary_test.on ... FAILED
+
+1 tests, 0 passed, 1 failed
+error: tests/summary_test.on:4: AssertionError: Expected true but was false
+  4 | Assert::isTrue(words.size == 4)
+</code></pre></div>
+<h2 id="clean">Membersihkan<a class="anchor" href="#clean" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion clean</code> menghapus direktori <code>target/</code> proyek dan tidak menghapus yang lain:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion clean
+Cleaned target
+</code></pre></div>
+<p>Perintah ini menolak jika <code>target</code> adalah tautan simbolis.</p>
+<h2 id="script-and-repl-compatibility">Kompatibilitas Skrip dan REPL<a class="anchor" href="#script-and-repl-compatibility" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Nama perintah hanya berlaku sebagai argumen pertama dan ditulis persis. <code>onion build.on</code> menjalankan skrip <code>build.on</code>, dan <code>onion repl</code> memulai <a href="../repl/">REPL</a>.</p>
+<h2 id="deferred">Ditangguhkan<a class="anchor" href="#deferred" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Proyek belum dapat melakukan hal-hal ini:</p>
+<ul>
+<li>beberapa modul atau workspace dalam satu proyek; gunakan <a href="#another-project-by-path">jalur</a> sebagai gantinya</li>
+<li>direktori selain <code>src/</code> dan <code>tests/</code></li>
+<li>mengompilasi hanya berkas yang berubah</li>
+<li>menjalankan ulang setiap kali berkas berubah; skrip dapat melakukannya dengan <code>onion --watch</code></li>
+<li>skrip atau hook di <code>onion.toml</code></li>
+</ul>
+<h2 id="next-steps">Langkah Berikutnya<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../script-runner/">Penjalan Skrip (onion)</a> - Menjalankan satu berkas Onion secara langsung</li>
+<li><a href="../compiler/">Kompilator (onionc)</a> - Mengompilasi menjadi berkas kelas</li>
+<li><a href="../repl/">Shell REPL</a> - Pemrograman interaktif</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/id/tools/project-cli.md">Sunting halaman ini</a></p>
+<nav class="turn" aria-label="Sebelumnya / Berikutnya">
+<a class="previous" rel="prev" href="../script-runner/"><span>Sebelumnya</span>Penjalan Skrip (onion)</a>
+<a class="next" rel="next" href="../repl/"><span>Berikutnya</span>REPL</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Di halaman ini"><p>Di halaman ini</p><ul>
+<li><a href="#quick-start">Mulai Cepat</a></li>
+<li><a href="#commands">Commands</a></li>
+<li class="sub"><a href="#onion-help">onion help</a></li>
+<li class="sub"><a href="#onion-init">onion init</a></li>
+<li class="sub"><a href="#onion-new-web">onion new --web</a></li>
+<li class="sub"><a href="#when-onion-run-fails">Ketika onion run gagal</a></li>
+<li class="sub"><a href="#onion-test-name">onion test &lt;name&gt;...</a></li>
+<li class="sub"><a href="#onion-test-report-xml">onion test --report-xml</a></li>
+<li class="sub"><a href="#onion-test-coverage">onion test --coverage</a></li>
+<li class="sub"><a href="#onion-check">onion check</a></li>
+<li class="sub"><a href="#onion-debug">onion debug</a></li>
+<li class="sub"><a href="#onion-explain">onion explain</a></li>
+<li class="sub"><a href="#onion-mcp">onion mcp</a></li>
+<li class="sub"><a href="#onion-search">onion search</a></li>
+<li class="sub"><a href="#onion-add">onion add</a></li>
+<li class="sub"><a href="#onion-outdated-onion-update">onion outdated, onion update</a></li>
+<li class="sub"><a href="#onion-remove">onion remove</a></li>
+<li class="sub"><a href="#onion-generate-migration-onion-db">onion generate migration, onion db:</a></li>
+<li class="sub"><a href="#onion-package">onion package</a></li>
+<li class="sub"><a href="#onion-publish">onion publish</a></li>
+<li class="sub"><a href="#onion-fmt">onion fmt</a></li>
+<li class="sub"><a href="#onion-migrate">onion migrate</a></li>
+<li class="sub"><a href="#onion-doc">onion doc</a></li>
+<li class="sub"><a href="#where-commands-work-and-exit-codes">Tempat perintah bekerja, dan kode keluar</a></li>
+<li><a href="#manifest">Manifes</a></li>
+<li class="sub"><a href="#dependencies">[dependencies]</a></li>
+<li class="sub"><a href="#test-dependencies">[test-dependencies]</a></li>
+<li class="sub"><a href="#another-project-by-path">Proyek lain melalui jalur</a></li>
+<li class="sub"><a href="#a-project-from-git">Proyek dari git</a></li>
+<li class="sub"><a href="#repositories">[[repositories]]</a></li>
+<li class="sub"><a href="#where-libraries-are-kept">Tempat pustaka disimpan</a></li>
+<li class="sub"><a href="#onionlock">onion.lock</a></li>
+<li><a href="#source-layout">Tata Letak Kode Sumber</a></li>
+<li><a href="#build-cache">Cache Build</a></li>
+<li><a href="#entrypoint-convention">Konvensi Titik Masuk</a></li>
+<li><a href="#testing">Pengujian</a></li>
+<li class="sub"><a href="#named-tests-in-onion">Named tests in Onion</a></li>
+<li class="sub"><a href="#file-based-tests">Pengujian berbasis berkas</a></li>
+<li><a href="#clean">Membersihkan</a></li>
+<li><a href="#script-and-repl-compatibility">Kompatibilitas Skrip dan REPL</a></li>
+<li><a href="#deferred">Ditangguhkan</a></li>
+<li><a href="#next-steps">Langkah Berikutnya</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Cari">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Cari di dokumentasi" aria-label="Cari di dokumentasi" aria-controls="site-results"><button type="submit" class="icon" aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

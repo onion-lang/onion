@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compilare dai sorgenti - Onion Programming Language</title>
+<meta name="description" content="Ti servono Git e un JDK, versione 17 o successiva. Non c'è altro da installare.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Compilare dai sorgenti - Onion Programming Language">
+<meta property="og:description" content="Ti servono Git e un JDK, versione 17 o successiva. Non c'è altro da installare.">
+<link rel="canonical" href="https://onion-lang.org/it/contributing/building/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/contributing/building/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/contributing/building/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/contributing/building/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/contributing/building/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/contributing/building/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/contributing/building/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/contributing/building/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/contributing/building/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/contributing/building/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/contributing/building/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/contributing/building/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/contributing/building/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/contributing/building/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/contributing/building/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copia" data-copied="Copiato" data-none="Nessun risultato" data-results="risultati" data-failed="Impossibile caricare l'indice di ricerca" data-prefix="it/">
+<a class="skip" href="#site-main">Vai al contenuto</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Cerca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Cerca</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Lingua: Italiano"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Italiano</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../contributing/building/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/contributing/building/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/contributing/building/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/contributing/building/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/contributing/building/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/contributing/building/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/contributing/building/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/contributing/building/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/contributing/building/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/contributing/building/">Русский</a></li>
+<li><a lang="it" hreflang="it" aria-current="true" href="./">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/contributing/building/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/contributing/building/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/contributing/building/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Passa da chiaro a scuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sezioni"><ul>
+<li><a href="../../">Home</a></li>
+<li><a href="../../getting-started/installation/">Per iniziare</a></li>
+<li><a href="../../guide/overview/">Guida al linguaggio</a></li>
+<li><a href="../../guide/testing/">Lavorare con Onion</a></li>
+<li><a href="../../examples/overview/">Esempi</a></li>
+<li><a href="../../tools/compiler/">Strumenti</a></li>
+<li><a href="../../batteries/llm/">Librerie aggiuntive</a></li>
+<li><a href="../../reference/specification/">Riferimento</a></li>
+<li><a href="../development/" class="open">Contribuire</a></li>
+<li><a href="../../../design/typed-boundaries/">Note di progetto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Home</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Per iniziare</a></li>
+<li><a class="tab" href="../../guide/overview/">Guida al linguaggio</a></li>
+<li><a class="tab" href="../../guide/testing/">Lavorare con Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Esempi</a></li>
+<li><a class="tab" href="../../tools/compiler/">Strumenti</a></li>
+<li><a class="tab" href="../../batteries/llm/">Librerie aggiuntive</a></li>
+<li><a class="tab" href="../../reference/specification/">Riferimento</a></li>
+<li class="open"><a class="tab" href="../development/">Contribuire</a><ul>
+<li><a href="../development/">Guida allo sviluppo</a></li>
+<li><a href="./" aria-current="page">Compilare dai sorgenti</a></li>
+<li><a href="../syntax-highlighting/">Evidenziazione della sintassi</a></li>
+<li><a href="../../../RELEASING/">Releasing&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Note di progetto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="building-from-source">Compilare dai sorgenti<a class="anchor" href="#building-from-source" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>In questa pagina</summary><ul>
+<li><a href="#tasks">Attività</a></li>
+<li><a href="#how-the-build-works">Come funziona la build</a></li>
+<li><a href="#using-the-result">Usare il risultato</a></li>
+<li><a href="#one-suite">Eseguire una sola suite di test</a></li>
+<li><a href="#benchmarks">Misure delle prestazioni</a></li>
+<li><a href="#troubleshooting">Risoluzione dei problemi</a></li>
+<li><a href="#next-steps">Prossimi passi</a></li>
+</ul></details>
+<p>Ti servono Git e un JDK, versione 17 o successiva. Non c'è altro da installare.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">git clone https://github.com/onion-lang/onion.git
+cd onion
+./build.on build
+target/standalone/dist/bin/onion run/Hello.on
+</code></pre></div>
+<p>La build è <code>build.on</code>, uno script Onion. Lo esegue il compilatore seme incluso nel repository, <code>bootstrap/seed/onion-seed.jar</code>.</p>
+<p>Su Windows, avviala tramite Java:</p>
+<div class="code"><pre tabindex="0"><code class="language-powershell">java -jar bootstrap/seed/onion-seed.jar build.on build
+target\standalone\dist\bin\onion.bat run\Hello.on
+</code></pre></div>
+<h2 id="tasks">Attività<a class="anchor" href="#tasks" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Esegui <code>./build.on &lt;task&gt;</code> dalla radice della tua copia del repository.</p>
+<div class="table" role="region" aria-label="Attività / Che cosa fa / Risultato in target/standalone/" tabindex="0"><table>
+<thead><tr><th>Attività</th><th>Che cosa fa</th><th>Risultato in <code>target/standalone/</code></th></tr>
+</thead>
+<tbody>
+<tr><td><code>build</code></td><td>Costruisce il compilatore, la libreria e gli strumenti</td><td><code>dist/onion.jar</code>, <code>dist/lib/</code>, <code>dist/bin/</code></td></tr>
+<tr><td><code>test</code></td><td>Esegue <code>test-onion</code>, <code>test-llm</code> e <code>test-scripts</code></td><td><code>onion-tests.xml</code>, <code>llm-tests.xml</code></td></tr>
+<tr><td><code>test-onion</code></td><td>Prova il compilatore, la libreria e gli strumenti</td><td><code>onion-tests.xml</code></td></tr>
+<tr><td><code>test-bootstrap</code></td><td>Controlla soltanto che il compilatore riproduca sé stesso byte per byte. È già compreso in <code>test-onion</code></td><td></td></tr>
+<tr><td><code>test-llm</code></td><td>Costruisce e prova la <a href="../../batteries/llm/">libreria aggiuntiva LLM</a></td><td><code>onion-llm.jar</code>, <code>llm-tests.xml</code></td></tr>
+<tr><td><code>test-scripts</code></td><td>Prova gli script del repository e costruisce questo sito</td><td></td></tr>
+<tr><td><code>assembly</code></td><td>Riunisce il compilatore e le sue dipendenze in un solo JAR</td><td><code>onion-assembly.jar</code></td></tr>
+<tr><td><code>dist</code></td><td>Prepara la distribuzione</td><td><code>onion-dist.zip</code></td></tr>
+<tr><td><code>maven</code></td><td>Dispone ciò che un rilascio pubblica su Maven Central</td><td><code>maven/</code></td></tr>
+<tr><td><code>release</code></td><td>Esegue insieme <code>test</code>, <code>assembly</code> e <code>dist</code></td><td>tutto quanto sopra tranne <code>maven/</code></td></tr>
+<tr><td><code>update-seed</code></td><td>Sostituisce il seme con il compilatore appena costruito</td><td><code>bootstrap/seed/onion-seed.jar</code></td></tr>
+</tbody></table></div>
+<p>Una build richiede circa 15 secondi. La suite di test completa richiede circa 8 minuti su 4 core.</p>
+<div class="table" role="region" aria-label="Opzione / Significato" tabindex="0"><table>
+<thead><tr><th>Opzione</th><th>Significato</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--language en</code> o <code>--language ja</code></td><td>Le impostazioni locali con cui girano i test. Il valore predefinito è quello della macchina</td></tr>
+<tr><td><code>--offline</code></td><td>Fallisce invece di scaricare una dipendenza mancante</td></tr>
+<tr><td><code>--with-maven</code></td><td>Con <code>test</code>, fa anche ciò che fa <code>maven</code></td></tr>
+<tr><td><code>--version X.Y.Z</code></td><td>La versione che <code>maven</code> scrive, <code>0.0.0-local</code> come valore predefinito</td></tr>
+</tbody></table></div>
+<p>La prima build scarica le dipendenze da Maven Central. <code>project/dependencies.lock</code> fissa ciascuna con la sua somma di controllo.</p>
+<p>Ogni build parte dai sorgenti, quindi non c'è nulla da ripulire. Elimina <code>target</code> per rimuovere tutti i risultati, comprese le dipendenze scaricate.</p>
+<h2 id="how-the-build-works">Come funziona la build<a class="anchor" href="#how-the-build-works" aria-hidden="true" tabindex="-1">#</a></h2>
+<ol>
+<li>Il seme compila <code>src/main/onion</code>.</li>
+<li>Il seme compila <code>src/main/onion-late</code> in base a quelle classi.</li>
+<li>Il nuovo compilatore ricompila entrambi gli alberi. Il risultato contiene solo queste classi.</li>
+</ol>
+<p>I due alberi Onion devono usare solo la sintassi che il seme capisce. <a href="https://github.com/onion-lang/onion/blob/main/src/main/onion/README.md"><code>src/main/onion/README.md</code></a> spiega l'ordine.</p>
+<h2 id="using-the-result">Usare il risultato<a class="anchor" href="#using-the-result" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>target/standalone/dist</code> è un'installazione completa:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="k">export</span> PATH=<span class="s">"$PWD/target/standalone/dist/bin:$PATH"</span>
+onion run/Hello.on           <span class="c"># run a script</span>
+onionc -d /tmp run/Hello.on  <span class="c"># compile to class files</span>
+onion repl                   <span class="c"># start the REPL</span>
+</code></pre></div>
+<p><code>onion-assembly.jar</code> funziona da solo. <code>java -jar</code> avvia il compilatore, <code>onionc</code>. Per eseguire uno script, indica il punto di ingresso:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on assembly
+java -jar target/standalone/onion-assembly.jar -d /tmp run/Hello.on
+java -cp target/standalone/onion-assembly.jar onion.tools.OnionCli run/Hello.on
+</code></pre></div>
+<h2 id="one-suite">Eseguire una sola suite di test<a class="anchor" href="#one-suite" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Prima costruisci. Poi compila una volta le classi di supporto comuni ed esegui qualsiasi file di test come uno script:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on build
+cd src/test/onion
+bin=../../../target/standalone/dist/bin
+$bin/onionc -d ../../../target/test-helpers src/*.on
+$bin/onion -classpath ../../../target/test-helpers tests/HelloWorld_test.on
+</code></pre></div>
+<ul>
+<li>Eseguilo da <code>src/test/onion</code>; i test trovano il repository a partire da lì.</li>
+<li>Dopo una modifica al compilatore, esegui di nuovo <code>./build.on build</code> dalla radice.</li>
+<li>Per le impostazioni locali giapponesi, imposta <code>ONION_JAVA_OPTS=-Duser.language=ja</code>.</li>
+<li><code>Db_test.on</code> richiede anche il driver del database H2. Imposta <code>CLASSPATH</code> sul file <code>h2-*.jar</code> in <code>target/standalone/dependencies</code>, che viene scaricato da <code>./build.on test-onion</code>.</li>
+</ul>
+<h2 id="benchmarks">Misure delle prestazioni<a class="anchor" href="#benchmarks" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp target/standalone/dist/onion.jar onion.tools.BenchmarkRunner
+</code></pre></div>
+<p>Il rapporto finisce in <code>target/readiness/benchmark-v3.json</code>. Per controllare in fretta che la misura funzioni, usa le impostazioni minime:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp target/standalone/dist/onion.jar onion.tools.BenchmarkRunner --warmups 0 --iterations 1
+</code></pre></div>
+<p>Vengono misurati:</p>
+<ul>
+<li>la compilazione di <code>run/Hello.on</code>, <code>run/TodoManager.on</code> e <code>run/StatsApp.on</code> in una JVM già calda;</li>
+<li>un nuovo processo <code>onion run/Hello.on</code>, compresi l'avvio e la chiusura della JVM;</li>
+<li>gli inserimenti in una sessione della REPL che continua a crescere;</li>
+<li>la compilazione congiunta dei 20 file in <code>benchmarks/fixtures/automation-project/</code>.</li>
+</ul>
+<p>Ogni misura si ripete 25 volte con un limite di 30 secondi. Il nuovo processo ha 3 riscaldamenti e gli altri 8; <code>--warmups N</code> li cambia tutti. Il rapporto conserva i tempi grezzi, la mediana e il p95, oltre alle impostazioni e alla macchina usate per la misura.</p>
+<p>Questi limiti sono il primo traguardo pratico:</p>
+<div class="table" role="region" aria-label="Misura / Mediana / p95" tabindex="0"><table>
+<thead><tr><th>Misura</th><th class="right">Mediana</th><th class="right">p95</th></tr>
+</thead>
+<tbody>
+<tr><td>Nuovo processo <code>onion Hello.on</code></td><td class="right">1.5 s</td><td class="right">2.5 s</td></tr>
+<tr><td>Compilare <code>Hello.on</code>, a caldo</td><td class="right">150 ms</td><td class="right">300 ms</td></tr>
+<tr><td>Compilare <code>StatsApp.on</code>, a caldo</td><td class="right">750 ms</td><td class="right">1.2 s</td></tr>
+<tr><td>Inserimento successivo nella REPL</td><td class="right">100 ms</td><td class="right">250 ms</td></tr>
+<tr><td>Progetto di 20 file e circa 2.000 righe</td><td class="right">2.0 s</td><td class="right">3.0 s</td></tr>
+</tbody></table></div>
+<p>Valgono solo sulla macchina di riferimento: Ubuntu 24.04 x86-64, Eclipse Adoptium Temurin JDK 21, due processori, 4 GiB di memoria, un heap massimo di 2 GiB e G1. Lì, un risultato oltre un limite fa fallire la misura. Altrove il rapporto dice <code>informational</code>.</p>
+<p>Per vedere dove una compilazione spende il suo tempo, usa <code>--profile-compile</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">target/standalone/dist/bin/onionc -d /tmp --profile-compile run/Hello.on
+</code></pre></div>
+<p><code>benchmarks/runtime/Idioms.on</code> misura invece il codice generato. Confronta il modo naturale di scrivere qualcosa con un ciclo scritto a mano; un rapporto vicino a 1 significa che il modo naturale non costa nulla:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">target/standalone/dist/bin/onion benchmarks/runtime/Idioms.on
+</code></pre></div>
+<p>Il server web ha script propri, per confrontarne la velocità con nginx e per tenerlo ore sotto carico: vedi <a href="https://github.com/onion-lang/onion/blob/main/benchmarks/server/README.md">benchmarks/server</a>.</p>
+<p><a href="https://github.com/onion-lang/onion/blob/main/benchmarks/languages/README.md">benchmarks/languages</a> confronta piccoli programmi con gli stessi in Go e Rust.</p>
+<h2 id="troubleshooting">Risoluzione dei problemi<a class="anchor" href="#troubleshooting" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Messaggio / Che cosa fare" tabindex="0"><table>
+<thead><tr><th>Messaggio</th><th>Che cosa fare</th></tr>
+</thead>
+<tbody>
+<tr><td><code>run this from the root of the checkout</code></td><td>Entra con <code>cd</code> nella directory che contiene <code>build.on</code></td></tr>
+<tr><td><code>Missing offline dependency</code></td><td>Esegui una volta senza <code>--offline</code></td></tr>
+<tr><td><code>HTTP 429 fetching ...</code></td><td>Maven Central sta limitando il tuo indirizzo; riprova più tardi</td></tr>
+<tr><td><code>Unexpected contents: ...</code></td><td>Elimina il file indicato e ripeti la build</td></tr>
+<tr><td><code>UnsupportedClassVersionError</code></td><td><code>java -version</code> mostra un JDK precedente al 17; su macOS, <code>export JAVA_HOME=$(/usr/libexec/java_home -v 17)</code></td></tr>
+</tbody></table></div>
+<h2 id="next-steps">Prossimi passi<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../development/">Guida allo sviluppo</a> - Contribuire a Onion</li>
+<li><a href="../../reference/compiler-architecture/">Architettura del compilatore</a> - Il funzionamento interno</li>
+<li><a href="../development/#testing-strategy">Test</a> - Scrivere i test</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/it/contributing/building.md">Modifica questa pagina</a></p>
+<nav class="turn" aria-label="Precedente / Successiva">
+<a class="previous" rel="prev" href="../development/"><span>Precedente</span>Guida allo sviluppo</a>
+<a class="next" rel="next" href="../syntax-highlighting/"><span>Successiva</span>Evidenziazione della sintassi</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="In questa pagina"><p>In questa pagina</p><ul>
+<li><a href="#tasks">Attività</a></li>
+<li><a href="#how-the-build-works">Come funziona la build</a></li>
+<li><a href="#using-the-result">Usare il risultato</a></li>
+<li><a href="#one-suite">Eseguire una sola suite di test</a></li>
+<li><a href="#benchmarks">Misure delle prestazioni</a></li>
+<li><a href="#troubleshooting">Risoluzione dei problemi</a></li>
+<li><a href="#next-steps">Prossimi passi</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Cerca">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Cerca nella documentazione" aria-label="Cerca nella documentazione" aria-controls="site-results"><button type="submit" class="icon" aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arquitetura do compilador - Onion Programming Language</title>
+<meta name="description" content="O compilador do Onion transforma arquivos .on em bytecode da JVM em sete fases. Ele é escrito em Onion.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Arquitetura do compilador - Onion Programming Language">
+<meta property="og:description" content="O compilador do Onion transforma arquivos .on em bytecode da JVM em sete fases. Ele é escrito em Onion.">
+<link rel="canonical" href="https://onion-lang.org/pt-BR/reference/compiler-architecture/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/reference/compiler-architecture/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/reference/compiler-architecture/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/reference/compiler-architecture/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/reference/compiler-architecture/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/reference/compiler-architecture/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/reference/compiler-architecture/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/reference/compiler-architecture/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/reference/compiler-architecture/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/reference/compiler-architecture/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/reference/compiler-architecture/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/reference/compiler-architecture/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/reference/compiler-architecture/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/reference/compiler-architecture/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/reference/compiler-architecture/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="Nada encontrado" data-results="resultados" data-failed="Não foi possível carregar o índice de busca" data-prefix="pt-BR/">
+<a class="skip" href="#site-main">Ir para o conteúdo</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Português (Brasil)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Português (Brasil)</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../reference/compiler-architecture/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/reference/compiler-architecture/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/reference/compiler-architecture/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/reference/compiler-architecture/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/reference/compiler-architecture/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" aria-current="true" href="./">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/reference/compiler-architecture/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/reference/compiler-architecture/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/reference/compiler-architecture/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/reference/compiler-architecture/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/reference/compiler-architecture/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/reference/compiler-architecture/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/reference/compiler-architecture/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/reference/compiler-architecture/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Alternar entre claro e escuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Seções"><ul>
+<li><a href="../../">Início</a></li>
+<li><a href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a href="../../guide/overview/">Guia da linguagem</a></li>
+<li><a href="../../guide/testing/">Trabalhando com Onion</a></li>
+<li><a href="../../examples/overview/">Exemplos</a></li>
+<li><a href="../../tools/compiler/">Ferramentas</a></li>
+<li><a href="../../batteries/llm/">Baterias</a></li>
+<li><a href="../specification/" class="open">Referência</a></li>
+<li><a href="../../contributing/development/">Como contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Início</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a class="tab" href="../../guide/overview/">Guia da linguagem</a></li>
+<li><a class="tab" href="../../guide/testing/">Trabalhando com Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Exemplos</a></li>
+<li><a class="tab" href="../../tools/compiler/">Ferramentas</a></li>
+<li><a class="tab" href="../../batteries/llm/">Baterias</a></li>
+<li class="open"><a class="tab" href="../specification/">Referência</a><ul>
+<li><a href="../specification/">Especificação da linguagem</a></li>
+<li><a href="../stdlib/">Biblioteca padrão</a></li>
+<li><a href="../effects/">Efeitos</a></li>
+<li><a href="../../../api/index.html">Documentação da API (oniondoc)</a></li>
+<li><a href="./" aria-current="page">Arquitetura do compilador</a></li>
+<li><a href="../error-codes/">Códigos de erro</a></li>
+<li><a href="../../migration/pre-1.0/">Migrar para a 1.0</a></li>
+<li><span class="group">Compiler Internals</span><ul>
+<li><a href="../../../compiler/tail-call-optimization/">Tail Call Optimization&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+</ul></li>
+<li><a class="tab" href="../../contributing/development/">Como contribuir</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="compiler-architecture">Arquitetura do compilador<a class="anchor" href="#compiler-architecture" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Nesta página</summary><ul>
+<li><a href="#overview">Visão geral</a></li>
+<li><a href="#where-the-source-is">Onde está o código-fonte</a></li>
+<li><a href="#phase-1-parsing">Fase 1: análise sintática</a></li>
+<li><a href="#phase-2-rewriting">Fase 2: reescrita</a></li>
+<li><a href="#phase-3-typing">Fase 3: tipagem</a></li>
+<li><a href="#phase-4-tail-call-optimization">Fase 4: otimização de chamadas de cauda</a></li>
+<li><a href="#phase-5-mutual-recursion-optimization">Fase 5: otimização da recursão mútua</a></li>
+<li><a href="#phase-6-code-generation">Fase 6: geração de código</a></li>
+<li><a href="#phase-7-contract-checks">Fase 7: verificação de contratos</a></li>
+<li><a href="#results-and-errors">Resultados e erros</a></li>
+<li><a href="#the-tools">As ferramentas</a></li>
+<li><a href="#self-hosting">Auto-hospedagem</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></details>
+<p>O compilador do Onion transforma arquivos <code>.on</code> em bytecode da JVM em sete fases. Ele é escrito em Onion.</p>
+<h2 id="overview">Visão geral<a class="anchor" href="#overview" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-text">.on files
+    ↓
+[1] Parsing                      → untyped AST
+    ↓
+[2] Rewriting                    → simpler untyped AST
+    ↓
+[3] Typing                       → typed AST
+    ↓
+[4] TailCallOptimization         → typed AST
+    ↓
+[5] MutualRecursionOptimization  → typed AST
+    ↓
+[6] BytecodeGeneration           → class files
+    ↓
+[7] ContractChecks
+</code></pre></div>
+<p><code>pipeline/PipelineRunner.on</code> executa as fases em ordem. Uma fase que encontra erros interrompe a compilação. Uma fase que falha de forma inesperada é relatada como <code>I0000</code>, com o nome da fase.</p>
+<p>Para ver o tempo de cada fase, compile com <code>--profile-compile</code>.</p>
+<h2 id="where-the-source-is">Onde está o código-fonte<a class="anchor" href="#where-the-source-is" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>O compilador está em duas árvores, porque o <a href="../../contributing/building/#how-the-build-works">build</a> compila uma antes da outra:</p>
+<div class="table" role="region" aria-label="Árvore / O que contém" tabindex="0"><table>
+<thead><tr><th>Árvore</th><th>O que contém</th></tr>
+</thead>
+<tbody>
+<tr><td><code>src/main/onion/onion/compiler/</code></td><td>O scanner, as duas árvores sintáticas, a busca de classes, os valores de erro</td></tr>
+<tr><td><code>src/main/onion-late/onion/compiler/</code></td><td>As fases em si</td></tr>
+</tbody></table></div>
+<p>Os caminhos abaixo partem de <code>onion/compiler/</code> em uma das duas.</p>
+<h2 id="phase-1-parsing">Fase 1: análise sintática<a class="anchor" href="#phase-1-parsing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>O analisador é de descida recursiva e escrito à mão. Ele lê os tokens de <code>parser/OnionScanner.on</code> e constrói a AST sem tipos, definida em <code>AST.on</code>.</p>
+<p>A gramática está dividida entre os arquivos de <code>parser/</code>:</p>
+<div class="table" role="region" aria-label="Arquivo / O que analisa" tabindex="0"><table>
+<thead><tr><th>Arquivo</th><th>O que analisa</th></tr>
+</thead>
+<tbody>
+<tr><td><code>TypeParser.on</code></td><td>Tipos e parâmetros</td></tr>
+<tr><td><code>LiteralParser.on</code></td><td>Números e strings</td></tr>
+<tr><td><code>ExpressionParser.on</code></td><td>Operadores, chamadas, lambdas</td></tr>
+<tr><td><code>StatementParser.on</code></td><td>Blocos, fluxo de controle, padrões</td></tr>
+<tr><td><code>DeclarationParser.on</code></td><td>Funções, tipos, membros</td></tr>
+<tr><td><code>OnionFastParser.on</code></td><td>O arquivo inteiro e suas importações</td></tr>
+</tbody></table></div>
+<p>Quando o analisador falha, <code>OnionSourceParsing.on</code> o executa de novo em modo de recuperação. Essa execução reúne vários erros de sintaxe, e não só o primeiro.</p>
+<h2 id="phase-2-rewriting">Fase 2: reescrita<a class="anchor" href="#phase-2-rewriting" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>rewrite/OnionRewriting.on</code> transforma a sintaxe conveniente em uma mais simples, antes de qualquer tipo ser conhecido:</p>
+<div class="table" role="region" aria-label="O que se escreve / Onde é transformado" tabindex="0"><table>
+<thead><tr><th>O que se escreve</th><th>Onde é transformado</th></tr>
+</thead>
+<tbody>
+<tr><td><code>main</code> com parâmetros, <code>tool</code></td><td><code>CommandLineRewriting.on</code></td></tr>
+<tr><td><code>from re"..."</code>, <code>derive!</code>, <code>shape</code></td><td><code>RecordRewriting.on</code></td></tr>
+<tr><td><code>do[M] { ... }</code></td><td><code>DoRewriting.on</code></td></tr>
+<tr><td>Instâncias de traits</td><td><code>TraitRewriting.on</code></td></tr>
+<tr><td>Um <code>enum</code> com <code>case</code></td><td><code>AdtEnumLowering.on</code></td></tr>
+</tbody></table></div>
+<h2 id="phase-3-typing">Fase 3: tipagem<a class="anchor" href="#phase-3-typing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>typing/TypingRun.on</code> faz quatro passagens por todos os arquivos:</p>
+<ol>
+<li><code>OnionHeaderPass.on</code> registra as classes, interfaces, records, enums e aliases.</li>
+<li><code>OnionOutlinePass.on</code> resolve membros, supertipos e parâmetros de tipo.</li>
+<li><code>TypingBodyPass.on</code> verifica os corpos de métodos e construtores, e infere os tipos.</li>
+<li><code>OnionDuplicationPass.on</code> encontra membros duplicados e métodos que o apagamento de tipos torna iguais.</li>
+</ol>
+<p>Depois ele verifica os efeitos e os contratos. O resultado é a AST com tipos, definida em <code>TypedAST.on</code>: toda expressão tem um tipo e todo nome aponta para o que significa.</p>
+<p>Arquivos de <code>typing/</code> que vale a pena conhecer:</p>
+<div class="table" role="region" aria-label="Arquivo / O que faz" tabindex="0"><table>
+<thead><tr><th>Arquivo</th><th>O que faz</th></tr>
+</thead>
+<tbody>
+<tr><td><code>OnionExpressionDispatch.on</code></td><td>Envia cada espécie de expressão ao código que determina o tipo dela</td></tr>
+<tr><td><code>OnionNameResolution.on</code></td><td>Encontra o tipo que um nome significa</td></tr>
+<tr><td><code>MethodResolution.on</code></td><td>Escolhe entre sobrecargas</td></tr>
+<tr><td><code>GenericMethodTypeArguments.on</code></td><td>Infere os argumentos de tipo de uma chamada</td></tr>
+<tr><td><code>OnionMethodCalls.on</code></td><td>Determina o tipo das chamadas de método</td></tr>
+</tbody></table></div>
+<p>As classes são buscadas por <code>ClassTable.on</code>; as variáveis locais, por <code>LocalContext.on</code>.</p>
+<h2 id="phase-4-tail-call-optimization">Fase 4: otimização de chamadas de cauda<a class="anchor" href="#phase-4-tail-call-optimization" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>optimization/OnionTailCallOptimization.on</code> transforma em laço um método que chama a si mesmo em posição de cauda. O método precisa ser um que nada possa sobrescrever: private, static, final ou de uma classe que nada possa estender.</p>
+<h2 id="phase-5-mutual-recursion-optimization">Fase 5: otimização da recursão mútua<a class="anchor" href="#phase-5-mutual-recursion-optimization" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>optimization/OnionMutualRecursionOptimization.on</code> transforma em um único laço um grupo de métodos <code>@TailRecursive</code> que chamam uns aos outros. Ele avisa com <code>W0016</code> quando um grupo não atende às condições.</p>
+<h2 id="phase-6-code-generation">Fase 6: geração de código<a class="anchor" href="#phase-6-code-generation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>backend/asm/OnionCodeGeneration.on</code> grava os arquivos de classe com a biblioteca <a href="https://asm.ow2.io/">ASM</a>. Eles rodam no Java 17 ou posterior.</p>
+<div class="table" role="region" aria-label="Arquivo em backend/asm/ / O que faz" tabindex="0"><table>
+<thead><tr><th>Arquivo em <code>backend/asm/</code></th><th>O que faz</th></tr>
+</thead>
+<tbody>
+<tr><td><code>OnionCodeVisitor.on</code></td><td>Envia cada nó da AST com tipos ao código que o emite</td></tr>
+<tr><td><code>MethodEmitter.on</code></td><td>Grava um método</td></tr>
+<tr><td><code>OnionLocalSlots.on</code></td><td>Atribui slots às variáveis locais</td></tr>
+<tr><td><code>AsmUtil.on</code></td><td>Mapeia os tipos do Onion para os da JVM</td></tr>
+</tbody></table></div>
+<h2 id="phase-7-contract-checks">Fase 7: verificação de contratos<a class="anchor" href="#phase-7-contract-checks" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>verification/OnionContractChecks.on</code> executa partes do programa que acabou de compilar:</p>
+<ul>
+<li>um contraexemplo de uma cláusula <code>history</code>;</li>
+<li>um predicado com <code>ensures result</code>, com valores de amostra;</li>
+<li>cada <code>Shape</code>: o que ele imprime deve ser lido de volta como o mesmo valor.</li>
+</ul>
+<p>Só é executado código sem efeitos externos.</p>
+<h2 id="results-and-errors">Resultados e erros<a class="anchor" href="#results-and-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>OnionCompiler.on</code> é a porta de entrada para as ferramentas. <code>compile</code> retorna um <code>CompilationOutcome</code>:</p>
+<ul>
+<li><code>Success(classes)</code>: os arquivos de classe, em memória;</li>
+<li><code>Failure(errors)</code>: uma lista de <code>CompileError</code>.</li>
+</ul>
+<p><code>compileDetailed</code> também fornece os avisos, os tempos e as árvores.</p>
+<p><code>CompilationReporter.on</code> imprime um erro com o código, o lugar e, muitas vezes, uma dica:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Wrong.on:1:14: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  1 | val x: Int = "hello"
+    |              ~~~~~~~
+1 error to fix.
+</code></pre></div>
+<p><a href="../error-codes/">Códigos de erro</a> explica todos os códigos.</p>
+<h2 id="the-tools">As ferramentas<a class="anchor" href="#the-tools" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Os comandos compartilham o compilador. Seus pontos de entrada estão em <code>src/main/onion-late/onion/tools/</code>:</p>
+<div class="table" role="region" aria-label="Comando / Arquivo" tabindex="0"><table>
+<thead><tr><th>Comando</th><th>Arquivo</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onionc</code></td><td><code>OnionCompilerFrontend.on</code></td></tr>
+<tr><td><code>onion</code></td><td><code>OnionShell.on</code>, que executa um script por meio de <code>OnionScriptRunner.on</code></td></tr>
+<tr><td><code>onion repl</code></td><td><code>Repl.on</code></td></tr>
+</tbody></table></div>
+<p><code>onion</code> mantém as classes de um script em memória e as carrega por meio de <code>OnionClassLoader.on</code>.</p>
+<h2 id="self-hosting">Auto-hospedagem<a class="anchor" href="#self-hosting" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Um compilador escrito em sua própria linguagem precisa de uma cópia mais antiga de si mesmo para começar. Essa cópia é a semente, <code>bootstrap/seed/onion-seed.jar</code>. <code>./build.on test-bootstrap</code> verifica se o novo compilador reproduz seus próprios arquivos de classe byte a byte.</p>
+<h2 id="next-steps">Próximos passos<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../specification/">Especificação da linguagem</a> - Detalhes da linguagem</li>
+<li><a href="../../contributing/building/">Compilar a partir do código-fonte</a> - Construir o compilador</li>
+<li><a href="../../contributing/development/">Guia de desenvolvimento</a> - Mudar o compilador</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/pt-BR/reference/compiler-architecture.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Próxima">
+<a class="previous" rel="prev" href="../effects/"><span>Anterior</span>Efeitos</a>
+<a class="next" rel="next" href="../error-codes/"><span>Próxima</span>Códigos de erro</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Nesta página"><p>Nesta página</p><ul>
+<li><a href="#overview">Visão geral</a></li>
+<li><a href="#where-the-source-is">Onde está o código-fonte</a></li>
+<li><a href="#phase-1-parsing">Fase 1: análise sintática</a></li>
+<li><a href="#phase-2-rewriting">Fase 2: reescrita</a></li>
+<li><a href="#phase-3-typing">Fase 3: tipagem</a></li>
+<li><a href="#phase-4-tail-call-optimization">Fase 4: otimização de chamadas de cauda</a></li>
+<li><a href="#phase-5-mutual-recursion-optimization">Fase 5: otimização da recursão mútua</a></li>
+<li><a href="#phase-6-code-generation">Fase 6: geração de código</a></li>
+<li><a href="#phase-7-contract-checks">Fase 7: verificação de contratos</a></li>
+<li><a href="#results-and-errors">Resultados e erros</a></li>
+<li><a href="#the-tools">As ferramentas</a></li>
+<li><a href="#self-hosting">Auto-hospedagem</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar na documentação" aria-label="Buscar na documentação" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

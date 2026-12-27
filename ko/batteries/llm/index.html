@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM 배터리(onion-llm) - Onion Programming Language</title>
+<meta name="description" content="onion-llm은 Onion의 첫 번째 배터리입니다. 배터리는 onion.jar 안에 들어 있지 않고, 별도의 Maven 아티팩트로 나란히 배포되는 선택적 라이브러리입니다. Anthropic Messages API로 Claude를 호출하고, JSON 파일을 읽을 때 쓰는 것과 같은…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="LLM 배터리(onion-llm) - Onion Programming Language">
+<meta property="og:description" content="onion-llm은 Onion의 첫 번째 배터리입니다. 배터리는 onion.jar 안에 들어 있지 않고, 별도의 Maven 아티팩트로 나란히 배포되는 선택적 라이브러리입니다. Anthropic Messages API로 Claude를 호출하고, JSON 파일을 읽을 때 쓰는 것과 같은…">
+<link rel="canonical" href="https://onion-lang.org/ko/batteries/llm/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/batteries/llm/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/batteries/llm/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/batteries/llm/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/batteries/llm/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/batteries/llm/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/batteries/llm/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/batteries/llm/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/batteries/llm/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/batteries/llm/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/batteries/llm/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/batteries/llm/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/batteries/llm/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/batteries/llm/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/batteries/llm/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../batteries/llm/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/batteries/llm/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/batteries/llm/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/batteries/llm/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/batteries/llm/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/batteries/llm/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/batteries/llm/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/batteries/llm/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/batteries/llm/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/batteries/llm/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/batteries/llm/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/batteries/llm/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/batteries/llm/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../../guide/overview/">언어 가이드</a></li>
+<li><a href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../tools/compiler/">도구</a></li>
+<li><a href="./" class="open">배터리</a></li>
+<li><a href="../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li><a class="tab" href="../../guide/overview/">언어 가이드</a></li>
+<li><a class="tab" href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../tools/compiler/">도구</a></li>
+<li class="open"><a class="tab" href="./">배터리</a><ul>
+<li><a href="./" aria-current="page">LLM 배터리(onion-llm)</a></li>
+</ul></li>
+<li><a class="tab" href="../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="llm-battery-onion-llm">LLM 배터리(<code>onion-llm</code>)<a class="anchor" href="#llm-battery-onion-llm" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#install">설치</a></li>
+<li class="sub"><a href="#an-unreleased-build">릴리스되지 않은 빌드</a></li>
+<li><a href="#the-api">API</a></li>
+<li class="sub"><a href="#defaults">기본값</a></li>
+<li class="sub"><a href="#how-a-response-is-read">응답을 읽는 방법</a></li>
+<li><a href="#errors">오류</a></li>
+<li><a href="#effects-and-plan">효과와 --plan</a></li>
+<li><a href="#testing-without-an-api-key">API 키 없이 테스트하기</a></li>
+<li><a href="#building-the-battery">배터리 빌드하기</a></li>
+</ul></details>
+<p><code>onion-llm</code>은 Onion의 첫 번째 <em>배터리</em>입니다. 배터리는 <code>onion.jar</code> 안에 들어 있지 않고, 별도의 Maven 아티팩트로 나란히 배포되는 선택적 라이브러리입니다. Anthropic Messages API로 Claude를 호출하고, JSON 파일을 읽을 때 쓰는 것과 같은 <code>Shape</code>로 답을 타입이 있는 레코드로 읽어 옵니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.onion-lang:onion-llm:&lt;version&gt;"</span>
+<span class="k">import</span> { onion.llm.<span class="t">Llm</span>; onion.llm.<span class="t">LlmError</span> }
+
+<span class="k">record</span> <span class="t">Action</span>(owner: <span class="t">String</span>, task: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+<span class="k">record</span> <span class="t">Summary</span>(title: <span class="t">String</span>, actions: <span class="t">List</span>[<span class="t">Action</span>], risk: <span class="t">Int</span>?) { <span class="k">shape</span> doc = json }
+
+<span class="k">val</span> claude = <span class="t">Llm</span>::<span class="f">claude</span>().<span class="f">effort</span>(<span class="s">"low"</span>).<span class="f">system</span>(<span class="s">"You summarize meetings."</span>)
+<span class="k">val</span> r: <span class="t">Result</span>[<span class="t">Summary</span>, <span class="t">LlmError</span>] = claude.<span class="f">ask</span>(<span class="t">Summary</span>::<span class="f">doc</span>(), <span class="s">"Summarize: "</span> + notes)
+r <span class="k">match</span> {
+  <span class="k">case</span> ok: <span class="t">Result</span>.<span class="t">Ok</span> =&gt; <span class="f">println</span>(ok.<span class="f">value</span>().<span class="f">title</span>())
+  <span class="k">case</span> err: <span class="t">Result</span>.<span class="t">Err</span> =&gt;
+    err.<span class="f">error</span>() <span class="k">match</span> {
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Refusal</span> =&gt; <span class="f">println</span>(<span class="s">"declined: "</span> + e.<span class="f">category</span>())
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Invalid</span> =&gt; <span class="k">foreach</span> d: <span class="t">Defect</span> <span class="k">in</span> e.<span class="f">defects</span>() { <span class="f">println</span>(d.<span class="f">describe</span>()) }
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Truncated</span> =&gt; <span class="f">println</span>(<span class="s">"output cut at max_tokens"</span>)
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Api</span> =&gt; <span class="f">println</span>(<span class="s">"api "</span> + e.<span class="f">status</span>() + <span class="s">": "</span> + e.<span class="f">message</span>())
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Transport</span> =&gt; <span class="f">println</span>(<span class="s">"network: "</span> + e.<span class="f">message</span>())
+    }
+}
+
+<span class="k">val</span> t: <span class="t">Result</span>[<span class="t">String</span>, <span class="t">LlmError</span>] = claude.<span class="f">text</span>(<span class="s">"Say hi in Japanese"</span>)
+</code></pre></div>
+<p>답의 모양은 레코드 하나로만 기술합니다. <code>Summary::doc().jsonSchema()</code>가 구조화된 출력 형식으로 전송되므로 모델은 그 모양을 따라야 합니다. 응답은 <code>Summary::doc().parse(...)</code>로 읽으므로, 그래도 맞지 않는 부분은 예외가 아니라 <code>actions[1].owner</code> 같은 경로가 붙은 결함으로 돌아옵니다.</p>
+<h2 id="install">설치<a class="anchor" href="#install" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>릴리스는 Maven Central에 <code>org.onion-lang:onion-llm</code>으로, Onion과 같은 버전으로 배포됩니다. 스크립트에는 <code>//&gt; using dep</code> 줄만 있으면 됩니다(<a href="../../tools/script-runner/">스크립트 실행기</a> 참고).</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.onion-lang:onion-llm:&lt;version&gt;"</span>
+</code></pre></div>
+<p>프로젝트에서는 <code>onion.toml</code>에 적습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
+<span class="s">"org.onion-lang:onion-llm"</span> = <span class="s">"&lt;version&gt;"</span>
+</code></pre></div>
+<div class="table" role="region" aria-label="/" tabindex="0"><table>
+<thead><tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td>좌표</td><td><code>org.onion-lang:onion-llm:&lt;version&gt;</code></td></tr>
+<tr><td>패키지</td><td><code>onion.llm</code> (<code>Llm</code>, <code>Claude</code>, <code>LlmError</code>)</td></tr>
+<tr><td>의존 대상</td><td><code>com.anthropic:anthropic-java</code> 2.68.0(공식 Java SDK)</td></tr>
+<tr><td>Onion 런타임</td><td><code>org.onion-lang:onion</code>, <code>provided</code>: 스크립트는 이미 <code>onion.jar</code>와 함께 실행되므로 배터리가 사본을 하나 더 가져오지 않습니다</td></tr>
+</tbody></table></div>
+<p>Onion 런타임은 일부러 <code>provided</code>로 두었습니다. <code>//&gt; using dep</code>과 <code>[dependencies]</code>는 전이 의존성을 모두 클래스패스에 올립니다. 그래서 일반 의존성이라면 스크립트를 실행하는 컴파일러 옆에 두 번째 컴파일러(와 그 ASM, JLine, LSP4J)가, 어쩌면 다른 버전으로 올라오게 됩니다. 배터리를 직접 쓰는 Java나 Kotlin 프로그램은 같은 버전의 <code>org.onion-lang:onion</code>을 스스로 선언합니다.</p>
+<h3 id="an-unreleased-build">릴리스되지 않은 빌드<a class="anchor" href="#an-unreleased-build" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>아직 릴리스되지 않은 배터리를 써 보려면 Onion 체크아웃에서 Maven 저장소를 빌드하세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on maven --version 0.135.0-local
+</code></pre></div>
+<p>이때 배터리의 테스트도 실행됩니다. 저장소는 체크아웃의 <code>target/standalone/maven</code>이며, 지정한 버전만 들어 있습니다.</p>
+<p>그런 다음 의존성 옆에 그 저장소를 절대 <code>file:</code> URL로 적습니다. 스크립트에서는 <code>//&gt; using repository</code>를, <code>onion.toml</code>에서는 <code>[[repositories]]</code>를 씁니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.onion-lang:onion-llm:0.135.0-local"</span>
+<span class="c">//&gt; using repository "file:///home/you/onion/target/standalone/maven"</span>
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
+<span class="s">"org.onion-lang:onion-llm"</span> = <span class="s">"0.135.0-local"</span>
+
+<span class="k">[[repositories]</span>]
+url = <span class="s">"file:///home/you/onion/target/standalone/maven"</span>
+</code></pre></div>
+<p>Windows에서는 URL이 <code>file:///C:/Users/you/onion/target/standalone/maven</code>과 같은 모양입니다.</p>
+<p><code>onion.jar</code> 자체는 바뀌지 않습니다. 배터리와 SDK는 그것을 요청한 스크립트와 프로젝트의 클래스패스에만 올라갑니다.</p>
+<h2 id="the-api">API<a class="anchor" href="#the-api" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Llm::claude()</code>는 클라이언트를 기술하는 불변 값인 <code>Claude</code>를 돌려줍니다. 빌더의 각 단계는 새 <code>Claude</code>를 돌려주고 원래 값은 그대로 두므로, 기본 클라이언트를 공유하면서 필요에 맞게 바꿔 쓸 수 있습니다. 만드는 일에는 효과가 없으며, <code>ask</code>와 <code>text</code>만 API를 호출합니다.</p>
+<div class="table" role="region" aria-label="메서드 / 의미" tabindex="0"><table>
+<thead><tr><th>메서드</th><th>의미</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Llm::claude()</code></td><td>아래의 기본값</td></tr>
+<tr><td><code>Llm::claude(model)</code></td><td>모델만 바꾼 기본값</td></tr>
+<tr><td><code>.model(id)</code></td><td>모델 ID, 예: <code>"claude-sonnet-5-5"</code></td></tr>
+<tr><td><code>.effort(level)</code></td><td><code>output_config.effort</code>: <code>"low"</code>, <code>"medium"</code>, <code>"high"</code>, <code>"xhigh"</code>, <code>"max"</code></td></tr>
+<tr><td><code>.maxTokens(n)</code></td><td><code>max_tokens</code>, 출력의 상한</td></tr>
+<tr><td><code>.system(text)</code></td><td>시스템 프롬프트(<code>null</code>이면 없앱니다)</td></tr>
+<tr><td><code>.fallbacks(on)</code></td><td>서버 쪽 거절 대체, 기본으로 켜져 있음</td></tr>
+<tr><td><code>.baseUrl(url)</code></td><td>요청을 다른 곳으로 보냅니다: 게이트웨이, 프록시, 테스트용 로컬 가짜 서버</td></tr>
+<tr><td><code>.apiKey(key)</code></td><td>환경에서 찾는 대신 이 키를 씁니다</td></tr>
+<tr><td><code>.ask(shape, prompt)</code></td><td><code>Result[T, LlmError]</code>: <code>json</code> shape로 읽은 답</td></tr>
+<tr><td><code>.text(prompt)</code></td><td><code>Result[String, LlmError]</code>: 자유로운 텍스트 답</td></tr>
+</tbody></table></div>
+<p>빌더 단계에 잘못된 값을 주면(<code>effort("extreme")</code>, <code>maxTokens(0)</code>, 상대 <code>baseUrl</code>) 그 코드가 적힌 자리에서 <code>IllegalArgumentException</code>이 발생합니다. JSON Schema가 없는 shape를 <code>ask</code>에 넘겨도 마찬가지입니다. JSON Schema는 <code>shape name = json</code> shape에만 있고(<code>Shape.hasJsonSchema()</code>), 정규식이나 config shape를 넘기는 것은 프로그래밍 오류이지 응답을 받고서야 알게 될 일이 아닙니다. <code>Http::request</code>의 빌더도 같은 규칙을 따릅니다.</p>
+<h3 id="defaults">기본값<a class="anchor" href="#defaults" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="table" role="region" aria-label="설정 / 기본값 / 바꾸는 방법" tabindex="0"><table>
+<thead><tr><th>설정</th><th>기본값</th><th>바꾸는 방법</th></tr>
+</thead>
+<tbody>
+<tr><td>모델</td><td><code>claude-opus-5-5</code></td><td><code>.model(...)</code></td></tr>
+<tr><td>노력 수준(effort)</td><td><code>"medium"</code></td><td><code>.effort(...)</code></td></tr>
+<tr><td><code>max_tokens</code></td><td>16000</td><td><code>.maxTokens(...)</code></td></tr>
+<tr><td>거절 대체</td><td><strong>켜짐</strong>: 베타 헤더 <code>server-side-fallback-2026-07-01</code>과 함께 <code>fallbacks: "default"</code></td><td><code>.fallbacks(false)</code></td></tr>
+<tr><td>자격 증명</td><td><code>ANTHROPIC_API_KEY</code> 또는 <code>ant auth login</code> 프로필</td><td><code>.apiKey(...)</code></td></tr>
+<tr><td>재시도</td><td>SDK의 방식: 429, 5xx, 연결 실패에 대해 간격을 늘려 가며 2번 재시도</td><td>—</td></tr>
+</tbody></table></div>
+<p>거절 대체는 기본으로 켜져 있습니다. 안전 분류기가 요청을 거절하면, API는 거절을 돌려주는 대신 그 거절 범주에 대해 Anthropic이 권장하는 대체 모델로 서버에서 요청을 다시 실행합니다. 이어진 모델이 모두 거절했을 때만 <code>LlmError.Refusal</code>을 보게 됩니다. <code>.fallbacks(false)</code>는 <code>fallbacks</code> 필드도 베타 헤더도 보내지 않으므로, 거절된 요청은 곧바로 거절로 돌아옵니다.</p>
+<p>배터리는 <code>thinking</code> 매개변수를 보내지 않습니다. Claude Opus 5.5는 항상 사고하며, <code>thinking: {type: "disabled"}</code>와 토큰 예산에는 모두 400으로 답합니다. 조절은 effort로 합니다. effort가 낮을수록 사고가 줄어듭니다. 요청은 스트리밍을 쓰지 않습니다.</p>
+<p>자격 증명은 SDK의 <code>fromEnv()</code>와 같은 방식으로 찾습니다. <code>ANTHROPIC_API_KEY</code>(또는 <code>ANTHROPIC_AUTH_TOKEN</code>)를 먼저 보고, 없으면 <code>ant auth login</code> 프로필을 씁니다. <code>ANTHROPIC_BASE_URL</code>도 적용되며, <code>.baseUrl(...)</code>이 이보다 우선합니다. 자격 증명이 전혀 없어도 요청은 인증 없이 전송되고, <code>LlmError.Api</code> 401 <code>authentication_error</code>로 돌아옵니다.</p>
+<h3 id="how-a-response-is-read">응답을 읽는 방법<a class="anchor" href="#how-a-response-is-read" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>호출할 때마다 정해진 순서로 응답을 확인합니다.</p>
+<ol>
+<li><code>stop_reason: "refusal"</code>은 <code>LlmError.Refusal</code>이 되며, API가 준 경우 <code>stop_details</code>의 범주와 설명도 담깁니다. 거절은 HTTP 200이므로 내용을 읽기 전에 확인합니다.</li>
+<li><code>stop_reason: "max_tokens"</code>(또는 <code>"model_context_window_exceeded"</code>)는 <code>LlmError.Truncated</code>가 되며, 그때까지의 텍스트를 간직합니다.</li>
+<li>그 밖의 경우 답은 응답에 있는 텍스트 블록의 텍스트이며, 사고 블록은 건너뜁니다. <code>text</code>는 이를 그대로 돌려줍니다. <code>ask</code>는 <code>shape.parse</code>로 읽고, <code>Outcome.Bad</code>는 모든 결함과 원문을 담은 <code>LlmError.Invalid</code>가 됩니다.</li>
+</ol>
+<h2 id="errors">오류<a class="anchor" href="#errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>LlmError</code>는 레코드 다섯 개가 중첩된 봉인 인터페이스입니다. 패턴에서는 중첩 타입을 점으로 적고, 봉인 타입에 대한 <code>match</code>는 빠진 경우가 없는지 검사합니다. 그래서 이 페이지 첫머리의 <code>match</code>에는 <code>case _</code>가 필요 없고, 경우를 하나 빠뜨리면 컴파일 오류(E0042)입니다.</p>
+<div class="table" role="region" aria-label="경우 / 구성 요소 / 언제" tabindex="0"><table>
+<thead><tr><th>경우</th><th>구성 요소</th><th>언제</th></tr>
+</thead>
+<tbody>
+<tr><td><code>LlmError.Transport</code></td><td><code>message()</code>, <code>cause()</code></td><td>HTTP 응답 없음: 연결이 실패했거나 끊겼거나, 응답을 읽을 수 없었거나, 설정된 자격 증명 출처를 해석할 수 없었습니다</td></tr>
+<tr><td><code>LlmError.Api</code></td><td><code>status()</code>, <code>errorType()</code>, <code>message()</code>, <code>retryable()</code></td><td>API가 오류 상태로 답했습니다. <code>errorType()</code>은 API의 오류 종류입니다(<code>"invalid_request_error"</code>, <code>"rate_limit_error"</code>, <code>"overloaded_error"</code> 등). <code>retryable()</code>은 429와 5xx에서 true이며, SDK가 이미 재시도한 뒤입니다</td></tr>
+<tr><td><code>LlmError.Refusal</code></td><td><code>category()</code>, <code>explanation()</code></td><td><code>stop_reason: "refusal"</code>. 두 구성 요소 모두 null일 수 있습니다</td></tr>
+<tr><td><code>LlmError.Truncated</code></td><td><code>stopReason()</code>, <code>partialText()</code></td><td>출력이 <code>max_tokens</code>에 이르렀습니다: <code>.maxTokens(...)</code>를 늘리세요</td></tr>
+<tr><td><code>LlmError.Invalid</code></td><td><code>defects()</code>, <code>rawText()</code></td><td>답을 shape로 읽을 수 없습니다</td></tr>
+</tbody></table></div>
+<p>모든 경우에는 한 줄로 설명해 주는 <code>describe()</code>도 있습니다.</p>
+<p>API 오류의 종류는 <code>type()</code>이 아니라 <code>errorType()</code>입니다. <code>type</code>은 Onion의 예약어이므로 <code>e.type()</code>은 구문 분석이 되지 않습니다.</p>
+<p>오류는 값입니다. <code>ask</code>와 <code>text</code>는 오류를 <code>Err</code>에 담아 돌려주고 던지지 않습니다. 예외가 되는 것은 위에서 말한 프로그래밍 오류(<code>IllegalArgumentException</code>)와 스레드가 중단된 경우뿐입니다.</p>
+<h2 id="effects-and-plan">효과와 <code>--plan</code><a class="anchor" href="#effects-and-plan" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>배터리의 jar에는 <code>META-INF/onion/effect-table.txt</code>에 효과 표가 들어 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-text">onion.llm.Llm#*=pure
+onion.llm.Claude#*=pure
+onion.llm.Claude#ask=net:api.anthropic.com,env:ANTHROPIC_API_KEY
+onion.llm.Claude#text=net:api.anthropic.com,env:ANTHROPIC_API_KEY
+onion.llm.LlmError#*=pure
+</code></pre></div>
+<p>클라이언트를 만드는 것은 <code>pure</code>입니다. <code>ask</code>와 <code>text</code>는 <code>net</code>(<code>api.anthropic.com</code>에 접속)과 <code>env</code>(<code>ANTHROPIC_API_KEY</code>를 읽음)입니다. 오류 값은 <code>pure</code>입니다.</p>
+<p>컴파일러는 클래스패스에 있는 jar에서 이 표를 읽습니다(<a href="../../reference/effects/">효과 레퍼런스</a> 참고). 그래서 Claude를 호출하는 <code>tool</code>은 실제 효과를 선언하며, <code>net</code>이나 <code>env</code>를 빠뜨리면 오류(E0077)입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">summarize</span>(notes: <span class="t">String</span>, out: <span class="t">String</span>): <span class="t">Int</span>
+  <span class="k">requires</span> { <span class="f">read</span>(notes), <span class="f">write</span>(out), net, env, console } {
+  <span class="t">Llm</span>::<span class="f">claude</span>().<span class="f">ask</span>(<span class="t">Summary</span>::<span class="f">doc</span>(), <span class="t">Files</span>::<span class="f">readText</span>(notes)) <span class="k">match</span> {
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Ok</span>(s) =&gt; <span class="t">Files</span>::<span class="f">writeText</span>(out, s.<span class="f">title</span>()); <span class="k">return</span> <span class="n">0</span>
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Err</span>(e) =&gt; <span class="f">println</span>(e.<span class="f">describe</span>()); <span class="k">return</span> <span class="n">1</span>
+  }
+}
+</code></pre></div>
+<p><code>--plan</code>은 API를 호출하지 않고 이 tool이 무엇을 건드릴지 보여 줍니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion summarize.on --plan notes.txt summary.txt
+plan: `summarize` would
+  read    derived from notes = notes.txt
+  write   derived from out = summary.txt
+  net     api.anthropic.com
+  env     ANTHROPIC_API_KEY
+  console
+</code></pre></div>
+<h2 id="testing-without-an-api-key">API 키 없이 테스트하기<a class="anchor" href="#testing-without-an-api-key" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>클라이언트가 Messages API처럼 답하는 로컬 서버를 가리키게 하세요. <code>baseUrl</code>과 <code>apiKey</code>는 이를 위한 것입니다. 네트워크에 절대 접속하면 안 되는 테스트는 <code>onion.Server</code>를 띄워 준비한 응답을 보내고, 끝나면 멈출 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.llm.<span class="t">Llm</span>; onion.llm.<span class="t">Claude</span>; onion.llm.<span class="t">LlmError</span> }
+
+<span class="k">def</span> <span class="f">summarizeAgainst</span>(fixture: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">Summary</span>, <span class="t">LlmError</span>] {
+  <span class="k">val</span> body = <span class="t">Files</span>::<span class="f">readText</span>(<span class="s">"tests/fixtures/"</span> + fixture)
+  <span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(<span class="s">"127.0.0.1"</span>, <span class="n">0</span>).handleAll { req -&gt;
+    <span class="t">Server</span>::<span class="f">status</span>(<span class="n">200</span>, body).<span class="f">withHeader</span>(<span class="s">"Content-Type"</span>, <span class="s">"application/json"</span>)
+  }
+  <span class="k">try</span> {
+    <span class="k">val</span> claude: <span class="t">Claude</span> = <span class="t">Llm</span>::<span class="f">claude</span>().<span class="f">baseUrl</span>(<span class="s">"http://127.0.0.1:"</span> + server.<span class="f">port</span>()).<span class="f">apiKey</span>(<span class="s">"test-key"</span>)
+    <span class="k">return</span> claude.<span class="f">ask</span>(<span class="t">Summary</span>::<span class="f">doc</span>(), <span class="s">"notes"</span>)
+  } <span class="k">finally</span> {
+    server.<span class="f">stop</span>()
+  }
+}
+</code></pre></div>
+<p>준비한 응답은 Messages API의 모양을 따릅니다. <code>content</code>에는 사고 블록 다음에 텍스트 블록이 오고, <code>stop_reason</code>이 있습니다. 거절이라면 <code>content</code>는 비어 있고, <code>stop_reason</code>은 <code>"refusal"</code>이며, <code>stop_details</code>에 <code>category</code>와 <code>explanation</code>이 들어갑니다.</p>
+<h2 id="building-the-battery">배터리 빌드하기<a class="anchor" href="#building-the-battery" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>배터리는 <code>batteries/llm</code>에 있으며 <code>onion.jar</code>에는 절대 들어가지 않습니다. 작업 하나로 빌드하고 테스트합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on test-llm   <span class="c"># writes target/standalone/onion-llm.jar</span>
+</code></pre></div>
+<p>테스트는 네트워크에 접속하지 않습니다. 준비한 Messages API JSON을 돌려주고 요청을 하나하나 기록하는 로컬 <code>com.sun.net.httpserver.HttpServer</code>로 클라이언트를 향하게 합니다. 그래서 보낸 내용, 즉 모델, <code>output_config.effort</code>, <code>output_config.format</code>에 담긴 shape의 JSON Schema, <code>fallbacks: "default"</code>, 베타 헤더를 확인할 수 있습니다.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/batteries/llm.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../../tools/language-server/"><span>이전</span>언어 서버</a>
+<a class="next" rel="next" href="../../reference/specification/"><span>다음</span>언어 명세</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#install">설치</a></li>
+<li class="sub"><a href="#an-unreleased-build">릴리스되지 않은 빌드</a></li>
+<li><a href="#the-api">API</a></li>
+<li class="sub"><a href="#defaults">기본값</a></li>
+<li class="sub"><a href="#how-a-response-is-read">응답을 읽는 방법</a></li>
+<li><a href="#errors">오류</a></li>
+<li><a href="#effects-and-plan">효과와 --plan</a></li>
+<li><a href="#testing-without-an-api-key">API 키 없이 테스트하기</a></li>
+<li><a href="#building-the-battery">배터리 빌드하기</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

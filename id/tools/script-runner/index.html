@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Penjalan Skrip (onion) - Onion Programming Language</title>
+<meta name="description" content="Perintah onion mengompilasi dan menjalankan berkas sumber Onion langsung di memori, tanpa membuat berkas .class.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Penjalan Skrip (onion) - Onion Programming Language">
+<meta property="og:description" content="Perintah onion mengompilasi dan menjalankan berkas sumber Onion langsung di memori, tanpa membuat berkas .class.">
+<link rel="canonical" href="https://onion-lang.org/id/tools/script-runner/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/script-runner/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/script-runner/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/script-runner/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/script-runner/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/script-runner/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/script-runner/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/script-runner/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/script-runner/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/script-runner/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/script-runner/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/script-runner/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/script-runner/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/script-runner/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/script-runner/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Salin" data-copied="Tersalin" data-none="Tidak ada hasil" data-results="hasil" data-failed="Indeks pencarian tidak dapat dimuat" data-prefix="id/">
+<a class="skip" href="#site-main">Langsung ke isi</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Cari"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Cari</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Bahasa: Bahasa Indonesia"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Bahasa Indonesia</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/script-runner/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/tools/script-runner/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/script-runner/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/tools/script-runner/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/script-runner/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/script-runner/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/tools/script-runner/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/script-runner/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/script-runner/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/script-runner/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/tools/script-runner/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/tools/script-runner/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/tools/script-runner/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" aria-current="true" href="./">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Ganti terang/gelap"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bagian"><ul>
+<li><a href="../../">Beranda</a></li>
+<li><a href="../../getting-started/installation/">Memulai</a></li>
+<li><a href="../../guide/overview/">Panduan Bahasa</a></li>
+<li><a href="../../guide/testing/">Bekerja dengan Onion</a></li>
+<li><a href="../../examples/overview/">Contoh</a></li>
+<li><a href="../compiler/" class="open">Alat</a></li>
+<li><a href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a href="../../reference/specification/">Referensi</a></li>
+<li><a href="../../contributing/development/">Berkontribusi</a></li>
+<li><a href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Beranda</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Memulai</a></li>
+<li><a class="tab" href="../../guide/overview/">Panduan Bahasa</a></li>
+<li><a class="tab" href="../../guide/testing/">Bekerja dengan Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Contoh</a></li>
+<li class="open"><a class="tab" href="../compiler/">Alat</a><ul>
+<li><a href="../compiler/">Kompilator (onionc)</a></li>
+<li><a href="./" aria-current="page">Penjalan Skrip (onion)</a></li>
+<li><a href="../project-cli/">CLI Proyek</a></li>
+<li><a href="../repl/">REPL</a></li>
+<li><a href="../github-actions/">Integrasi Berkelanjutan</a></li>
+<li><a href="../language-server/">Language Server</a></li>
+</ul></li>
+<li><a class="tab" href="../../batteries/llm/">Pustaka Tambahan</a></li>
+<li><a class="tab" href="../../reference/specification/">Referensi</a></li>
+<li><a class="tab" href="../../contributing/development/">Berkontribusi</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Catatan Desain</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="script-runner-onion">Penjalan Skrip (onion)<a class="anchor" href="#script-runner-onion" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Di halaman ini</summary><ul>
+<li><a href="#usage">Penggunaan</a></li>
+<li><a href="#options">Opsi</a></li>
+<li class="sub"><a href="#-classpath-classpath">-classpath &lt;classpath&gt;</a></li>
+<li class="sub"><a href="#-encoding-encoding">-encoding &lt;encoding&gt;</a></li>
+<li class="sub"><a href="#-maxerrorreport-count">-maxErrorReport &lt;count&gt;</a></li>
+<li class="sub"><a href="#-super-super-class">-super &lt;super class&gt;</a></li>
+<li class="sub"><a href="#-verbose">--verbose</a></li>
+<li class="sub"><a href="#-dump-ast">--dump-ast</a></li>
+<li class="sub"><a href="#-dump-typed-ast">--dump-typed-ast</a></li>
+<li class="sub"><a href="#-profile-compile">--profile-compile</a></li>
+<li class="sub"><a href="#-profile-format-textjson">--profile-format &lt;text|json&gt;</a></li>
+<li class="sub"><a href="#-profile-output-target">--profile-output &lt;target&gt;</a></li>
+<li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
+<li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
+<li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-effects">--effects</a></li>
+<li class="sub"><a href="#-stacktrace">--stacktrace</a></li>
+<li class="sub"><a href="#-watch">--watch</a></li>
+<li><a href="#dependencies-using-dep">Dependensi (//&gt; using dep)</a></li>
+<li><a href="#program-arguments">Argumen Program</a></li>
+<li><a href="#entry-point">Titik Masuk</a></li>
+<li class="sub"><a href="#1-explicit-main-method">1. Metode main Eksplisit</a></li>
+<li class="sub"><a href="#2-first-class-with-main">2. Kelas Pertama dengan main</a></li>
+<li class="sub"><a href="#3-top-level-declarations-and-expressions">3. Deklarasi dan Ekspresi Tingkat Atas</a></li>
+<li><a href="#examples">Contoh</a></li>
+<li class="sub"><a href="#simple-script">Skrip Sederhana</a></li>
+<li class="sub"><a href="#with-arguments">Dengan Argumen</a></li>
+<li class="sub"><a href="#quick-calculations">Perhitungan Cepat</a></li>
+<li class="sub"><a href="#file-processing">Pemrosesan Berkas</a></li>
+<li><a href="#in-memory-compilation">Kompilasi di Memori</a></li>
+<li class="sub"><a href="#the-second-run-does-not-compile">Eksekusi kedua tidak mengompilasi</a></li>
+<li><a href="#multiple-source-files">Beberapa Berkas Sumber</a></li>
+<li><a href="#error-handling">Penanganan Kesalahan</a></li>
+<li class="sub"><a href="#compilation-errors">Kesalahan Kompilasi</a></li>
+<li class="sub"><a href="#runtime-errors">Runtime Errors</a></li>
+<li><a href="#debugging-with-breakpoints">Debugging dengan Breakpoint</a></li>
+<li><a href="#comparison-with-onionc">Perbandingan dengan onionc</a></li>
+<li><a href="#scripting-best-practices">Praktik Terbaik Penulisan Skrip</a></li>
+<li class="sub"><a href="#shebang-line-unix-like-systems">Baris Shebang (sistem mirip Unix)</a></li>
+<li class="sub"><a href="#error-messages">Pesan Kesalahan</a></li>
+<li class="sub"><a href="#exit-codes">Kode Keluar</a></li>
+<li><a href="#next-steps">Langkah Berikutnya</a></li>
+</ul></details>
+<p class="partly">Bagian berbahasa Inggris adalah bagian baru, atau berubah setelah halaman ini diterjemahkan.</p>
+<p>Perintah <code>onion</code> mengompilasi dan menjalankan berkas sumber Onion langsung di memori, tanpa membuat berkas <code>.class</code>.</p>
+<h2 id="usage">Penggunaan<a class="anchor" href="#usage" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion [options] source_file [program arguments]
+</code></pre></div>
+<h2 id="options">Opsi<a class="anchor" href="#options" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="-classpath-classpath"><code>-classpath &lt;classpath&gt;</code><a class="anchor" href="#-classpath-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menetapkan classpath untuk kompilasi dan eksekusi.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion -classpath lib/mylib.jar MyScript.on
+</code></pre></div>
+<h3 id="-encoding-encoding"><code>-encoding &lt;encoding&gt;</code><a class="anchor" href="#-encoding-encoding" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menentukan pengodean karakter berkas sumber. Bawaannya UTF-8.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion -encoding UTF-8 MyScript.on
+</code></pre></div>
+<h3 id="-maxerrorreport-count"><code>-maxErrorReport &lt;count&gt;</code><a class="anchor" href="#-maxerrorreport-count" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Membatasi jumlah kesalahan kompilasi yang dilaporkan.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion -maxErrorReport 10 MyScript.on
+</code></pre></div>
+<h3 id="-super-super-class"><code>-super &lt;super class&gt;</code><a class="anchor" href="#-super-super-class" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menentukan kelas yang diperluas oleh kelas hasil sintesis untuk skrip tingkat atas. Hanya bermakna jika kode sumber tidak memiliki deklarasi kelas eksplisit.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion -super java.lang.Object MyScript.on
+</code></pre></div>
+<h3 id="-verbose"><code>--verbose</code><a class="anchor" href="#-verbose" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menampilkan waktu setiap fase kompilasi (penguraian, penulisan ulang, pemeriksaan tipe, pembuatan kode) sebelum skrip berjalan.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --verbose MyScript.on
+</code></pre></div>
+<h3 id="-dump-ast"><code>--dump-ast</code><a class="anchor" href="#-dump-ast" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mencetak AST hasil penguraian ke stderr sebelum menjalankan skrip.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --dump-ast MyScript.on
+</code></pre></div>
+<h3 id="-dump-typed-ast"><code>--dump-typed-ast</code><a class="anchor" href="#-dump-typed-ast" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mencetak ringkasan AST bertipe (kelas, field, metode) ke stderr sebelum menjalankan skrip.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --dump-typed-ast MyScript.on
+</code></pre></div>
+<h3 id="-profile-compile"><code>--profile-compile</code><a class="anchor" href="#-profile-compile" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mengeluarkan profil kompilasi sebelum skrip dijalankan.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --profile-compile MyScript.on
+</code></pre></div>
+<h3 id="-profile-format-textjson"><code>--profile-format &lt;text|json&gt;</code><a class="anchor" href="#-profile-format-textjson" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Memilih keluaran profil berupa teks atau JSON.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --profile-compile --profile-format json MyScript.on
+</code></pre></div>
+<h3 id="-profile-output-target"><code>--profile-output &lt;target&gt;</code><a class="anchor" href="#-profile-output-target" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menulis profil kompilasi ke <code>stderr</code>, <code>stdout</code>, atau sebuah path berkas.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --profile-compile --profile-format json \
+      --profile-output target/script-profile.json \
+      MyScript.on
+</code></pre></div>
+<h3 id="-warn-offonerror"><code>--warn &lt;off|on|error&gt;</code><a class="anchor" href="#-warn-offonerror" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mengendalikan pelaporan peringatan. <code>error</code> memperlakukan peringatan sebagai kesalahan kompilasi.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --warn error MyScript.on
+</code></pre></div>
+<h3 id="-wno-codes"><code>--Wno &lt;codes&gt;</code><a class="anchor" href="#-wno-codes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menonaktifkan kategori peringatan tertentu berdasarkan kode atau nama.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --Wno W0001,unused-parameter MyScript.on
+</code></pre></div>
+<h3 id="-contract-seed-n-contract-samples-n"><code>--contract-seed &lt;n&gt;</code> / <code>--contract-samples &lt;n&gt;</code><a class="anchor" href="#-contract-seed-n-contract-samples-n" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mengendalikan cara predikat berparameter (<code>static def</code> yang menyatakan <code>ensures result</code>) diambil sampelnya. Sampel yang gagal melaporkan pengaturan yang menghasilkannya, sehingga eksekusinya dapat diulang persis; menaikkan jumlah sampel memperluas pencarian.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --contract-samples 500 MyScript.on
+</code></pre></div>
+<h3 id="-contracts-offcheckruntime"><code>--contracts &lt;off|check|runtime&gt;</code><a class="anchor" href="#-contracts-offcheckruntime" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menerima klausa kontrak (<code>requires</code> dan <code>ensures</code> pada metode, <code>invariant</code> dan <code>history</code> di dalam kelas) dan memeriksanya secara statis. Ini fitur pratinjau (RFC #2557). Bawaannya <code>check</code>. Dengan <code>--contracts off</code>, sebuah klausa adalah kesalahan yang menyebutkan flag ini, sehingga kontrak tidak pernah diabaikan diam-diam.</p>
+<p><code>check</code> memeriksa tipe klausa dan menjalankan pemeriksaan statis. <strong>Tidak ada yang dipaksakan saat program berjalan.</strong> <code>runtime</code> melakukan hal yang sama dan juga mempertahankan penjaga untuk setiap klausa <code>requires</code>: jika ada yang salah, metode melempar <code>onion.ContractViolation</code> (sebuah <code>AssertionError</code>) sebelum isinya berjalan, dengan klausa dan metodenya di dalam pesan. Penjaga untuk <code>ensures</code>, <code>invariant</code>, dan <code>history</code> belum dibuat. <code>verify</code> (pembuktian) adalah nama yang dicadangkan: baris perintah menolaknya sampai ia benar-benar memeriksa sesuatu.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --contracts check MyScript.on
+</code></pre></div>
+<h3 id="-effects"><code>--effects</code><a class="anchor" href="#-effects" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mencetak himpunan efek hasil inferensi setiap metode yang dikompilasi (<code>read write net exec env clock rand console unknown</code>; kosong berarti murni) ke stderr.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --effects MyScript.on
+</code></pre></div>
+<h3 id="-stacktrace"><code>--stacktrace</code><a class="anchor" href="#-stacktrace" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mencetak jejak JVM mentah untuk kesalahan runtime yang tidak ditangkap, alih-alih laporan diagnostik yang sudah ditata.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --stacktrace MyScript.on
+</code></pre></div>
+<h3 id="-watch"><code>--watch</code><a class="anchor" href="#-watch" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Menjalankan skrip, lalu menjalankannya kembali secara otomatis setiap kali berkasnya berubah. Kesalahan kompilasi dan exception runtime dicetak tanpa menghentikan pemantauan; tekan Ctrl-C untuk berhenti.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --watch MyScript.on
+</code></pre></div>
+<h2 id="dependencies-using-dep">Dependensi (<code>//&gt; using dep</code>)<a class="anchor" href="#dependencies-using-dep" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Skrip mendeklarasikan pustaka Maven yang diperlukannya di bagian kepalanya sendiri, dengan sintaks scala-cli, alih-alih mengambilnya dari <code>-classpath</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.apache.poi:poi-ooxml:5.5.1"</span>
+
+<span class="k">import</span> { org.apache.poi.xssf.usermodel.<span class="t">XSSFWorkbook</span> }
+
+<span class="k">tool</span> <span class="f">book</span>(dst: <span class="t">String</span>): <span class="t">Int</span> <span class="k">requires</span> { <span class="f">write</span>(dst), unknown } {
+  <span class="k">val</span> wb = <span class="k">new</span> <span class="t">XSSFWorkbook</span>()
+  wb.<span class="f">createSheet</span>(<span class="s">"report"</span>).<span class="f">createRow</span>(<span class="n">0</span>).<span class="f">createCell</span>(<span class="n">0</span>).<span class="f">setCellValue</span>(<span class="s">"hello"</span>)
+  <span class="k">val</span> bytes = <span class="k">new</span> java.io.<span class="t">ByteArrayOutputStream</span>()
+  wb.<span class="f">write</span>(bytes)
+  wb.<span class="f">close</span>()
+  <span class="t">Files</span>::<span class="f">writeBytes</span>(dst, bytes.<span class="f">toByteArray</span>())   <span class="c">// the `write(dst)` the tool declares</span>
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion book.on report.xlsx --plan
+</code></pre></div>
+<p>Pustaka yang tidak ada di Maven Central memerlukan repositorinya juga:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using repository "https://nexus.example.com/repository/maven-public"   // optional</span>
+<span class="c">//&gt; using dep "com.example.internal:ledger:2.3.0"</span>
+</code></pre></div>
+<ul>
+<li><code>using dep</code> menerima satu atau lebih koordinat <code>"group:artifact:version"</code>, dan <code>using repository</code> satu atau lebih URL absolut <code>http</code>, <code>https</code>, atau <code>file</code>. Nilai boleh diapit tanda kutip atau tidak, dan <code>// comment</code> di akhir diperbolehkan. Bentuk jamak <code>deps</code> dan <code>repositories</code> juga diterima.</li>
+<li>Repositori dicari <strong>sebelum</strong> Maven Central, sesuai urutan penulisan, persis seperti <code>[[repositories]]</code> pada proyek. Resolusinya menggunakan resolver Apache Ivy yang sama dengan proyek.</li>
+<li>Jar hasil resolusi, termasuk yang transitif, ada di classpath untuk kompilasi maupun eksekusi, termasuk dengan <code>--effects</code>, <code>--plan</code>/<code>--help</code> milik tool, <code>--watch</code>, dan <code>ONION_DAEMON=1</code> (daemon mengompilasi dengan jar yang sama).</li>
+<li>Direktif hanya dibaca dari <strong>blok komentar pembuka</strong>: baris <code>#!</code> opsional, lalu baris kosong dan komentar, sebelum kode apa pun. Baris <code>//&gt;</code> di sana harus berupa direktif yang benar bentuknya, dan baris <code>//&gt; using</code> setelah kode adalah kesalahan, bukan komentar yang diabaikan. Direktif yang salah bentuk menyebutkan skrip, baris, dan kolomnya, serta menghentikan eksekusi sebelum kompilasi.</li>
+<li>Versi harus pasti: rentang (<code>[1.0,2.0)</code>), <code>latest.*</code>, <code>LATEST</code>, <code>RELEASE</code>, atau <code>1.+</code> ditolak, begitu pula modul yang sama dengan dua versi. Ini aturan yang diterapkan <code>[dependencies]</code> di <code>onion.toml</code>, dari kode yang sama, sehingga koordinat yang diterima proyek juga diterima skrip. Bentuk <code>group::artifact</code> dari Scala tidak didukung; tulis nama artifact lengkapnya.</li>
+<li>Kemajuan unduhan dicetak ke stderr.</li>
+<li><code>onionc</code> membaca direktif yang sama dari berkas yang dikompilasinya, melalui parser dan cache yang sama (lihat <a href="../compiler/">kompilator</a>), dan <code>onionc --print-classpath</code> mencetak classpath hasil resolusinya.</li>
+<li>Server bahasa juga membacanya: skrip mandiri divalidasi terhadap jar hasil resolusi direktifnya (lihat <a href="../language-server/">server bahasa</a>).</li>
+</ul>
+<p><strong>Skrip tidak memiliki berkas kunci.</strong> Direktif menetapkan setiap dependensi langsung, tetapi versi transitif bergantung pada pilihan resolusi saat itu, sehingga dua mesin dapat menjalankan skrip yang sama dengan jar transitif yang berbeda. Jika hal itu penting, jadikan <a href="../project-cli/">proyek</a>: <code>[dependencies]</code> di <code>onion.toml</code> ditambah <code>onion.lock</code> yang di-commit.</p>
+<p>Agar resolusi dependensi tidak diulang, Onion menyimpan classpath di cache untuk setiap himpunan direktif (hash dari dependensi yang diurutkan dan repositori sesuai urutannya) di <code>script-deps/</code> di bawah direktori cache Onion, dan menggunakannya kembali selama semua jar yang tercantum masih ada. Direktori cache adalah <code>$ONION_CACHE_DIR</code> (atau <code>-Donion.cache.dir</code>) jika diatur, jika tidak <code>%LOCALAPPDATA%\onion\cache</code> di Windows, <code>~/Library/Caches/onion</code> di macOS, dan <code>$XDG_CACHE_HOME/onion</code> (<code>~/.cache/onion</code>) di tempat lain. Menghapusnya selalu aman; eksekusi berikutnya melakukan resolusi dari awal.</p>
+<h2 id="program-arguments">Argumen Program<a class="anchor" href="#program-arguments" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Argumen setelah berkas sumber diteruskan ke program Anda:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion MyScript.on arg1 arg2 arg3
+</code></pre></div>
+<p>Akses argumen itu di dalam kode:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MyScript</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">foreach</span> arg: <span class="t">String</span> <span class="k">in</span> args {
+        <span class="f">println</span>(<span class="s">"Argument: "</span> + arg)
+      }
+    }
+}
+</code></pre></div>
+<h2 id="entry-point">Titik Masuk<a class="anchor" href="#entry-point" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Penjalan skrip menentukan titik masuk secara otomatis:</p>
+<h3 id="1-explicit-main-method">1. Metode main Eksplisit<a class="anchor" href="#1-explicit-main-method" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Jika sebuah kelas memiliki metode <code>main</code>, metode itulah titik masuknya:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MyProgram</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Hello from main method"</span>)
+    }
+}
+</code></pre></div>
+<h3 id="2-first-class-with-main">2. Kelas Pertama dengan main<a class="anchor" href="#2-first-class-with-main" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Jika beberapa kelas memiliki metode <code>main</code>, yang pertama digunakan:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">First</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"This will run"</span>)
+    }
+}
+
+<span class="k">class</span> <span class="t">Second</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"This won't run"</span>)
+    }
+}
+</code></pre></div>
+<h3 id="3-top-level-declarations-and-expressions">3. Deklarasi dan Ekspresi Tingkat Atas<a class="anchor" href="#3-top-level-declarations-and-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Jika tidak ada metode <code>main</code> eksplisit, deklarasi atau ekspresi tingkat atas yang pertama menjadi titik masuk:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello, World!"</span>)
+
+<span class="k">val</span> x: <span class="t">Int</span> = <span class="n">10</span>
+<span class="f">println</span>(<span class="s">"x = "</span> + x)
+
+<span class="c">// These block elements execute immediately</span>
+</code></pre></div>
+<h2 id="examples">Contoh<a class="anchor" href="#examples" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="simple-script">Skrip Sederhana<a class="anchor" href="#simple-script" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>hello.on:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello, World!"</span>)
+</code></pre></div>
+<p>Jalankan:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion hello.on
+Hello, World!
+</code></pre></div>
+<h3 id="with-arguments">Dengan Argumen<a class="anchor" href="#with-arguments" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>greet.on:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Greeter</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">if</span> args.length &gt; <span class="n">0</span> {
+        <span class="f">println</span>(<span class="s">"Hello, "</span> + args[<span class="n">0</span>] + <span class="s">"!"</span>)
+      } <span class="k">else</span> {
+        <span class="f">println</span>(<span class="s">"Hello, stranger!"</span>)
+      }
+    }
+}
+</code></pre></div>
+<p>Jalankan:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion greet.on Alice
+Hello, Alice!
+
+$ onion greet.on
+Hello, stranger!
+</code></pre></div>
+<h3 id="quick-calculations">Perhitungan Cepat<a class="anchor" href="#quick-calculations" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>calc.on:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> a: <span class="t">Int</span> = <span class="n">10</span>
+<span class="k">val</span> b: <span class="t">Int</span> = <span class="n">20</span>
+<span class="f">println</span>(<span class="s">"Sum: "</span> + (a + b))
+<span class="f">println</span>(<span class="s">"Product: "</span> + (a * b))
+</code></pre></div>
+<p>Jalankan:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion calc.on
+Sum: 30
+Product: 200
+</code></pre></div>
+<h3 id="file-processing">Pemrosesan Berkas<a class="anchor" href="#file-processing" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>count_lines.on:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">BufferedReader</span>;
+  java.io.<span class="t">FileReader</span>;
+}
+
+<span class="k">class</span> <span class="t">LineCounter</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">if</span> args.length == <span class="n">0</span> {
+        <span class="f">println</span>(<span class="s">"Usage: onion count_lines.on &lt;filename&gt;"</span>)
+        <span class="k">return</span>
+      }
+
+      <span class="k">val</span> filename: <span class="t">String</span> = args[<span class="n">0</span>]
+      <span class="k">val</span> reader: <span class="t">BufferedReader</span> = <span class="k">new</span> <span class="t">BufferedReader</span>(
+        <span class="k">new</span> <span class="t">FileReader</span>(filename)
+      )
+
+      <span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+      <span class="k">var</span> line: <span class="t">String</span>? = <span class="k">null</span>
+      <span class="k">while</span> (line = reader.<span class="f">readLine</span>()) != <span class="k">null</span> {
+        count = count + <span class="n">1</span>
+      }
+
+      reader.<span class="f">close</span>()
+      <span class="f">println</span>(<span class="s">"Lines: "</span> + count)
+    }
+}
+</code></pre></div>
+<p>Jalankan:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion count_lines.on data.txt
+Lines: 42
+</code></pre></div>
+<h2 id="in-memory-compilation">Kompilasi di Memori<a class="anchor" href="#in-memory-compilation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Perintah <code>onion</code>:</p>
+<ol>
+<li>Mengompilasi berkas sumber menjadi bytecode</li>
+<li>Memuat kelas ke memori</li>
+<li>Menjalankan titik masuk</li>
+<li>Tidak membuat berkas <code>.class</code></li>
+</ol>
+<p>Ini ideal untuk:</p>
+<ul>
+<li>Skrip singkat</li>
+<li>Menguji cuplikan kode</li>
+<li>Tugas otomatisasi</li>
+<li>Program sekali pakai</li>
+</ul>
+<h3 id="the-second-run-does-not-compile">Eksekusi kedua tidak mengompilasi<a class="anchor" href="#the-second-run-does-not-compile" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>onion</code> menyimpan kelas hasil kompilasi skrip di <code>scripts/</code> di bawah <a href="#dependencies-using-dep">direktori cache Onion</a>. Skrip yang tidak berubah dimulai dari sana, dalam sekitar separuh waktu.</p>
+<ul>
+<li>Skrip dikompilasi lagi jika teksnya, opsinya, Onion, JDK, atau jar maupun berkas kelas yang digunakannya berubah.</li>
+<li>Peringatan dicetak pada setiap eksekusi, dikompilasi atau tidak.</li>
+<li>Kontrak, seperti <code>static def</code> yang menyatakan <code>ensures result</code>, diperiksa saat skrip dikompilasi, jadi tidak pada eksekusi yang menggunakan kembali kelasnya.</li>
+<li><code>--verbose</code> dan opsi yang mencetak sesuatu tentang kompilasi selalu mengompilasi.</li>
+<li><code>ONION_SCRIPT_CACHE=off</code> menonaktifkannya. Menghapus direktorinya selalu aman.</li>
+</ul>
+<h2 id="multiple-source-files">Beberapa Berkas Sumber<a class="anchor" href="#multiple-source-files" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion</code> menjalankan satu berkas; yang mengikutinya diteruskan ke program. Kompilasi berkas lainnya lebih dulu, dan taruh kelasnya di classpath:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc -d classes Utils.on Helper.on
+onion -classpath classes Main.on
+</code></pre></div>
+<p>Jika lebih dari beberapa berkas, buatlah <a href="../project-cli/">proyek</a>: <code>onion run</code> mengompilasi semuanya bersama-sama.</p>
+<h2 id="error-handling">Penanganan Kesalahan<a class="anchor" href="#error-handling" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="compilation-errors">Kesalahan Kompilasi<a class="anchor" href="#compilation-errors" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion bad_syntax.on
+bad_syntax.on:1:14: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  1 | val x: Int = "a"
+    |              ~~~
+1 error to fix.
+</code></pre></div>
+<div class="english" lang="en">
+<h3 id="runtime-errors">Runtime Errors<a class="anchor" href="#runtime-errors" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion runtime_error.on
+runtime_error.on:1: error: division by zero
+  1 | def f(n: Int): Int = 10 / n
+  called from runtime_error.on:3
+  (run with --stacktrace for the full JVM trace)
+</code></pre></div>
+<p><a href="../../guide/debugging/"><code>onion debug</code></a> runs the script and shows the variables where it failed.</p>
+</div>
+<h2 id="debugging-with-breakpoints">Debugging dengan Breakpoint<a class="anchor" href="#debugging-with-breakpoints" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Editor dapat melakukannya untuk Anda: lihat <a href="../language-server/#debugging">Debugging</a>. Bagian ini menggunakan <code>jdb</code>.</p>
+<p>Debugger JVM apa pun dapat menghentikan skrip, menjalankannya selangkah demi selangkah, dan menampilkan variabelnya. Mulai skrip agar menunggu debugger di port 5005:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_JAVA_OPTS=<span class="s">"-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:5005"</span> \
+  onion script.on
+</code></pre></div>
+<p>Lalu hubungkan dari terminal lain. <code>jdb</code> disertakan bersama JDK:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ jdb -attach 127.0.0.1:5005
+main[1] stop at scriptMain:5
+main[1] run
+Breakpoint hit: "thread=main", scriptMain.total(), line=5 bci=56
+main[1] locals
+xs = instance of java.util.ArrayList(id=1438)
+sum = 0.0
+part = 1.5
+main[1] next
+</code></pre></div>
+<ul>
+<li>Kelasnya adalah nama berkas ditambah <code>Main</code>: <code>script.on</code> menjadi <code>scriptMain</code>.</li>
+<li>Kode lambda ada di kelasnya sendiri, seperti <code>scriptMain$Closure1</code>.</li>
+<li>Jangan atur <code>ONION_DAEMON</code> saat melakukan debugging.</li>
+</ul>
+<h2 id="comparison-with-onionc">Perbandingan dengan onionc<a class="anchor" href="#comparison-with-onionc" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Fitur / onion / onionc" tabindex="0"><table>
+<thead><tr><th>Fitur</th><th>onion</th><th>onionc</th></tr>
+</thead>
+<tbody>
+<tr><td>Membuat berkas .class</td><td>Tidak</td><td>Ya</td></tr>
+<tr><td>Eksekusi</td><td>Langsung</td><td>Memerlukan perintah <code>java</code></td></tr>
+<tr><td>Kegunaan</td><td>Skrip, pengujian</td><td>Produksi, pustaka</td></tr>
+<tr><td>Kecepatan</td><td>Cepat untuk program kecil</td><td>Sama setelah eksekusi pertama</td></tr>
+<tr><td>Distribusi</td><td>Memerlukan kode sumber</td><td>Dapat mendistribusikan .class/.jar</td></tr>
+</tbody></table></div>
+<h2 id="scripting-best-practices">Praktik Terbaik Penulisan Skrip<a class="anchor" href="#scripting-best-practices" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="shebang-line-unix-like-systems">Baris Shebang (sistem mirip Unix)<a class="anchor" href="#shebang-line-unix-like-systems" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Membuat skrip dapat dijalankan langsung:</p>
+<p><strong>hello.on:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">#!/usr/bin/env onion</span>
+<span class="f">println</span>(<span class="s">"Hello from script!"</span>)
+</code></pre></div>
+<p>Jadikan dapat dieksekusi:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">chmod +x hello.on
+./hello.on
+</code></pre></div>
+<h3 id="error-messages">Pesan Kesalahan<a class="anchor" href="#error-messages" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Berikan pesan kesalahan yang membantu:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Script</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">if</span> args.length &lt; <span class="n">2</span> {
+        <span class="f">println</span>(<span class="s">"Error: Missing arguments"</span>)
+        <span class="f">println</span>(<span class="s">"Usage: onion script.on &lt;input&gt; &lt;output&gt;"</span>)
+        <span class="k">return</span>
+      }
+
+      <span class="c">// Process arguments...</span>
+    }
+}
+</code></pre></div>
+<h3 id="exit-codes">Kode Keluar<a class="anchor" href="#exit-codes" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Kembalikan kode keluar yang sesuai:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Script</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">if</span> args.length == <span class="n">0</span> {
+        <span class="t">System</span>::<span class="f">exit</span>(<span class="n">1</span>)  <span class="c">// Error</span>
+      }
+
+      <span class="c">// Success</span>
+      <span class="t">System</span>::<span class="f">exit</span>(<span class="n">0</span>)
+    }
+}
+</code></pre></div>
+<h2 id="next-steps">Langkah Berikutnya<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../compiler/">Kompilator (onionc)</a> - Mengompilasi menjadi berkas kelas</li>
+<li><a href="../repl/">REPL</a> - Pemrograman interaktif</li>
+<li><a href="../../examples/basic/">Contoh</a> - Contoh skrip</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/id/tools/script-runner.md">Sunting halaman ini</a></p>
+<nav class="turn" aria-label="Sebelumnya / Berikutnya">
+<a class="previous" rel="prev" href="../compiler/"><span>Sebelumnya</span>Kompilator (onionc)</a>
+<a class="next" rel="next" href="../project-cli/"><span>Berikutnya</span>CLI Proyek</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Di halaman ini"><p>Di halaman ini</p><ul>
+<li><a href="#usage">Penggunaan</a></li>
+<li><a href="#options">Opsi</a></li>
+<li class="sub"><a href="#-classpath-classpath">-classpath &lt;classpath&gt;</a></li>
+<li class="sub"><a href="#-encoding-encoding">-encoding &lt;encoding&gt;</a></li>
+<li class="sub"><a href="#-maxerrorreport-count">-maxErrorReport &lt;count&gt;</a></li>
+<li class="sub"><a href="#-super-super-class">-super &lt;super class&gt;</a></li>
+<li class="sub"><a href="#-verbose">--verbose</a></li>
+<li class="sub"><a href="#-dump-ast">--dump-ast</a></li>
+<li class="sub"><a href="#-dump-typed-ast">--dump-typed-ast</a></li>
+<li class="sub"><a href="#-profile-compile">--profile-compile</a></li>
+<li class="sub"><a href="#-profile-format-textjson">--profile-format &lt;text|json&gt;</a></li>
+<li class="sub"><a href="#-profile-output-target">--profile-output &lt;target&gt;</a></li>
+<li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
+<li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
+<li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-effects">--effects</a></li>
+<li class="sub"><a href="#-stacktrace">--stacktrace</a></li>
+<li class="sub"><a href="#-watch">--watch</a></li>
+<li><a href="#dependencies-using-dep">Dependensi (//&gt; using dep)</a></li>
+<li><a href="#program-arguments">Argumen Program</a></li>
+<li><a href="#entry-point">Titik Masuk</a></li>
+<li class="sub"><a href="#1-explicit-main-method">1. Metode main Eksplisit</a></li>
+<li class="sub"><a href="#2-first-class-with-main">2. Kelas Pertama dengan main</a></li>
+<li class="sub"><a href="#3-top-level-declarations-and-expressions">3. Deklarasi dan Ekspresi Tingkat Atas</a></li>
+<li><a href="#examples">Contoh</a></li>
+<li class="sub"><a href="#simple-script">Skrip Sederhana</a></li>
+<li class="sub"><a href="#with-arguments">Dengan Argumen</a></li>
+<li class="sub"><a href="#quick-calculations">Perhitungan Cepat</a></li>
+<li class="sub"><a href="#file-processing">Pemrosesan Berkas</a></li>
+<li><a href="#in-memory-compilation">Kompilasi di Memori</a></li>
+<li class="sub"><a href="#the-second-run-does-not-compile">Eksekusi kedua tidak mengompilasi</a></li>
+<li><a href="#multiple-source-files">Beberapa Berkas Sumber</a></li>
+<li><a href="#error-handling">Penanganan Kesalahan</a></li>
+<li class="sub"><a href="#compilation-errors">Kesalahan Kompilasi</a></li>
+<li class="sub"><a href="#runtime-errors">Runtime Errors</a></li>
+<li><a href="#debugging-with-breakpoints">Debugging dengan Breakpoint</a></li>
+<li><a href="#comparison-with-onionc">Perbandingan dengan onionc</a></li>
+<li><a href="#scripting-best-practices">Praktik Terbaik Penulisan Skrip</a></li>
+<li class="sub"><a href="#shebang-line-unix-like-systems">Baris Shebang (sistem mirip Unix)</a></li>
+<li class="sub"><a href="#error-messages">Pesan Kesalahan</a></li>
+<li class="sub"><a href="#exit-codes">Kode Keluar</a></li>
+<li><a href="#next-steps">Langkah Berikutnya</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Cari">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Cari di dokumentasi" aria-label="Cari di dokumentasi" aria-controls="site-results"><button type="submit" class="icon" aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

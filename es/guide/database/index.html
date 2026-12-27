@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/database/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/database/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/database/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/database/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/database/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/database/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/database/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/database/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/database/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/database/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/database/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/database/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/database/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/database/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/database/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/database/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/database/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/database/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" aria-current="true" href="./">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/database/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/database/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/database/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/database/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/database/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/database/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/database/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/database/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/database/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Cambiar entre claro y oscuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="../overview/">Guía del lenguaje</a></li>
 <li><a href="../testing/" class="open">Trabajar con Onion</a></li>
 <li><a href="../../examples/overview/">Ejemplos</a></li>
-<li><a href="../../../tools/compiler/">Herramientas</a></li>
-<li><a href="../../../batteries/llm/">Baterías</a></li>
-<li><a href="../../../reference/specification/">Referencia</a></li>
-<li><a href="../../../contributing/development/">Contribuir</a></li>
+<li><a href="../../tools/compiler/">Herramientas</a></li>
+<li><a href="../../batteries/llm/">Baterías</a></li>
+<li><a href="../../reference/specification/">Referencia</a></li>
+<li><a href="../../contributing/development/">Contribuir</a></li>
 <li><a href="../../../design/typed-boundaries/">Notas de diseño</a></li>
 </ul></nav>
 </header>
@@ -73,10 +83,10 @@
 <li><a href="../style/">Guía de estilo</a></li>
 </ul></li>
 <li><a class="tab" href="../../examples/overview/">Ejemplos</a></li>
-<li><a class="tab" href="../../../tools/compiler/">Herramientas</a></li>
-<li><a class="tab" href="../../../batteries/llm/">Baterías</a></li>
-<li><a class="tab" href="../../../reference/specification/">Referencia</a></li>
-<li><a class="tab" href="../../../contributing/development/">Contribuir</a></li>
+<li><a class="tab" href="../../tools/compiler/">Herramientas</a></li>
+<li><a class="tab" href="../../batteries/llm/">Baterías</a></li>
+<li><a class="tab" href="../../reference/specification/">Referencia</a></li>
+<li><a class="tab" href="../../contributing/development/">Contribuir</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">Notas de diseño</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
@@ -89,10 +99,11 @@
 <li><a href="#change-the-schema">Cambiar el esquema</a></li>
 <li class="sub"><a href="#start-a-new-database">Empezar una base de datos nueva</a></li>
 <li class="sub"><a href="#changes-without-an-opposite">Cambios sin contrario</a></li>
-<li><a href="#in-a-server">En un servidor</a></li>
+<li><a href="#in-a-server">In a server</a></li>
 <li><a href="#test-it">Probarlo</a></li>
 <li><a href="#next-steps">Próximos pasos</a></li>
 </ul></details>
+<p class="partly">Las partes en inglés son nuevas o han cambiado desde que se tradujo esta página.</p>
 <p><code>Db</code> ejecuta SQL en cualquier base de datos que tenga un controlador JDBC y lee las filas como registros. El SQL lo escribes tú; no hay ningún mapeo que aprender.</p>
 <h2 id="connect">Conectar<a class="anchor" href="#connect" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Añade al proyecto el controlador de tu base de datos:</p>
@@ -153,6 +164,7 @@ bob: age unknown
 <ul>
 <li><strong>Una columna rellena el componente del mismo nombre.</strong> <code>created_at</code> rellena <code>createdAt</code>.</li>
 <li><strong>Una columna que puede ser NULL</strong> necesita un componente con <code>?</code>. Un NULL en cualquier otro sitio es un error que nombra la columna.</li>
+<li><strong>Un componente sin columna</strong> necesita un valor predeterminado: <code>tags: List[String] = []</code>.</li>
 </ul>
 <h2 id="never-build-sql-from-values">Nunca construyas SQL con valores<a class="anchor" href="#never-build-sql-from-values" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Escribe <code>?</code> y pasa el valor. El controlador lo envía aparte del SQL, así que ningún valor puede cambiar la sentencia:</p>
@@ -165,6 +177,22 @@ db.<span class="f">update</span>(<span class="s">"create table users(name varcha
 db.<span class="f">update</span>(<span class="s">"insert into users values (?)"</span>, name)       <span class="c">// right</span>
 <span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from users"</span>))
 <span class="c">// db.update("insert into users values ('#{name}')")  // wrong: the value becomes SQL</span>
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">1
+</code></pre></div>
+<p>Una List rellena <code>in (?)</code>, sea cual sea su longitud. Una constante de enum se escribe con su nombre:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">enum</span> <span class="t">Status</span> { <span class="t">OPEN</span>, <span class="t">PAID</span>, <span class="t">SHIPPED</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table orders(id int, status varchar(10))"</span>)
+db.<span class="f">update</span>(<span class="s">"insert into orders values (?, ?)"</span>, <span class="n">1</span>, <span class="t">Status</span>::<span class="t">OPEN</span>)
+db.<span class="f">update</span>(<span class="s">"insert into orders values (?, ?)"</span>, <span class="n">2</span>, <span class="t">Status</span>::<span class="t">SHIPPED</span>)
+
+<span class="k">val</span> wanted = [<span class="t">Status</span>::<span class="t">OPEN</span>, <span class="t">Status</span>::<span class="t">PAID</span>]
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from orders where status in (?)"</span>, wanted))
 db.<span class="f">close</span>()
 </code></pre></div>
 <div class="code"><pre tabindex="0"><code class="language-text">1
@@ -196,6 +224,7 @@ db.<span class="f">close</span>()
 <ul>
 <li>Se confirma cuando termina el bloque y se deshace cuando lanza una excepción.</li>
 <li>La llamada devuelve lo que devuelve el bloque: <code>val id = db.transaction { t -&gt; t.insert("...") }</code>.</li>
+<li>Un bloque que devuelve un <code>Result.Err</code> también se deshace, y la llamada devuelve ese <code>Err</code>.</li>
 <li>Usa la conexión que recibe el bloque, aquí <code>t</code>, para todas sus sentencias.</li>
 <li>Que sea breve. No llames a otro servicio mientras haya una transacción abierta.</li>
 </ul>
@@ -285,9 +314,11 @@ db.<span class="f">close</span>()
 admin
 [20261223093000_create_users]
 </code></pre></div>
-<p>Esto también muestra cómo un script, que no tiene <code>db/migrate</code>, contiene él mismo sus migraciones. <a href="../../../reference/stdlib/#schema-migrations">La referencia</a> enumera todas las llamadas.</p>
-<h2 id="in-a-server">En un servidor<a class="anchor" href="#in-a-server" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>Una conexión pertenece a un hilo. Un servidor usa un pool, que presta una para cada llamada:</p>
+<p>Esto también muestra cómo un script, que no tiene <code>db/migrate</code>, contiene él mismo sus migraciones. <a href="../../reference/stdlib/#schema-migrations">La referencia</a> enumera todas las llamadas.</p>
+<div class="english" lang="en">
+<h2 id="in-a-server">In a server<a class="anchor" href="#in-a-server" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A server uses a pool, which lends a connection out for each call. A single connection does one thing at a
+time, so its threads wait for each other:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
   onion.<span class="t">Db</span>
   onion.<span class="t">Server</span>
@@ -312,10 +343,13 @@ admin
 }
 </code></pre></div>
 <ul>
-<li><strong>El tamaño</strong>, aquí 20, es el máximo de conexiones simultáneas. Todas las copias de tu programa juntas deben quedar por debajo de lo que permite la base de datos.</li>
-<li><strong>Cuando todas están en uso</strong> durante 30 segundos, la llamada falla. Es señal de una consulta lenta, o de una transacción que espera otra cosa.</li>
-<li><strong>La contraseña</strong> viene del entorno, no del código fuente.</li>
+<li><strong>The size</strong>, here 20, is the most connections at once. Together, all copies of your program must stay
+below what the database allows.</li>
+<li><strong>When all are in use</strong> for 30 seconds, a call fails. That is a sign of a slow query, or of a transaction
+that waits for something else.</li>
+<li><strong>The password</strong> comes from the environment, not from the source.</li>
 </ul>
+</div>
 <h2 id="test-it">Probarlo<a class="anchor" href="#test-it" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Recibe un <code>Db.Session</code>, como hace <code>UserStore</code>. Tanto una conexión como un pool lo son, así que una prueba puede pasar una base de datos en memoria:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
@@ -356,7 +390,7 @@ admin
 </ul>
 <h2 id="next-steps">Próximos pasos<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
-<li><a href="../../../reference/stdlib/#db">Biblioteca estándar: Db</a> - Todos los métodos y los tipos que puede tener un componente</li>
+<li><a href="../../reference/stdlib/#db">Biblioteca estándar: Db</a> - Todos los métodos y los tipos que puede tener un componente</li>
 <li><a href="../web-apps/">Aplicaciones web</a> - Sesiones que sobreviven a un reinicio y API con tipos</li>
 </ul>
 <footer class="page-end">
@@ -375,7 +409,7 @@ admin
 <li><a href="#change-the-schema">Cambiar el esquema</a></li>
 <li class="sub"><a href="#start-a-new-database">Empezar una base de datos nueva</a></li>
 <li class="sub"><a href="#changes-without-an-opposite">Cambios sin contrario</a></li>
-<li><a href="#in-a-server">En un servidor</a></li>
+<li><a href="#in-a-server">In a server</a></li>
 <li><a href="#test-it">Probarlo</a></li>
 <li><a href="#next-steps">Próximos pasos</a></li>
 </ul></nav>

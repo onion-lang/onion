@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Applicazioni web - Onion Programming Language</title>
+<meta name="description" content="Onion serve un'applicazione a pagina singola (SPA) e la sua API JSON con la sola libreria standard. Il browser disegna la pagina. Il server lavora con i record.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Applicazioni web - Onion Programming Language">
+<meta property="og:description" content="Onion serve un'applicazione a pagina singola (SPA) e la sua API JSON con la sola libreria standard. Il browser disegna la pagina. Il server lavora con i record.">
+<link rel="canonical" href="https://onion-lang.org/it/guide/web-apps/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/web-apps/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/web-apps/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/web-apps/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/web-apps/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/web-apps/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/web-apps/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/web-apps/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/web-apps/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/web-apps/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/web-apps/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/web-apps/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/web-apps/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/web-apps/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/web-apps/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copia" data-copied="Copiato" data-none="Nessun risultato" data-results="risultati" data-failed="Impossibile caricare l'indice di ricerca" data-prefix="it/">
+<a class="skip" href="#site-main">Vai al contenuto</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Cerca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Cerca</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Lingua: Italiano"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Italiano</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/web-apps/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/web-apps/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/web-apps/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/web-apps/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/web-apps/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/web-apps/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/web-apps/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/web-apps/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/web-apps/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/web-apps/">Русский</a></li>
+<li><a lang="it" hreflang="it" aria-current="true" href="./">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/web-apps/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/web-apps/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/web-apps/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Passa da chiaro a scuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sezioni"><ul>
+<li><a href="../../">Home</a></li>
+<li><a href="../../getting-started/installation/">Per iniziare</a></li>
+<li><a href="../overview/" class="open">Guida al linguaggio</a></li>
+<li><a href="../testing/">Lavorare con Onion</a></li>
+<li><a href="../../examples/overview/">Esempi</a></li>
+<li><a href="../../tools/compiler/">Strumenti</a></li>
+<li><a href="../../batteries/llm/">Librerie aggiuntive</a></li>
+<li><a href="../../reference/specification/">Riferimento</a></li>
+<li><a href="../../contributing/development/">Contribuire</a></li>
+<li><a href="../../../design/typed-boundaries/">Note di progetto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Home</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Per iniziare</a></li>
+<li class="open"><a class="tab" href="../overview/">Guida al linguaggio</a><ul>
+<li><a href="../overview/">Panoramica</a></li>
+<li><a href="../basic-syntax/">Sintassi di base</a></li>
+<li><a href="../variables-and-types/">Variabili e tipi</a></li>
+<li><a href="../control-flow/">Flusso di controllo</a></li>
+<li><a href="../functions/">Funzioni</a></li>
+<li><a href="../classes-and-objects/">Classi e oggetti</a></li>
+<li><a href="../inheritance/">Ereditarietà</a></li>
+<li><a href="../null-safety/">Sicurezza rispetto a null</a></li>
+<li><a href="../lambda-expressions/">Espressioni lambda</a></li>
+<li><a href="../collections/">Collezioni</a></li>
+<li><a href="../type-classes/">Classi di tipi</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">Tool e capacità</a></li>
+<li><a href="../macros/">Macro</a></li>
+<li><a href="./" aria-current="page">Applicazioni web</a></li>
+<li><a href="../../tools/ai-agents/">Agenti IA</a></li>
+<li><a href="../scripting/">Scripting</a></li>
+<li><a href="../java-interop/">Interoperabilità con Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Lavorare con Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Esempi</a></li>
+<li><a class="tab" href="../../tools/compiler/">Strumenti</a></li>
+<li><a class="tab" href="../../batteries/llm/">Librerie aggiuntive</a></li>
+<li><a class="tab" href="../../reference/specification/">Riferimento</a></li>
+<li><a class="tab" href="../../contributing/development/">Contribuire</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Note di progetto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="web-apps">Applicazioni web<a class="anchor" href="#web-apps" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>In questa pagina</summary><ul>
+<li><a href="#start-one">Crearne una</a></li>
+<li><a href="#a-complete-app">Un'applicazione completa</a></li>
+<li><a href="#routes">Route</a></li>
+<li><a href="#query-parameters">Parametri di query</a></li>
+<li><a href="#errors">Errori</a></li>
+<li><a href="#login">Accesso</a></li>
+<li class="sub"><a href="#limit-the-attempts">Limitare i tentativi</a></li>
+<li class="sub"><a href="#keep-sessions-over-a-restart">Conservare le sessioni dopo un riavvio</a></li>
+<li><a href="#typescript-react-vue-vite">TypeScript, React, Vue, Vite</a></li>
+<li><a href="#openapi">OpenAPI</a></li>
+<li><a href="#serving-the-page">Servire la pagina</a></li>
+<li><a href="#pushing-changes-to-the-page">Inviare modifiche alla pagina</a></li>
+<li class="sub"><a href="#rooms-and-who-is-there">Stanze, e chi c'è</a></li>
+<li class="sub"><a href="#messages-from-the-page">Messaggi dalla pagina</a></li>
+<li><a href="#filters">Filtri</a></li>
+<li><a href="#cross-origin-requests">Richieste tra origini diverse</a></li>
+</ul></details>
+<p class="partly">Le parti in inglese sono nuove o sono cambiate dopo la traduzione di questa pagina.</p>
+<p>Onion serve un'applicazione a pagina singola (SPA) e la sua API JSON con la sola libreria standard. Il browser disegna la pagina. Il server lavora con i record.</p>
+<p>Non c'è un linguaggio di template HTML. <strong>Il record è il contratto:</strong> convalida ciò che entra, dà forma a ciò che esce e diventa il tipo TypeScript con cui la pagina viene controllata.</p>
+<h2 id="start-one">Crearne una<a class="anchor" href="#start-one" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion new --web shop
+cd shop
+onion run                  <span class="c"># http://localhost:8080/</span>
+onion test
+</code></pre></div>
+<p>Crea un'API in <code>src/app.on</code>, una pagina in <code>web/</code> e un test. <code>onion init --web</code> fa lo stesso nella directory corrente.</p>
+<h2 id="a-complete-app">Un'applicazione completa<a class="anchor" href="#a-complete-app" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>todos.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Server</span>
+  java.util.concurrent.<span class="t">ConcurrentSkipListMap</span>
+  java.util.concurrent.atomic.<span class="t">AtomicLong</span>
+}
+
+<span class="k">record</span> <span class="t">Todo</span>(id: <span class="t">Long</span>, title: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+<span class="k">record</span> <span class="t">Draft</span>(title: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">val</span> todos = <span class="k">new</span> <span class="t">ConcurrentSkipListMap</span>[<span class="t">Long</span>, <span class="t">Todo</span>]()
+<span class="k">val</span> ids = <span class="k">new</span> <span class="t">AtomicLong</span>()
+
+<span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(<span class="s">"localhost"</span>, <span class="n">8080</span>)
+<span class="k">val</span> api = server.<span class="f">api</span>(<span class="s">"/api"</span>)
+
+api.<span class="f">get</span>(<span class="s">"/todos"</span>).<span class="f">returns</span>(<span class="t">Todo</span>::<span class="f">doc</span>().<span class="f">list</span>()) { req -&gt; todos.<span class="f">values</span>().toList }
+
+api.<span class="f">post</span>(<span class="s">"/todos"</span>).<span class="f">takes</span>(<span class="t">Draft</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">Todo</span>::<span class="f">doc</span>()) { req, draft -&gt;
+  <span class="k">val</span> todo = <span class="k">new</span> <span class="t">Todo</span>(ids.<span class="f">incrementAndGet</span>(), draft.<span class="f">title</span>())
+  todos.<span class="f">put</span>(todo.<span class="f">id</span>(), todo)
+  todo
+}
+
+api.<span class="f">delete</span>(<span class="s">"/todos/:id"</span>).runs { req -&gt;
+  <span class="k">if</span> todos.<span class="f">remove</span>(req.<span class="f">longParam</span>(<span class="s">"id"</span>)) == <span class="k">null</span> { <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">404</span>, <span class="s">"no such todo"</span>) }
+}
+
+server.<span class="f">spa</span>(<span class="s">"web"</span>)
+server.<span class="f">await</span>()
+</code></pre></div>
+<p><strong><code>web/index.html</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-html">&lt;!doctype html&gt;
+&lt;ul id="list"&gt;&lt;/ul&gt;
+&lt;script type="module"&gt;
+  import { api } from "/api/client.js";
+  await api.post("/todos", { body: { title: "milk" } });
+  const todos = await api.get("/todos");
+  document.querySelector("#list").append(...todos.map((todo) =&gt; {
+    const item = document.createElement("li");
+    item.textContent = todo.title;
+    return item;
+  }));
+&lt;/script&gt;
+</code></pre></div>
+<p>Il server genera da sé <code>/api/client.js</code>, quindi non servono Node.js né una fase di build. Un esempio più grande, con aggiornamenti in tempo reale e routing nella pagina, è <a href="https://github.com/onion-lang/onion/tree/main/dogfood/todo-spa"><code>dogfood/todo-spa</code></a>.</p>
+<h2 id="routes">Route<a class="anchor" href="#routes" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Una route inizia con metodo e percorso, poi dice che cosa legge e che cosa risponde:</p>
+<div class="table" role="region" aria-label="Passo / Significato" tabindex="0"><table>
+<thead><tr><th>Passo</th><th>Significato</th></tr>
+</thead>
+<tbody>
+<tr><td><code>.takes(shape)</code></td><td>il corpo è questo record; l'handler lo riceve come secondo parametro</td></tr>
+<tr><td><code>.returns(shape) { ... }</code></td><td>200 con questo record; <code>null</code> è un 404</td></tr>
+<tr><td><code>.runs { ... }</code></td><td>204 senza corpo</td></tr>
+</tbody></table></div>
+<ul>
+<li>Le shape sono shape JSON: <code>shape doc = json</code> in un record. <code>Todo::doc().list()</code> ne è un array.</li>
+<li>Può averne una anche un enum con dei <code>case</code>. Il client riceve un'unione, distinta da <code>type</code> (<a href="../shapes/#one-of-several">shape</a>).</li>
+<li><code>req.longParam("id")</code> legge un id dal percorso. Un testo che non è un numero è un 404.</li>
+<li><code>req.setCookie(Server::cookie("sid", token))</code> imposta un cookie nella risposta.</li>
+<li>Le route aggiunte direttamente al server, come <code>server.get(...)</code>, funzionano accanto all'API.</li>
+</ul>
+<h2 id="query-parameters">Parametri di query<a class="anchor" href="#query-parameters" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Li legge un record, come si legge un corpo:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Search</span>(text: <span class="t">String</span>, page: <span class="t">Int</span>?, tags: <span class="t">List</span>[<span class="t">String</span>]) { <span class="k">shape</span> doc = json }
+
+api.<span class="f">get</span>(<span class="s">"/todos"</span>).<span class="f">query</span>(<span class="t">Search</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">Todo</span>::<span class="f">doc</span>().<span class="f">list</span>()) { req, search -&gt;
+  store.<span class="f">find</span>(search.<span class="f">text</span>(), search.<span class="f">page</span>() ?: <span class="n">1</span>, search.<span class="f">tags</span>())
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-javascript">await api.get(<span class="s">"/todos"</span>, { query: { text: <span class="s">"milk"</span>, tags: [<span class="s">"home"</span>, <span class="s">"today"</span>] } });
+</code></pre></div>
+<ul>
+<li>I campi sono scalari o liste di scalari. Una lista è un nome che compare più volte: <code>?tags=a&amp;tags=b</code>.</li>
+<li>Un <code>T?</code> e un campo con valore predefinito si possono omettere. Una lista omessa è vuota.</li>
+<li>Ciò che non corrisponde è un 422 che nomina ogni parametro errato.</li>
+<li>In qualsiasi altra route, <code>req.params(Search::doc())</code> legge lo stesso record.</li>
+</ul>
+<h2 id="errors">Errori<a class="anchor" href="#errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Stato / Quando" tabindex="0"><table>
+<thead><tr><th>Stato</th><th>Quando</th></tr>
+</thead>
+<tbody>
+<tr><td>400</td><td>il corpo non è JSON, o non è un oggetto</td></tr>
+<tr><td>403</td><td>una pagina di un'altra origine ha chiesto una modifica</td></tr>
+<tr><td>404</td><td>la route non esiste, o l'handler ha restituito <code>null</code></td></tr>
+<tr><td>415</td><td>il corpo non è inviato come <code>application/json</code></td></tr>
+<tr><td>422</td><td>un campo è errato; ogni campo errato viene nominato</td></tr>
+<tr><td>qualsiasi</td><td>l'handler ha lanciato <code>Server::failure(status, message)</code></td></tr>
+</tbody></table></div>
+<p>La risposta è problem JSON (RFC 9457). Il client la trasforma in un <code>ApiError</code> con <code>status</code>, <code>message</code> ed <code>errors</code>.</p>
+<p>Una regola tua va nel record. Una <code>IllegalArgumentException</code> lanciata da lì è un 422 con il suo messaggio:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Draft</span>(title: <span class="t">String</span>) {
+  <span class="k">shape</span> doc = json
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="k">if</span> title.<span class="f">isBlank</span>() { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"a todo needs a title"</span>) }
+  }
+}
+</code></pre></div>
+<h2 id="login">Accesso<a class="anchor" href="#login" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Login</span>(name: <span class="t">String</span>, password: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+<span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">val</span> logins = <span class="k">new</span> <span class="t">Sessions</span>[<span class="t">String</span>]()          <span class="c">// a session holds the user's name</span>
+
+api.<span class="f">post</span>(<span class="s">"/login"</span>).<span class="f">takes</span>(<span class="t">Login</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req, login -&gt;
+  <span class="k">if</span> !<span class="t">Hash</span>::<span class="f">checkPassword</span>(login.<span class="f">password</span>(), store.<span class="f">passwordOf</span>(login.<span class="f">name</span>())) {
+    <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">401</span>, <span class="s">"wrong name or password"</span>)
+  }
+  logins.<span class="f">start</span>(req, login.<span class="f">name</span>())
+  <span class="k">new</span> <span class="t">User</span>(login.<span class="f">name</span>())
+}
+api.<span class="f">get</span>(<span class="s">"/me"</span>).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req -&gt; <span class="k">new</span> <span class="t">User</span>(logins.<span class="f">require</span>(req)) }
+api.<span class="f">post</span>(<span class="s">"/logout"</span>).runs { req -&gt; logins.<span class="f">end</span>(req) }
+</code></pre></div>
+<ul>
+<li><code>require(req)</code> dà ciò che la sessione contiene, oppure risponde 401. <code>find(req)</code> dà invece <code>null</code>.</li>
+<li><code>Hash::password(text)</code> crea il testo da conservare per una nuova password. È lento di proposito.</li>
+<li>Per un nome sconosciuto, passa <code>null</code> a <code>checkPassword</code>. Impiega quanto una password sbagliata, così nessuno può capire quali nomi esistono.</li>
+<li>Il cookie contiene un token casuale, nascosto agli script della pagina. Dietro HTTPS è marcato <code>Secure</code>.</li>
+<li>Una sessione dura due settimane dall'ultimo uso. <code>lifetimeSeconds(n)</code> cambia la durata.</li>
+</ul>
+<h3 id="limit-the-attempts">Limitare i tentativi<a class="anchor" href="#limit-the-attempts" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>take</code> conta un tentativo. Uno di troppo è un 429 che dice quanto attendere:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> tries = <span class="k">new</span> <span class="t">RateLimit</span>(<span class="n">10</span>, <span class="n">900L</span>)          <span class="c">// 10 times in 15 minutes</span>
+
+api.<span class="f">post</span>(<span class="s">"/login"</span>).<span class="f">takes</span>(<span class="t">Login</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req, login -&gt;
+  <span class="k">val</span> who = req.<span class="f">clientAddress</span>() + <span class="s">" "</span> + login.<span class="f">name</span>()
+  tries.<span class="f">take</span>(who)
+  <span class="k">if</span> !<span class="t">Hash</span>::<span class="f">checkPassword</span>(login.<span class="f">password</span>(), store.<span class="f">passwordOf</span>(login.<span class="f">name</span>())) {
+    <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">401</span>, <span class="s">"wrong name or password"</span>)
+  }
+  tries.<span class="f">clear</span>(who)
+  logins.<span class="f">start</span>(req, login.<span class="f">name</span>())
+  <span class="k">new</span> <span class="t">User</span>(login.<span class="f">name</span>())
+}
+</code></pre></div>
+<ul>
+<li>L'indirizzo fa parte della chiave, quindi un estraneo non può bloccare un utente tirando a indovinare.</li>
+<li>Dietro un proxy, chiama <code>server.behindProxy(true)</code>. Altrimenti ogni client ha l'indirizzo del proxy.</li>
+<li>Il conteggio è tenuto in memoria, da ogni server per conto proprio.</li>
+</ul>
+<h3 id="keep-sessions-over-a-restart">Conservare le sessioni dopo un riavvio<a class="anchor" href="#keep-sessions-over-a-restart" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Le sessioni sono tenute in memoria, quindi un riavvio disconnette tutti. Un database le conserva:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> logins = <span class="k">new</span> <span class="t">Sessions</span>[<span class="t">String</span>](<span class="t">Sessions</span>::<span class="f">database</span>(<span class="t">Db</span>::<span class="f">pool</span>(<span class="s">"jdbc:h2:./app"</span>)))
+</code></pre></div>
+<ul>
+<li>La tabella <code>onion_session</code> viene creata se non c'è. Le sessioni scadute vengono eliminate.</li>
+<li>Il driver del database è una dipendenza, come per ogni uso di <code>Db</code>.</li>
+<li><code>Sessions::database(db, User::doc())</code> conserva un record invece di un testo.</li>
+</ul>
+<h2 id="typescript-react-vue-vite">TypeScript, React, Vue, Vite<a class="anchor" href="#typescript-react-vue-vite" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>api.typescript()</code> restituisce il client come modulo tipizzato. Scrivilo tra i sorgenti dell'applicazione:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="t">Files</span>::<span class="f">writeText</span>(<span class="s">"web/src/api.ts"</span>, api.<span class="f">typescript</span>())
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-javascript"><span class="k">import</span> { api } from <span class="s">"./api"</span>;
+
+const todos = await api.get(<span class="s">"/todos"</span>);                       <span class="c">// Todo[]</span>
+await api.post(<span class="s">"/todos"</span>, { body: { title: <span class="s">"milk"</span> } });       <span class="c">// checked against Draft</span>
+await api.delete(<span class="s">"/todos/:id"</span>, { params: { id: 3 } });
+await api.get(<span class="s">"/todo"</span>);                                      <span class="c">// does not compile</span>
+</code></pre></div>
+<p>Rinomina un campo nel record Onion, scrivi di nuovo il file, e il compilatore TypeScript elenca ogni punto della pagina da cambiare.</p>
+<ul>
+<li><strong>Durante lo sviluppo</strong>, lascia che Vite serva la pagina e inoltri le chiamate all'API: <code>server: { proxy: { "/api": { target: "http://localhost:8080", ws: true } } }</code> in <code>vite.config.ts</code>.</li>
+<li>Dopo <code>npm create vite@latest web -- --template react-ts</code>, quella riga di proxy è l'unica modifica necessaria a Vite. Vi passano i cookie e le modifiche inviate dal server.</li>
+<li><strong>In produzione</strong>, servi ciò che ha costruito: <code>server.spa("web/dist")</code>.</li>
+<li>Nella pagina un <code>Long</code> è un <code>number</code>, esatto fino a 2^53.</li>
+</ul>
+<div class="english" lang="en">
+<h2 id="openapi">OpenAPI<a class="anchor" href="#openapi" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>api.openapi(title, version)</code> describes the same routes as an OpenAPI 3.1 document. A page that shows the API,
+a client in another language, or a gateway reads it:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">server.<span class="f">get</span>(<span class="s">"/openapi.json"</span>) { req -&gt; <span class="t">Server</span>::<span class="f">json</span>(api.<span class="f">openapi</span>(<span class="s">"Todos"</span>, <span class="s">"1.0"</span>)) }
+</code></pre></div>
+<ul>
+<li>Each record and each enum is a schema under its own name.</li>
+<li><code>Search::doc().describe("text", "Words to look for")</code> puts a description in the document.</li>
+<li>An error is described as the problem JSON that the server sends.</li>
+<li>Everything that can reach the address reads the whole API. Add a check when it is not public.</li>
+</ul>
+</div>
+<h2 id="serving-the-page">Servire la pagina<a class="anchor" href="#serving-the-page" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>server.spa(directory)</code> serve i file dell'applicazione, e <code>index.html</code> per ogni indirizzo che la pagina gestisce da sé. Ricaricare <code>/todos/7</code> funziona.</p>
+<ul>
+<li>Solo il caricamento di una pagina riceve <code>index.html</code>. Uno script mancante e un percorso API sconosciuto restano 404.</li>
+<li><code>index.html</code> viene inviato con <code>Cache-Control: no-cache</code>, quindi una nuova versione si vede subito.</li>
+<li>Script e stili sono inviati compressi, e un browser che li ha già riceve un 304.</li>
+</ul>
+<h2 id="pushing-changes-to-the-page">Inviare modifiche alla pagina<a class="anchor" href="#pushing-changes-to-the-page" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> changes = api.<span class="f">events</span>(<span class="s">"/changes"</span>, <span class="t">Todo</span>::<span class="f">doc</span>())
+changes.<span class="f">send</span>(todo)               <span class="c">// to every page listening</span>
+</code></pre></div>
+<p>Un controllo decide chi può ascoltare: <code>api.events("/changes", Todo::doc()) { req -&gt; logins.require(req) }</code>. Con una query, il controllo la riceve: <code>api.events("/changes", Todo::doc(), Search::doc()) { req, search -&gt; ... }</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-javascript">const stop = api.subscribe(<span class="s">"/changes"</span>, (todo) =&gt; show(todo), {
+  onOpen: async () =&gt; showAll(await api.get(<span class="s">"/todos"</span>)),
+});
+</code></pre></div>
+<ul>
+<li>Usa un WebSocket, quindi un'applicazione può essere aperta in un numero qualsiasi di schede. Dopo un'interruzione il client si riconnette.</li>
+<li>Dove un proxy non lascia passare i WebSocket, il client usa i server-sent events. In quel caso un browser apre al massimo sei connessioni verso un server con HTTP semplice, sommando tutte le schede. Lascia passare i WebSocket dal proxy, oppure fagli usare HTTP/2.</li>
+<li>Ciò che è stato inviato durante un'interruzione non viene rinviato. Carica lo stato attuale in <code>onOpen</code>.</li>
+<li>Una pagina troppo lenta per tenere il passo viene disconnessa e non rallenta mai le altre.</li>
+<li><code>onLost</code> viene chiamato quando la connessione si interrompe, per avvisare l'utente.</li>
+</ul>
+<h3 id="rooms-and-who-is-there">Stanze, e chi c'è<a class="anchor" href="#rooms-and-who-is-there" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Un solo feed serve molte stanze. Indica la stanza nel percorso e di' chi riceve un valore:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> changes = api.<span class="f">events</span>(<span class="s">"/rooms/:id/changes"</span>, <span class="t">Change</span>::<span class="f">doc</span>())
+changes.onOpen { page -&gt; page.<span class="f">send</span>(<span class="f">stateOf</span>(page.<span class="f">param</span>(<span class="s">"id"</span>))) }      <span class="c">// to this page only</span>
+changes.onClose { page -&gt; <span class="f">println</span>(<span class="s">"left "</span> + page.<span class="f">param</span>(<span class="s">"id"</span>)) }
+changes.<span class="f">send</span>(change) { page -&gt; page.<span class="f">param</span>(<span class="s">"id"</span>) == room }
+</code></pre></div>
+<ul>
+<li><code>onOpen</code> viene eseguito anche dopo ogni interruzione, quindi una pagina che lì riceve il proprio stato non ha bisogno di altre richieste.</li>
+<li>Per non perdere modifiche, tieni lo stesso lock in <code>onOpen</code> e dove le modifiche vengono fatte e inviate.</li>
+<li><code>page.request()</code> è la richiesta con cui la pagina ascolta, per i suoi cookie o la sua query.</li>
+<li>Una pagina chiusa viene notata subito. Una la cui rete si è interrotta viene notata entro mezzo minuto.</li>
+</ul>
+<p><a href="https://github.com/onion-lang/onion/tree/main/dogfood/sheet"><code>dogfood/sheet</code></a>, un foglio di calcolo che molte persone modificano insieme, si basa su questo.</p>
+<h3 id="messages-from-the-page">Messaggi dalla pagina<a class="anchor" href="#messages-from-the-page" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Una pagina invia con <code>api.post</code>, che viene controllato e riceve risposta. Per un protocollo tuo, come quello di un gioco o di un client esistente, c'è il semplice WebSocket:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">server.<span class="f">webSocket</span>(<span class="s">"/rooms/:id"</span>) { socket -&gt;
+  <span class="k">val</span> room = rooms.<span class="f">find</span>(socket.<span class="f">param</span>(<span class="s">"id"</span>))
+  room.<span class="f">add</span>(socket)
+  socket.onText { text -&gt; room.<span class="f">tell</span>(text) }
+  socket.onClose { room.<span class="f">remove</span>(socket) }
+}
+</code></pre></div>
+<p><code>Server</code> nella <a href="../../reference/stdlib/#server">libreria standard</a> contiene i dettagli.</p>
+<h2 id="filters">Filtri<a class="anchor" href="#filters" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Un filtro viene eseguito attorno a ogni richiesta, per log o regole di accesso:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">server.use { req, next -&gt;
+  <span class="k">if</span> req.<span class="f">path</span>().<span class="f">startsWith</span>(<span class="s">"/api/admin"</span>) &amp;&amp; !<span class="f">isAdmin</span>(req) {
+    <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">403</span>, <span class="s">"admins only"</span>)
+  }
+  next.<span class="f">handle</span>(req)
+}
+</code></pre></div>
+<p>Il primo filtro aggiunto è il più esterno.</p>
+<h2 id="cross-origin-requests">Richieste tra origini diverse<a class="anchor" href="#cross-origin-requests" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong>CSRF:</strong> l'API rifiuta un <code>POST</code>, <code>PUT</code>, <code>PATCH</code> o <code>DELETE</code> fatto dalla pagina di un altro sito. Il browser dice da dove viene una richiesta, quindi non serve un token.</li>
+<li><strong>CORS:</strong> <code>api.allowOrigin("https://app.example.com")</code> ammette un'applicazione servita da altrove. Nella pagina, usa <code>createClient({ baseUrl: "https://api.example.com" })</code>.</li>
+<li>Queste regole coprono i percorsi sotto il prefisso dell'API. Non coprono le route altrove.</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/it/guide/web-apps.md">Modifica questa pagina</a></p>
+<nav class="turn" aria-label="Precedente / Successiva">
+<a class="previous" rel="prev" href="../macros/"><span>Precedente</span>Macro</a>
+<a class="next" rel="next" href="../../tools/ai-agents/"><span>Successiva</span>Agenti IA</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="In questa pagina"><p>In questa pagina</p><ul>
+<li><a href="#start-one">Crearne una</a></li>
+<li><a href="#a-complete-app">Un'applicazione completa</a></li>
+<li><a href="#routes">Route</a></li>
+<li><a href="#query-parameters">Parametri di query</a></li>
+<li><a href="#errors">Errori</a></li>
+<li><a href="#login">Accesso</a></li>
+<li class="sub"><a href="#limit-the-attempts">Limitare i tentativi</a></li>
+<li class="sub"><a href="#keep-sessions-over-a-restart">Conservare le sessioni dopo un riavvio</a></li>
+<li><a href="#typescript-react-vue-vite">TypeScript, React, Vue, Vite</a></li>
+<li><a href="#openapi">OpenAPI</a></li>
+<li><a href="#serving-the-page">Servire la pagina</a></li>
+<li><a href="#pushing-changes-to-the-page">Inviare modifiche alla pagina</a></li>
+<li class="sub"><a href="#rooms-and-who-is-there">Stanze, e chi c'è</a></li>
+<li class="sub"><a href="#messages-from-the-page">Messaggi dalla pagina</a></li>
+<li><a href="#filters">Filtri</a></li>
+<li><a href="#cross-origin-requests">Richieste tra origini diverse</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Cerca">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Cerca nella documentazione" aria-label="Cerca nella documentazione" aria-controls="site-results"><button type="submit" class="icon" aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

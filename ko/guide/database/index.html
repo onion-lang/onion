@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/database/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/database/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/database/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/database/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/database/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/database/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/database/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/database/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/database/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/database/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/database/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/database/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/database/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/database/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/database/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/database/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/database/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/database/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/database/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/database/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/database/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/database/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/database/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/database/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/database/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/database/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/database/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="../overview/">언어 가이드</a></li>
 <li><a href="../testing/" class="open">실무에서 쓰기</a></li>
 <li><a href="../../examples/overview/">예제</a></li>
-<li><a href="../../../tools/compiler/">도구</a></li>
-<li><a href="../../../batteries/llm/">배터리</a></li>
-<li><a href="../../../reference/specification/">레퍼런스</a></li>
-<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../tools/compiler/">도구</a></li>
+<li><a href="../../batteries/llm/">배터리</a></li>
+<li><a href="../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../contributing/development/">기여하기</a></li>
 <li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
 </ul></nav>
 </header>
@@ -73,10 +83,10 @@
 <li><a href="../style/">코딩 스타일</a></li>
 </ul></li>
 <li><a class="tab" href="../../examples/overview/">예제</a></li>
-<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
-<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
-<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
-<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../contributing/development/">기여하기</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
@@ -89,10 +99,11 @@
 <li><a href="#change-the-schema">스키마 바꾸기</a></li>
 <li class="sub"><a href="#start-a-new-database">새 데이터베이스 시작하기</a></li>
 <li class="sub"><a href="#changes-without-an-opposite">반대 동작이 없는 변경</a></li>
-<li><a href="#in-a-server">서버에서 쓰기</a></li>
+<li><a href="#in-a-server">In a server</a></li>
 <li><a href="#test-it">테스트하기</a></li>
 <li><a href="#next-steps">다음 단계</a></li>
 </ul></details>
+<p class="partly">영어로 된 부분은 새로 생겼거나 번역한 뒤에 바뀐 내용입니다.</p>
 <p><code>Db</code>는 JDBC 드라이버가 있는 모든 데이터베이스에서 SQL을 실행하고, 행을 레코드로 읽습니다. SQL은 직접 씁니다. 따로 배울 매핑 규칙은 없습니다.</p>
 <h2 id="connect">연결하기<a class="anchor" href="#connect" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>사용하는 데이터베이스의 드라이버를 프로젝트에 추가하세요.</p>
@@ -153,6 +164,7 @@ bob: age unknown
 <ul>
 <li><strong>열은 같은 이름의 구성 요소에 들어갑니다.</strong> <code>created_at</code>은 <code>createdAt</code>에 들어갑니다.</li>
 <li><strong>NULL일 수 있는 열</strong>에는 <code>?</code>가 붙은 구성 요소가 필요합니다. 그 밖의 곳에 NULL이 오면 오류가 나고, 오류가 열 이름을 알려 줍니다.</li>
+<li><strong>열이 없는 구성 요소</strong>에는 기본값이 필요합니다: <code>tags: List[String] = []</code>.</li>
 </ul>
 <h2 id="never-build-sql-from-values">값으로 SQL을 만들지 마세요<a class="anchor" href="#never-build-sql-from-values" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>?</code>를 쓰고 값을 넘기세요. 드라이버가 값을 SQL과 따로 보내므로 어떤 값도 문장을 바꿀 수 없습니다.</p>
@@ -165,6 +177,22 @@ db.<span class="f">update</span>(<span class="s">"create table users(name varcha
 db.<span class="f">update</span>(<span class="s">"insert into users values (?)"</span>, name)       <span class="c">// right</span>
 <span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from users"</span>))
 <span class="c">// db.update("insert into users values ('#{name}')")  // wrong: the value becomes SQL</span>
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">1
+</code></pre></div>
+<p>List는 길이와 상관없이 <code>in (?)</code>를 채웁니다. enum 상수는 이름으로 기록됩니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">enum</span> <span class="t">Status</span> { <span class="t">OPEN</span>, <span class="t">PAID</span>, <span class="t">SHIPPED</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table orders(id int, status varchar(10))"</span>)
+db.<span class="f">update</span>(<span class="s">"insert into orders values (?, ?)"</span>, <span class="n">1</span>, <span class="t">Status</span>::<span class="t">OPEN</span>)
+db.<span class="f">update</span>(<span class="s">"insert into orders values (?, ?)"</span>, <span class="n">2</span>, <span class="t">Status</span>::<span class="t">SHIPPED</span>)
+
+<span class="k">val</span> wanted = [<span class="t">Status</span>::<span class="t">OPEN</span>, <span class="t">Status</span>::<span class="t">PAID</span>]
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from orders where status in (?)"</span>, wanted))
 db.<span class="f">close</span>()
 </code></pre></div>
 <div class="code"><pre tabindex="0"><code class="language-text">1
@@ -196,6 +224,7 @@ db.<span class="f">close</span>()
 <ul>
 <li>블록이 끝나면 커밋하고, 예외를 던지면 롤백합니다.</li>
 <li>호출은 블록이 반환한 값을 반환합니다: <code>val id = db.transaction { t -&gt; t.insert("...") }</code>.</li>
+<li><code>Result.Err</code>를 반환하는 블록도 롤백되며, 호출은 그 <code>Err</code>를 반환합니다.</li>
 <li>블록 안의 모든 문장에는 블록이 받은 연결(여기서는 <code>t</code>)을 쓰세요.</li>
 <li>짧게 유지하세요. 트랜잭션이 열려 있는 동안 다른 서비스를 호출하지 마세요.</li>
 </ul>
@@ -285,9 +314,11 @@ db.<span class="f">close</span>()
 admin
 [20261223093000_create_users]
 </code></pre></div>
-<p>이 예제는 <code>db/migrate</code>가 없는 스크립트가 마이그레이션을 직접 담는 방법도 보여 줍니다. <a href="../../../reference/stdlib/#schema-migrations">레퍼런스</a>에 모든 호출이 있습니다.</p>
-<h2 id="in-a-server">서버에서 쓰기<a class="anchor" href="#in-a-server" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>연결 하나는 스레드 하나에 속합니다. 서버는 호출마다 연결을 빌려주는 풀을 씁니다.</p>
+<p>이 예제는 <code>db/migrate</code>가 없는 스크립트가 마이그레이션을 직접 담는 방법도 보여 줍니다. <a href="../../reference/stdlib/#schema-migrations">레퍼런스</a>에 모든 호출이 있습니다.</p>
+<div class="english" lang="en">
+<h2 id="in-a-server">In a server<a class="anchor" href="#in-a-server" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A server uses a pool, which lends a connection out for each call. A single connection does one thing at a
+time, so its threads wait for each other:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
   onion.<span class="t">Db</span>
   onion.<span class="t">Server</span>
@@ -312,10 +343,13 @@ admin
 }
 </code></pre></div>
 <ul>
-<li><strong>크기</strong>(여기서는 20)는 동시에 쓸 수 있는 연결의 최대 수입니다. 실행 중인 모든 프로그램의 연결을 합쳐도 데이터베이스가 허용하는 수보다 적어야 합니다.</li>
-<li><strong>모든 연결이 사용 중인 상태로</strong> 30초가 지나면 호출이 실패합니다. 느린 쿼리가 있거나, 트랜잭션이 다른 무언가를 기다리고 있다는 신호입니다.</li>
-<li><strong>비밀번호</strong>는 소스가 아니라 환경 변수에서 가져옵니다.</li>
+<li><strong>The size</strong>, here 20, is the most connections at once. Together, all copies of your program must stay
+below what the database allows.</li>
+<li><strong>When all are in use</strong> for 30 seconds, a call fails. That is a sign of a slow query, or of a transaction
+that waits for something else.</li>
+<li><strong>The password</strong> comes from the environment, not from the source.</li>
 </ul>
+</div>
 <h2 id="test-it">테스트하기<a class="anchor" href="#test-it" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>UserStore</code>처럼 <code>Db.Session</code>을 받으세요. 연결과 풀은 모두 <code>Db.Session</code>이므로 테스트에서 메모리 데이터베이스를 넘길 수 있습니다.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
@@ -356,7 +390,7 @@ admin
 </ul>
 <h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
-<li><a href="../../../reference/stdlib/#db">표준 라이브러리: Db</a> - 모든 메서드와 구성 요소에 쓸 수 있는 타입</li>
+<li><a href="../../reference/stdlib/#db">표준 라이브러리: Db</a> - 모든 메서드와 구성 요소에 쓸 수 있는 타입</li>
 <li><a href="../web-apps/">웹 앱</a> - 재시작해도 유지되는 세션과 타입이 있는 API</li>
 </ul>
 <footer class="page-end">
@@ -375,7 +409,7 @@ admin
 <li><a href="#change-the-schema">스키마 바꾸기</a></li>
 <li class="sub"><a href="#start-a-new-database">새 데이터베이스 시작하기</a></li>
 <li class="sub"><a href="#changes-without-an-opposite">반대 동작이 없는 변경</a></li>
-<li><a href="#in-a-server">서버에서 쓰기</a></li>
+<li><a href="#in-a-server">In a server</a></li>
 <li><a href="#test-it">테스트하기</a></li>
 <li><a href="#next-steps">다음 단계</a></li>
 </ul></nav>

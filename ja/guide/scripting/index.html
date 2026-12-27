@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/scripting/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/scripting/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/scripting/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/scripting/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/scripting/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/scripting/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/scripting/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/scripting/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/scripting/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/scripting/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/scripting/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/scripting/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/scripting/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/scripting/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -38,12 +43,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/scripting/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/scripting/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/scripting/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/scripting/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/scripting/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/scripting/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/scripting/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/scripting/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/scripting/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/scripting/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/scripting/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/scripting/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/scripting/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -99,16 +109,17 @@
 <li><a href="#_2">スクリプトの実行</a></li>
 <li><a href="#_3">コマンドライン引数</a></li>
 <li><a href="#_4">外部コマンドの実行</a></li>
+<li><a href="#_5">質問、色、進み具合</a></li>
 <li><a href="#glob">ファイルと glob</a></li>
 <li><a href="#json-http">JSON と HTTP</a></li>
-<li><a href="#_5">スキームプレフィックス付きリテラル</a></li>
+<li><a href="#_6">スキームプレフィックス付きリテラル</a></li>
 <li><a href="#from-re">パターン付きレコード（from re"..."）</a></li>
 <li><a href="#derive">シリアライズの導出（derive!）</a></li>
-<li><a href="#_6">ビルド時に実行される検査</a></li>
-<li><a href="#_7">パイプライン演算子</a></li>
+<li><a href="#_7">ビルド時に実行される検査</a></li>
+<li><a href="#_8">パイプライン演算子</a></li>
 <li><a href="#auto-cli">auto-CLI</a></li>
-<li><a href="#_8">まとめて使う</a></li>
-<li><a href="#_9">次のステップ</a></li>
+<li><a href="#_9">まとめて使う</a></li>
+<li><a href="#_10">次のステップ</a></li>
 </ul></details>
 <p>Onion は bash では手に負えなくなったシェルスクリプトを置き換えるために作られています。このページではスクリプティング用の機能を一通り紹介します。</p>
 <h2 id="_2">スクリプトの実行<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -140,7 +151,15 @@ onion repl                    <span class="c"># 対話的な REPL</span>
 
 <span class="k">val</span> code = <span class="t">Proc</span>::<span class="f">exec</span>(<span class="s">"make"</span>, <span class="s">"build"</span>)                     <span class="c">// コンソールを継承、終了コードを返す</span>
 </code></pre></div>
-<p><code>Proc::runIn(dir, ...)</code> は作業ディレクトリを指定できるバリアントです。</p>
+<p><code>Proc::runIn(dir, ...)</code> は作業ディレクトリを指定できるバリアントです。<code>Proc::command("make").eachLine { l -&gt; ... }</code>
+は出力を届くたびに渡し、<code>Proc::command("node", "api.js").start()</code> はコマンドを
+<a href="../../reference/stdlib/#proc">スクリプトと並べて</a> 動かします。</p>
+<h2 id="_5">質問、色、進み具合<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> port = <span class="t">Terminal</span>::<span class="f">ask</span>(<span class="s">"Port?"</span>) { s -&gt; s.<span class="f">toIntOrNull</span>() }
+<span class="k">if</span> <span class="t">Terminal</span>::<span class="f">confirm</span>(<span class="s">"Start on </span><span class="i">#{</span>port<span class="i">}</span><span class="s">?"</span>, <span class="k">true</span>) { <span class="f">println</span>(<span class="t">Terminal</span>::<span class="f">green</span>(<span class="s">"started"</span>)) }
+<span class="t">Terminal</span>::<span class="f">progress</span>(<span class="s">"Copying"</span>, <span class="t">Files</span>::<span class="f">glob</span>(<span class="s">"."</span>, <span class="s">"*.txt"</span>)) { f -&gt; <span class="t">Files</span>::<span class="f">copy</span>(f, f + <span class="s">".bak"</span>) }
+</code></pre></div>
+<p>パイプやCIでは、色もバーも出ません。<code>preset</code> のある質問は、その値になります。詳しくは<a href="../../reference/stdlib/">Terminal モジュール</a>を見てください。</p>
 <h2 id="glob">ファイルと glob<a class="anchor" href="#glob" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> text = <span class="t">Files</span>::<span class="f">readText</span>(<span class="s">"config.txt"</span>)
 <span class="t">Files</span>::<span class="f">writeText</span>(<span class="s">"out.txt"</span>, text.<span class="f">toUpperCase</span>())
@@ -158,12 +177,14 @@ onion repl                    <span class="c"># 対話的な REPL</span>
 <p><code>Json::value</code> はナビゲート可能な値を返します。オブジェクトや配列を添字アクセスした上で、
 <code>asString</code> / <code>asInt</code> / <code>asDouble</code> / <code>asBoolean</code> で変換します。存在しないパスは例外ではなく
 <code>isNull()</code> で判定できます。</p>
-<h2 id="_5">スキームプレフィックス付きリテラル<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_6">スキームプレフィックス付きリテラル<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>re"..."</code> / <code>file"..."</code> / <code>http"..."</code> は RAW 文字列リテラル（バックスラッシュをそのまま通す）で、<code>re(...)</code> / <code>file(...)</code> / <code>http(...)</code> の呼び出しに展開されます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> p    = <span class="f">re</span><span class="s">"\d+-\d+"</span>                   <span class="c">// コンパイル済み Pattern</span>
 <span class="k">val</span> text = <span class="f">file</span><span class="s">"notes.txt"</span>.<span class="f">text</span>()         <span class="c">// lines() / json() / csv() なども</span>
 <span class="k">val</span> body = <span class="f">http</span><span class="s">"https://api.example.com"</span>.<span class="f">get</span>()
 </code></pre></div>
+<p>リテラルと関数の形は同じ意味です。値から作るときは <code>file(path)</code> や <code>http("#{base}/users")</code> と書きます。
+<code>http"#{base}/users"</code> は、中身が RAW なので W0013 になります。</p>
 <p>プレフィックスは <code>re</code>/<code>file</code>/<code>http</code> に限りません。<strong>任意の識別子</strong>に直接続く RAW 文字列は
 <code>prefix("...")</code> に展開されるスキームリテラルなので、その名前の関数を定義するだけで自分のプレフィックスを作れます（新しい機構は不要）：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">sql</span>(query: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"[SQL] "</span> + query.<span class="f">trim</span>()
@@ -171,6 +192,15 @@ onion repl                    <span class="c"># 対話的な REPL</span>
 
 <span class="f">sql</span><span class="s">"SELECT * FROM users WHERE id = 5"</span>   <span class="c">// -&gt; sql("SELECT ...")</span>
 <span class="f">money</span><span class="s">"$19.99"</span>                            <span class="c">// -&gt; money("$19.99") -&gt; 19.99</span>
+</code></pre></div>
+<p>引用符を3つにすると、複数行にわたって書け、引用符もそのまま含められます。これも RAW です：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">sql</span>(query: <span class="t">String</span>): <span class="t">String</span> = query.<span class="f">trimIndent</span>()
+
+<span class="k">val</span> query = <span class="f">sql</span><span class="s">"""
+  SELECT "id", name
+  FROM users
+  """</span>
+<span class="k">val</span> quoted = <span class="f">re</span><span class="s">""""(\w+)""""</span>            <span class="c">// 引用符に囲まれた単語</span>
 </code></pre></div>
 <p>識別子は引用符に直接隣接している必要があります（<code>prefix"..."</code>）。空白があると（<code>prefix "..."</code>）通常の識別子＋文字列になります。予約語に直接続く文字列は影響を受けません（<code>return"x"</code> は <code>return "x"</code> のままでスキーム呼び出しになりません）。未定義のプレフィックスは lexer エラーではなく通常の「メソッドが見つかりません」エラーです。</p>
 <h2 id="from-re">パターン付きレコード（from re"..."）<a class="anchor" href="#from-re" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -192,8 +222,8 @@ u.<span class="f">toJson</span>()                 <span class="c">// {"name":"ko
 u.<span class="f">toYaml</span>()                 <span class="c">// name: ko\nage: 3</span>
 <span class="k">val</span> b = <span class="t">User</span>::<span class="f">fromYaml</span>(s)  <span class="c">// User?</span>
 </code></pre></div>
-<p>全フォーマットが <code>toMap</code> / <code>fromMap</code> のコアを共有するので、新フォーマットは stdlib に <code>parse</code> / <code>stringify</code> を足すだけで済みます。成分は scalar 型とその <code>T?</code> のみ（非対応は E0062、未知のマーカーは E0063）。<code>from re"..."</code> と1つのレコードに共存できます。</p>
-<h2 id="_6">ビルド時に実行される検査<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>全フォーマットが <code>toMap</code> / <code>fromMap</code> のコアを共有するので、新フォーマットは stdlib に <code>parse</code> / <code>stringify</code> を足すだけで済みます。成分はスカラー、enum、<code>java.time</code> の値、<code>BigDecimal</code>、<code>BigInteger</code>、<code>UUID</code>、<code>URI</code> と、これらの <code>T?</code> です（リストや入れ子のレコードは E0062、未知のマーカーは E0063）。<code>from re"..."</code> と1つのレコードに共存できます。</p>
+<h2 id="_7">ビルド時に実行される検査<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>Boolean</code> を返し <code>ensures result</code> と書いた <code>static def</code> は、スクリプトをビルドするたびにコンパイラが実行します。仕様を、別のテストではなくコードのすぐ隣に置けます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) <span class="k">from</span> <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span> {
 <span class="k">public</span>:
@@ -211,9 +241,15 @@ u.<span class="f">toYaml</span>()                 <span class="c">// name: ko\na
 <li><strong>検査の失敗</strong> はコンパイルエラー（E0113）です。失敗した値もメッセージに出ます。</li>
 <li><strong>サンプルを生成できない型の引数</strong> も E0113 です。黙って読み飛ばしません。</li>
 </ul>
-<h2 id="_7">パイプライン演算子<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_8">パイプライン演算子<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>e |&gt; f</code> は <code>f(e)</code>、<code>e |&gt; f(a)</code> は <code>f(e, a)</code> です。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion">xs.map { x -&gt; x * <span class="n">2</span> } |&gt; println
+</code></pre></div>
+<p>途中の値を何度も使うときや、名前を付けたいときは、その場でラムダに渡せます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> initials = <span class="s">"Ada Lovelace"</span>
+  |&gt; { name -&gt; name.<span class="f">split</span>(<span class="s">" "</span>) }
+  |&gt; { parts -&gt; parts[<span class="n">0</span>][<span class="n">0</span>..&lt;<span class="n">1</span>] + parts[<span class="n">1</span>][<span class="n">0</span>..&lt;<span class="n">1</span>] }
+<span class="f">println</span>(initials)   <span class="c">// AL</span>
 </code></pre></div>
 <h2 id="auto-cli">auto-CLI<a class="anchor" href="#auto-cli" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>トップレベル <code>main</code> の型付き引数から、コマンドライン引数の解析が導出されます。必須引数は位置引数、デフォルト付きは <code>--name</code> フラグになります。</p>
@@ -222,6 +258,14 @@ u.<span class="f">toYaml</span>()                 <span class="c">// name: ko\na
 <span class="c">// $ onion script.on world --count=5 --loud   （--name=value 形式も可）</span>
 </code></pre></div>
 <p>フラグは <code>--name value</code> と <code>--name=value</code> の両形式を受け付けます。<code>--help</code>（または <code>-h</code>）で生成された usage を表示して終了します。camelCase のパラメータは kebab-case のフラグにもなります。<code>def main(makeSample: Boolean = false)</code> は <code>--make-sample</code>（usage にはこちらを表示）と <code>--makeSample</code> の両方を受け付けます。</p>
+<p><code>List</code> は複数の値を受け取ります。既定値がなければ残りの引数を集め、既定値があれば繰り返し指定できるフラグになります。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(files: <span class="t">List</span>[<span class="t">String</span>], tags: <span class="t">List</span>[<span class="t">String</span>] = [], depth: <span class="t">Int</span> = <span class="n">3</span>): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>files.size<span class="i">}</span><span class="s"> files, tags </span><span class="i">#{</span>tags<span class="i">}</span><span class="s">, depth </span><span class="i">#{</span>depth<span class="i">}</span><span class="s">"</span>)
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion index.on a.md b.md --tags x --tags y
+2 files, tags [x, y], depth 3
+</code></pre></div>
 <p><code>main</code> が返した <code>Int</code> は終了コードになります。シェルや CI のジョブは、これで失敗を見分けられます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(path: <span class="t">String</span>): <span class="t">Int</span> {
   <span class="k">if</span> !<span class="t">Files</span>::<span class="f">exists</span>(path) {
@@ -232,7 +276,7 @@ u.<span class="f">toYaml</span>()                 <span class="c">// name: ko\na
   <span class="k">return</span> <span class="n">0</span>
 }
 </code></pre></div>
-<h2 id="_8">まとめて使う<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_9">まとめて使う<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">#!/usr/bin/env onion</span>
 <span class="k">record</span> <span class="t">Hit</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>)
   <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
@@ -245,7 +289,7 @@ u.<span class="f">toYaml</span>()                 <span class="c">// name: ko\na
     |&gt; println
 }
 </code></pre></div>
-<h2 id="_9">次のステップ<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_10">次のステップ<a class="anchor" href="#_10" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../basic-syntax/">基本構文</a> - 言語構文の詳細</li>
 <li><a href="../../reference/stdlib/">標準ライブラリ</a> - 組み込みモジュール</li>
@@ -262,16 +306,17 @@ u.<span class="f">toYaml</span>()                 <span class="c">// name: ko\na
 <li><a href="#_2">スクリプトの実行</a></li>
 <li><a href="#_3">コマンドライン引数</a></li>
 <li><a href="#_4">外部コマンドの実行</a></li>
+<li><a href="#_5">質問、色、進み具合</a></li>
 <li><a href="#glob">ファイルと glob</a></li>
 <li><a href="#json-http">JSON と HTTP</a></li>
-<li><a href="#_5">スキームプレフィックス付きリテラル</a></li>
+<li><a href="#_6">スキームプレフィックス付きリテラル</a></li>
 <li><a href="#from-re">パターン付きレコード（from re"..."）</a></li>
 <li><a href="#derive">シリアライズの導出（derive!）</a></li>
-<li><a href="#_6">ビルド時に実行される検査</a></li>
-<li><a href="#_7">パイプライン演算子</a></li>
+<li><a href="#_7">ビルド時に実行される検査</a></li>
+<li><a href="#_8">パイプライン演算子</a></li>
 <li><a href="#auto-cli">auto-CLI</a></li>
-<li><a href="#_8">まとめて使う</a></li>
-<li><a href="#_9">次のステップ</a></li>
+<li><a href="#_9">まとめて使う</a></li>
+<li><a href="#_10">次のステップ</a></li>
 </ul></nav>
 </div>
 <dialog id="site-search" aria-label="検索">

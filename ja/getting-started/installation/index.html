@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/getting-started/installation/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/getting-started/installation/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/getting-started/installation/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/getting-started/installation/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/getting-started/installation/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/getting-started/installation/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/getting-started/installation/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/getting-started/installation/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/getting-started/installation/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/getting-started/installation/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/getting-started/installation/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/getting-started/installation/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/getting-started/installation/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/getting-started/installation/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -38,12 +43,17 @@
 <li><a lang="en" hreflang="en" href="../../../getting-started/installation/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/getting-started/installation/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/getting-started/installation/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/getting-started/installation/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/getting-started/installation/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/getting-started/installation/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/getting-started/installation/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/getting-started/installation/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/getting-started/installation/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/getting-started/installation/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/getting-started/installation/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/getting-started/installation/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/getting-started/installation/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -216,15 +226,16 @@ onionc Hello.on            <span class="c"># 初回はデーモンを起動し�
 <code>ONION_DAEMON_SOCKET</code> で上書き可）の Unix ドメインソケットで、Java 16 以降が必要です。デーモンに到達・起動できないときは、<code>onionc</code> はこれまでどおりプロセス内でコンパイルします。<code>ONION_DAEMON_JAVA_OPTS</code> はデーモン自身の JVM フラグです。<code>onion script.on</code> もデーモンを使います。コンパイルはデーモンが行ってクラスを返し、プログラム自体はこれまでどおり自分のプロセスで動きます。</p>
 <h2 id="ide">IDEセットアップ<a class="anchor" href="#ide" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="visual-studio-code">Visual Studio Code<a class="anchor" href="#visual-studio-code" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>インストーラーに <code>--vscode</code> を付けると、Onion の拡張機能も入ります。Cursor、VSCodium、Windsurf
-でも同じです。</p>
+<p>拡張機能の画面で「Onion Language」を検索するか、
+<a href="https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang">Marketplace のページ</a>を開きます。
+VSCodium、Cursor、Windsurf では、<a href="https://open-vsx.org/extension/onion-lang/onion-lang">Open VSX</a> から入ります。入れたあとで <code>.on</code> ファイルを開くと、Onion 本体をインストールするか聞きます。</p>
+<p>ターミナルから入れるときは、インストーラーに <code>--vscode</code> を付けます。どのエディタでも、拡張機能が一緒に入ります。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode
 </code></pre></div>
 <div class="code"><pre tabindex="0"><code class="language-powershell">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -VSCode
 </code></pre></div>
 <p><code>.on</code> ファイルを開き、行番号の左をクリックしてブレークポイントを置き、F5 を押します。エラー、補完、参照、デバッガーが使えます（<a href="../../tools/language-server/">言語サーバー</a>）。</p>
 <ul>
-<li><strong>拡張機能だけを先に入れたとき</strong>は、<code>.on</code> ファイルを開くと Onion をインストールするか聞きます。</li>
 <li><strong>Onion が別の場所にあるとき</strong>は、<code>bin</code> のあるディレクトリを <code>ONION_HOME</code> に設定します。
 VS Code の設定 <code>onion.serverPath</code> に <code>onion-lsp</code> のパスを書いても構いません。</li>
 <li><strong>手で入れるとき</strong>は、配布物の中の <code>editors/onion-lang.vsix</code> を使います。コマンドは <code>code --install-extension onion-lang.vsix</code> です。0.171.0 から入っています。</li>

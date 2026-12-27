@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lớp kiểu - Onion Programming Language</title>
+<meta name="description" content="Type class mang lại cho Onion đa hình ad-hoc: bạn có thể ràng buộc generic theo những phép toán mà kiểu phải hỗ trợ, và trình biên dịch cung cấp đúng bản hiện…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Lớp kiểu - Onion Programming Language">
+<meta property="og:description" content="Type class mang lại cho Onion đa hình ad-hoc: bạn có thể ràng buộc generic theo những phép toán mà kiểu phải hỗ trợ, và trình biên dịch cung cấp đúng bản hiện…">
+<link rel="canonical" href="https://onion-lang.org/vi/guide/type-classes/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/type-classes/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/type-classes/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/type-classes/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/type-classes/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/type-classes/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/type-classes/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/type-classes/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/type-classes/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/type-classes/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/type-classes/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/type-classes/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/type-classes/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/type-classes/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/type-classes/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Sao chép" data-copied="Đã sao chép" data-none="Không tìm thấy gì" data-results="kết quả" data-failed="Không tải được chỉ mục tìm kiếm" data-prefix="vi/">
+<a class="skip" href="#site-main">Đến nội dung</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Tìm kiếm</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Ngôn ngữ: Tiếng Việt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Tiếng Việt</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/type-classes/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/type-classes/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/type-classes/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/type-classes/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/type-classes/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/type-classes/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/type-classes/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/type-classes/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/type-classes/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/type-classes/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/type-classes/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/type-classes/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" aria-current="true" href="./">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/type-classes/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Chuyển giữa sáng và tối"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Mục"><ul>
+<li><a href="../../">Trang chủ</a></li>
+<li><a href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a href="../overview/" class="open">Hướng dẫn ngôn ngữ</a></li>
+<li><a href="../testing/">Làm việc với Onion</a></li>
+<li><a href="../../examples/overview/">Ví dụ</a></li>
+<li><a href="../../tools/compiler/">Công cụ</a></li>
+<li><a href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a href="../../reference/specification/">Tham khảo</a></li>
+<li><a href="../../contributing/development/">Đóng góp</a></li>
+<li><a href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Trang chủ</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Bắt đầu</a></li>
+<li class="open"><a class="tab" href="../overview/">Hướng dẫn ngôn ngữ</a><ul>
+<li><a href="../overview/">Tổng quan</a></li>
+<li><a href="../basic-syntax/">Cú pháp cơ bản</a></li>
+<li><a href="../variables-and-types/">Biến và kiểu</a></li>
+<li><a href="../control-flow/">Luồng điều khiển</a></li>
+<li><a href="../functions/">Hàm</a></li>
+<li><a href="../classes-and-objects/">Lớp và đối tượng</a></li>
+<li><a href="../inheritance/">Kế thừa</a></li>
+<li><a href="../null-safety/">An toàn với null</a></li>
+<li><a href="../lambda-expressions/">Biểu thức lambda</a></li>
+<li><a href="../collections/">Collection</a></li>
+<li><a href="./" aria-current="page">Lớp kiểu</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">Tool và quyền hạn</a></li>
+<li><a href="../macros/">Macro</a></li>
+<li><a href="../web-apps/">Ứng dụng web</a></li>
+<li><a href="../../tools/ai-agents/">Tác tử AI</a></li>
+<li><a href="../scripting/">Viết script</a></li>
+<li><a href="../java-interop/">Tương tác với Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Làm việc với Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Ví dụ</a></li>
+<li><a class="tab" href="../../tools/compiler/">Công cụ</a></li>
+<li><a class="tab" href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a class="tab" href="../../reference/specification/">Tham khảo</a></li>
+<li><a class="tab" href="../../contributing/development/">Đóng góp</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="type-classes">Type class<a class="anchor" href="#type-classes" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Trên trang này</summary><ul>
+<li><a href="#declaring-a-trait">Khai báo trait</a></li>
+<li><a href="#providing-instances">Cung cấp instance</a></li>
+<li><a href="#constrained-generics">Generic có ràng buộc</a></li>
+<li><a href="#ground-dictionary-access">Truy cập trực tiếp instance cụ thể</a></li>
+<li><a href="#constrained-functions-calling-constrained-functions">Hàm có ràng buộc gọi hàm có ràng buộc</a></li>
+<li><a href="#the-built-in-numeric">Numeric có sẵn</a></li>
+<li><a href="#your-own-traits">Trait của riêng bạn</a></li>
+<li><a href="#current-limitations">Giới hạn hiện tại</a></li>
+</ul></details>
+<p>Type class mang lại cho Onion <em>đa hình ad-hoc</em>: bạn có thể ràng buộc generic theo những phép toán mà kiểu phải hỗ trợ, và trình biên dịch cung cấp đúng bản hiện thực ở mỗi lời gọi. Chúng được khai báo theo kiểu trait của Rust, với <code>trait</code>, <code>instance</code> và ràng buộc ngữ cảnh <code>[T: Trait]</code>.</p>
+<h2 id="declaring-a-trait">Khai báo trait<a class="anchor" href="#declaring-a-trait" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>trait</code> mô tả các phép toán trên một tham số kiểu:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">T</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+</code></pre></div>
+<p>Trait có thể có phương thức mặc định, giống như interface:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Greeter</span> {
+  <span class="k">def</span> <span class="f">name</span>(): <span class="t">String</span>
+  <span class="k">def</span> <span class="f">greet</span>(): <span class="t">String</span> = <span class="s">"Hi "</span> + <span class="f">name</span>()
+}
+</code></pre></div>
+<h2 id="providing-instances">Cung cấp instance<a class="anchor" href="#providing-instances" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>instance</code> hiện thực một trait cho một kiểu cụ thể:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">T</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Integer</span> = <span class="n">0</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Integer</span> = a + b
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Long</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Long</span> = <span class="n">0L</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Long</span>, b: <span class="t">Long</span>): <span class="t">Long</span> = a + b
+}
+</code></pre></div>
+<p>Mỗi <code>(trait, type)</code> có nhiều nhất <strong>một instance</strong> (tính nhất quán). Dạng nguyên thủy và dạng đóng hộp là cùng một kiểu, nên <code>Numeric[Int]</code> và <code>Numeric[Integer]</code> là một instance; khai báo cả hai là lỗi. Quy tắc này áp dụng cho toàn bộ chương trình: một <code>instance Numeric[Int]</code> thứ hai trong <code>module</code> khác hoặc tệp khác cũng là lỗi đó (E0097).</p>
+<p>Instance được tìm thấy khi nó được khai báo trong mô-đun của mã cần đến nó, trong mô-đun của trait, trong mô-đun của kiểu, hoặc trong tệp không có dòng <code>module</code>.</p>
+<h2 id="constrained-generics">Generic có ràng buộc<a class="anchor" href="#constrained-generics" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Viết <code>[T: Numeric]</code> để yêu cầu <code>T</code> có instance <code>Numeric</code>. Trong thân, gọi phương thức của trait qua <code>Numeric[T]::method(...)</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">T</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Integer</span> = <span class="n">0</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Integer</span> = a + b
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Double</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Double</span> = <span class="n">0.0</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Double</span>, b: <span class="t">Double</span>): <span class="t">Double</span> = a + b
+}
+
+<span class="k">def</span> sum[<span class="t">T</span>: <span class="t">Numeric</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">T</span> {
+  <span class="k">var</span> acc: <span class="t">T</span> = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">zero</span>()
+  <span class="k">foreach</span> x: <span class="t">T</span> <span class="k">in</span> xs { acc = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">plus</span>(acc, x) }
+  <span class="k">return</span> acc
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="f">sum</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>]))     <span class="c">// =&gt; 10</span>
+  <span class="f">println</span>(<span class="f">sum</span>([<span class="n">1.5</span>, <span class="n">2.5</span>, <span class="n">3.0</span>]))  <span class="c">// =&gt; 7.0</span>
+}
+</code></pre></div>
+<p>Ở mỗi lời gọi, trình biên dịch tìm instance cho <code>T</code> đã suy ra và truyền vào thay bạn; bạn không bao giờ phải nhắc tới nó. Gọi hàm có ràng buộc với kiểu không có instance là lỗi biên dịch, không phải lỗi lúc chạy.</p>
+<p>Bạn có thể kết hợp ràng buộc ngữ cảnh với cận trên <code>extends</code>, và dùng nhiều ràng buộc: <code>[T extends Comparable[T]: Numeric]</code> hoặc <code>[T: Numeric, U: Numeric]</code>.</p>
+<h2 id="ground-dictionary-access">Truy cập trực tiếp instance cụ thể<a class="anchor" href="#ground-dictionary-access" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Trait[ConcreteType]::method(...)</code> dùng được trực tiếp, bên ngoài mọi generic:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Integer</span> = a + b
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="t">Numeric</span>[<span class="t">Integer</span>]::<span class="f">plus</span>(<span class="n">3</span>, <span class="n">4</span>))  <span class="c">// =&gt; 7</span>
+}
+</code></pre></div>
+<h2 id="constrained-functions-calling-constrained-functions">Hàm có ràng buộc gọi hàm có ràng buộc<a class="anchor" href="#constrained-functions-calling-constrained-functions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Hàm có ràng buộc có thể gọi một hàm khác với cùng tham số kiểu trừu tượng; instance được chuyển tiếp tự động:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">T</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Integer</span> = <span class="n">0</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Integer</span> = a + b
+}
+
+<span class="k">def</span> sum[<span class="t">T</span>: <span class="t">Numeric</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">T</span> {
+  <span class="k">var</span> acc: <span class="t">T</span> = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">zero</span>()
+  <span class="k">foreach</span> x: <span class="t">T</span> <span class="k">in</span> xs { acc = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">plus</span>(acc, x) }
+  <span class="k">return</span> acc
+}
+<span class="k">def</span> sumTwice[<span class="t">T</span>: <span class="t">Numeric</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">T</span> = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">plus</span>(<span class="f">sum</span>(xs), <span class="f">sum</span>(xs))
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="f">sumTwice</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))  <span class="c">// =&gt; 12</span>
+}
+</code></pre></div>
+<h2 id="the-built-in-numeric"><code>Numeric</code> có sẵn<a class="anchor" href="#the-built-in-numeric" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion có sẵn một trait là <code>onion.typeclass.Numeric[T]</code>, với <code>zero</code>, <code>one</code>, <code>plus</code> và <code>times</code>. Khi đã import nó, các instance dưới đây không cần khai báo <code>instance</code>:</p>
+<div class="table" role="region" aria-label="Kiểu / Instance / Ghi chú" tabindex="0"><table>
+<thead><tr><th>Kiểu</th><th>Instance</th><th>Ghi chú</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Int</code>, <code>Long</code></td><td>chính xác</td><td>tràn số thì ném <code>ArithmeticException</code></td></tr>
+<tr><td><code>Double</code>, <code>Float</code></td><td>dấu phẩy động</td><td><code>Float</code> cộng với độ chính xác float</td></tr>
+<tr><td><code>BigInteger</code>, <code>BigDecimal</code></td><td>độ chính xác tùy ý</td><td><code>BigDecimal</code> không bao giờ làm tròn</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.typeclass.<span class="t">Numeric</span> }
+
+<span class="k">def</span> total[<span class="t">T</span>: <span class="t">Numeric</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">T</span> {
+  <span class="k">var</span> acc = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">zero</span>()
+  <span class="k">foreach</span> x <span class="k">in</span> xs { acc = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">plus</span>(acc, x) }
+  <span class="k">return</span> acc
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="f">total</span>([<span class="n">3</span>, <span class="n">4</span>]))        <span class="c">// =&gt; 7, an Int</span>
+  <span class="f">println</span>(<span class="f">total</span>([<span class="n">1.5</span>, <span class="n">2.0</span>]))    <span class="c">// =&gt; 3.5</span>
+}
+</code></pre></div>
+<ul>
+<li>Với kiểu khác, hãy tự viết <code>instance Numeric[Short] { ... }</code> với đủ bốn phương thức.</li>
+<li>Instance thứ hai cho một kiểu trong bảng, như <code>instance Numeric[Int]</code>, là E0097.</li>
+<li>Mã Java lấy instance từ <code>Numeric.forInt()</code>, <code>forLong()</code>, <code>forDouble()</code>, <code>forFloat()</code>, <code>forBigInteger()</code> hoặc <code>forBigDecimal()</code>.</li>
+<li><code>Stats::sum</code> chưa dùng nó (RFC #2760).</li>
+</ul>
+<h2 id="your-own-traits">Trait của riêng bạn<a class="anchor" href="#your-own-traits" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Type class không chỉ dành cho số; hãy định nghĩa bất kỳ trait nào bạn cần:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Eq</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">eq</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">Boolean</span>
+}
+<span class="k">instance</span> <span class="t">Eq</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">eq</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Boolean</span> = a == b
+}
+
+<span class="k">def</span> allSame[<span class="t">T</span>: <span class="t">Eq</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">Boolean</span> {
+  <span class="k">if</span> xs.<span class="f">size</span>() &lt; <span class="n">2</span> { <span class="k">return</span> <span class="k">true</span> }
+  <span class="k">val</span> head: <span class="t">T</span> = xs.<span class="f">get</span>(<span class="n">0</span>)
+  <span class="k">foreach</span> x: <span class="t">T</span> <span class="k">in</span> xs {
+    <span class="k">if</span> !<span class="t">Eq</span>[<span class="t">T</span>]::<span class="f">eq</span>(head, x) { <span class="k">return</span> <span class="k">false</span> }
+  }
+  <span class="k">return</span> <span class="k">true</span>
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="f">allSame</span>([<span class="n">7</span>, <span class="n">7</span>, <span class="n">7</span>]))  <span class="c">// =&gt; true</span>
+  <span class="f">println</span>(<span class="f">allSame</span>([<span class="n">7</span>, <span class="n">8</span>, <span class="n">7</span>]))  <span class="c">// =&gt; false</span>
+}
+</code></pre></div>
+<h2 id="current-limitations">Giới hạn hiện tại<a class="anchor" href="#current-limitations" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Phiên bản đầu tiên tập trung vào các trường hợp thường gặp:</p>
+<ul>
+<li>Trait một tham số (<code>trait C[T]</code>).</li>
+<li>Ràng buộc ngữ cảnh trên hàm và phương thức (<code>def f[T: C]</code>); ràng buộc trên <em>lớp</em> generic (<code>class Box[T: C]</code>) phân tích được nhưng chưa có hiệu lực.</li>
+<li>Phương thức của trait được gọi tường minh qua <code>Trait[T]::method(...)</code>; dạng UFCS <code>value.method(...)</code> chưa có.</li>
+<li>Instance dành cho kiểu cụ thể (<code>instance Numeric[Integer]</code>), không dành cho kiểu có tham số (<code>instance Numeric[List[T]]</code>).</li>
+<li><code>Numeric</code> là trait có sẵn duy nhất; chưa có <code>Eq</code>/<code>Ord</code>.</li>
+<li>Truy cập trực tiếp trait của package khác, như <code>Numeric[Int]::zero()</code> với trait có sẵn, hiện là E0003 (#2962). Hãy gọi nó từ một hàm có ràng buộc.</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/vi/guide/type-classes.md">Sửa trang này</a></p>
+<nav class="turn" aria-label="Trước / Tiếp">
+<a class="previous" rel="prev" href="../collections/"><span>Trước</span>Collection</a>
+<a class="next" rel="next" href="../shapes/"><span>Tiếp</span>Shape</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Trên trang này"><p>Trên trang này</p><ul>
+<li><a href="#declaring-a-trait">Khai báo trait</a></li>
+<li><a href="#providing-instances">Cung cấp instance</a></li>
+<li><a href="#constrained-generics">Generic có ràng buộc</a></li>
+<li><a href="#ground-dictionary-access">Truy cập trực tiếp instance cụ thể</a></li>
+<li><a href="#constrained-functions-calling-constrained-functions">Hàm có ràng buộc gọi hàm có ràng buộc</a></li>
+<li><a href="#the-built-in-numeric">Numeric có sẵn</a></li>
+<li><a href="#your-own-traits">Trait của riêng bạn</a></li>
+<li><a href="#current-limitations">Giới hạn hiện tại</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Tìm kiếm">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Tìm trong tài liệu" aria-label="Tìm trong tài liệu" aria-controls="site-results"><button type="submit" class="icon" aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

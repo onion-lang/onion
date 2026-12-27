@@ -4,22 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Guia de estilo - Onion Programming Language</title>
-<meta name="description" content="Como escrever Onion que outras pessoas leiam de primeira. onion fmt cuida dos espaços. O resto está aqui.">
+<meta name="description" content="How to write Onion that other people can read at once. onion fmt takes care of the indentation and the spacing. The rest is here.">
 <meta name="author" content="Onion Language Team">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Onion Programming Language">
 <meta property="og:title" content="Guia de estilo - Onion Programming Language">
-<meta property="og:description" content="Como escrever Onion que outras pessoas leiam de primeira. onion fmt cuida dos espaços. O resto está aqui.">
+<meta property="og:description" content="How to write Onion that other people can read at once. onion fmt takes care of the indentation and the spacing. The rest is here.">
 <link rel="canonical" href="https://onion-lang.org/pt-BR/guide/style/">
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/style/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/style/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/style/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/style/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/style/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/style/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/style/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/style/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/style/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/style/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/style/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/style/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/style/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/style/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/style/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/style/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/style/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/style/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/style/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" aria-current="true" href="./">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/style/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/style/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/style/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/style/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/style/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/style/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/style/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/style/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Alternar entre claro e escuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="../overview/">Guia da linguagem</a></li>
 <li><a href="../testing/" class="open">Trabalhando com Onion</a></li>
 <li><a href="../../examples/overview/">Exemplos</a></li>
-<li><a href="../../../tools/compiler/">Ferramentas</a></li>
-<li><a href="../../../batteries/llm/">Baterias</a></li>
-<li><a href="../../../reference/specification/">Referência</a></li>
-<li><a href="../../../contributing/development/">Como contribuir</a></li>
+<li><a href="../../tools/compiler/">Ferramentas</a></li>
+<li><a href="../../batteries/llm/">Baterias</a></li>
+<li><a href="../../reference/specification/">Referência</a></li>
+<li><a href="../../contributing/development/">Como contribuir</a></li>
 <li><a href="../../../design/typed-boundaries/">Notas de projeto</a></li>
 </ul></nav>
 </header>
@@ -73,14 +83,15 @@
 <li><a href="./" aria-current="page">Guia de estilo</a></li>
 </ul></li>
 <li><a class="tab" href="../../examples/overview/">Exemplos</a></li>
-<li><a class="tab" href="../../../tools/compiler/">Ferramentas</a></li>
-<li><a class="tab" href="../../../batteries/llm/">Baterias</a></li>
-<li><a class="tab" href="../../../reference/specification/">Referência</a></li>
-<li><a class="tab" href="../../../contributing/development/">Como contribuir</a></li>
+<li><a class="tab" href="../../tools/compiler/">Ferramentas</a></li>
+<li><a class="tab" href="../../batteries/llm/">Baterias</a></li>
+<li><a class="tab" href="../../reference/specification/">Referência</a></li>
+<li><a class="tab" href="../../contributing/development/">Como contribuir</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">Notas de projeto</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
-<h1 id="style-guide">Guia de estilo<a class="anchor" href="#style-guide" aria-hidden="true" tabindex="-1">#</a></h1>
+<div class="english" lang="en">
+<h1 id="style-guide">Style Guide<a class="anchor" href="#style-guide" aria-hidden="true" tabindex="-1">#</a></h1>
 <details class="contents-small"><summary>Nesta página</summary><ul>
 <li><a href="#names">Nomes</a></li>
 <li><a href="#layout">Formatação</a></li>
@@ -88,10 +99,13 @@
 <li><a href="#missing-values-and-errors">Valores ausentes e erros</a></li>
 <li><a href="#projects">Projetos</a></li>
 <li><a href="#comments">Comentários</a></li>
-<li><a href="#let-the-tools-check">Deixe as ferramentas verificarem</a></li>
+<li><a href="#let-the-tools-check">Let the tools check</a></li>
 <li><a href="#next-steps">Próximos passos</a></li>
 </ul></details>
-<p>Como escrever Onion que outras pessoas leiam de primeira. <code>onion fmt</code> cuida dos espaços. O resto está aqui.</p>
+<p class="partly">As partes em inglês são novas ou mudaram depois que esta página foi traduzida.</p>
+<p>How to write Onion that other people can read at once. <code>onion fmt</code> takes care of the indentation
+and the spacing. The rest is here.</p>
+</div>
 <h2 id="names">Nomes<a class="anchor" href="#names" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="table" role="region" aria-label="O quê / Como / Exemplo" tabindex="0"><table>
 <thead><tr><th>O quê</th><th>Como</th><th>Exemplo</th></tr>
@@ -203,12 +217,14 @@ out of range: 99999
 <li>Diga por quê, não o quê. O quê é dito pelo código.</li>
 <li><code>/** ... */</code> antes de uma classe ou função pública é a documentação dela. <code>onion doc</code> e o editor a mostram. A primeira frase deve fazer sentido sozinha.</li>
 </ul>
-<h2 id="let-the-tools-check">Deixe as ferramentas verificarem<a class="anchor" href="#let-the-tools-check" aria-hidden="true" tabindex="-1">#</a></h2>
-<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt                         <span class="c"># tidy the spacing of src/ and tests/</span>
+<div class="english" lang="en">
+<h2 id="let-the-tools-check">Let the tools check<a class="anchor" href="#let-the-tools-check" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt                         <span class="c"># indent and tidy src/ and tests/</span>
 onion fmt --check                 <span class="c"># in CI: fail if something is not tidy</span>
 onion check --deny-warnings       <span class="c"># treat every warning as an error</span>
 </code></pre></div>
-<p>Corrija um aviso em vez de escondê-lo. Onde ele estiver errado, desative só aquele tipo com <code>--Wno</code> e o código dele.</p>
+<p>Fix a warning rather than hide it. Where it is wrong, turn off that one kind with <code>--Wno</code>, by its code.</p>
+</div>
 <h2 id="next-steps">Próximos passos<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../testing/">Testes</a></li>
@@ -230,7 +246,7 @@ onion check --deny-warnings       <span class="c"># treat every warning as an er
 <li><a href="#missing-values-and-errors">Valores ausentes e erros</a></li>
 <li><a href="#projects">Projetos</a></li>
 <li><a href="#comments">Comentários</a></li>
-<li><a href="#let-the-tools-check">Deixe as ferramentas verificarem</a></li>
+<li><a href="#let-the-tools-check">Let the tools check</a></li>
 <li><a href="#next-steps">Próximos passos</a></li>
 </ul></nav>
 </div>

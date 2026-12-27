@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/null-safety/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/null-safety/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/null-safety/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/null-safety/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/null-safety/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/null-safety/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/null-safety/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/null-safety/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/null-safety/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/null-safety/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/null-safety/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/null-safety/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/null-safety/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/null-safety/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/null-safety/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/null-safety/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/null-safety/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/null-safety/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/null-safety/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/null-safety/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/null-safety/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/null-safety/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/null-safety/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/null-safety/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/null-safety/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/null-safety/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/null-safety/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="../overview/" class="open">语言指南</a></li>
 <li><a href="../testing/">用 Onion 工作</a></li>
 <li><a href="../../examples/overview/">示例</a></li>
-<li><a href="../../../tools/compiler/">工具</a></li>
-<li><a href="../../../batteries/llm/">扩展库</a></li>
-<li><a href="../../../reference/specification/">参考</a></li>
-<li><a href="../../../contributing/development/">参与贡献</a></li>
+<li><a href="../../tools/compiler/">工具</a></li>
+<li><a href="../../batteries/llm/">扩展库</a></li>
+<li><a href="../../reference/specification/">参考</a></li>
+<li><a href="../../contributing/development/">参与贡献</a></li>
 <li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
 </ul></nav>
 </header>
@@ -86,10 +96,10 @@
 </ul></li>
 <li><a class="tab" href="../testing/">用 Onion 工作</a></li>
 <li><a class="tab" href="../../examples/overview/">示例</a></li>
-<li><a class="tab" href="../../../tools/compiler/">工具</a></li>
-<li><a class="tab" href="../../../batteries/llm/">扩展库</a></li>
-<li><a class="tab" href="../../../reference/specification/">参考</a></li>
-<li><a class="tab" href="../../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../contributing/development/">参与贡献</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
@@ -103,27 +113,31 @@
 <li class="sub"><a href="#safe-call-on-non-nullable-types">对非空类型使用安全调用</a></li>
 <li><a href="#combining-with-elvis-operator">与 Elvis 运算符（?:）结合</a></li>
 <li class="sub"><a href="#elvis-with-nullable-primitives">对可空基本类型使用 Elvis</a></li>
-<li class="sub"><a href="#a-fallback-of-another-type">其他类型的后备值</a></li>
-<li class="sub"><a href="#elvis-with-a-control-expression-on-the-right">右侧为控制表达式的 Elvis</a></li>
+<li class="sub"><a href="#a-fallback-of-another-type">A Fallback of Another Type</a></li>
+<li class="sub"><a href="#elvis-with-a-control-expression-on-the-right">Elvis with a Control Expression on the Right</a></li>
 <li><a href="#null-checking-with-if">用 if 检查 null</a></li>
 <li class="sub"><a href="#negated-conditions">取反的条件</a></li>
-<li class="sub"><a href="#smart-casting-nullable-fields">可空字段的智能转换</a></li>
-<li class="sub"><a href="#where-a-null-check-narrows">null 检查在哪里收窄</a></li>
+<li class="sub"><a href="#call-with-a-value">Calling a Function Only When There Is a Value</a></li>
+<li class="sub"><a href="#missing-or-blank-text">Missing or Blank Text</a></li>
+<li class="sub"><a href="#smart-casting-nullable-fields">Smart-Casting Nullable Fields</a></li>
+<li class="sub"><a href="#checking-a-value-inside-another-value">检查另一个值里面的值</a></li>
+<li class="sub"><a href="#where-a-null-check-narrows">Where a null check narrows</a></li>
 <li><a href="#return-type-of-safe-calls">安全调用的返回类型</a></li>
 <li><a href="#complete-example">完整示例</a></li>
 <li><a href="#best-practices">最佳实践</a></li>
 <li><a href="#comparison-with-other-languages">与其他语言的比较</a></li>
 <li><a href="#null-literal-checking-w0012">null 字面量检查（W0012）</a></li>
 <li class="sub"><a href="#why-a-warning-and-not-an-error">为什么是警告而不是错误</a></li>
-<li><a href="#on-nullable-types-is-null-safe-value-equality">可空类型上的 == 是对 null 安全的值相等</a></li>
+<li><a href="#on-nullable-types-is-null-safe-value-equality">== on Nullable Types Is Null-Safe Value Equality</a></li>
 <li><a href="#safe-indexing-and-non-null-assertion">安全索引（?[]）与非空断言（!!）</a></li>
 <li><a href="#nullable-aware-generics">支持可空性的泛型</a></li>
 <li class="sub"><a href="#bare-t-ranges-over-nullable-types">裸 [T] 包括可空类型</a></li>
 <li class="sub"><a href="#t-extends-b-keeps-t-non-null">[T extends B] 使 T 保持非空</a></li>
 <li class="sub"><a href="#t-extends-b-opts-back-into-nullable-with-a-bound">[T extends B?] 在有上界时重新允许可空</a></li>
 <li class="sub"><a href="#inference">推断</a></li>
-<li class="sub"><a href="#unboxing-a-value-that-may-be-null-w0015">拆箱可能为 null 的值（W0015）</a></li>
-<li class="sub"><a href="#library-calls-that-can-return-null">Library calls that can return null</a></li>
+<li class="sub"><a href="#unboxing-a-value-that-may-be-null-w0015">Unboxing a value that may be null (W0015)</a></li>
+<li class="sub"><a href="#counting-in-an-empty-map-w0036">Counting in an empty map (W0036)</a></li>
+<li class="sub"><a href="#library-calls-that-can-return-null">可能返回 null 的库调用</a></li>
 <li><a href="#next-steps">下一步</a></li>
 </ul></details>
 <p class="partly">英文部分是新增的，或在翻译之后有过改动。</p>
@@ -200,8 +214,9 @@
 <span class="k">val</span> s2: <span class="t">String</span>? = <span class="s">"hello"</span>
 <span class="k">val</span> len2: <span class="t">Int</span> = s2?.<span class="f">length</span>() ?: -<span class="n">1</span>  <span class="c">// 5</span>
 </code></pre></div>
-<h3 id="a-fallback-of-another-type">其他类型的后备值<a class="anchor" href="#a-fallback-of-another-type" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>值和它的后备值取两者共有的类型：</p>
+<div class="english" lang="en">
+<h3 id="a-fallback-of-another-type">A Fallback of Another Type<a class="anchor" href="#a-fallback-of-another-type" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>The value and its fallback settle on the type they share:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> {}
 <span class="k">record</span> <span class="t">Circle</span>(r: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
 <span class="k">record</span> <span class="t">Square</span>(side: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
@@ -213,12 +228,19 @@
 <span class="k">val</span> other: <span class="t">Shape</span> = found.<span class="f">getOrElse</span>(<span class="k">new</span> <span class="t">Square</span>(<span class="n">2</span>))
 </code></pre></div>
 <ul>
-<li>对 <code>Option</code>、<code>Result</code>、<code>Outcome</code> 或 <code>Future</code> 使用 <code>orElse</code>、<code>orElseGet</code>、<code>recover</code> 和 <code>recoverWith</code> 时也是如此。</li>
-<li>空字面量采用值的类型：对 <code>Map[String, List[Int]]</code> 来说，<code>m[key] ?: []</code> 是 <code>List[Int]</code>。</li>
-<li>两个类型只共有 <code>Object</code> 时是错误：<code>?:</code> 为 E0001，方法为 E0005。</li>
+<li><code>orElse</code>, <code>orElseGet</code>, <code>recover</code> and <code>recoverWith</code> do the same, on an <code>Option</code>, a <code>Result</code>, an
+<code>Outcome</code> or a <code>Future</code>.</li>
+<li>An empty literal takes the type of the value: <code>m[key] ?: []</code> on a <code>Map[String, List[Int]]</code> is a <code>List[Int]</code>.</li>
+<li>Two types that share only <code>Object</code> are an error: E0001 for <code>?:</code>, E0005 for a method.</li>
+<li>Inside a string, any type will do: <code>"age: #{age ?: "unknown"}"</code> with <code>age</code> an <code>Int?</code>. So it is where an
+<code>Object</code> is declared: <code>val cell: Object = age ?: "unknown"</code>.</li>
 </ul>
-<h3 id="elvis-with-a-control-expression-on-the-right">右侧为控制表达式的 Elvis<a class="anchor" href="#elvis-with-a-control-expression-on-the-right" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>?:</code> 的右侧可以是任何表达式，包括 <code>throw</code> 和 <code>return</code> 这样的控制流表达式。因此缺少值时，用 <code>?:</code> 就能简洁地立即失败或提前退出：</p>
+</div>
+<div class="english" lang="en">
+<h3 id="elvis-with-a-control-expression-on-the-right">Elvis with a Control Expression on the Right<a class="anchor" href="#elvis-with-a-control-expression-on-the-right" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>The right-hand side of <code>?:</code> can be any expression, including control-flow
+expressions such as <code>throw</code> and <code>return</code>. This makes <code>?:</code> a concise way to fail
+fast or exit early when a value is missing:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">firstName</span>(s: <span class="t">String</span>?): <span class="t">String</span> {
   <span class="c">// If s is null, throw instead of producing a value</span>
   <span class="k">val</span> name: <span class="t">String</span> = s ?: <span class="k">throw</span> <span class="k">new</span> <span class="t">RuntimeException</span>(<span class="s">"nil"</span>)
@@ -231,6 +253,23 @@
   <span class="k">return</span> v.<span class="f">length</span>()
 }
 </code></pre></div>
+<p>In a loop, <code>continue</code> skips a missing value and <code>break</code> ends the loop:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">total</span>(prices: <span class="t">List</span>[<span class="t">Int</span>?]): <span class="t">Int</span> {
+  <span class="k">var</span> sum = <span class="n">0</span>
+  <span class="k">foreach</span> p <span class="k">in</span> prices {
+    <span class="k">val</span> price = p ?: <span class="k">continue</span>
+    sum += price
+  }
+  <span class="k">return</span> sum
+}
+</code></pre></div>
+<p>When the fallback takes several steps, write a block. Its last expression is the value:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">port</span>(given: <span class="t">Int</span>?, env: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">String</span>]): <span class="t">Int</span> = given ?: {
+  <span class="k">val</span> text = env[<span class="s">"PORT"</span>] ?: <span class="s">"8080"</span>
+  text.<span class="f">toIntOrNull</span>() ?: <span class="n">8080</span>
+}
+</code></pre></div>
+</div>
 <h2 id="null-checking-with-if">用 <code>if</code> 检查 null<a class="anchor" href="#null-checking-with-if" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>可以用普通的 <code>if</code> 语句检查 <code>null</code>：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> name: <span class="t">String</span>? = <span class="f">getUserName</span>()
@@ -254,8 +293,30 @@
 
 <span class="k">if</span> !(o <span class="k">is</span> <span class="t">String</span>) { <span class="k">return</span> <span class="s">"not a string"</span> }
 </code></pre></div>
-<h3 id="smart-casting-nullable-fields">可空字段的智能转换<a class="anchor" href="#smart-casting-nullable-fields" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>null 检查不仅能收窄局部变量，也能收窄不可变（<code>val</code>）的可空字段。在 <code>if field != null { ... }</code> 块中，类型为 <code>T?</code> 的 <code>val</code> 字段被当作 <code>T</code>，可以直接调用它的方法：</p>
+<div class="english" lang="en">
+<h3 id="call-with-a-value">Calling a Function Only When There Is a Value<a class="anchor" href="#call-with-a-value" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>x?.let(f)</code> is <code>f(x)</code>, or null when <code>x</code> is null:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">label</span>(port: <span class="t">Int</span>): <span class="t">String</span> = <span class="s">"port "</span> + port
+
+<span class="k">val</span> port: <span class="t">Int</span>? = <span class="s">"8080"</span>.<span class="f">toIntOrNull</span>()
+<span class="k">val</span> a = port?.<span class="f">let</span>(label)                          <span class="c">// String?</span>
+<span class="k">val</span> b = port?.let { p -&gt; p + <span class="n">1</span> } ?: <span class="n">80</span>            <span class="c">// Int</span>
+</code></pre></div>
+</div>
+<div class="english" lang="en">
+<h3 id="missing-or-blank-text">Missing or Blank Text<a class="anchor" href="#missing-or-blank-text" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>isNullOrBlank()</code> and <code>isNullOrEmpty()</code> work on a <code>String?</code>. Past the check, the text is a <code>String</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>?): <span class="t">String</span> {
+  <span class="k">if</span> name.<span class="f">isNullOrBlank</span>() { <span class="k">return</span> <span class="s">"Hello, guest"</span> }
+  <span class="k">return</span> <span class="s">"Hello, "</span> + name.<span class="f">trim</span>()   <span class="c">// name is a String here</span>
+}
+</code></pre></div>
+</div>
+<div class="english" lang="en">
+<h3 id="smart-casting-nullable-fields">Smart-Casting Nullable Fields<a class="anchor" href="#smart-casting-nullable-fields" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A null check narrows not only local variables but also immutable (<code>val</code>)
+nullable fields. Inside an <code>if field != null { ... }</code> block, a <code>val</code> field of
+type <code>T?</code> is treated as <code>T</code>, so you can call methods on it directly:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Person</span> {
   <span class="k">val</span> name: <span class="t">String</span>?
 <span class="k">public</span>:
@@ -272,7 +333,9 @@
 <span class="f">println</span>(<span class="k">new</span> <span class="t">Person</span>(<span class="s">"Alice"</span>).<span class="f">nameLength</span>())  <span class="c">// 5</span>
 <span class="f">println</span>(<span class="k">new</span> <span class="t">Person</span>(<span class="k">null</span>).<span class="f">nameLength</span>())     <span class="c">// -1</span>
 </code></pre></div>
-<p>可变（<code>var</code>）字段<strong>不会</strong>被收窄，因为它的值可能在检查和使用之间改变（这样做会得到 E0041）。请先把它存入局部 <code>val</code>，局部变量总能被收窄：</p>
+<p>A mutable (<code>var</code>) field is <strong>not</strong> narrowed, because its value could change
+between the check and the use (E0070 if you try). Snapshot it into a local
+<code>val</code> first — locals are always narrowed:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
   <span class="k">var</span> label: <span class="t">String</span>?
 <span class="k">public</span>:
@@ -290,7 +353,9 @@
 <span class="f">println</span>(<span class="k">new</span> <span class="t">Counter</span>(<span class="s">"hi"</span>).<span class="f">show</span>())   <span class="c">// 2</span>
 <span class="f">println</span>(<span class="k">new</span> <span class="t">Counter</span>(<span class="k">null</span>).<span class="f">show</span>())   <span class="c">// -1</span>
 </code></pre></div>
-<p>可变（<code>var</code>）的<strong>局部变量</strong>也会被收窄，只要在检查和使用之间没有重新赋值。所以只赋值一次、或只在别处重新赋值的 <code>var</code>，在需要的地方仍会被收窄：</p>
+<p>A mutable (<code>var</code>) <strong>local</strong> is narrowed as well, as long as it is not reassigned
+between the check and the use — so a <code>var</code> you assign once, or only reassign
+elsewhere, still narrows where it matters:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">firstNonEmpty</span>(lines: <span class="t">List</span>[<span class="t">String</span>]): <span class="t">String</span> {
   <span class="k">var</span> found: <span class="t">String</span>? = <span class="k">null</span>
   <span class="k">foreach</span> line: <span class="t">String</span> <span class="k">in</span> lines {
@@ -304,34 +369,106 @@
   <span class="k">return</span> <span class="s">"(none)"</span>
 }
 </code></pre></div>
-<p>在检查过的分支内，收窄一直持续到变量被重新赋值。可能给它重新赋值的语句（嵌套的 <code>if</code>、循环）会结束后续代码的收窄：</p>
-<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> shortest: <span class="t">String</span>? = <span class="k">null</span>
-<span class="k">foreach</span> s: <span class="t">String</span> <span class="k">in</span> words {
-  <span class="k">if</span> shortest == <span class="k">null</span> {
-    shortest = s
-  } <span class="k">else</span> {
-    <span class="k">if</span> shortest.<span class="f">length</span>() &gt; s.<span class="f">length</span>() { shortest = s }   <span class="c">// narrowed in the condition</span>
-    <span class="c">// shortest is String? again here: the `if` above may have reassigned it</span>
-  }
+<p>An assignment narrows too. Once <code>x = new Node(1)</code> has run, <code>x</code> is a <code>Node</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Node</span>(<span class="k">val</span> value: <span class="t">Int</span>) {}
+
+<span class="k">def</span> <span class="f">valueOf</span>(given: <span class="t">Node</span>?): <span class="t">Int</span> {
+  <span class="k">var</span> node = given
+  <span class="k">if</span> node == <span class="k">null</span> { node = <span class="k">new</span> <span class="t">Node</span>(<span class="n">1</span>) }
+  <span class="k">return</span> node.value       <span class="c">// not null on either way here</span>
 }
+
+<span class="f">println</span>(<span class="f">valueOf</span>(<span class="k">null</span>))    <span class="c">// 1</span>
 </code></pre></div>
-<p>这也适用于循环读取的惯用写法 <code>while (line = next()) != null { ... }</code>，其中 <code>line</code> 在循环体开头被收窄。在使用<em>之后</em>重新赋值不会取消收窄，但被闭包捕获的 <code>var</code> 在闭包内仍是可空的，因为闭包可能在变量改变之后才运行。</p>
-<h3 id="where-a-null-check-narrows">null 检查在哪里收窄<a class="anchor" href="#where-a-null-check-narrows" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>只要控制流能保证被检查的值不是 null，就会收窄，不限于 <code>if</code> 的 <code>then</code> 分支。下面这些都会收窄 <code>x</code>：</p>
+<ul>
+<li>After an <code>if</code>, what holds at the end of every branch still holds. A branch that ends in
+<code>return</code> or <code>throw</code> does not count.</li>
+<li>Assigning <code>null</code>, or a value that may be null, ends the narrowing.</li>
+<li>A loop, a <code>try</code> or a <code>match</code> that assigns the variable ends it too, since that part may not have run.</li>
+<li>It works for a top-level <code>var</code> as well, unless a function or a lambda assigns that <code>var</code>.</li>
+</ul>
+<p>A type test narrows a <code>var</code> in the same way, so a loop can walk down a structure:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Tree</span> {}
+<span class="k">record</span> <span class="t">Leaf</span>(value: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Tree</span>
+<span class="k">record</span> <span class="t">Branch</span>(left: <span class="t">Tree</span>, right: <span class="t">Tree</span>) <span class="k">conforms</span> <span class="t">Tree</span>
+
+<span class="k">def</span> <span class="f">leftmost</span>(root: <span class="t">Tree</span>): <span class="t">Int</span> {
+  <span class="k">var</span> tree = root
+  <span class="k">while</span> tree <span class="k">is</span> <span class="t">Branch</span> { tree = tree.<span class="f">left</span>() }   <span class="c">// a Branch on the right side</span>
+  <span class="k">return</span> (tree <span class="k">as</span> <span class="t">Leaf</span>).<span class="f">value</span>()
+}
+
+<span class="f">println</span>(<span class="f">leftmost</span>(<span class="k">new</span> <span class="t">Branch</span>(<span class="k">new</span> <span class="t">Leaf</span>(<span class="n">1</span>), <span class="k">new</span> <span class="t">Leaf</span>(<span class="n">2</span>))))   <span class="c">// 1</span>
+</code></pre></div>
+<p>This also covers the read-loop idiom <code>while (line = next()) != null { ... }</code>,
+where <code>line</code> is narrowed at the top of the loop body. A reassignment <em>after</em> the
+use does not undo the narrowing, but a <code>var</code> captured by a closure stays nullable
+inside the closure, since the closure may run after the variable has changed.</p>
+</div>
+<h3 id="checking-a-value-inside-another-value">检查另一个值里面的值<a class="anchor" href="#checking-a-value-inside-another-value" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>对于记录的组件和 <code>val</code> 字段，只要途经的值都不会改变，检查同样有效：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Address</span>(city: <span class="t">String</span>?)
+<span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>, address: <span class="t">Address</span>?)
+
+<span class="k">def</span> <span class="f">label</span>(u: <span class="t">User</span>): <span class="t">String</span> {
+  <span class="k">if</span> u.<span class="f">address</span>()?.<span class="f">city</span>() != <span class="k">null</span> {
+    <span class="k">return</span> u.<span class="f">address</span>().<span class="f">city</span>().<span class="f">toUpperCase</span>()   <span class="c">// neither is null here</span>
+  }
+  <span class="k">return</span> <span class="s">"unknown"</span>
+}
+
+<span class="f">println</span>(<span class="f">label</span>(<span class="k">new</span> <span class="t">User</span>(<span class="s">"Ann"</span>, <span class="k">new</span> <span class="t">Address</span>(<span class="s">"Oslo"</span>))))   <span class="c">// OSLO</span>
+<span class="f">println</span>(<span class="f">label</span>(<span class="k">new</span> <span class="t">User</span>(<span class="s">"Bob"</span>, <span class="k">null</span>)))                  <span class="c">// unknown</span>
+</code></pre></div>
+<ul>
+<li><code>x?.a() != null</code> 说明 <code>x</code> 也不是 null。</li>
+<li><code>is</code> 也是如此：在 <code>if e.left() is Num</code> 之后，<code>e.left()</code> 就是 <code>Num</code>。</li>
+<li>路径从不会被重新赋值的局部变量、<code>this</code> 或顶层的 <code>val</code> 开始。</li>
+<li>途中如果有 <code>var</code> 或你自己写的方法，路径就到此为止，因为第二次读取的结果可能不同。请把值存入 <code>val</code>，再检查它。</li>
+</ul>
+<div class="english" lang="en">
+<h3 id="where-a-null-check-narrows">Where a null check narrows<a class="anchor" href="#where-a-null-check-narrows" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A null check narrows wherever the checked value is guaranteed non-null by
+control flow — not just the <code>then</code> branch of an <code>if</code>. All of these narrow <code>x</code>:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">if</span> x != <span class="k">null</span> &amp;&amp; x.<span class="f">length</span>() &gt; <span class="n">0</span> { ... }   <span class="c">// right operand of &amp;&amp; (x is non-null there)</span>
 <span class="k">val</span> ok = x == <span class="k">null</span> || x.<span class="f">length</span>() == <span class="n">0</span>    <span class="c">// right operand of || (x is non-null when the left is false)</span>
 <span class="k">while</span> x != <span class="k">null</span> { x.<span class="f">length</span>() }           <span class="c">// while body (runs only when x != null)</span>
 <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; x != <span class="k">null</span>; i = i + <span class="n">1</span> { x.<span class="f">length</span>() }   <span class="c">// for body, same reason</span>
 v <span class="k">match</span> { <span class="k">case</span> s <span class="k">if</span> s != <span class="k">null</span> =&gt; s.<span class="f">length</span>() ... }        <span class="c">// a case body, guarded by its `if`</span>
 </code></pre></div>
-<p><code>while</code>/<code>for</code> 的收窄会考虑执行流程，所以常见的指针前移循环可以正常工作：前移<em>之前</em>的使用是收窄的，重新赋值则从那里起取消收窄：</p>
+<p>The <code>while</code>/<code>for</code> narrowing is flow-sensitive, so the idiomatic pointer-advance
+loop works — a use <em>before</em> the advance is narrowed, and the reassignment clears
+it from that point:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> cur: <span class="t">Node</span>? = head
 <span class="k">while</span> cur != <span class="k">null</span> {
   <span class="f">visit</span>(cur.value)   <span class="c">// cur narrowed to Node here</span>
   cur = cur.next     <span class="c">// advance; narrowing cleared past this point</span>
 }
 </code></pre></div>
-<p>用 <code>if x == null || cond { return }</code> 作保护，会在继续执行的路径上收窄 <code>x</code>，因此提前返回之后 <code>x</code> 就是非空的。</p>
+<p>A check before a loop holds inside it, when every turn leaves the variable non-null again:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Node</span>(<span class="k">val</span> value: <span class="t">Int</span>) { <span class="k">public</span>: <span class="k">var</span> next: <span class="t">Node</span>? = <span class="k">null</span> }
+<span class="k">def</span> <span class="f">lastOf</span>(head: <span class="t">Node</span>?): <span class="t">Int</span> {
+  <span class="k">var</span> cur = head
+  <span class="k">if</span> cur == <span class="k">null</span> { <span class="k">return</span> -<span class="n">1</span> }
+  <span class="k">while</span> <span class="k">true</span> {
+    <span class="k">val</span> after = cur.next          <span class="c">// cur is a Node</span>
+    <span class="k">if</span> after == <span class="k">null</span> { <span class="k">return</span> cur.value }
+    cur = after                   <span class="c">// so it is one in the next turn, too</span>
+  }
+}
+</code></pre></div>
+<p>It ends when some way back to the top of the loop, <code>continue</code> included, may leave a null.</p>
+<p>A safe call with a default, or a comparison with a literal, settles it too:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">initial</span>(name: <span class="t">String</span>?): <span class="t">String</span> {
+  <span class="k">if</span> name?.<span class="f">isEmpty</span>() ?: <span class="k">true</span> { <span class="k">return</span> <span class="s">"?"</span> }
+  <span class="k">return</span> name.<span class="f">substring</span>(<span class="n">0</span>, <span class="n">1</span>)          <span class="c">// name is a String here</span>
+}
+
+<span class="k">def</span> <span class="f">isShort</span>(name: <span class="t">String</span>?): <span class="t">Boolean</span> = name?.length == <span class="n">3</span> &amp;&amp; name.<span class="f">startsWith</span>(<span class="s">"A"</span>)
+</code></pre></div>
+<p>Guarding with <code>if x == null || cond { return }</code> narrows <code>x</code> on the fall-through,
+so an early-return guard leaves <code>x</code> non-null afterwards. For a <code>var</code>, that lasts until its next assignment.</p>
+</div>
 <h2 id="return-type-of-safe-calls">安全调用的返回类型<a class="anchor" href="#return-type-of-safe-calls" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>安全调用表达式的返回类型总是可空的（<code>T?</code>），因为目标为 <code>null</code> 时它会返回 <code>null</code>：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s: <span class="t">String</span>? = <span class="s">"hello"</span>
@@ -420,8 +557,12 @@ Substring: hel
 </ul>
 <p>我们试过把它变成错误，后来放弃了：它让 12 个测试套件中的 23 个测试失败，几乎全都是上面这样的合理用法，而不是潜在的 NPE。如果你自己的代码没有这类情况，<code>--warn error</code> 可以让你的构建采用严格行为，而不会影响与 Java 的互操作。</p>
 <p>如果只想在最重要的地方严格，就不要在非空的<em>声明</em>中写 <code>null</code>（<code>val s: String = null</code>），日后意外的 NPE 正是来自这种写法；只在文档说明接受 <code>null</code> 的 API 的实参中使用它。</p>
-<h2 id="on-nullable-types-is-null-safe-value-equality">可空类型上的 <code>==</code> 是对 null 安全的值相等<a class="anchor" href="#on-nullable-types-is-null-safe-value-equality" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>即使操作数的静态类型可空，<code>==</code> 也是<strong>值相等</strong>（等同于 <code>java.util.Objects.equals</code>）。两者都是 null 则相等，只有一个是 null 则不等，否则用 <code>equals</code> 比较。<strong>不需要先检查 null：</strong></p>
+<div class="english" lang="en">
+<h2 id="on-nullable-types-is-null-safe-value-equality"><code>==</code> on Nullable Types Is Null-Safe Value Equality<a class="anchor" href="#on-nullable-types-is-null-safe-value-equality" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>==</code> is <strong>value equality</strong> (equivalent to <code>java.util.Objects.equals</code>) even when
+an operand is statically nullable. Both-null compares equal, one-null compares
+not-equal, and otherwise the operands are compared with <code>equals</code>. <strong>No
+null-check is needed first:</strong></p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">compute</span>(): <span class="t">String</span>? = <span class="k">null</span>
 
 <span class="k">class</span> <span class="t">Test</span> {
@@ -432,19 +573,24 @@ Substring: hel
   }
 }
 </code></pre></div>
-<p>输出：</p>
+<p>Output:</p>
 <div class="code"><pre tabindex="0"><code class="language-text">no match
 </code></pre></div>
-<p>类型中没有写 <code>?</code> 时也是如此。<code>Map</code> 对不存在的键会给出 <code>null</code>，Java 方法也可能如此：</p>
+<p>Two numbers are compared by value, whatever their types. A <code>Long?</code> that holds <code>3L</code> equals <code>3</code>, and so
+does an <code>Object</code> that holds it, such as a number read from JSON.</p>
+<p>The same holds when the type does not say <code>?</code>. A <code>Map</code> gives <code>null</code> for an absent key, and so may a
+Java method:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> ages: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [<span class="s">"ann"</span>: <span class="n">30</span>]
 <span class="f">println</span>(ages[<span class="s">"bob"</span>] == <span class="n">30</span>)        <span class="c">// false</span>
 <span class="f">println</span>(ages[<span class="s">"bob"</span>] != <span class="n">30</span>)        <span class="c">// true</span>
 </code></pre></div>
-<p>需要比较引用而不是值时，请使用 <code>===</code>。</p>
+<p>Use <code>===</code> when you need reference identity instead of value equality.</p>
+</div>
 <h2 id="safe-indexing-and-non-null-assertion">安全索引（<code>?[]</code>）与非空断言（<code>!!</code>）<a class="anchor" href="#safe-indexing-and-non-null-assertion" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>xs?[i]</code> 对可空的接收者取索引：<code>xs</code> 为 null 时得到 null，否则得到元素（拓宽为可空）。它适用于数组、<code>List</code> 和映射，也可以与 <code>?.</code> 串联：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> xs: <span class="t">List</span>[<span class="t">String</span>]? = <span class="f">loadOrNull</span>()
 <span class="k">val</span> first = xs?[<span class="n">0</span>]
+<span class="k">val</span> rest = xs?[<span class="n">1</span>..]       <span class="c">// a slice works the same way</span>
 <span class="k">val</span> len = names?[<span class="n">0</span>]?.<span class="f">length</span>()
 </code></pre></div>
 <p><code>expr!!</code> 断言值不是 null：静态类型去掉一层可空性；如果值实际上是 null，就在断言处抛出 <code>NullPointerException</code>。请优先使用 <code>?.</code>、<code>?:</code> 或 null 检查；只有当你比类型系统更清楚时才用 <code>!!</code>：</p>
@@ -502,8 +648,10 @@ Substring: hel
 <span class="f">first</span>(maybe, <span class="s">"solid"</span>)   <span class="c">// T := String?  (String? + String merge)</span>
 </code></pre></div>
 <p>来自 Java 类的类型变量是<em>平台</em>参数：它们的可空性未知，所以既接受可空的实参，也可以解引用（与其他地方对 Java 值的处理一致）。</p>
-<h3 id="unboxing-a-value-that-may-be-null-w0015">拆箱可能为 null 的值（W0015）<a class="anchor" href="#unboxing-a-value-that-may-be-null-w0015" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>把 null 拆箱为 <code>Int</code> 会抛出异常，所以会发出警告，除非该值或它所在的集合是由 Onion 创建的：</p>
+<div class="english" lang="en">
+<h3 id="unboxing-a-value-that-may-be-null-w0015">Unboxing a value that may be null (W0015)<a class="anchor" href="#unboxing-a-value-that-may-be-null-w0015" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Unboxing a null to <code>Int</code> throws, so it warns unless Onion made the value or the
+collection it was read from:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">f</span>(n: <span class="t">Int</span>): <span class="t">Int</span> = n
 <span class="k">val</span> made = [<span class="n">1</span>, <span class="n">2</span>]
 <span class="k">val</span> java = <span class="t">Arrays</span>::<span class="f">asList</span>(<span class="k">new</span> <span class="t">Integer</span>[<span class="n">2</span>])   <span class="c">// holds two nulls</span>
@@ -512,38 +660,61 @@ Substring: hel
 <span class="f">f</span>(java[<span class="n">0</span>])          <span class="c">// W0015: Java made the list</span>
 <span class="f">f</span>([<span class="s">"a"</span>: <span class="n">1</span>][<span class="s">"b"</span>])    <span class="c">// W0015: a lookup that finds nothing is null</span>
 </code></pre></div>
-<p>用默认值或检查来解决：</p>
+<p>Settle it with a default or a check:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">f</span>(java[<span class="n">0</span>] ?: <span class="n">0</span>)
 <span class="k">val</span> n = java[<span class="n">0</span>]
 <span class="k">if</span> n != <span class="k">null</span> { <span class="f">f</span>(n) }
 </code></pre></div>
 <ul>
-<li>总是警告：用 null 表示“这里没有”的查找（<code>map[k]</code>、<code>Map.get</code>、<code>Deque.poll()</code>）。</li>
-<li>读取元素（<code>xs[i]</code>、<code>List.get</code>、<code>Iterator.next</code>、<code>Map.Entry.getValue</code>）取决于集合。类型标注不会改变这一点：<code>val l: List[Int] = Arrays::asList(..)</code> 仍是由 Java 创建的列表。</li>
-<li>声明为 <code>List[Int]</code> 的参数、字段或方法结果，在直接从中读取元素时会被信任。把 Java 列表传给别处之前，请先检查它。</li>
-<li>检查可以解决局部变量的问题。字段或顶层的 <code>var</code> 请先读入一个 <code>val</code>。</li>
-<li>对 <code>List[Int]</code> 调用 <code>xs.add(null)</code> 无法编译。拿到这个列表的 Java 代码仍可能放入 null，而从 <code>xs</code> 读取时不会对此发出警告。</li>
+<li>Always warned: a lookup that answers null for "nothing here" (<code>map[k]</code>, <code>Map.get</code>, <code>Deque.poll()</code>).</li>
+<li>A check on the key settles <code>map[k]</code>: <code>if k in map { f(map[k]) }</code>, <code>map.containsKey(k)</code> or <code>map[k] != null</code>.
+The map and the key must not be reassigned.</li>
+<li>An element read (<code>xs[i]</code>, <code>List.get</code>, <code>Iterator.next</code>, <code>Map.Entry.getValue</code>)
+follows the collection. An annotation does not change that:
+<code>val l: List[Int] = Arrays::asList(..)</code> is still a Java-made list.</li>
+<li>A parameter, a field or a method result declared <code>List[Int]</code> is trusted when an
+element is read straight from it. Check a Java list before you pass it on.</li>
+<li>A generic function or class written in Onion is trusted when it hands on what it was given:
+<code>def locked[T](body: () -&gt; T): T = body()</code> gives no warning for <code>locked { 1 }</code>. One that may return <code>null</code> or
+<code>map[k]</code> still warns. Declare its result <code>T?</code>.</li>
+<li>A check settles a local. Read a field or a top-level <code>var</code> into a <code>val</code> first.</li>
+<li><code>xs.add(null)</code> on a <code>List[Int]</code> does not compile. Java code that is handed the
+list can still put a null in it, and a read from <code>xs</code> does not warn about that.</li>
 </ul>
+</div>
 <div class="english" lang="en">
-<h3 id="library-calls-that-can-return-null">Library calls that can return null<a class="anchor" href="#library-calls-that-can-return-null" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>A standard library call that answers null for "nothing here" has a nullable type.
-Using its result unchecked is E0070:</p>
+<h3 id="counting-in-an-empty-map-w0036">Counting in an empty map (W0036)<a class="anchor" href="#counting-in-an-empty-map-w0036" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>counts[w] += 1</code> reads the old value first. On a new key there is none, so it throws:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> counts: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [:]
+<span class="k">foreach</span> w <span class="k">in</span> [<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"a"</span>] {
+  counts[w] = (counts[w] ?: <span class="n">0</span>) + <span class="n">1</span>     <span class="c">// `counts[w] += 1` is W0036</span>
+}
+
+<span class="k">val</span> groups: <span class="t">Map</span>[<span class="t">Int</span>, <span class="t">List</span>[<span class="t">String</span>]] = [:]
+<span class="k">foreach</span> w <span class="k">in</span> [<span class="s">"a"</span>, <span class="s">"bb"</span>] {
+  groups.<span class="f">getOrPut</span>(w.length) { [] } &lt;&lt; w     <span class="c">// `groups[w.length] &lt;&lt; w` is W0036</span>
+}
+</code></pre></div>
+<p><code>words.countBy { w -&gt; w }</code> and <code>words.groupBy { w -&gt; w.length }</code> do the same in one call.
+The warning appears only where nothing else has touched the map yet.</p>
+</div>
+<h3 id="library-calls-that-can-return-null">可能返回 null 的库调用<a class="anchor" href="#library-calls-that-can-return-null" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>用 null 表示“这里没有”的标准库调用具有可空类型。不经检查就使用它的结果是 E0070：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">agent</span>(req: <span class="t">Server</span>.<span class="t">Request</span>): <span class="t">String</span> = req.<span class="f">header</span>(<span class="s">"User-Agent"</span>) ?: <span class="s">"unknown"</span>
 
 <span class="k">def</span> <span class="f">port</span>(config: <span class="t">Object</span>): <span class="t">Int</span> = <span class="t">Json</span>::<span class="f">getInt</span>(config, <span class="s">"port"</span>) ?: <span class="n">8080</span>
 </code></pre></div>
-<div class="table" role="region" aria-label="Null when / Calls" tabindex="0"><table>
-<thead><tr><th>Null when</th><th>Calls</th></tr>
+<div class="table" role="region" aria-label="何时为 null / 调用" tabindex="0"><table>
+<thead><tr><th>何时为 null</th><th>调用</th></tr>
 </thead>
 <tbody>
-<tr><td>the header, option or path is absent</td><td><code>header(name)</code> of a server request or a response, <code>Args</code>' <code>option(name)</code>, <code>Config::get</code></td></tr>
-<tr><td>the key is absent or holds another type</td><td><code>Json::get</code>, <code>getString</code>, <code>getInt</code> and the other getters, <code>asObject</code>, <code>asArray</code></td></tr>
-<tr><td>the text cannot be parsed</td><td><code>Json::parseOrNull</code>, <code>Yaml::parseOrNull</code>, <code>Toml::parseOrNull</code>, <code>Xml::parseOrNull</code></td></tr>
-<tr><td>there is nothing more to read</td><td><code>Net</code>'s <code>readLine()</code>, a channel's <code>receive()</code> and <code>receiveTimeout(n)</code></td></tr>
-<tr><td>there is no value</td><td><code>orNull()</code>, <code>minOrNull()</code>, <code>maxOrNull()</code>, <code>asString()</code> and <code>raw()</code> of a <code>Json::value</code></td></tr>
+<tr><td>头、选项或路径不存在</td><td>服务器请求或响应的 <code>header(name)</code>、<code>Args</code> 的 <code>option(name)</code>、<code>Config::get</code></td></tr>
+<tr><td>键不存在，或存放的是其他类型</td><td><code>Json::get</code>、<code>getString</code>、<code>getInt</code> 等取值方法，以及 <code>asObject</code>、<code>asArray</code></td></tr>
+<tr><td>文本无法解析</td><td><code>Json::parseOrNull</code>, <code>Yaml::parseOrNull</code>, <code>Toml::parseOrNull</code>, <code>Xml::parseOrNull</code></td></tr>
+<tr><td>没有更多内容可读</td><td><code>Net</code> 的 <code>readLine()</code>，通道的 <code>receive()</code> 和 <code>receiveTimeout(n)</code></td></tr>
+<tr><td>没有值</td><td><code>orNull()</code>、<code>minOrNull()</code>、<code>maxOrNull()</code>，以及 <code>Json::value</code> 的 <code>asString()</code> 和 <code>raw()</code></td></tr>
 </tbody></table></div>
-<p><code>Json::parse</code> has the plain type <code>Object</code>, though the document <code>null</code> parses to null.</p>
-</div>
+<p><code>Json::parse</code> 的类型是普通的 <code>Object</code>，但文档 <code>null</code> 会解析为 null。</p>
 <h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../control-flow/">控制流</a> - if、while、for、match</li>
@@ -567,27 +738,31 @@ Using its result unchecked is E0070:</p>
 <li class="sub"><a href="#safe-call-on-non-nullable-types">对非空类型使用安全调用</a></li>
 <li><a href="#combining-with-elvis-operator">与 Elvis 运算符（?:）结合</a></li>
 <li class="sub"><a href="#elvis-with-nullable-primitives">对可空基本类型使用 Elvis</a></li>
-<li class="sub"><a href="#a-fallback-of-another-type">其他类型的后备值</a></li>
-<li class="sub"><a href="#elvis-with-a-control-expression-on-the-right">右侧为控制表达式的 Elvis</a></li>
+<li class="sub"><a href="#a-fallback-of-another-type">A Fallback of Another Type</a></li>
+<li class="sub"><a href="#elvis-with-a-control-expression-on-the-right">Elvis with a Control Expression on the Right</a></li>
 <li><a href="#null-checking-with-if">用 if 检查 null</a></li>
 <li class="sub"><a href="#negated-conditions">取反的条件</a></li>
-<li class="sub"><a href="#smart-casting-nullable-fields">可空字段的智能转换</a></li>
-<li class="sub"><a href="#where-a-null-check-narrows">null 检查在哪里收窄</a></li>
+<li class="sub"><a href="#call-with-a-value">Calling a Function Only When There Is a Value</a></li>
+<li class="sub"><a href="#missing-or-blank-text">Missing or Blank Text</a></li>
+<li class="sub"><a href="#smart-casting-nullable-fields">Smart-Casting Nullable Fields</a></li>
+<li class="sub"><a href="#checking-a-value-inside-another-value">检查另一个值里面的值</a></li>
+<li class="sub"><a href="#where-a-null-check-narrows">Where a null check narrows</a></li>
 <li><a href="#return-type-of-safe-calls">安全调用的返回类型</a></li>
 <li><a href="#complete-example">完整示例</a></li>
 <li><a href="#best-practices">最佳实践</a></li>
 <li><a href="#comparison-with-other-languages">与其他语言的比较</a></li>
 <li><a href="#null-literal-checking-w0012">null 字面量检查（W0012）</a></li>
 <li class="sub"><a href="#why-a-warning-and-not-an-error">为什么是警告而不是错误</a></li>
-<li><a href="#on-nullable-types-is-null-safe-value-equality">可空类型上的 == 是对 null 安全的值相等</a></li>
+<li><a href="#on-nullable-types-is-null-safe-value-equality">== on Nullable Types Is Null-Safe Value Equality</a></li>
 <li><a href="#safe-indexing-and-non-null-assertion">安全索引（?[]）与非空断言（!!）</a></li>
 <li><a href="#nullable-aware-generics">支持可空性的泛型</a></li>
 <li class="sub"><a href="#bare-t-ranges-over-nullable-types">裸 [T] 包括可空类型</a></li>
 <li class="sub"><a href="#t-extends-b-keeps-t-non-null">[T extends B] 使 T 保持非空</a></li>
 <li class="sub"><a href="#t-extends-b-opts-back-into-nullable-with-a-bound">[T extends B?] 在有上界时重新允许可空</a></li>
 <li class="sub"><a href="#inference">推断</a></li>
-<li class="sub"><a href="#unboxing-a-value-that-may-be-null-w0015">拆箱可能为 null 的值（W0015）</a></li>
-<li class="sub"><a href="#library-calls-that-can-return-null">Library calls that can return null</a></li>
+<li class="sub"><a href="#unboxing-a-value-that-may-be-null-w0015">Unboxing a value that may be null (W0015)</a></li>
+<li class="sub"><a href="#counting-in-an-empty-map-w0036">Counting in an empty map (W0036)</a></li>
+<li class="sub"><a href="#library-calls-that-can-return-null">可能返回 null 的库调用</a></li>
 <li><a href="#next-steps">下一步</a></li>
 </ul></nav>
 </div>

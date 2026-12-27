@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/web-apps/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/web-apps/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/web-apps/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/web-apps/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/web-apps/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/web-apps/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/web-apps/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/web-apps/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/web-apps/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/web-apps/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/web-apps/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/web-apps/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/web-apps/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/web-apps/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -38,12 +43,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/web-apps/">English</a></li>
 <li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/web-apps/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/web-apps/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../../es/guide/web-apps/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/web-apps/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/web-apps/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/web-apps/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/web-apps/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/web-apps/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/web-apps/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/web-apps/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/web-apps/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/web-apps/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -105,6 +115,7 @@
 <li class="sub"><a href="#_7">試行回数を制限する</a></li>
 <li class="sub"><a href="#_8">再起動後もセッションを残す</a></li>
 <li><a href="#typescriptreactvuevite">TypeScript、React、Vue、Vite</a></li>
+<li><a href="#openapi">OpenAPI</a></li>
 <li><a href="#_9">画面の配信</a></li>
 <li><a href="#_10">変更を画面へ送る</a></li>
 <li class="sub"><a href="#_11">部屋と、そこにいる人</a></li>
@@ -300,6 +311,16 @@ Cookie もサーバから送る変更も通ります。</li>
 <li><strong>本番</strong>ではビルド結果を配信します。<code>server.spa("web/dist")</code> です。</li>
 <li><code>Long</code> は画面では <code>number</code> です。正確に表せるのは 2^53 までです。</li>
 </ul>
+<h2 id="openapi">OpenAPI<a class="anchor" href="#openapi" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>api.openapi(title, version)</code> は、同じルートを OpenAPI 3.1 の文書にします。API の説明ページ、ほかの言語のクライアント、ゲートウェイなどが読みます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">server.<span class="f">get</span>(<span class="s">"/openapi.json"</span>) { req -&gt; <span class="t">Server</span>::<span class="f">json</span>(api.<span class="f">openapi</span>(<span class="s">"Todos"</span>, <span class="s">"1.0"</span>)) }
+</code></pre></div>
+<ul>
+<li>record と enum は、それぞれの名前のスキーマになります。</li>
+<li><code>Search::doc().describe("text", "Words to look for")</code> と書くと、文書に説明が入ります。</li>
+<li>エラーは、サーバが返す problem JSON として説明されます。</li>
+<li>このアドレスを開ける人は、API の全体を読めます。公開しない API では、確認を加えてください。</li>
+</ul>
 <h2 id="_9">画面の配信<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>server.spa(directory)</code> は、アプリのファイルと、画面が自分でルーティングするアドレスへの <code>index.html</code> を配信します。<code>/todos/7</code> を再読み込みしても動きます。</p>
 <ul>
@@ -385,6 +406,7 @@ changes.<span class="f">send</span>(change) { page -&gt; page.<span class="f">pa
 <li class="sub"><a href="#_7">試行回数を制限する</a></li>
 <li class="sub"><a href="#_8">再起動後もセッションを残す</a></li>
 <li><a href="#typescriptreactvuevite">TypeScript、React、Vue、Vite</a></li>
+<li><a href="#openapi">OpenAPI</a></li>
 <li><a href="#_9">画面の配信</a></li>
 <li><a href="#_10">変更を画面へ送る</a></li>
 <li class="sub"><a href="#_11">部屋と、そこにいる人</a></li>

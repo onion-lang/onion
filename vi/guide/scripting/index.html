@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viết script - Onion Programming Language</title>
+<meta name="description" content="Onion được làm ra để thay thế các script shell khi chúng đã quá lớn so với bash. Trang này giới thiệu bộ công cụ viết script từ đầu đến cuối.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Viết script - Onion Programming Language">
+<meta property="og:description" content="Onion được làm ra để thay thế các script shell khi chúng đã quá lớn so với bash. Trang này giới thiệu bộ công cụ viết script từ đầu đến cuối.">
+<link rel="canonical" href="https://onion-lang.org/vi/guide/scripting/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/scripting/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/scripting/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/scripting/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/scripting/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/scripting/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/scripting/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/scripting/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/scripting/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/scripting/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/scripting/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/scripting/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/scripting/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/scripting/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/scripting/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Sao chép" data-copied="Đã sao chép" data-none="Không tìm thấy gì" data-results="kết quả" data-failed="Không tải được chỉ mục tìm kiếm" data-prefix="vi/">
+<a class="skip" href="#site-main">Đến nội dung</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Tìm kiếm</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Ngôn ngữ: Tiếng Việt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Tiếng Việt</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/scripting/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/scripting/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/scripting/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/scripting/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/scripting/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/scripting/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/scripting/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/scripting/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/scripting/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/scripting/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/scripting/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/scripting/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" aria-current="true" href="./">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/scripting/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Chuyển giữa sáng và tối"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Mục"><ul>
+<li><a href="../../">Trang chủ</a></li>
+<li><a href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a href="../overview/" class="open">Hướng dẫn ngôn ngữ</a></li>
+<li><a href="../testing/">Làm việc với Onion</a></li>
+<li><a href="../../examples/overview/">Ví dụ</a></li>
+<li><a href="../../tools/compiler/">Công cụ</a></li>
+<li><a href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a href="../../reference/specification/">Tham khảo</a></li>
+<li><a href="../../contributing/development/">Đóng góp</a></li>
+<li><a href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Trang chủ</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Bắt đầu</a></li>
+<li class="open"><a class="tab" href="../overview/">Hướng dẫn ngôn ngữ</a><ul>
+<li><a href="../overview/">Tổng quan</a></li>
+<li><a href="../basic-syntax/">Cú pháp cơ bản</a></li>
+<li><a href="../variables-and-types/">Biến và kiểu</a></li>
+<li><a href="../control-flow/">Luồng điều khiển</a></li>
+<li><a href="../functions/">Hàm</a></li>
+<li><a href="../classes-and-objects/">Lớp và đối tượng</a></li>
+<li><a href="../inheritance/">Kế thừa</a></li>
+<li><a href="../null-safety/">An toàn với null</a></li>
+<li><a href="../lambda-expressions/">Biểu thức lambda</a></li>
+<li><a href="../collections/">Collection</a></li>
+<li><a href="../type-classes/">Lớp kiểu</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">Tool và quyền hạn</a></li>
+<li><a href="../macros/">Macro</a></li>
+<li><a href="../web-apps/">Ứng dụng web</a></li>
+<li><a href="../../tools/ai-agents/">Tác tử AI</a></li>
+<li><a href="./" aria-current="page">Viết script</a></li>
+<li><a href="../java-interop/">Tương tác với Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Làm việc với Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Ví dụ</a></li>
+<li><a class="tab" href="../../tools/compiler/">Công cụ</a></li>
+<li><a class="tab" href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a class="tab" href="../../reference/specification/">Tham khảo</a></li>
+<li><a class="tab" href="../../contributing/development/">Đóng góp</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="scripting">Viết script<a class="anchor" href="#scripting" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Trên trang này</summary><ul>
+<li><a href="#running-scripts">Chạy script</a></li>
+<li><a href="#command-line-arguments">Đối số dòng lệnh</a></li>
+<li><a href="#running-external-commands">Chạy lệnh bên ngoài</a></li>
+<li><a href="#questions-colours-and-progress">Câu hỏi, màu sắc và tiến độ</a></li>
+<li><a href="#files-and-globs">Tệp và glob</a></li>
+<li><a href="#json-and-http">JSON và HTTP</a></li>
+<li><a href="#scheme-prefixed-literals">Scheme-Prefixed Literals</a></li>
+<li><a href="#pattern-attached-records">Record gắn mẫu</a></li>
+<li><a href="#deriving-serialization-with-derive">Sinh mã tuần tự hóa bằng derive!</a></li>
+<li><a href="#checks-the-build-runs">Kiểm tra chạy khi build</a></li>
+<li><a href="#pipeline-operator">Pipeline Operator</a></li>
+<li><a href="#auto-cli">CLI tự động</a></li>
+<li><a href="#putting-it-together">Kết hợp tất cả</a></li>
+</ul></details>
+<p class="partly">Các phần tiếng Anh là phần mới, hoặc đã thay đổi sau khi trang này được dịch.</p>
+<p>Onion được làm ra để thay thế các script shell khi chúng đã quá lớn so với bash. Trang này giới thiệu bộ công cụ viết script từ đầu đến cuối.</p>
+<h2 id="running-scripts">Chạy script<a class="anchor" href="#running-scripts" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion script.on arg1 arg2     <span class="c"># compile in memory and run</span>
+onion --watch script.on       <span class="c"># rerun on every save</span>
+onion repl                    <span class="c"># interactive REPL</span>
+</code></pre></div>
+<p>Script có thể dùng shebang:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">#!/usr/bin/env onion</span>
+<span class="f">println</span>(<span class="s">"hello"</span>)
+</code></pre></div>
+<p>Các câu lệnh cấp cao nhất chạy theo thứ tự; <code>args</code> chứa dòng lệnh. Lỗi biên dịch kết thúc với mã khác 0.</p>
+<h2 id="command-line-arguments">Đối số dòng lệnh<a class="anchor" href="#command-line-arguments" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> opts = <span class="t">Args</span>::<span class="f">parse</span>(args)
+
+<span class="k">if</span> opts.<span class="f">flag</span>(<span class="s">"verbose"</span>) { ... }          <span class="c">// --verbose (-v is flag("v"))</span>
+<span class="k">val</span> out = opts.<span class="f">option</span>(<span class="s">"output"</span>, <span class="s">"a.txt"</span>) <span class="c">// --output=x or --output x</span>
+<span class="k">val</span> n = opts.<span class="f">intOption</span>(<span class="s">"count"</span>, <span class="n">1</span>)       <span class="c">// numeric with default</span>
+<span class="k">val</span> files = opts.<span class="f">positional</span>()            <span class="c">// everything else</span>
+</code></pre></div>
+<p>Hãy hỏi <code>flag(..)</code> và <code>option(..)</code> <strong>trước</strong> <code>positional()</code>. <code>--verbose a.txt</code> có thể là một cờ kèm một tệp, hoặc một tùy chọn có giá trị; bộ phân tích quyết định khi bạn hỏi. Nếu chỉ hỏi <code>flag("verbose")</code>, <code>a.txt</code> sẽ trở về <code>positional()</code>. Nếu đọc <code>positional()</code> trước, <code>a.txt</code> chưa có ở đó.</p>
+<h2 id="running-external-commands">Chạy lệnh bên ngoài<a class="anchor" href="#running-external-commands" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> branch = <span class="t">Proc</span>::<span class="f">run</span>(<span class="s">"git"</span>, <span class="s">"branch"</span>, <span class="s">"--show-current"</span>)  <span class="c">// capture stdout, throw on failure</span>
+
+<span class="k">val</span> r = <span class="t">Proc</span>::<span class="f">capture</span>(<span class="s">"sh"</span>, <span class="s">"-c"</span>, <span class="s">"ls missing"</span>)            <span class="c">// never throws</span>
+<span class="k">if</span> r.<span class="f">failed</span>() { <span class="f">println</span>(r.<span class="f">stderr</span>()) }
+
+<span class="k">val</span> code = <span class="t">Proc</span>::<span class="f">exec</span>(<span class="s">"make"</span>, <span class="s">"build"</span>)                     <span class="c">// inherit console, exit status</span>
+</code></pre></div>
+<p>Các biến thể <code>Proc::runIn(dir, ...)</code> nhận thư mục làm việc. <code>Proc::command("make").eachLine { l -&gt; ... }</code> đưa đầu ra ngay khi nó đến, còn <code>Proc::command("node", "api.js").start()</code> chạy một lệnh <a href="../../reference/stdlib/#proc-module">song song với script</a>.</p>
+<h2 id="questions-colours-and-progress">Câu hỏi, màu sắc và tiến độ<a class="anchor" href="#questions-colours-and-progress" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> port = <span class="t">Terminal</span>::<span class="f">ask</span>(<span class="s">"Port?"</span>) { s -&gt; s.<span class="f">toIntOrNull</span>() }
+<span class="k">if</span> <span class="t">Terminal</span>::<span class="f">confirm</span>(<span class="s">"Start on </span><span class="i">#{</span>port<span class="i">}</span><span class="s">?"</span>, <span class="k">true</span>) { <span class="f">println</span>(<span class="t">Terminal</span>::<span class="f">green</span>(<span class="s">"started"</span>)) }
+<span class="t">Terminal</span>::<span class="f">progress</span>(<span class="s">"Copying"</span>, <span class="t">Files</span>::<span class="f">glob</span>(<span class="s">"."</span>, <span class="s">"*.txt"</span>)) { f -&gt; <span class="t">Files</span>::<span class="f">copy</span>(f, f + <span class="s">".bak"</span>) }
+</code></pre></div>
+<p>Chúng hoạt động đúng cả trong đường ống lẫn trong CI: không màu, không thanh tiến độ, và câu hỏi có sẵn câu trả lời thì dùng câu đó. Xem <a href="../../reference/stdlib/#terminal-module">module Terminal</a>.</p>
+<h2 id="files-and-globs">Tệp và glob<a class="anchor" href="#files-and-globs" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> text = <span class="t">Files</span>::<span class="f">readText</span>(<span class="s">"config.txt"</span>)
+<span class="t">Files</span>::<span class="f">writeText</span>(<span class="s">"out.txt"</span>, text.<span class="f">toUpperCase</span>())
+
+<span class="k">foreach</span> f: <span class="t">String</span> <span class="k">in</span> <span class="t">Files</span>::<span class="f">glob</span>(<span class="s">"."</span>, <span class="s">"*.on"</span>) {
+  <span class="f">println</span>(f)
+}
+<span class="t">Files</span>::<span class="f">glob</span>(<span class="s">"src"</span>, <span class="s">"**/*.java"</span>)    <span class="c">// recursive</span>
+</code></pre></div>
+<h2 id="json-and-http">JSON và HTTP<a class="anchor" href="#json-and-http" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> body = <span class="t">Http</span>::<span class="f">get</span>(<span class="s">"https://api.github.com/repos/onion-lang/onion"</span>)
+<span class="k">val</span> v = <span class="t">Json</span>::<span class="f">value</span>(body)
+<span class="f">println</span>(v[<span class="s">"name"</span>].<span class="f">asString</span>() + <span class="s">" stars="</span> + v[<span class="s">"stargazers_count"</span>].<span class="f">asInt</span>())
+</code></pre></div>
+<p><code>Json::value</code> trả về một giá trị có thể đi sâu vào: dùng chỉ mục để vào đối tượng và mảng, rồi chuyển đổi bằng <code>asString</code> / <code>asInt</code> / <code>asDouble</code> / <code>asBoolean</code>; <code>isNull()</code> báo đường dẫn không tồn tại thay vì ném ngoại lệ.</p>
+<div class="english" lang="en">
+<h2 id="scheme-prefixed-literals">Scheme-Prefixed Literals<a class="anchor" href="#scheme-prefixed-literals" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>re"..."</code> / <code>file"..."</code> / <code>http"..."</code> are RAW string literals (backslashes
+pass through — no <code>\\d</code> escaping) that desugar to the calls <code>re(...)</code>,
+<code>file(...)</code>, <code>http(...)</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> p    = <span class="f">re</span><span class="s">"\d+-\d+"</span>                        <span class="c">// compiled Pattern</span>
+<span class="k">val</span> rows = <span class="f">file</span><span class="s">"data.csv"</span>.<span class="f">csvRows</span>()           <span class="c">// read + RFC 4180 parse, header-mapped</span>
+<span class="k">val</span> text = <span class="f">file</span><span class="s">"notes.txt"</span>.<span class="f">text</span>()             <span class="c">// also: lines() / json() / write() / append()</span>
+<span class="k">val</span> body = <span class="f">http</span><span class="s">"https://api.example.com"</span>.<span class="f">get</span>() <span class="c">// also: getJson() / post() / postJson()</span>
+</code></pre></div>
+<p>The literal and the function form are equivalent, so dynamic values just
+use <code>file(path)</code> or <code>http("#{base}/users")</code>. <code>http"#{base}/users"</code> is W0013, because the text is raw.</p>
+<p>The prefix is not limited to <code>re</code>/<code>file</code>/<code>http</code> — <strong>any identifier</strong> immediately
+followed by a raw string is a scheme literal that desugars to <code>prefix("...")</code>, so
+you can define your own by defining a function of that name (no new machinery):</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">sql</span>(query: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"[SQL] "</span> + query.<span class="f">trim</span>()
+<span class="k">def</span> <span class="f">money</span>(raw: <span class="t">String</span>): <span class="t">Double</span> = <span class="t">Double</span>::<span class="f">parseDouble</span>(raw.<span class="f">substring</span>(<span class="n">1</span>))
+
+<span class="f">sql</span><span class="s">"SELECT * FROM users WHERE id = 5"</span>   <span class="c">// -&gt; sql("SELECT ...")</span>
+<span class="f">money</span><span class="s">"$19.99"</span>                            <span class="c">// -&gt; money("$19.99") -&gt; 19.99</span>
+</code></pre></div>
+<p>With three quotes the text may span lines and hold quotes, still raw:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">sql</span>(query: <span class="t">String</span>): <span class="t">String</span> = query.<span class="f">trimIndent</span>()
+
+<span class="k">val</span> query = <span class="f">sql</span><span class="s">"""
+  SELECT "id", name
+  FROM users
+  """</span>
+<span class="k">val</span> quoted = <span class="f">re</span><span class="s">""""(\w+)""""</span>            <span class="c">// a word between quotes</span>
+</code></pre></div>
+<p>The identifier must be immediately adjacent to the quote (<code>prefix"..."</code>); with a
+space (<code>prefix "..."</code>) it is an ordinary identifier followed by a string. A
+reserved keyword immediately followed by a string is unaffected — <code>return"x"</code>
+stays <code>return "x"</code>, not a scheme call. An undefined prefix is a normal "method
+not found" error, not a lexer error.</p>
+</div>
+<h2 id="pattern-attached-records">Record gắn mẫu<a class="anchor" href="#pattern-attached-records" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Gắn biểu thức chính quy vào record, và một bộ phân tích có kiểu sẽ được sinh ra từ hình dạng đó; các nhóm bắt giữ được chuyển thành kiểu của các thành phần:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(time: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>)
+  <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+
+<span class="k">val</span> hits = <span class="t">Access</span>::<span class="f">parseAll</span>(<span class="f">file</span><span class="s">"access.log"</span>.<span class="f">text</span>())   <span class="c">// List[Access], bad lines skipped</span>
+<span class="k">val</span> one  = <span class="t">Access</span>::<span class="f">parse</span>(line)                          <span class="c">// Access? (null on no match)</span>
+</code></pre></div>
+<p>Để biết vì sao một dòng thất bại thay vì chỉ nhận <code>null</code>, hãy dùng mệnh đề <code>shape</code>. Hướng dẫn về shape có bảng cho biết <a href="../shapes/#from-re-or-shape">nên dùng cách nào</a>.</p>
+<h2 id="deriving-serialization-with-derive">Sinh mã tuần tự hóa bằng <code>derive!</code><a class="anchor" href="#deriving-serialization-with-derive" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>derive!(Json)</code> / <code>derive!(Yaml)</code> sinh cả hai chiều của một định dạng từ hình dạng của record, không cần viết tay bộ tuần tự hóa. <code>derive!</code> là macro (dấu <code>!</code> cho biết nó được khai triển tại nơi dùng), không phải type class. Ghi bằng <code>u.toJson()</code> và đọc bằng <code>User::fromJson(s)</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>, age: <span class="t">Int</span>) <span class="k">derive</span>!(<span class="t">Json</span>, <span class="t">Yaml</span>)
+
+u.<span class="f">toJson</span>()                   <span class="c">// {"name":"ko","age":3}</span>
+<span class="k">val</span> a = <span class="t">User</span>::<span class="f">fromJson</span>(s)    <span class="c">// User?  (null on bad input)</span>
+u.<span class="f">toYaml</span>()                   <span class="c">// name: ko\nage: 3</span>
+<span class="k">val</span> b = <span class="t">User</span>::<span class="f">fromYaml</span>(s)    <span class="c">// User?</span>
+</code></pre></div>
+<p>Mọi định dạng dùng chung một lõi <code>toMap</code> / <code>fromMap</code>, nên để thêm định dạng chỉ cần một kiểu trong thư viện chuẩn có <code>parse</code> / <code>stringify</code> trên <code>Map</code> chung; macro không đổi. <code>derive!(...)</code> và mệnh đề <code>from re"..."</code> có thể cùng có trên một record. Các kiểu thành phần được hỗ trợ là các kiểu vô hướng String / Int / Long / Double / Float / Boolean / Short / Byte, enum, giá trị <code>java.time</code>, <code>BigDecimal</code>, <code>BigInteger</code>, <code>UUID</code>, <code>URI</code>, và <code>T?</code> của chúng; danh sách hoặc record lồng nhau là lỗi biên dịch (E0062). Dấu hiệu không nhận ra là E0063.</p>
+<h2 id="checks-the-build-runs">Kiểm tra chạy khi build<a class="anchor" href="#checks-the-build-runs" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Mỗi lần build script, trình biên dịch chạy các <code>static def</code> trả về <code>Boolean</code> và có ghi <code>ensures result</code>. Đặc tả nằm cạnh mã, không nằm trong bộ kiểm thử riêng:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) <span class="k">from</span> <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">roundtrip</span>(p: <span class="t">Pt</span>): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="t">Pt</span>::<span class="f">parse</span>(<span class="t">Pt</span>::<span class="f">format</span>(p)) == p
+  <span class="k">static</span> <span class="k">def</span> <span class="f">parsesThreeFour</span>(): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="t">Pt</span>::<span class="f">parse</span>(<span class="s">"3,4"</span>) == <span class="k">new</span> <span class="t">Pt</span>(<span class="n">3</span>, <span class="n">4</span>)
+}
+</code></pre></div>
+<ul>
+<li><strong>Không có tham số:</strong> phương thức phải trả về <code>true</code>.</li>
+<li><strong>Có tham số:</strong> trình biên dịch sinh các giá trị mẫu, và phương thức phải trả về <code>true</code> với tất cả. <code>roundtrip</code> kiểm tra rằng <code>parse</code> đọc lại được những gì <code>format</code> đã ghi.</li>
+<li><strong>Kiểm tra thất bại</strong> là lỗi biên dịch (E0113). Thông báo cho thấy các giá trị gây thất bại.</li>
+<li><strong>Kiểu tham số không sinh mẫu được</strong> cũng là E0113, chứ không bị bỏ qua trong im lặng.</li>
+</ul>
+<div class="english" lang="en">
+<h2 id="pipeline-operator">Pipeline Operator<a class="anchor" href="#pipeline-operator" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>e |&gt; f</code> calls <code>f(e)</code>; <code>e |&gt; f(a)</code> injects <code>e</code> as the first argument. A
+newline before <code>|&gt;</code> continues the pipeline:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">file</span><span class="s">"access.log"</span>.<span class="f">lines</span>()
+  .map { l -&gt; <span class="f">classify</span>(l) }
+  .groupBy { c -&gt; c }
+  .mapValues { xs -&gt; xs.size }
+  |&gt; println
+</code></pre></div>
+<p>A lambda takes the value on the spot, when a step needs it more than once or a name for it:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> initials = <span class="s">"Ada Lovelace"</span>
+  |&gt; { name -&gt; name.<span class="f">split</span>(<span class="s">" "</span>) }
+  |&gt; { parts -&gt; parts[<span class="n">0</span>][<span class="n">0</span>..&lt;<span class="n">1</span>] + parts[<span class="n">1</span>][<span class="n">0</span>..&lt;<span class="n">1</span>] }
+<span class="f">println</span>(initials)   <span class="c">// AL</span>
+</code></pre></div>
+</div>
+<h2 id="auto-cli">CLI tự động<a class="anchor" href="#auto-cli" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>main</code> cấp cao nhất với các tham số có kiểu tự sinh toàn bộ giao diện dòng lệnh: tham số bắt buộc là đối số theo vị trí, tham số có giá trị mặc định trở thành cờ <code>--name</code> (mặc định kiểu <code>Boolean</code> trở thành công tắc), và khi có lỗi thì một dòng hướng dẫn sử dụng được sinh ra:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(name: <span class="t">String</span>, count: <span class="t">Int</span> = <span class="n">3</span>, loud: <span class="t">Boolean</span> = <span class="k">false</span>): <span class="t">void</span> {
+  <span class="k">var</span> msg = <span class="s">"hello "</span> + name + <span class="s">" x"</span> + count
+  <span class="k">if</span> loud { msg = msg.<span class="f">toUpperCase</span>() }
+  <span class="f">println</span>(msg)
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion greet.on world --count 5 --loud
+HELLO WORLD X5
+$ onion greet.on world --count=5 --loud     <span class="c"># --name=value form works too</span>
+HELLO WORLD X5
+$ onion greet.on --help                      <span class="c"># prints usage and exits 0</span>
+usage: greet.on &lt;name&gt; [--count VALUE] [--loud] [--help]
+$ onion greet.on
+error: missing argument: name
+usage: greet.on &lt;name&gt; [--count VALUE] [--loud] [--help]
+</code></pre></div>
+<p>Cờ nhận cả <code>--name value</code> lẫn <code>--name=value</code>; <code>--help</code> (hoặc <code>-h</code>) in hướng dẫn đã sinh rồi thoát. Tham số camelCase cũng là cờ kebab-case: <code>def main(makeSample: Boolean = false)</code> nhận <code>--make-sample</code> (hiện trong hướng dẫn) và <code>--makeSample</code>.</p>
+<p><code>List</code> nhận nhiều giá trị. Không có giá trị mặc định, nó gom các đối số còn lại; có giá trị mặc định, nó là một cờ có thể lặp lại:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(files: <span class="t">List</span>[<span class="t">String</span>], tags: <span class="t">List</span>[<span class="t">String</span>] = [], depth: <span class="t">Int</span> = <span class="n">3</span>): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>files.size<span class="i">}</span><span class="s"> files, tags </span><span class="i">#{</span>tags<span class="i">}</span><span class="s">, depth </span><span class="i">#{</span>depth<span class="i">}</span><span class="s">"</span>)
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion index.on a.md b.md --tags x --tags y
+2 files, tags [x, y], depth 3
+</code></pre></div>
+<p><code>Int</code> mà <code>main</code> trả về là mã thoát, nên shell hoặc tác vụ CI nhận biết được thất bại:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(path: <span class="t">String</span>): <span class="t">Int</span> {
+  <span class="k">if</span> !<span class="t">Files</span>::<span class="f">exists</span>(path) {
+    <span class="t">System</span>::err.<span class="f">println</span>(<span class="s">"no such file: "</span> + path)
+    <span class="k">return</span> <span class="n">1</span>
+  }
+  <span class="f">println</span>(<span class="t">Files</span>::<span class="f">readLines</span>(path).size)
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<h2 id="putting-it-together">Kết hợp tất cả<a class="anchor" href="#putting-it-together" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">#!/usr/bin/env onion</span>
+<span class="k">record</span> <span class="t">Hit</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>)
+  <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+
+<span class="k">def</span> <span class="f">main</span>(log: <span class="t">String</span>, minStatus: <span class="t">Int</span> = <span class="n">500</span>): <span class="t">void</span> {
+  <span class="t">Hit</span>::<span class="f">parseAll</span>(<span class="f">file</span>(log).<span class="f">text</span>())
+    .filter { h -&gt; h.<span class="f">status</span>() &gt;= minStatus }
+    .groupBy { h -&gt; h.<span class="f">path</span>() }
+    .mapValues { xs -&gt; xs.size }
+    |&gt; println
+}
+</code></pre></div>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/vi/guide/scripting.md">Sửa trang này</a></p>
+<nav class="turn" aria-label="Trước / Tiếp">
+<a class="previous" rel="prev" href="../../tools/ai-agents/"><span>Trước</span>Tác tử AI</a>
+<a class="next" rel="next" href="../java-interop/"><span>Tiếp</span>Tương tác với Java</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Trên trang này"><p>Trên trang này</p><ul>
+<li><a href="#running-scripts">Chạy script</a></li>
+<li><a href="#command-line-arguments">Đối số dòng lệnh</a></li>
+<li><a href="#running-external-commands">Chạy lệnh bên ngoài</a></li>
+<li><a href="#questions-colours-and-progress">Câu hỏi, màu sắc và tiến độ</a></li>
+<li><a href="#files-and-globs">Tệp và glob</a></li>
+<li><a href="#json-and-http">JSON và HTTP</a></li>
+<li><a href="#scheme-prefixed-literals">Scheme-Prefixed Literals</a></li>
+<li><a href="#pattern-attached-records">Record gắn mẫu</a></li>
+<li><a href="#deriving-serialization-with-derive">Sinh mã tuần tự hóa bằng derive!</a></li>
+<li><a href="#checks-the-build-runs">Kiểm tra chạy khi build</a></li>
+<li><a href="#pipeline-operator">Pipeline Operator</a></li>
+<li><a href="#auto-cli">CLI tự động</a></li>
+<li><a href="#putting-it-together">Kết hợp tất cả</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Tìm kiếm">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Tìm trong tài liệu" aria-label="Tìm trong tài liệu" aria-controls="site-results"><button type="submit" class="icon" aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

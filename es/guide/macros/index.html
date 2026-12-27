@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/macros/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/macros/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/macros/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/macros/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/macros/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/macros/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/macros/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/macros/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/macros/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/macros/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/macros/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/macros/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/macros/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/macros/">
 <link rel="icon" href="../../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../../../guide/macros/">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../../ja/guide/macros/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/macros/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/macros/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" aria-current="true" href="./">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/macros/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../../ko/guide/macros/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../../fr/guide/macros/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../../de/guide/macros/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../../ru/guide/macros/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/macros/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/macros/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/macros/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/macros/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Cambiar entre claro y oscuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="../overview/" class="open">Guía del lenguaje</a></li>
 <li><a href="../testing/">Trabajar con Onion</a></li>
 <li><a href="../../examples/overview/">Ejemplos</a></li>
-<li><a href="../../../tools/compiler/">Herramientas</a></li>
-<li><a href="../../../batteries/llm/">Baterías</a></li>
-<li><a href="../../../reference/specification/">Referencia</a></li>
-<li><a href="../../../contributing/development/">Contribuir</a></li>
+<li><a href="../../tools/compiler/">Herramientas</a></li>
+<li><a href="../../batteries/llm/">Baterías</a></li>
+<li><a href="../../reference/specification/">Referencia</a></li>
+<li><a href="../../contributing/development/">Contribuir</a></li>
 <li><a href="../../../design/typed-boundaries/">Notas de diseño</a></li>
 </ul></nav>
 </header>
@@ -86,10 +96,10 @@
 </ul></li>
 <li><a class="tab" href="../testing/">Trabajar con Onion</a></li>
 <li><a class="tab" href="../../examples/overview/">Ejemplos</a></li>
-<li><a class="tab" href="../../../tools/compiler/">Herramientas</a></li>
-<li><a class="tab" href="../../../batteries/llm/">Baterías</a></li>
-<li><a class="tab" href="../../../reference/specification/">Referencia</a></li>
-<li><a class="tab" href="../../../contributing/development/">Contribuir</a></li>
+<li><a class="tab" href="../../tools/compiler/">Herramientas</a></li>
+<li><a class="tab" href="../../batteries/llm/">Baterías</a></li>
+<li><a class="tab" href="../../reference/specification/">Referencia</a></li>
+<li><a class="tab" href="../../contributing/development/">Contribuir</a></li>
 <li><a class="tab" href="../../../design/typed-boundaries/">Notas de diseño</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
@@ -100,9 +110,10 @@
 <li><a href="#errors">Errores</a></li>
 <li><a href="#looking-at-what-was-written">Examinar lo que se escribió</a></li>
 <li><a href="#importing">Importar</a></li>
-<li><a href="#rules-for-a-definition">Reglas para una definición</a></li>
+<li><a href="#rules-for-a-definition">Rules for a definition</a></li>
 <li><a href="#in-the-editor">En el editor</a></li>
 </ul></details>
+<p class="partly">Las partes en inglés son nuevas o han cambiado desde que se tradujo esta página.</p>
 <p>Una macro en Onion es una <strong>definición de sintaxis</strong>. Dice qué aspecto tiene el uso, qué tipo tiene cada parte y qué significa. Puedes usarla sin saber en qué se expande.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// timing.on</span>
 <span class="k">module</span> timing
@@ -229,17 +240,19 @@ within!(t.<span class="f">plus</span>(<span class="n">2</span>s)) { <span class=
 <li>Una sintaxis no se puede usar en el archivo que la define.</li>
 <li>Si dos módulos ofrecen la misma forma, usarla es un error (E0125). Una importación por nombre tiene prioridad sobre <code>.*</code>.</li>
 </ul>
-<h2 id="rules-for-a-definition">Reglas para una definición<a class="anchor" href="#rules-for-a-definition" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>El compilador comprueba una definición aunque nadie la use (E0126, o los errores de tipos habituales).</p>
+<div class="english" lang="en">
+<h2 id="rules-for-a-definition">Rules for a definition<a class="anchor" href="#rules-for-a-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The compiler checks a definition even when nobody uses it (E0126, or the usual type errors).</p>
 <ul>
-<li>La palabra que termina una expresión es un solo identificador. No puede ser un sufijo numérico: <code>3d</code> es un Double.</li>
-<li>Entre dos variables va una palabra o una coma.</li>
-<li>Una plantilla no puede usar <code>return</code>, <code>this</code>, <code>super</code> ni una etiqueta de bucle.</li>
-<li>Una plantilla nombra su bloque una sola vez. Para ejecutarlo de nuevo, ponlo en un bucle.</li>
-<li>Una plantilla solo usa miembros públicos, y ninguna clase <code>internal</code>: se ejecuta dentro de otros módulos.</li>
-<li>Una plantilla no puede leer un <code>val</code> o <code>var</code> de nivel superior de su archivo. Las funciones sí valen.</li>
-<li><code>Name</code> y <code>Type</code> solo pueden estar dentro de <code>name!( ... )</code>.</li>
+<li>A word that ends an expression is one identifier. It cannot be a number suffix: <code>3d</code> is a Double.</li>
+<li>A word or a comma stands between two variables. Write the comma bare or quoted: <code>two!(a:Expr[T], b:Expr[T])</code>.</li>
+<li>A template cannot use <code>return</code>, <code>this</code>, <code>super</code> or a loop label.</li>
+<li>A template names its block once. Put it in a loop to run it again.</li>
+<li>A template uses public members only, and no <code>internal</code> class: it runs inside other modules.</li>
+<li>A template cannot read a top-level <code>val</code> or <code>var</code> of its file. Functions are fine.</li>
+<li><code>Name</code> and <code>Type</code> stand only inside <code>name!( ... )</code>.</li>
 </ul>
+</div>
 <h2 id="in-the-editor">En el editor<a class="anchor" href="#in-the-editor" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>El servidor de lenguaje muestra el patrón al pasar el cursor, lleva de un uso a su definición y completa las formas importadas y sus palabras. Allí no se puede renombrar una sintaxis.</p>
 <footer class="page-end">
@@ -256,7 +269,7 @@ within!(t.<span class="f">plus</span>(<span class="n">2</span>s)) { <span class=
 <li><a href="#errors">Errores</a></li>
 <li><a href="#looking-at-what-was-written">Examinar lo que se escribió</a></li>
 <li><a href="#importing">Importar</a></li>
-<li><a href="#rules-for-a-definition">Reglas para una definición</a></li>
+<li><a href="#rules-for-a-definition">Rules for a definition</a></li>
 <li><a href="#in-the-editor">En el editor</a></li>
 </ul></nav>
 </div>

@@ -13,6 +13,18 @@
 <link rel="canonical" href="https://onion-lang.org/batteries/llm/">
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/batteries/llm/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/batteries/llm/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/batteries/llm/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/batteries/llm/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/batteries/llm/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/batteries/llm/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/batteries/llm/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/batteries/llm/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/batteries/llm/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/batteries/llm/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/batteries/llm/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/batteries/llm/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/batteries/llm/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/batteries/llm/">
 <link rel="icon" href="../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
@@ -29,13 +41,18 @@
 <details class="languages" id="site-languages"><summary aria-label="Language: English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>English</span></summary><ul>
 <li><a lang="en" hreflang="en" aria-current="true" href="./">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../ja/batteries/llm/">日本語</a></li>
-<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
-<li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
-<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
-<li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
-<li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
-<li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
-<li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/batteries/llm/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/batteries/llm/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../es/batteries/llm/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/batteries/llm/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../ko/batteries/llm/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../fr/batteries/llm/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../de/batteries/llm/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../ru/batteries/llm/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/batteries/llm/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/batteries/llm/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/batteries/llm/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/batteries/llm/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -113,9 +130,8 @@ sent as the structured-output format, so the model is constrained to that shape,
 back as defects with paths such as <code>actions[1].owner</code>, not as an exception.</p>
 <h2 id="install">Install<a class="anchor" href="#install" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Releases are published to Maven Central as <code>org.onion-lang:onion-llm</code>, at the same
-version as Onion itself (from the first release made after Central publishing was set
-up; see <a href="../../RELEASING/#publishing-to-maven-central">Releasing</a>). A script needs only
-the <code>//&gt; using dep</code> line (see the <a href="../../tools/script-runner/">script runner</a>):</p>
+version as Onion itself. A script needs only the <code>//&gt; using dep</code> line (see the
+<a href="../../tools/script-runner/">script runner</a>):</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.onion-lang:onion-llm:&lt;version&gt;"</span>
 </code></pre></div>
 <p>A project lists it in <code>onion.toml</code>:</p>
@@ -220,9 +236,8 @@ skipped. <code>text</code> returns it. <code>ask</code> reads it with <code>shap
 becomes <code>LlmError.Invalid</code> with every defect and the raw text.</li>
 </ol>
 <h2 id="errors">Errors<a class="anchor" href="#errors" aria-hidden="true" tabindex="-1">#</a></h2>
-<p><code>LlmError</code> is a sealed Java interface with five records nested in it. Onion names
-nested Java types with dots in patterns and checks a sealed scrutinee for
-exhaustiveness, so the <code>match</code> at the top of this page needs no <code>case _</code>, and leaving a
+<p><code>LlmError</code> is a sealed interface with five records nested in it. A pattern names a
+nested type with a dot, and a <code>match</code> on a sealed type is checked for exhaustiveness. So the <code>match</code> at the top of this page needs no <code>case _</code>, and leaving a
 case out is a compile error (E0042).</p>
 <div class="table" role="region" aria-label="Case / Components / When" tabindex="0"><table>
 <thead><tr><th>Case</th><th>Components</th><th>When</th></tr>
@@ -250,19 +265,26 @@ onion.llm.LlmError#*=pure
 </code></pre></div>
 <p>Building a client is <code>pure</code>. <code>ask</code> and <code>text</code> are <code>net</code> (to <code>api.anthropic.com</code>) and
 <code>env</code> (they read <code>ANTHROPIC_API_KEY</code>). The error values are <code>pure</code>.</p>
-<div class="note note" role="note"><p class="note-title">Depends on library effect tables</p>
-<p>The compiler reads effect tables from classpath jars, and the <code>effect:operand</code>
-syntax above, once the <em>library effect tables</em> change (branch
-<code>feat/library-effect-tables</code>) is merged. Until then the compiler does not see this
-table, so a call into the battery is <code>unknown</code> (see the
-<a href="../../reference/effects/">effects reference</a>), and a <code>tool</code> that uses it must say so:</p>
+<p>The compiler reads this table from the jar on the classpath (see the
+<a href="../../reference/effects/">effects reference</a>). So a <code>tool</code> that calls Claude declares the
+real effects, and leaving out <code>net</code> or <code>env</code> is an error (E0077):</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">summarize</span>(notes: <span class="t">String</span>, out: <span class="t">String</span>): <span class="t">Int</span>
-  <span class="k">requires</span> { <span class="f">read</span>(notes), <span class="f">write</span>(out), console, unknown }
-{ ... }
+  <span class="k">requires</span> { <span class="f">read</span>(notes), <span class="f">write</span>(out), net, env, console } {
+  <span class="t">Llm</span>::<span class="f">claude</span>().<span class="f">ask</span>(<span class="t">Summary</span>::<span class="f">doc</span>(), <span class="t">Files</span>::<span class="f">readText</span>(notes)) <span class="k">match</span> {
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Ok</span>(s) =&gt; <span class="t">Files</span>::<span class="f">writeText</span>(out, s.<span class="f">title</span>()); <span class="k">return</span> <span class="n">0</span>
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Err</span>(e) =&gt; <span class="f">println</span>(e.<span class="f">describe</span>()); <span class="k">return</span> <span class="n">1</span>
+  }
+}
 </code></pre></div>
-<p>With the table loaded, the same tool declares <code>requires { read(notes), write(out), net, env, console }</code>, and <code>--plan</code> lists <code>net api.anthropic.com</code> and
-<code>env ANTHROPIC_API_KEY</code> alongside the file operands, without calling the API.</p>
-</div>
+<p><code>--plan</code> shows what the tool would touch, without calling the API:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion summarize.on --plan notes.txt summary.txt
+plan: `summarize` would
+  read    derived from notes = notes.txt
+  write   derived from out = summary.txt
+  net     api.anthropic.com
+  env     ANTHROPIC_API_KEY
+  console
+</code></pre></div>
 <h2 id="testing-without-an-api-key">Testing without an API key<a class="anchor" href="#testing-without-an-api-key" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Point the client at a local server that answers like the Messages API. <code>baseUrl</code> and
 <code>apiKey</code> exist for this. A test that should never reach the network can start an
@@ -278,7 +300,7 @@ table, so a call into the battery is <code>unknown</code> (see the
     <span class="k">val</span> claude: <span class="t">Claude</span> = <span class="t">Llm</span>::<span class="f">claude</span>().<span class="f">baseUrl</span>(<span class="s">"http://127.0.0.1:"</span> + server.<span class="f">port</span>()).<span class="f">apiKey</span>(<span class="s">"test-key"</span>)
     <span class="k">return</span> claude.<span class="f">ask</span>(<span class="t">Summary</span>::<span class="f">doc</span>(), <span class="s">"notes"</span>)
   } <span class="k">finally</span> {
-    server.<span class="f">stop</span>()   <span class="c">// the JDK's HTTP dispatcher thread is not a daemon</span>
+    server.<span class="f">stop</span>()
   }
 }
 </code></pre></div>

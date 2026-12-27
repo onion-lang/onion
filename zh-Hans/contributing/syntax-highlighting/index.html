@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>语法高亮 - Onion Programming Language</title>
+<meta name="description" content="有两个高亮器为 Onion 代码着色。两者都以编译器的解析器为准。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="语法高亮 - Onion Programming Language">
+<meta property="og:description" content="有两个高亮器为 Onion 代码着色。两者都以编译器的解析器为准。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hans/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/contributing/syntax-highlighting/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/contributing/syntax-highlighting/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="复制" data-copied="已复制" data-none="没有找到结果" data-results="条结果" data-failed="无法加载搜索索引" data-prefix="zh-Hans/">
+<a class="skip" href="#site-main">跳到正文</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="菜单" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="语言: 简体中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>简体中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../contributing/syntax-highlighting/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/contributing/syntax-highlighting/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/contributing/syntax-highlighting/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/contributing/syntax-highlighting/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/contributing/syntax-highlighting/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/contributing/syntax-highlighting/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/contributing/syntax-highlighting/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/contributing/syntax-highlighting/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/contributing/syntax-highlighting/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/contributing/syntax-highlighting/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/contributing/syntax-highlighting/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/contributing/syntax-highlighting/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/contributing/syntax-highlighting/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="栏目"><ul>
+<li><a href="../../">首页</a></li>
+<li><a href="../../getting-started/installation/">快速入门</a></li>
+<li><a href="../../guide/overview/">语言指南</a></li>
+<li><a href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">示例</a></li>
+<li><a href="../../tools/compiler/">工具</a></li>
+<li><a href="../../batteries/llm/">扩展库</a></li>
+<li><a href="../../reference/specification/">参考</a></li>
+<li><a href="../development/" class="open">参与贡献</a></li>
+<li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="菜单"><ul>
+<li><a class="tab" href="../../">首页</a></li>
+<li><a class="tab" href="../../getting-started/installation/">快速入门</a></li>
+<li><a class="tab" href="../../guide/overview/">语言指南</a></li>
+<li><a class="tab" href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">示例</a></li>
+<li><a class="tab" href="../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../reference/specification/">参考</a></li>
+<li class="open"><a class="tab" href="../development/">参与贡献</a><ul>
+<li><a href="../development/">开发指南</a></li>
+<li><a href="../building/">从源码构建</a></li>
+<li><a href="./" aria-current="page">语法高亮</a></li>
+<li><a href="../../../RELEASING/">Releasing&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="syntax-highlighting">语法高亮<a class="anchor" href="#syntax-highlighting" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本页内容</summary><ul>
+<li><a href="#adding-a-keyword">添加关键字</a></li>
+<li><a href="#the-drift-test">偏差测试</a></li>
+<li><a href="#building-the-docs">构建文档</a></li>
+<li><a href="#github">GitHub</a></li>
+</ul></details>
+<p>有两个高亮器为 Onion 代码着色。两者都以编译器的解析器为准。</p>
+<div class="table" role="region" aria-label="对象 / 文件 / 关键字的来源" tabindex="0"><table>
+<thead><tr><th>对象</th><th>文件</th><th>关键字的来源</th></tr>
+</thead>
+<tbody>
+<tr><td><strong>权威来源</strong></td><td><code>TokenKinds.on</code> 和解析器（<code>src/main/onion-late/onion/compiler/parser/</code>）</td><td>编译器</td></tr>
+<tr><td>本文档站点</td><td><code>tools/site/src/Highlighter.on</code></td><td>硬关键字和字面量来自编译器自己的词法分析器；软关键字由人工列出</td></tr>
+<tr><td>供 VS Code 和其他编辑器使用的 TextMate 语法</td><td><code>vscode-onion/syntaxes/onion.tmLanguage.json</code></td><td>人工列出</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>硬关键字</strong>是扫描器总是读作关键字的词，例如 <code>class</code>。</li>
+<li><strong>软关键字</strong>是只在某个位置上才是关键字的词，例如 <code>tool</code> 或 <code>shape</code>。在其他任何地方，它都是普通的名字。</li>
+</ul>
+<h2 id="adding-a-keyword">添加关键字<a class="anchor" href="#adding-a-keyword" aria-hidden="true" tabindex="-1">#</a></h2>
+<ol>
+<li>硬关键字加入 <code>TokenKinds.on</code>，软关键字加入读取它的解析器文件。</li>
+<li>把它加入 <code>vscode-onion/syntaxes/onion.tmLanguage.json</code>。</li>
+<li>软关键字还要加入 <code>tools/site/src/Highlighter.on</code> 中的 <code>isSoftKeyword</code>。</li>
+<li>构建，然后<a href="../building/#one-suite">运行</a> <code>SyntaxHighlightingDrift_test.on</code>。</li>
+</ol>
+<p>只在解析器接受软关键字的位置为它着色：<code>val shape = 1</code> 必须保持原样。在 TextMate 语法中，使用 <code>\btool\b(?=\s+[a-zA-Z_]\w*\s*\()</code> 这样的前瞻。</p>
+<p>在 TextMate 语法中，关键字规则要放在带前缀字符串的规则之前。编译器把 <code>return"x"</code> 读作一个关键字和一个字符串，而不是对 <code>return</code> 的调用。</p>
+<p>站点使用种子中的词法分析器。新的硬关键字要等下一次 <code>./build.on update-seed</code> 之后才会在站点上着色。</p>
+<h2 id="the-drift-test">偏差测试<a class="anchor" href="#the-drift-test" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>src/test/onion/tests/SyntaxHighlightingDrift_test.on</code> 从解析器读取关键字，在以下情况下失败：</p>
+<ul>
+<li>TextMate 语法缺少某个关键字，或仍保留着解析器已移除的关键字；</li>
+<li>TextMate 语法缺少原始字符串、<code>|&gt;</code> 或反引号括起的名字；</li>
+<li>站点缺少某个软关键字。</li>
+</ul>
+<h2 id="building-the-docs">构建文档<a class="anchor" href="#building-the-docs" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp bootstrap/seed/onion-seed.jar onion.tools.CompilerFrontend -d target/site-tool tools/site/src/*.on
+java -cp bootstrap/seed/onion-seed.jar:target/site-tool onion.site.Main build
+</code></pre></div>
+<p>这会把站点写入 <code>site/</code>。要预览它，请使用 JDK 18 或更高版本自带的 Web 服务器：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">jwebserver -d <span class="s">"$PWD/site"</span>
+</code></pre></div>
+<p>发现以下问题时，构建会失败并指出文件：</p>
+<ul>
+<li>失效的链接；</li>
+<li><code>docs/site.json</code> 的导航中没有的页面；</li>
+<li>编译器的词法分析器无法读取的 <code>onion</code> 代码块；</li>
+<li>语言名称未知的代码块。</li>
+</ul>
+<p><code>./build.on test-scripts</code> 和 <code>.github/workflows/docs.yml</code> 运行同样的检查。</p>
+<h2 id="github">GitHub<a class="anchor" href="#github" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion</code> 代码块在 github.com 上没有颜色，本仓库无法改变这一点。GitHub 只高亮 <a href="https://github.com/github-linguist/linguist">github-linguist</a> 中的语言，而它要求在许多仓库中至少有 2000 个文件。</p>
+<p><code>.on</code> 文件则有颜色。<code>.gitattributes</code> 告诉 GitHub 把它们显示为语法相近的 Scala，并把它们排除在语言统计之外：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">*.on linguist-language=Scala linguist-detectable=false
+</code></pre></div>
+<p><code>def</code>、<code>val</code>、<code>class</code> 等共有的词能正确着色。<code>conforms</code>、<code>foreach</code> 等 Onion 独有的词则没有颜色。</p>
+<p>代码块的标签请保持为 <code>onion</code>。编译文档示例的测试靠这个标签找到它们。</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hans/contributing/syntax-highlighting.md">编辑此页</a></p>
+<nav class="turn" aria-label="上一页 / 下一页">
+<a class="previous" rel="prev" href="../building/"><span>上一页</span>从源码构建</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本页内容"><p>本页内容</p><ul>
+<li><a href="#adding-a-keyword">添加关键字</a></li>
+<li><a href="#the-drift-test">偏差测试</a></li>
+<li><a href="#building-the-docs">构建文档</a></li>
+<li><a href="#github">GitHub</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜索文档" aria-label="搜索文档" aria-controls="site-results"><button type="submit" class="icon" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

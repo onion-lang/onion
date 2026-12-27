@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1.0으로 옮기기 - Onion Programming Language</title>
+<meta name="description" content="Onion은 1.0 이전에 구문과 라이브러리를 정리하고 있습니다. 영향을 받는 프로그램이 아직 적을 때 끝내기 위해서입니다. 이 페이지에는 그런 변경과 새로 쓰는 방법이 모두 있습니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="1.0으로 옮기기 - Onion Programming Language">
+<meta property="og:description" content="Onion은 1.0 이전에 구문과 라이브러리를 정리하고 있습니다. 영향을 받는 프로그램이 아직 적을 때 끝내기 위해서입니다. 이 페이지에는 그런 변경과 새로 쓰는 방법이 모두 있습니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/migration/pre-1.0/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/migration/pre-1.0/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/migration/pre-1.0/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/migration/pre-1.0/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/migration/pre-1.0/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/migration/pre-1.0/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/migration/pre-1.0/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/migration/pre-1.0/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/migration/pre-1.0/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/migration/pre-1.0/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/migration/pre-1.0/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/migration/pre-1.0/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/migration/pre-1.0/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/migration/pre-1.0/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/migration/pre-1.0/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../migration/pre-1.0/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/migration/pre-1.0/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/migration/pre-1.0/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/migration/pre-1.0/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/migration/pre-1.0/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/migration/pre-1.0/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/migration/pre-1.0/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/migration/pre-1.0/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/migration/pre-1.0/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/migration/pre-1.0/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/migration/pre-1.0/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/migration/pre-1.0/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/migration/pre-1.0/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../../guide/overview/">언어 가이드</a></li>
+<li><a href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../tools/compiler/">도구</a></li>
+<li><a href="../../batteries/llm/">배터리</a></li>
+<li><a href="../../reference/specification/" class="open">레퍼런스</a></li>
+<li><a href="../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li><a class="tab" href="../../guide/overview/">언어 가이드</a></li>
+<li><a class="tab" href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../batteries/llm/">배터리</a></li>
+<li class="open"><a class="tab" href="../../reference/specification/">레퍼런스</a><ul>
+<li><a href="../../reference/specification/">언어 명세</a></li>
+<li><a href="../../reference/stdlib/">표준 라이브러리</a></li>
+<li><a href="../../reference/effects/">효과</a></li>
+<li><a href="../../../api/index.html">API 문서(oniondoc)</a></li>
+<li><a href="../../reference/compiler-architecture/">컴파일러 구조</a></li>
+<li><a href="../../reference/error-codes/">오류 코드</a></li>
+<li><a href="./" aria-current="page">1.0으로 옮기기</a></li>
+<li><span class="group">Compiler Internals</span><ul>
+<li><a href="../../../compiler/tail-call-optimization/">Tail Call Optimization&nbsp;<small class="en" title="English">EN</small></a></li>
+</ul></li>
+</ul></li>
+<li><a class="tab" href="../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="migrating-to-10">1.0으로 옮기기<a class="anchor" href="#migrating-to-10" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#how-to-update">업데이트하는 방법</a></li>
+<li><a href="#what-onion-migrate-rewrites">onion migrate가 고쳐 쓰는 것</a></li>
+<li><a href="#numbers">숫자</a></li>
+<li><a href="#null">null</a></li>
+<li><a href="#types-that-are-found-more-exactly">Types that are found more exactly</a></li>
+<li><a href="#classes-records-and-enums">클래스, 레코드, 열거형</a></li>
+<li><a href="#calls-that-fit-several-methods">여러 메서드에 맞는 호출</a></li>
+<li><a href="#contracts-and-tools">계약과 도구</a></li>
+<li><a href="#library">라이브러리</a></li>
+<li><a href="#changes-without-an-error">Changes without an error</a></li>
+</ul></details>
+<p class="partly">영어로 된 부분은 새로 생겼거나 번역한 뒤에 바뀐 내용입니다.</p>
+<p>Onion은 1.0 이전에 구문과 라이브러리를 정리하고 있습니다. 영향을 받는 프로그램이 아직 적을 때 끝내기 위해서입니다. 이 페이지에는 그런 변경과 새로 쓰는 방법이 모두 있습니다.</p>
+<p>1.0 이후 Onion은 한 가지를 약속합니다. 1.x에서 컴파일되는 프로그램은 이후의 1.x에서도 컴파일되고 의미도 같습니다.</p>
+<h2 id="how-to-update">업데이트하는 방법<a class="anchor" href="#how-to-update" aria-hidden="true" tabindex="-1">#</a></h2>
+<ol>
+<li><code>onion migrate src/ tests/</code>를 실행합니다. <a href="#what-onion-migrate-rewrites">첫 번째 표</a>의 수정을 해 줍니다.</li>
+<li>컴파일합니다. 나머지 변경은 대부분 오류이며, 무엇을 써야 하는지 알려 줍니다. 아래 표에 주제별로 정리되어 있습니다.</li>
+<li><a href="#changes-without-an-error">오류가 나지 않는 변경</a>을 읽습니다. 컴파일러는 이런 곳을 알려 주지 않습니다.</li>
+<li>오래된 클래스 파일을 다시 컴파일합니다. 삭제되거나 바뀐 라이브러리 메서드를 호출하는 파일은 실행할 때 실패합니다.</li>
+</ol>
+<h2 id="what-onion-migrate-rewrites"><code>onion migrate</code>가 고쳐 쓰는 것<a class="anchor" href="#what-onion-migrate-rewrites" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="이전 / 현재" tabindex="0"><table>
+<thead><tr><th>이전</th><th>현재</th></tr>
+</thead>
+<tbody>
+<tr><td><code>select x { case 1, 2: a; else: b }</code></td><td><code>x match { case 1 | 2 =&gt; a; case _ =&gt; b }</code></td></tr>
+<tr><td><code>case s is String:</code></td><td><code>case s: String =&gt;</code></td></tr>
+<tr><td><code>case n when n &gt; 0:</code></td><td><code>case n if n &gt; 0 =&gt;</code></td></tr>
+<tr><td>변수와 비교하는 <code>case limit:</code></td><td><code>case `limit` =&gt;</code></td></tr>
+<tr><td><code>do[Option] { a &lt;- f(); ret a }</code></td><td><code>do[Option] { a &lt;- f(); yield a }</code></td></tr>
+<tr><td><code>self.name</code></td><td><code>this.name</code></td></tr>
+<tr><td><code>law same(p: Pt) { e }</code></td><td><code>static def same(p: Pt): Boolean ensures result = e</code></td></tr>
+<tr><td><code>example { e }</code></td><td><code>static def example1(): Boolean ensures result = e</code></td></tr>
+<tr><td><code>OnionMath::randomInt(1, 6)</code></td><td><code>Rand::nextInt(1, 7)</code>. 끝 값은 포함하지 않습니다</td></tr>
+</tbody></table></div>
+<ul>
+<li><code>#{...}</code> 안의 코드도 고쳐 쓰고, 주석과 일반 텍스트는 그대로 둡니다.</li>
+<li>판단할 수 없는 곳은 그대로 두고, 명령이 그 줄을 알려 줍니다.</li>
+<li><code>yield</code>는 이제 예약어입니다. Java의 메서드는 <code>Thread::`yield`()</code>로 호출하세요.</li>
+<li>직접 고칠 것: <code>--law-seed</code>와 <code>--law-samples</code>는 <code>--contract-seed</code>와 <code>--contract-samples</code>로, <code>--no-check-laws</code>는 <code>--contracts off</code>로 바뀌었습니다.</li>
+</ul>
+<h2 id="numbers">숫자<a class="anchor" href="#numbers" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="이전 / 현재 / 쓰는 방법" tabindex="0"><table>
+<thead><tr><th>이전</th><th>현재</th><th>쓰는 방법</th></tr>
+</thead>
+<tbody>
+<tr><td><code>1 - 2147483648</code></td><td>범위를 벗어남. 이전에는 값이 한 바퀴 돌았습니다</td><td><code>1 - 2147483648L</code></td></tr>
+<tr><td><code>-2147483648 as Long</code></td><td>범위를 벗어남. <code>as</code>가 <code>-</code>보다 먼저 결합합니다</td><td><code>-2147483648L</code></td></tr>
+<tr><td><code>val m: Byte = 255B</code></td><td>범위를 벗어남</td><td><code>0b11111111B</code></td></tr>
+<tr><td><code>val p: Short = 40000S</code></td><td>범위를 벗어남</td><td><code>val p: Int = 40000</code></td></tr>
+<tr><td><code>val n: Byte = -b</code> (<code>b</code>는 <code>Byte</code>)</td><td>E0000: <code>-b</code>는 <code>Int</code>입니다</td><td><code>(-b) as Byte</code></td></tr>
+</tbody></table></div>
+<h2 id="null">null<a class="anchor" href="#null" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="이전 / 현재 / 쓰는 방법" tabindex="0"><table>
+<thead><tr><th>이전</th><th>현재</th><th>쓰는 방법</th></tr>
+</thead>
+<tbody>
+<tr><td><code>xs.add(null)</code> (<code>xs: List[Int]</code>)</td><td>E0000</td><td>타입을 <code>List[Int?]</code>로</td></tr>
+<tr><td><code>["a", null][0].length()</code></td><td>E0070: 리스트는 <code>List[String?]</code>입니다</td><td><code>?.length()</code></td></tr>
+<tr><td><code>total([1, null])</code> (<code>total(xs: List[Int])</code>)</td><td>E0005</td><td><code>total(xs: List[Int?])</code></td></tr>
+<tr><td><code>val n: String = names.find { ... }</code></td><td>E0070</td><td><code>names.find { ... } ?: "nobody"</code></td></tr>
+<tr><td><code>val n: Int = xs.reduce { a, b -&gt; a + b }</code></td><td>E0070</td><td><code>xs.reduce(0) { a, b -&gt; a + b }</code></td></tr>
+<tr><td><code>val n: Int = Json::getInt(obj, "n")</code></td><td>E0070</td><td><code>Json::getIntOr(obj, "n", 0)</code></td></tr>
+<tr><td><code>req.header("X").trim()</code></td><td>E0070</td><td><code>req.header("X")?.trim()</code></td></tr>
+<tr><td><code>db.queryOne(sql).size()</code></td><td>E0070</td><td><code>db.queryOne(sql)?.size() ?: 0</code></td></tr>
+<tr><td>어떤 생성자도 값을 넣지 않는 <code>var name: String</code></td><td>E0130</td><td><code>var name: String = ""</code> 또는 <code>String?</code></td></tr>
+</tbody></table></div>
+<ul>
+<li>리스트의 <code>first</code>, <code>last</code>, <code>head</code>, <code>maxBy</code>, <code>minBy</code>도 null이 될 수 있습니다. 값이 반드시 있다면 <code>xs[0]</code>로 쓰거나 <code>!!</code>를 붙이세요.</li>
+<li><code>db.queryValue</code>는 <code>Object?</code>입니다. 이런 호출은 <a href="../../guide/null-safety/#library-calls-that-can-return-null">null 안전 가이드</a>에 더 있습니다.</li>
+</ul>
+<div class="english" lang="en">
+<h2 id="types-that-are-found-more-exactly">Types that are found more exactly<a class="anchor" href="#types-that-are-found-more-exactly" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Before / Now / Write" tabindex="0"><table>
+<thead><tr><th>Before</th><th>Now</th><th>Write</th></tr>
+</thead>
+<tbody>
+<tr><td><code>val adj = [[1, 2], []]</code>, then <code>adj.add("x")</code></td><td>E0005: a <code>List[List[Int]]</code></td><td><code>val adj: List[Object] = ...</code></td></tr>
+<tr><td><code>val xs = [new Circle(1), new Square(2)]</code>, used as a <code>List[Object]</code></td><td>E0000: a <code>List[Shape]</code></td><td><code>val xs: List[Object] = ...</code></td></tr>
+<tr><td><code>val xs = [[1], ["a"]]</code>, used as a <code>List[Object]</code></td><td>E0000: a <code>List[List[Object]]</code></td><td><code>val xs: List[Object] = ...</code></td></tr>
+<tr><td><code>var xs = (1..3).map { ... }</code>, then a <code>TreeSet</code> in <code>xs</code></td><td>E0000: a <code>List[Int]</code></td><td><code>var xs: Iterable[Int] = ...</code></td></tr>
+<tr><td><code>val c: Option[Int] = if b { some } else { other }</code>, where <code>other</code> is an <code>Option[String]</code></td><td>E0000 at that branch</td><td>one type in both branches</td></tr>
+<tr><td><code>val r: P[Object, Int] = p.copy(y = 3)</code>, with <code>p: P[String, Int]</code></td><td>E0000</td><td><code>new P[Object, Int](p.x(), 3)</code></td></tr>
+<tr><td><code>t = u</code> in a generic class, with <code>t: T</code> and <code>u: U</code></td><td>E0000</td><td><code>t = (u as T)</code>, if it really is a <code>T</code></td></tr>
+<tr><td><code>get().toString()</code> in <code>class Mid[U] extends Box[U]</code></td><td>E0057: <code>U</code> may be null</td><td><code>get()?.toString()</code></td></tr>
+<tr><td><code>val l = [s]</code> after <code>s = "a"</code>, where <code>s</code> is a <code>String?</code> <code>var</code>, used as a <code>List[String?]</code></td><td>E0000: a <code>List[String]</code></td><td><code>val l: List[String?] = ...</code></td></tr>
+<tr><td><code>val l = [t.due()]</code> after <code>if t.due() != null</code>, used as a <code>List[String?]</code></td><td>E0000: a <code>List[String]</code></td><td><code>val l: List[String?] = ...</code></td></tr>
+<tr><td><code>val l = [k]</code> in <code>case k =&gt;</code> after <code>case null =&gt;</code>, used as a <code>List[Int?]</code></td><td>E0000: a <code>List[Int]</code></td><td><code>val l: List[Int?] = ...</code></td></tr>
+<tr><td><code>var r = if b { Result::ok(1) } else { Result::err("no") }</code>, then <code>r = Result::ok("x")</code></td><td>E0000: a <code>Result[Int, String]</code></td><td><code>var r: Result[Object, String] = ...</code></td></tr>
+<tr><td><code>val rs = [Result::ok(1), Result::err("no")]</code>, used as a <code>List[Object]</code></td><td>E0000: a <code>List[Result[Int, String]]</code></td><td><code>val rs: List[Object] = ...</code></td></tr>
+<tr><td><code>w match { case W(s: String) =&gt; 5 }</code>, with other values in <code>W</code></td><td>E0129, or E0042 on a sealed type</td><td>a case for the rest, or <code>case _ =&gt;</code></td></tr>
+<tr><td><code>val l = [a]</code> in <code>case Pair(a, _) =&gt;</code> after <code>case Pair(null, _) =&gt;</code>, used as a <code>List[String?]</code></td><td>E0000: a <code>List[String]</code></td><td><code>val l: List[String?] = ...</code></td></tr>
+<tr><td><code>if c { ints } else { log(); [] }</code>, used as a <code>List[Object]</code></td><td>E0005 or E0000: a <code>List[Int]</code></td><td><code>val r: List[Object] = ...</code></td></tr>
+<tr><td><code>val l = [Option::of(s)]</code>, where <code>s</code> is a <code>String?</code>, used as a <code>List[Option[String?]]</code></td><td>E0000: a <code>List[Option[String]]</code> (likewise <code>Result::ofNullable</code>)</td><td><code>val l: List[Option[String?]] = ...</code></td></tr>
+<tr><td><code>if t is Node { val l = [t] }</code> for a <code>var t: Tree</code>, <code>l</code> used as a <code>List[Tree]</code></td><td>E0000: a <code>List[Node]</code></td><td><code>val l: List[Tree] = [t]</code></td></tr>
+<tr><td><code>val s = xs.stream().collect(Collectors::toList())</code>, with <code>xs: List[Int]</code>, used as a <code>List[Object]</code></td><td>E0000: a <code>List[Int]</code></td><td><code>val s: List[Object] = ...</code></td></tr>
+<tr><td><code>val xs = [1, 2.5]</code>, used as a <code>List[Object]</code></td><td>E0000: a <code>List[Double]</code></td><td><code>val xs: List[Object] = ...</code></td></tr>
+<tr><td><code>[a, b]</code> of two unlike <code>Result</code>s, used as a <code>List[Object]</code></td><td>E0000: a <code>List[Result[Object, String]]</code></td><td><code>val xs: List[Object] = ...</code></td></tr>
+<tr><td><code>val l = [s]</code> after <code>if s == "a"</code> or <code>if s?.isEmpty() ?: true { return }</code>, used as a <code>List[String?]</code></td><td>E0000: a <code>List[String]</code></td><td><code>val l: List[String?] = ...</code></td></tr>
+</tbody></table></div>
+</div>
+<h2 id="classes-records-and-enums">클래스, 레코드, 열거형<a class="anchor" href="#classes-records-and-enums" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="이전 / 현재 / 쓰는 방법" tabindex="0"><table>
+<thead><tr><th>이전</th><th>현재</th><th>쓰는 방법</th></tr>
+</thead>
+<tbody>
+<tr><td><code>dec(k: Int)</code>에 대한 <code>override def dec(k: Int?)</code></td><td>E0068</td><td>기반 클래스와 같은 매개변수 타입</td></tr>
+<tr><td>추상 메서드 <code>n(x: JInteger)</code>에 대한 <code>def n(x: Int)</code></td><td>E0037</td><td><code>def n(x: JInteger)</code></td></tr>
+<tr><td><code>abstract def f(n: Int = "x")</code></td><td>E0000: 기본값도 검사합니다</td><td>올바른 타입의 기본값</td></tr>
+<tr><td><code>protected</code> 멤버에 대한 <code>new A(9)</code> 또는 <code>a.f(b = 3, a = 7)</code></td><td>E0013. 인수를 모두 넘길 때와 같습니다</td><td>멤버를 <code>public:</code> 아래로</td></tr>
+<tr><td><code>record R(hashCode: Long)</code>. <code>toString</code>와 <code>getClass</code>도 같습니다</td><td>E0010</td><td>다른 이름</td></tr>
+<tr><td>레코드 안의 <code>def toString(): String?</code></td><td>E0000, <code>Int</code>이면 E0104</td><td><code>def toString(): String</code></td></tr>
+<tr><td><code>case</code> 케이스가 있는 열거형의 <code>val unit: Int = 1</code></td><td>E0121. 이전에는 무시되었습니다</td><td><code>static def unit(): Int = 1</code></td></tr>
+<tr><td>한 프로그램에 있는 두 개의 <code>instance Show[Int]</code> (모듈이 달라도 같음)</td><td>E0097</td><td>둘 중 하나만</td></tr>
+<tr><td>다른 모듈에서 호출하는 최상위 <code>internal def helper()</code></td><td>E0005 또는 E0013</td><td><code>internal</code> 없이</td></tr>
+</tbody></table></div>
+<h2 id="calls-that-fit-several-methods">여러 메서드에 맞는 호출<a class="anchor" href="#calls-that-fit-several-methods" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Java처럼 더 많은 오버로드를 고려하므로, 이제 호출이 E0006이 될 수 있습니다. 어느 것을 뜻하는지 쓰세요.</p>
+<div class="table" role="region" aria-label="이전 / 현재 / 쓰는 방법" tabindex="0"><table>
+<thead><tr><th>이전</th><th>현재</th><th>쓰는 방법</th></tr>
+</thead>
+<tbody>
+<tr><td><code>g("a")</code> (<code>g(c: CharSequence)</code>와 <code>g[T](c: Comparable[T])</code>가 있을 때)</td><td>E0006</td><td><code>g("a" as CharSequence)</code></td></tr>
+<tr><td><code>f(1)</code> (<code>f(n: Long)</code>와, 기본값이 있는 두 개의 <code>f(n: Int, ...)</code>가 있을 때)</td><td>E0006</td><td><code>f(1L)</code></td></tr>
+<tr><td><code>f(x = 1)</code> (<code>f(x: Int)</code>와 <code>f(x: Int, y: Int = 2)</code>가 있을 때)</td><td>E0006</td><td><code>f(x = 1, y = 2)</code></td></tr>
+<tr><td><code>"a".k { "v" }</code> (<code>Supplier</code> 오버로드와 <code>Callable</code> 오버로드가 있을 때)</td><td>E0006</td><td>타입이 있는 값: <code>val s: Supplier[String] = ...</code></td></tr>
+<tr><td><code>b(arg0 = 1, arg1 = 2)</code></td><td>E0043</td><td>매개변수의 실제 이름</td></tr>
+<tr><td><code>val n: List[String[]] = JList::of(sa)</code> (<code>sa: String[]</code>)</td><td>E0000</td><td><code>JList::of[String[]](sa)</code></td></tr>
+</tbody></table></div>
+<h2 id="contracts-and-tools">계약과 도구<a class="anchor" href="#contracts-and-tools" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="이전 / 현재 / 쓰는 방법" tabindex="0"><table>
+<thead><tr><th>이전</th><th>현재</th><th>쓰는 방법</th></tr>
+</thead>
+<tbody>
+<tr><td>클래스의 <code>invariant</code>나 <code>history</code>가 <code>t</code>를 언급할 때의 <code>c.t = 5</code></td><td>E0110</td><td>그 클래스의 메서드나 생성자</td></tr>
+<tr><td><code>ensures</code>나 <code>history</code>의 람다 안에 있는 <code>old(n)</code></td><td>E0107</td><td><code>((o: Int) -&gt; n &gt;= o).call(old(n))</code></td></tr>
+<tr><td>호출하는 코드에 <code>requires</code>에 없는 효과가 있는 <code>tool</code></td><td>E0077</td><td>오류가 알려 주는 권한</td></tr>
+<tr><td>아무도 쓰지 않는 권한을 적은 <code>tool</code></td><td>E0078</td><td>그 권한을 뺀 <code>requires</code></td></tr>
+</tbody></table></div>
+<p><code>tool</code>는 이제 재정의한 메서드, 정적 초기화, <code>try (val r = ...)</code>의 <code>close()</code>도 셉니다.</p>
+<h2 id="library">라이브러리<a class="anchor" href="#library" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="이전 / 현재" tabindex="0"><table>
+<thead><tr><th>이전</th><th>현재</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Colls::map(xs, f)</code>, <code>Iterables::map(xs, f)</code></td><td><code>xs.map(f)</code></td></tr>
+<tr><td><code>Maps::filter(m, f)</code>, <code>Sets::union(a, b)</code></td><td><code>m.filter(f)</code>, <code>a.union(b)</code></td></tr>
+<tr><td><code>Colls::listOf(1, 2)</code>, <code>Iterables::listOf(1, 2)</code></td><td><code>[1, 2]</code></td></tr>
+<tr><td><code>Colls::mapOf(Colls::entry("a", 1))</code></td><td><code>["a": 1]</code></td></tr>
+<tr><td><code>Colls::setOf(1, 2)</code>, <code>Sets::of(1, 2)</code></td><td><code>[1, 2].toSet</code></td></tr>
+<tr><td><code>Colls::emptyList()</code>, <code>Iterables::newList(n)</code></td><td><code>[]</code></td></tr>
+<tr><td><code>Colls::emptyMap()</code>, <code>Maps::newMap()</code></td><td><code>[:]</code></td></tr>
+<tr><td><code>Colls::entry(k, v)</code></td><td><code>Map::entry(k, v)</code></td></tr>
+<tr><td><code>Colls::range(0, 5)</code>, <code>Colls::rangeWithStep(0, 10, 2)</code></td><td><code>0..&lt;5</code>, <code>(0..&lt;10).step(2)</code></td></tr>
+<tr><td><code>Iterables::sort(xs, comparator)</code></td><td><code>xs.sortedBy { x -&gt; key }</code></td></tr>
+<tr><td><code>foreach p: List[Object] in xs.zip(ys)</code></td><td><code>foreach (x, y) in xs.zip(ys)</code></td></tr>
+<tr><td><code>zip</code> 결과의 <code>pair[0]</code>, <code>pair[1]</code></td><td><code>pair.first()</code>, <code>pair.second()</code></td></tr>
+<tr><td><code>Stats::sumInt(xs)</code>, <code>Stats::sumLong(xs)</code></td><td><code>Stats::sum(xs)</code></td></tr>
+<tr><td><code>Double</code>로 사용하는 <code>xs.sum()</code></td><td><code>(xs.sum() as Double)</code></td></tr>
+<tr><td><code>List[Short]</code>나 <code>List[Number]</code>의 <code>sum</code> (E0119)</td><td><code>xs.sumBy { x -&gt; x.doubleValue() }</code></td></tr>
+<tr><td><code>val h: Map[String, Object] = req.headers()</code></td><td><code>val h: Map[String, String] = req.headers()</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><code>Colls</code>, <code>Iterables</code>, <code>Maps</code>, <code>Sets</code>는 없어졌습니다. 이름을 쓰면 E0003입니다. 이들은 <code>null</code>을 빈 컬렉션으로 읽었지만, <code>null</code>에 메서드를 호출하면 예외가 발생합니다.</li>
+<li><strong>Java에서 쓸 때:</strong> <code>Http.Response</code>는 <code>status()</code>, <code>body()</code>, <code>headers()</code>로 읽습니다. 필드는 비공개입니다. <code>Result.Ok</code> 같은 라이브러리의 레코드는 일반 클래스이므로, 레코드 패턴 대신 <code>value()</code>를 쓰세요.</li>
+</ul>
+<div class="english" lang="en">
+<h2 id="changes-without-an-error">Changes without an error<a class="anchor" href="#changes-without-an-error" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>These programs still compile and may now do something else. Search your code for them.</p>
+<div class="table" role="region" aria-label="Program / Before / Now / For the old result" tabindex="0"><table>
+<thead><tr><th>Program</th><th>Before</th><th>Now</th><th>For the old result</th></tr>
+</thead>
+<tbody>
+<tr><td><code>0x1B</code>: <code>B</code> is a hex digit</td><td>1</td><td>27</td><td><code>1B</code></td></tr>
+<tr><td><code>[1, 2].sumBy { x -&gt; x } / 2</code></td><td>1.5</td><td>1, as integers divide</td><td><code>[1, 2].averageBy { x -&gt; x }</code></td></tr>
+<tr><td><code>Strings::split("a,b,", ",").size</code></td><td>2</td><td>3: the empty end is kept</td><td><code>Regex::split(s, ",", 0)</code>, or <code>Strings::lines(s)</code> for lines</td></tr>
+<tr><td><code>xs.take(2)</code>, <code>xs.map(f)</code> and the like</td><td>some unmodifiable, or <code>xs</code> itself</td><td>always a new list you can change</td><td><code>java.util.Collections::unmodifiableList(...)</code></td></tr>
+<tr><td><code>foreach p: Object in xs.zip(ys)</code>, then <code>p as List</code></td><td>a list</td><td><code>ClassCastException</code></td><td><code>p as Pair</code></td></tr>
+<tr><td><code>f("a")</code>, with <code>f(o: Object)</code> and <code>f[T](c: Comparable[T])</code></td><td>the first</td><td>the second</td><td><code>f("a" as Object)</code></td></tr>
+<tr><td><code>pick()</code> above <code>pick()</code> and <code>pick(n: Int = 1)</code></td><td>the first</td><td>the second, as below them</td><td>another name for one</td></tr>
+<tr><td><code>JList::of(sa).size()</code>, with three strings in <code>sa: String[]</code></td><td>1</td><td>3</td><td><code>JList::of[String[]](sa)</code></td></tr>
+<tr><td><code>def dec(k: Int?)</code> beside an inherited <code>dec(k: Int)</code></td><td>an override</td><td>an overload (W0030)</td><td><code>override def dec(k: Int)</code></td></tr>
+<tr><td><code>val m: Int = n</code> in <code>class C(n: Int) extends P(n + 1)</code>, where <code>P</code> has a field <code>n</code></td><td>the field</td><td>the parameter</td><td><code>this.n</code></td></tr>
+<tr><td>a local function that calls a later local one with an outer function's name</td><td>the outer one</td><td>the local one</td><td>another name for the local one</td></tr>
+<tr><td><code>Server</code> after <code>import { geo.* }</code>, where module <code>geo</code> has a <code>Server</code></td><td><code>onion.Server</code></td><td><code>geo.Server</code></td><td><code>import { onion.Server }</code></td></tr>
+<tr><td><code>def main(path: String): Int { return 1 }</code></td><td>exit code 0</td><td>exit code 1</td><td><code>void</code> as the return type</td></tr>
+<tr><td><code>name = "Alice"</code> in a <code>config</code> file</td><td>the quotes are kept</td><td><code>Alice</code></td><td><code>name = "\"Alice\""</code></td></tr>
+<tr><td>a <code>json</code>, <code>yaml</code> or <code>config</code> document without a key whose component has a default</td><td>a defect, or <code>null</code></td><td>the default</td><td>a component without a default</td></tr>
+<tr><td><code>opts.intOption("count", 3)</code> for <code>--count abc</code></td><td>3</td><td><code>IllegalArgumentException</code></td><td>a <code>catch</code> that gives 3</td></tr>
+<tr><td>a <code>db.transaction</code> block that returns <code>Result.Err</code></td><td>its updates are kept</td><td>they are rolled back</td><td>updates outside the transaction</td></tr>
+<tr><td>a request body over 10 MiB sent to <code>Server</code></td><td>read</td><td>refused with 413</td><td><code>server.maxBodySize(...)</code></td></tr>
+<tr><td><code>:id</code> in a path given to <code>server.handle</code></td><td>only itself</td><td>any segment</td><td>a path without <code>:</code></td></tr>
+<tr><td><code>m["n"] == 3</code>, or <code>case 3</code> in a <code>match</code>, for <code>Json::parse("{\"n\": 3}") as Map[String, Object?]</code></td><td><code>false</code>: JSON's 3 is a <code>Long</code></td><td><code>true</code></td><td><code>java.util.Objects::equals(m["n"], 3)</code></td></tr>
+<tr><td><code>case Paint(RED, n)</code>, where <code>RED</code> is a constant, a value or a case without fields</td><td>takes every value, as a new variable <code>RED</code></td><td>only a value equal to <code>RED</code></td><td>a name with a small letter</td></tr>
+<tr><td><code>case [a, b]</code>, with <code>a</code> and <code>b</code> in scope</td><td>compares with their values</td><td>any list of two, as new variables</td><td><code>case [`a`, `b`]</code></td></tr>
+<tr><td><code>parse(line)</code>, with <code>def parse</code> in another file of the project</td><td><code>Csv::parse</code></td><td>the function of the project</td><td><code>Csv::parse(line)</code></td></tr>
+<tr><td><code>shapes[name] match { case Circle(r) =&gt; r; case Square(s) =&gt; s }</code> for an absent key</td><td>0, or <code>null</code></td><td><code>NullPointerException</code></td><td><code>case null =&gt; 0</code></td></tr>
+<tr><td><code>f()</code> in <code>def run(f: () -&gt; Int)</code>, beside a <code>def f(): Int</code> of the file or class</td><td>the <code>def</code></td><td>the parameter</td><td>another name, or <code>this.f()</code></td></tr>
+<tr><td><code>new BigDecimal("1.0") == new BigDecimal("1.00")</code></td><td>false</td><td>true: <code>==</code> compares the value</td><td><code>a.equals(b)</code></td></tr>
+</tbody></table></div>
+</div>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/migration/pre-1.0.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../../reference/error-codes/"><span>이전</span>오류 코드</a>
+<a class="next" rel="next" href="../../contributing/development/"><span>다음</span>개발 가이드</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#how-to-update">업데이트하는 방법</a></li>
+<li><a href="#what-onion-migrate-rewrites">onion migrate가 고쳐 쓰는 것</a></li>
+<li><a href="#numbers">숫자</a></li>
+<li><a href="#null">null</a></li>
+<li><a href="#types-that-are-found-more-exactly">Types that are found more exactly</a></li>
+<li><a href="#classes-records-and-enums">클래스, 레코드, 열거형</a></li>
+<li><a href="#calls-that-fit-several-methods">여러 메서드에 맞는 호출</a></li>
+<li><a href="#contracts-and-tools">계약과 도구</a></li>
+<li><a href="#library">라이브러리</a></li>
+<li><a href="#changes-without-an-error">Changes without an error</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

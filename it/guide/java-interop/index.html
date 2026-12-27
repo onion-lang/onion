@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interoperabilità con Java - Onion Programming Language</title>
+<meta name="description" content="Uno dei punti di forza di Onion è l'interoperabilità diretta con Java. Puoi usare qualsiasi libreria Java direttamente nel tuo codice Onion.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Interoperabilità con Java - Onion Programming Language">
+<meta property="og:description" content="Uno dei punti di forza di Onion è l'interoperabilità diretta con Java. Puoi usare qualsiasi libreria Java direttamente nel tuo codice Onion.">
+<link rel="canonical" href="https://onion-lang.org/it/guide/java-interop/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/java-interop/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/java-interop/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/java-interop/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/java-interop/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/java-interop/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/java-interop/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/java-interop/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/java-interop/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/java-interop/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/java-interop/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/java-interop/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/java-interop/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/java-interop/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/java-interop/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copia" data-copied="Copiato" data-none="Nessun risultato" data-results="risultati" data-failed="Impossibile caricare l'indice di ricerca" data-prefix="it/">
+<a class="skip" href="#site-main">Vai al contenuto</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Cerca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Cerca</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Lingua: Italiano"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Italiano</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/java-interop/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/java-interop/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/java-interop/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/java-interop/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/java-interop/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/java-interop/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/java-interop/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/java-interop/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/java-interop/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/java-interop/">Русский</a></li>
+<li><a lang="it" hreflang="it" aria-current="true" href="./">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/java-interop/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/java-interop/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/java-interop/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Passa da chiaro a scuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sezioni"><ul>
+<li><a href="../../">Home</a></li>
+<li><a href="../../getting-started/installation/">Per iniziare</a></li>
+<li><a href="../overview/" class="open">Guida al linguaggio</a></li>
+<li><a href="../testing/">Lavorare con Onion</a></li>
+<li><a href="../../examples/overview/">Esempi</a></li>
+<li><a href="../../tools/compiler/">Strumenti</a></li>
+<li><a href="../../batteries/llm/">Librerie aggiuntive</a></li>
+<li><a href="../../reference/specification/">Riferimento</a></li>
+<li><a href="../../contributing/development/">Contribuire</a></li>
+<li><a href="../../../design/typed-boundaries/">Note di progetto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Home</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Per iniziare</a></li>
+<li class="open"><a class="tab" href="../overview/">Guida al linguaggio</a><ul>
+<li><a href="../overview/">Panoramica</a></li>
+<li><a href="../basic-syntax/">Sintassi di base</a></li>
+<li><a href="../variables-and-types/">Variabili e tipi</a></li>
+<li><a href="../control-flow/">Flusso di controllo</a></li>
+<li><a href="../functions/">Funzioni</a></li>
+<li><a href="../classes-and-objects/">Classi e oggetti</a></li>
+<li><a href="../inheritance/">Ereditarietà</a></li>
+<li><a href="../null-safety/">Sicurezza rispetto a null</a></li>
+<li><a href="../lambda-expressions/">Espressioni lambda</a></li>
+<li><a href="../collections/">Collezioni</a></li>
+<li><a href="../type-classes/">Classi di tipi</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">Tool e capacità</a></li>
+<li><a href="../macros/">Macro</a></li>
+<li><a href="../web-apps/">Applicazioni web</a></li>
+<li><a href="../../tools/ai-agents/">Agenti IA</a></li>
+<li><a href="../scripting/">Scripting</a></li>
+<li><a href="./" aria-current="page">Interoperabilità con Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Lavorare con Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Esempi</a></li>
+<li><a class="tab" href="../../tools/compiler/">Strumenti</a></li>
+<li><a class="tab" href="../../batteries/llm/">Librerie aggiuntive</a></li>
+<li><a class="tab" href="../../reference/specification/">Riferimento</a></li>
+<li><a class="tab" href="../../contributing/development/">Contribuire</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Note di progetto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="java-interoperability">Interoperabilità con Java<a class="anchor" href="#java-interoperability" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>In questa pagina</summary><ul>
+<li><a href="#importing-java-classes">Importare classi Java</a></li>
+<li class="sub"><a href="#import-statement">L'istruzione import</a></li>
+<li class="sub"><a href="#multiple-imports">Più importazioni</a></li>
+<li class="sub"><a href="#fully-qualified-names">Nomi completi</a></li>
+<li><a href="#static-imports">Importazioni statiche</a></li>
+<li><a href="#creating-java-objects">Creare oggetti Java</a></li>
+<li class="sub"><a href="#constructor-calls">Chiamare i costruttori</a></li>
+<li class="sub"><a href="#constructor-with-parameters">Costruttore con parametri</a></li>
+<li><a href="#calling-java-methods">Chiamare metodi Java</a></li>
+<li class="sub"><a href="#instance-methods">Metodi di istanza</a></li>
+<li class="sub"><a href="#static-methods">Metodi statici</a></li>
+<li class="sub"><a href="#class-literals">Letterali di classe</a></li>
+<li class="sub"><a href="#method-chaining">Concatenare i metodi</a></li>
+<li><a href="#working-with-java-collections">Lavorare con le collezioni Java</a></li>
+<li class="sub"><a href="#arraylist">ArrayList</a></li>
+<li class="sub"><a href="#hashmap">HashMap</a></li>
+<li class="sub"><a href="#hashset">HashSet</a></li>
+<li><a href="#implementing-java-interfaces">Implementare interfacce Java</a></li>
+<li class="sub"><a href="#actionlistener-example">Esempio con ActionListener</a></li>
+<li class="sub"><a href="#runnable-example">Esempio con Runnable</a></li>
+<li class="sub"><a href="#comparable-example">Esempio con Comparable</a></li>
+<li class="sub"><a href="#a-result-that-may-be-null">Un risultato che può essere null</a></li>
+<li><a href="#records-in-java-libraries">Records in Java Libraries</a></li>
+<li><a href="#annotations">Annotations</a></li>
+<li><a href="#extending-java-classes">Estendere classi Java</a></li>
+<li class="sub"><a href="#jframe-example">Esempio con JFrame</a></li>
+<li><a href="#java-io">I/O Java</a></li>
+<li class="sub"><a href="#file-reading">Leggere file</a></li>
+<li class="sub"><a href="#file-writing">Scrivere file</a></li>
+<li><a href="#java-swing-gui">GUI con Java Swing</a></li>
+<li class="sub"><a href="#complete-gui-application">Applicazione GUI completa</a></li>
+<li><a href="#type-casting">Conversioni di tipo</a></li>
+<li class="sub"><a href="#casting-objects">Convertire oggetti</a></li>
+<li class="sub"><a href="#numeric-casting">Conversioni numeriche</a></li>
+<li><a href="#common-java-classes">Classi Java comuni</a></li>
+<li class="sub"><a href="#string-operations">Operazioni sulle stringhe</a></li>
+<li class="sub"><a href="#integer-and-long">Integer e Long</a></li>
+<li class="sub"><a href="#math-operations">Operazioni matematiche</a></li>
+<li><a href="#next-steps">Prossimi passi</a></li>
+</ul></details>
+<p class="partly">Le parti in inglese sono nuove o sono cambiate dopo la traduzione di questa pagina.</p>
+<p>Uno dei punti di forza di Onion è l'interoperabilità diretta con Java. Puoi usare qualsiasi libreria Java direttamente nel tuo codice Onion.</p>
+<h2 id="importing-java-classes">Importare classi Java<a class="anchor" href="#importing-java-classes" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="import-statement">L'istruzione import<a class="anchor" href="#import-statement" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Usa l'istruzione <code>import</code> per importare classi Java:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">ArrayList</span>;
+  java.util.<span class="t">HashMap</span>;
+  java.io.<span class="t">File</span>;
+}
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+<span class="k">val</span> map: <span class="t">HashMap</span>[<span class="t">String</span>, <span class="t">String</span>] = <span class="k">new</span> <span class="t">HashMap</span>[<span class="t">String</span>, <span class="t">String</span>]()
+<span class="k">val</span> file: <span class="t">File</span> = <span class="k">new</span> <span class="t">File</span>(<span class="s">"data.txt"</span>)
+</code></pre></div>
+<h3 id="multiple-imports">Più importazioni<a class="anchor" href="#multiple-imports" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Raggruppa le importazioni correlate:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">File</span>;
+  java.io.<span class="t">FileReader</span>;
+  java.io.<span class="t">BufferedReader</span>;
+  java.io.<span class="t">IOException</span>;
+}
+</code></pre></div>
+<h3 id="fully-qualified-names">Nomi completi<a class="anchor" href="#fully-qualified-names" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Puoi usare i nomi completi senza importare:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> list: java.util.<span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> java.util.<span class="t">ArrayList</span>[<span class="t">String</span>]()
+<span class="k">val</span> file: java.io.<span class="t">File</span> = <span class="k">new</span> java.io.<span class="t">File</span>(<span class="s">"data.txt"</span>)
+</code></pre></div>
+<p>Vale anche per membri e metodi statici: chiamali direttamente sul nome della classe con i punti usando <code>::</code>, senza importazione:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> m: <span class="t">Int</span> = java.lang.<span class="t">Math</span>::<span class="f">max</span>(<span class="n">3</span>, <span class="n">7</span>)             <span class="c">// 7</span>
+<span class="k">val</span> s: <span class="t">String</span> = java.lang.<span class="t">Integer</span>::<span class="f">toString</span>(<span class="n">255</span>)   <span class="c">// "255"</span>
+<span class="k">val</span> mx: <span class="t">Int</span> = java.lang.<span class="t">Integer</span>::<span class="t">MAX_VALUE</span>         <span class="c">// 2147483647</span>
+</code></pre></div>
+<p>Anche la parola chiave di un tipo di base (<code>Long</code>, <code>Int</code>, <code>Double</code> e così via) può fare da ricevente statico; corrisponde alla sua classe wrapper:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s: <span class="t">String</span> = <span class="t">Long</span>::<span class="f">toString</span>(<span class="n">42L</span>)     <span class="c">// "42"  (java.lang.Long)</span>
+<span class="k">val</span> n: <span class="t">Int</span> = <span class="t">Int</span>::<span class="f">parseInt</span>(<span class="s">"7"</span>)         <span class="c">// 7     (java.lang.Integer)</span>
+<span class="k">val</span> mx: <span class="t">Long</span> = <span class="t">Long</span>::<span class="t">MAX_VALUE</span>          <span class="c">// 9223372036854775807</span>
+</code></pre></div>
+<p><strong>Attenzione:</strong> funziona solo con la semplice parola chiave. Un percorso <em>completo</em> che termina con una parola chiave, come <code>java.lang.Long::toString(42L)</code>, non viene riconosciuto (il segmento <code>Long</code> è una parola chiave, non un identificatore). Usa la forma semplice <code>Long::</code> qui sopra, oppure importa la classe con un alias:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">Long</span> <span class="k">as</span> <span class="t">JLong</span>; }
+
+<span class="k">val</span> s: <span class="t">String</span> = <span class="t">JLong</span>::<span class="f">toString</span>(<span class="n">42L</span>)  <span class="c">// "42"</span>
+</code></pre></div>
+<h2 id="static-imports">Importazioni statiche<a class="anchor" href="#static-imports" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Importa i metodi statici delle classi Java per chiamarli senza qualificarli:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">Math</span>::max; }
+
+<span class="f">println</span>(<span class="f">max</span>(<span class="n">10</span>, <span class="n">20</span>))  <span class="c">// 20</span>
+</code></pre></div>
+<p>Puoi anche importare tutti i membri statici di una classe:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">Math</span> }
+
+<span class="f">println</span>(<span class="f">max</span>(<span class="n">10</span>, <span class="n">20</span>))
+<span class="f">println</span>(<span class="f">min</span>(<span class="n">10</span>, <span class="n">20</span>))
+<span class="f">println</span>(<span class="f">abs</span>(-<span class="n">7</span>))
+</code></pre></div>
+<p>Nello stesso blocco puoi mescolare importazioni di tipi e importazioni statiche di singoli metodi:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">ArrayList</span>;
+  java.lang.<span class="t">Math</span>::abs;
+}
+
+<span class="k">val</span> xs = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">Int</span>]()
+xs.<span class="f">add</span>(<span class="f">abs</span>(-<span class="n">5</span>))
+</code></pre></div>
+<h2 id="creating-java-objects">Creare oggetti Java<a class="anchor" href="#creating-java-objects" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="constructor-calls">Chiamare i costruttori<a class="anchor" href="#constructor-calls" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Crea oggetti Java con la parola chiave <code>new</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">ArrayList</span>;
+  java.util.<span class="t">Date</span>;
+  java.lang.<span class="t">StringBuilder</span>;
+}
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+<span class="k">val</span> date: <span class="t">Date</span> = <span class="k">new</span> <span class="t">Date</span>
+<span class="k">val</span> builder: <span class="t">StringBuilder</span> = <span class="k">new</span> <span class="t">StringBuilder</span>(<span class="s">"Hello"</span>)
+</code></pre></div>
+<h3 id="constructor-with-parameters">Costruttore con parametri<a class="anchor" href="#constructor-with-parameters" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">File</span>;
+  java.awt.<span class="t">Dimension</span>;
+}
+
+<span class="k">val</span> file: <span class="t">File</span> = <span class="k">new</span> <span class="t">File</span>(<span class="s">"/path/to/file.txt"</span>)
+<span class="k">val</span> size: <span class="t">Dimension</span> = <span class="k">new</span> <span class="t">Dimension</span>(<span class="n">800</span>, <span class="n">600</span>)
+</code></pre></div>
+<h2 id="calling-java-methods">Chiamare metodi Java<a class="anchor" href="#calling-java-methods" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="instance-methods">Metodi di istanza<a class="anchor" href="#instance-methods" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Chiama i metodi degli oggetti Java normalmente:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+list.<span class="f">add</span>(<span class="s">"First"</span>)
+list.<span class="f">add</span>(<span class="s">"Second"</span>)
+list.<span class="f">add</span>(<span class="s">"Third"</span>)
+
+<span class="k">val</span> size: <span class="t">Int</span> = list.<span class="f">size</span>()  <span class="c">// 3</span>
+<span class="k">val</span> item: <span class="t">Object</span> = list.<span class="f">get</span>(<span class="n">0</span>)  <span class="c">// "First"</span>
+<span class="k">val</span> exists: <span class="t">Boolean</span> = list.<span class="f">contains</span>(<span class="s">"Second"</span>)  <span class="c">// true</span>
+</code></pre></div>
+<h3 id="static-methods">Metodi statici<a class="anchor" href="#static-methods" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Usa <code>::</code> per chiamare i metodi statici:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Math class</span>
+<span class="k">val</span> random: <span class="t">Double</span> = <span class="t">Math</span>::<span class="f">random</span>()
+<span class="k">val</span> sqrt: <span class="t">Double</span> = <span class="t">Math</span>::<span class="f">sqrt</span>(<span class="n">16.0</span>)
+<span class="k">val</span> max: <span class="t">Int</span> = <span class="t">Math</span>::<span class="f">max</span>(<span class="n">10</span>, <span class="n">20</span>)
+
+<span class="c">// System class</span>
+<span class="k">val</span> time: <span class="t">Long</span> = <span class="t">System</span>::<span class="f">currentTimeMillis</span>()
+<span class="k">val</span> property: <span class="t">String</span> = <span class="t">System</span>::<span class="f">getProperty</span>(<span class="s">"os.name"</span>)
+
+<span class="c">// Integer parsing</span>
+<span class="k">val</span> number: <span class="t">Int</span> = <span class="t">JInteger</span>::<span class="f">parseInt</span>(<span class="s">"42"</span>)
+</code></pre></div>
+<h3 id="class-literals">Letterali di classe<a class="anchor" href="#class-literals" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>Type::class</code> è l'oggetto <code>java.lang.Class</code> del tipo, come <code>String.class</code> in Java:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> c: <span class="t">Class</span>[<span class="t">String</span>] = <span class="t">String</span>::<span class="k">class</span>
+<span class="f">println</span>(c.<span class="f">getName</span>())                        <span class="c">// "java.lang.String"</span>
+<span class="f">println</span>(java.util.<span class="t">ArrayList</span>::<span class="k">class</span>)         <span class="c">// "class java.util.ArrayList"</span>
+<span class="f">println</span>(<span class="t">Map</span>.<span class="t">Entry</span>::<span class="k">class</span>.<span class="f">getName</span>())         <span class="c">// "java.util.Map$Entry"</span>
+</code></pre></div>
+<ul>
+<li>Il tipo è <code>Class[T]</code>. Una classe generica dà la sua classe grezza: <code>List::class</code> è <code>List.class</code> in Java.</li>
+<li>Un tipo di base indica la sua classe wrapper: <code>Int::class</code> è <code>java.lang.Integer</code>. Per la classe primitiva (<code>int.class</code>) usa <code>JInteger::TYPE</code>.</li>
+<li>Il valore è una costante (una sola istruzione <code>ldc</code>), quindi durante l'esecuzione nessuna classe viene cercata per nome.</li>
+</ul>
+<h3 id="method-chaining">Concatenare i metodi<a class="anchor" href="#method-chaining" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">StringBuilder</span>; }
+
+<span class="k">val</span> result: <span class="t">String</span> = <span class="k">new</span> <span class="t">StringBuilder</span>(<span class="s">"Hello"</span>)
+  .<span class="f">append</span>(<span class="s">" "</span>)
+  .<span class="f">append</span>(<span class="s">"World"</span>)
+  .<span class="f">append</span>(<span class="s">"!"</span>)
+  .<span class="f">toString</span>()
+
+<span class="f">println</span>(result)  <span class="c">// "Hello World!"</span>
+</code></pre></div>
+<h2 id="working-with-java-collections">Lavorare con le collezioni Java<a class="anchor" href="#working-with-java-collections" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="arraylist">ArrayList<a class="anchor" href="#arraylist" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+list &lt;&lt; <span class="s">"Apple"</span>     <span class="c">// &lt;&lt; operator for add()</span>
+list &lt;&lt; <span class="s">"Banana"</span>
+list &lt;&lt; <span class="s">"Cherry"</span>
+
+<span class="k">foreach</span> fruit: <span class="t">String</span> <span class="k">in</span> list {
+  <span class="f">println</span>(fruit)
+}
+
+<span class="k">val</span> first: <span class="t">String</span> = list.<span class="f">get</span>(<span class="n">0</span>) <span class="k">as</span> <span class="t">String</span>
+<span class="k">val</span> size: <span class="t">Int</span> = list.<span class="f">size</span>()
+</code></pre></div>
+<h3 id="hashmap">HashMap<a class="anchor" href="#hashmap" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">HashMap</span>; }
+
+<span class="k">val</span> map: <span class="t">HashMap</span>[<span class="t">String</span>, <span class="t">Object</span>] = <span class="k">new</span> <span class="t">HashMap</span>[<span class="t">String</span>, <span class="t">Object</span>]()
+map.<span class="f">put</span>(<span class="s">"name"</span>, <span class="s">"Alice"</span>)
+map.<span class="f">put</span>(<span class="s">"age"</span>, <span class="n">30</span>)
+map.<span class="f">put</span>(<span class="s">"city"</span>, <span class="s">"Tokyo"</span>)
+
+<span class="k">val</span> name: <span class="t">String</span> = map.<span class="f">get</span>(<span class="s">"name"</span>) <span class="k">as</span> <span class="t">String</span>
+<span class="k">val</span> age: <span class="t">Int</span> = map.<span class="f">get</span>(<span class="s">"age"</span>) <span class="k">as</span> <span class="t">Int</span>
+
+<span class="k">val</span> hasKey: <span class="t">Boolean</span> = map.<span class="f">containsKey</span>(<span class="s">"name"</span>)
+</code></pre></div>
+<h3 id="hashset">HashSet<a class="anchor" href="#hashset" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">HashSet</span>; }
+
+<span class="k">val</span> set: <span class="t">HashSet</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">HashSet</span>[<span class="t">String</span>]()
+set.<span class="f">add</span>(<span class="s">"red"</span>)
+set.<span class="f">add</span>(<span class="s">"green"</span>)
+set.<span class="f">add</span>(<span class="s">"blue"</span>)
+set.<span class="f">add</span>(<span class="s">"red"</span>)  <span class="c">// Duplicate, won't be added</span>
+
+<span class="f">println</span>(set.<span class="f">size</span>())  <span class="c">// 3</span>
+</code></pre></div>
+<h2 id="implementing-java-interfaces">Implementare interfacce Java<a class="anchor" href="#implementing-java-interfaces" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="actionlistener-example">Esempio con ActionListener<a class="anchor" href="#actionlistener-example" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.awt.event.<span class="t">ActionListener</span>;
+  java.awt.event.<span class="t">ActionEvent</span>;
+  javax.swing.<span class="t">JButton</span>;
+}
+
+<span class="k">class</span> <span class="t">MyButtonHandler</span> <span class="k">conforms</span> <span class="t">ActionListener</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="f">actionPerformed</span>(event: <span class="t">ActionEvent</span>): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Button clicked!"</span>)
+      <span class="k">val</span> source: <span class="t">JButton</span> = event.<span class="f">getSource</span>() <span class="k">as</span> <span class="t">JButton</span>
+      <span class="f">println</span>(<span class="s">"Button text: "</span> + source.<span class="f">getText</span>())
+    }
+}
+
+<span class="k">val</span> button: <span class="t">JButton</span> = <span class="k">new</span> <span class="t">JButton</span>(<span class="s">"Click me"</span>)
+<span class="k">val</span> handler: <span class="t">MyButtonHandler</span> = <span class="k">new</span> <span class="t">MyButtonHandler</span>
+button.<span class="f">addActionListener</span>(handler)
+</code></pre></div>
+<h3 id="runnable-example">Esempio con Runnable<a class="anchor" href="#runnable-example" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">Runnable</span>; }
+
+<span class="k">class</span> <span class="t">MyTask</span> <span class="k">conforms</span> <span class="t">Runnable</span> {
+  <span class="k">val</span> name: <span class="t">String</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(n: <span class="t">String</span>) {
+      <span class="k">this</span>.name = n
+    }
+
+    <span class="k">def</span> run: <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Task "</span> + <span class="k">this</span>.name + <span class="s">" is running"</span>)
+    }
+}
+
+<span class="k">val</span> task: <span class="t">MyTask</span> = <span class="k">new</span> <span class="t">MyTask</span>(<span class="s">"Background Task"</span>)
+<span class="k">val</span> thread: <span class="t">Thread</span> = <span class="k">new</span> <span class="t">Thread</span>(task)
+thread.<span class="f">start</span>()
+</code></pre></div>
+<p>Per un'interfaccia con un solo metodo astratto basta una lambda:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> thread: <span class="t">Thread</span> = <span class="k">new</span> <span class="t">Thread</span>(() -&gt; <span class="f">println</span>(<span class="s">"Task is running"</span>))
+thread.<span class="f">start</span>()
+</code></pre></div>
+<p>Per più metodi, o per estendere una classe Java, implementala sul posto, come fanno le classi anonime di Java (<a href="../inheritance/#implementing-on-the-spot">dettagli</a>):</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.* }
+
+<span class="k">val</span> recent = <span class="k">new</span> <span class="t">LinkedHashMap</span>[<span class="t">String</span>, <span class="t">Int</span>](<span class="n">16</span>, <span class="n">0.75f</span>, <span class="k">true</span>) {
+  <span class="k">override</span> <span class="k">def</span> <span class="f">removeEldestEntry</span>(e: <span class="t">Map</span>.<span class="t">Entry</span>[<span class="t">String</span>, <span class="t">Int</span>]): <span class="t">Boolean</span> = <span class="f">size</span>() &gt; <span class="n">2</span>
+}
+recent[<span class="s">"a"</span>] = <span class="n">1</span>
+recent[<span class="s">"b"</span>] = <span class="n">2</span>
+recent[<span class="s">"c"</span>] = <span class="n">3</span>
+<span class="f">println</span>(recent)   <span class="c">// {b=2, c=3}</span>
+</code></pre></div>
+<h3 id="comparable-example">Esempio con Comparable<a class="anchor" href="#comparable-example" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">Comparable</span>; }
+
+<span class="k">class</span> <span class="t">Person</span> <span class="k">conforms</span> <span class="t">Comparable</span>[<span class="t">Object</span>] {
+  <span class="k">val</span> name: <span class="t">String</span>
+  <span class="k">val</span> age: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(n: <span class="t">String</span>, a: <span class="t">Int</span>) {
+      <span class="k">this</span>.name = n
+      <span class="k">this</span>.age = a
+    }
+
+    <span class="k">def</span> <span class="f">compareTo</span>(other: <span class="t">Object</span>): <span class="t">Int</span> {
+      <span class="k">val</span> otherPerson: <span class="t">Person</span> = (other <span class="k">as</span> <span class="t">Person</span>)
+      <span class="k">return</span> <span class="k">this</span>.age - otherPerson.age
+    }
+}
+</code></pre></div>
+<h3 id="a-result-that-may-be-null">Un risultato che può essere null<a class="anchor" href="#a-result-that-may-be-null" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Un metodo Java non dice se può restituire null, quindi può dirlo il tuo metodo:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Lookup</span> <span class="k">conforms</span> java.util.concurrent.<span class="t">Callable</span>[<span class="t">String</span>] {
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">call</span>(): <span class="t">String</span>? = <span class="t">System</span>::<span class="f">getenv</span>(<span class="s">"EDITOR"</span>)
+}
+</code></pre></div>
+<div class="english" lang="en">
+<h2 id="records-in-java-libraries">Records in Java Libraries<a class="anchor" href="#records-in-java-libraries" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>An Onion record is a Java record: <code>isRecord()</code> is true, and it extends <code>java.lang.Record</code>.
+Libraries that know Java's records, such as Jackson, read and write it as it is:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "com.fasterxml.jackson.core:jackson-databind:2.17.2"</span>
+<span class="k">import</span> {
+  com.fasterxml.jackson.annotation.<span class="t">JsonProperty</span>
+  com.fasterxml.jackson.databind.<span class="t">ObjectMapper</span>
+}
+
+<span class="k">record</span> <span class="t">User</span>(id: <span class="t">Int</span>, <span class="a">@JsonProperty</span>(<span class="s">"full_name"</span>) name: <span class="t">String</span>)
+
+<span class="k">val</span> mapper = <span class="k">new</span> <span class="t">ObjectMapper</span>()
+<span class="f">println</span>(mapper.<span class="f">writeValueAsString</span>(<span class="k">new</span> <span class="t">User</span>(<span class="n">1</span>, <span class="s">"Ann"</span>)))   <span class="c">// {"id":1,"full_name":"Ann"}</span>
+<span class="f">println</span>(mapper.<span class="f">readValue</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">id</span><span class="e">\"</span><span class="s">:2,</span><span class="e">\"</span><span class="s">full_name</span><span class="e">\"</span><span class="s">:</span><span class="e">\"</span><span class="s">Bob</span><span class="e">\"</span><span class="s">}"</span>, <span class="t">User</span>::<span class="k">class</span>))   <span class="c">// User(id=2, name=Bob)</span>
+</code></pre></div>
+<p>For JSON in Onion alone, <code>derive!(Json)</code> and <code>shape</code> need no library.</p>
+</div>
+<div class="english" lang="en">
+<h2 id="annotations">Annotations<a class="anchor" href="#annotations" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Write an annotation before what it describes, as in Java. This is a JUnit 5 test class:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.junit.jupiter:junit-jupiter:5.10.2"</span>
+<span class="k">import</span> {
+  org.junit.jupiter.api.*
+  org.junit.jupiter.params.<span class="t">ParameterizedTest</span>
+  org.junit.jupiter.params.provider.<span class="t">CsvSource</span>
+}
+
+<span class="a">@DisplayName</span>(<span class="s">"Strings"</span>)
+<span class="k">class</span> <span class="t">StringTest</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> { }
+
+  <span class="a">@Test</span>
+  <span class="k">def</span> <span class="f">isEmpty</span>(): <span class="t">void</span> { <span class="t">Assertions</span>::<span class="f">assertTrue</span>(<span class="s">""</span>.<span class="f">isEmpty</span>()) }
+
+  <span class="a">@ParameterizedTest</span>
+  <span class="a">@CsvSource</span>([<span class="s">"a, 1"</span>, <span class="s">"bb, 2"</span>])
+  <span class="k">def</span> <span class="f">lengths</span>(s: <span class="t">String</span>, n: <span class="t">Int</span>): <span class="t">void</span> { <span class="t">Assertions</span>::<span class="f">assertEquals</span>(n, s.<span class="f">length</span>()) }
+}
+</code></pre></div>
+<ul>
+<li>An array is a list: <code>["a, 1", "bb, 2"]</code>. One value may stand without the brackets.</li>
+<li>An enum constant may be written by its name alone: <code>@Retention(RUNTIME)</code>.</li>
+<li>Declare your own with <code>annotation Route(path: String) on METHOD</code>.</li>
+</ul>
+<p>See <a href="../../reference/specification/#using-annotations">Using Annotations</a> for every place and value.</p>
+</div>
+<h2 id="extending-java-classes">Estendere classi Java<a class="anchor" href="#extending-java-classes" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="jframe-example">Esempio con JFrame<a class="anchor" href="#jframe-example" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  javax.swing.<span class="t">JFrame</span>;
+  javax.swing.<span class="t">JButton</span>;
+  java.awt.<span class="t">FlowLayout</span>;
+}
+
+<span class="k">class</span> <span class="t">MyWindow</span> <span class="k">extends</span> <span class="t">JFrame</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span> {
+      <span class="f">setTitle</span>(<span class="s">"My Window"</span>)
+      <span class="f">setSize</span>(<span class="n">400</span>, <span class="n">300</span>)
+      <span class="f">setLayout</span>(<span class="k">new</span> <span class="t">FlowLayout</span>())
+
+      <span class="k">val</span> button: <span class="t">JButton</span> = <span class="k">new</span> <span class="t">JButton</span>(<span class="s">"Click me"</span>)
+      <span class="f">add</span>(button)
+
+      <span class="f">setDefaultCloseOperation</span>(<span class="t">JFrame</span>::<span class="t">EXIT_ON_CLOSE</span>)
+      <span class="f">setVisible</span>(<span class="k">true</span>)
+    }
+}
+
+<span class="k">val</span> window: <span class="t">MyWindow</span> = <span class="k">new</span> <span class="t">MyWindow</span>
+</code></pre></div>
+<h2 id="java-io">I/O Java<a class="anchor" href="#java-io" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="file-reading">Leggere file<a class="anchor" href="#file-reading" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">File</span>;
+  java.io.<span class="t">FileReader</span>;
+  java.io.<span class="t">BufferedReader</span>;
+  java.io.<span class="t">IOException</span>;
+}
+
+<span class="k">def</span> <span class="f">readFile</span>(filename: <span class="t">String</span>): <span class="t">void</span> {
+  <span class="k">try</span> {
+    <span class="k">val</span> reader: <span class="t">BufferedReader</span> = <span class="k">new</span> <span class="t">BufferedReader</span>(
+      <span class="k">new</span> <span class="t">FileReader</span>(filename)
+    )
+
+    <span class="k">var</span> line: <span class="t">String</span>? = <span class="k">null</span>
+    <span class="k">while</span> (line = reader.<span class="f">readLine</span>()) != <span class="k">null</span> {
+      <span class="f">println</span>(line)
+    }
+
+    reader.<span class="f">close</span>()
+  } <span class="k">catch</span> e: <span class="t">IOException</span> {
+    <span class="f">println</span>(<span class="s">"Error reading file: "</span> + e.<span class="f">getMessage</span>())
+  }
+}
+
+<span class="f">readFile</span>(<span class="s">"data.txt"</span>)
+</code></pre></div>
+<h3 id="file-writing">Scrivere file<a class="anchor" href="#file-writing" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">FileWriter</span>;
+  java.io.<span class="t">BufferedWriter</span>;
+  java.io.<span class="t">IOException</span>;
+}
+
+<span class="k">def</span> <span class="f">writeFile</span>(filename: <span class="t">String</span>, content: <span class="t">String</span>): <span class="t">void</span> {
+  <span class="k">try</span> {
+    <span class="k">val</span> writer: <span class="t">BufferedWriter</span> = <span class="k">new</span> <span class="t">BufferedWriter</span>(
+      <span class="k">new</span> <span class="t">FileWriter</span>(filename)
+    )
+
+    writer.<span class="f">write</span>(content)
+    writer.<span class="f">newLine</span>()
+    writer.<span class="f">close</span>()
+
+    <span class="f">println</span>(<span class="s">"File written successfully"</span>)
+  } <span class="k">catch</span> e: <span class="t">IOException</span> {
+    <span class="f">println</span>(<span class="s">"Error writing file: "</span> + e.<span class="f">getMessage</span>())
+  }
+}
+
+<span class="f">writeFile</span>(<span class="s">"output.txt"</span>, <span class="s">"Hello, World!"</span>)
+</code></pre></div>
+<h2 id="java-swing-gui">GUI con Java Swing<a class="anchor" href="#java-swing-gui" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="complete-gui-application">Applicazione GUI completa<a class="anchor" href="#complete-gui-application" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  javax.swing.<span class="t">JFrame</span>;
+  javax.swing.<span class="t">JButton</span>;
+  javax.swing.<span class="t">JTextField</span>;
+  javax.swing.<span class="t">JPanel</span>;
+  java.awt.<span class="t">BorderLayout</span>;
+  java.awt.event.<span class="t">ActionListener</span>;
+  java.awt.event.<span class="t">ActionEvent</span>;
+}
+
+<span class="k">class</span> <span class="t">CalculatorApp</span> <span class="k">extends</span> <span class="t">JFrame</span> <span class="k">conforms</span> <span class="t">ActionListener</span> {
+  <span class="k">val</span> textField: <span class="t">JTextField</span>
+  <span class="k">var</span> currentValue: <span class="t">Double</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span> {
+      <span class="f">setTitle</span>(<span class="s">"Simple Calculator"</span>)
+      <span class="f">setSize</span>(<span class="n">300</span>, <span class="n">200</span>)
+      <span class="f">setLayout</span>(<span class="k">new</span> <span class="t">BorderLayout</span>())
+
+      <span class="k">this</span>.textField = <span class="k">new</span> <span class="t">JTextField</span>()
+      <span class="f">add</span>(<span class="k">this</span>.textField, <span class="t">BorderLayout</span>::<span class="t">NORTH</span>)
+
+      <span class="k">val</span> panel: <span class="t">JPanel</span> = <span class="k">new</span> <span class="t">JPanel</span>()
+      <span class="k">val</span> button: <span class="t">JButton</span> = <span class="k">new</span> <span class="t">JButton</span>(<span class="s">"Calculate"</span>)
+      button.<span class="f">addActionListener</span>(<span class="k">this</span>)
+      panel.<span class="f">add</span>(button)
+
+      <span class="f">add</span>(panel, <span class="t">BorderLayout</span>::<span class="t">CENTER</span>)
+
+      <span class="k">this</span>.currentValue = <span class="n">0.0</span>
+      <span class="f">setDefaultCloseOperation</span>(<span class="t">JFrame</span>::<span class="t">EXIT_ON_CLOSE</span>)
+      <span class="f">setVisible</span>(<span class="k">true</span>)
+    }
+
+    <span class="k">def</span> <span class="f">actionPerformed</span>(event: <span class="t">ActionEvent</span>): <span class="t">void</span> {
+      <span class="k">val</span> text: <span class="t">String</span> = <span class="k">this</span>.textField.<span class="f">getText</span>()
+      <span class="f">println</span>(<span class="s">"Calculating: "</span> + text)
+    }
+}
+
+<span class="k">val</span> app: <span class="t">CalculatorApp</span> = <span class="k">new</span> <span class="t">CalculatorApp</span>
+</code></pre></div>
+<h2 id="type-casting">Conversioni di tipo<a class="anchor" href="#type-casting" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="casting-objects">Convertire oggetti<a class="anchor" href="#casting-objects" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Usa l'operatore <code>as</code> per convertire oggetti Java:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> obj: <span class="t">Object</span> = <span class="s">"Hello"</span>
+<span class="k">val</span> str: <span class="t">String</span> = (obj <span class="k">as</span> <span class="t">String</span>)
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+list.<span class="f">add</span>(<span class="s">"Item"</span>)
+<span class="k">val</span> item: <span class="t">String</span> = list.<span class="f">get</span>(<span class="n">0</span>) <span class="k">as</span> <span class="t">String</span>
+</code></pre></div>
+<h3 id="numeric-casting">Conversioni numeriche<a class="anchor" href="#numeric-casting" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> random: <span class="t">Double</span> = <span class="t">Math</span>::<span class="f">random</span>()
+<span class="k">val</span> randomInt: <span class="t">Int</span> = (random * <span class="n">100</span>) <span class="k">as</span> <span class="t">Int</span>
+
+<span class="k">val</span> longValue: <span class="t">Long</span> = <span class="n">123456789L</span>
+<span class="k">val</span> intValue: <span class="t">Int</span> = (longValue <span class="k">as</span> <span class="t">Int</span>)
+</code></pre></div>
+<h2 id="common-java-classes">Classi Java comuni<a class="anchor" href="#common-java-classes" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="string-operations">Operazioni sulle stringhe<a class="anchor" href="#string-operations" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> text: <span class="t">String</span> = <span class="s">"Hello, World!"</span>
+<span class="k">val</span> upper: <span class="t">String</span> = text.<span class="f">toUpperCase</span>()
+<span class="k">val</span> lower: <span class="t">String</span> = text.<span class="f">toLowerCase</span>()
+<span class="k">val</span> length: <span class="t">Int</span> = text.<span class="f">length</span>()
+<span class="k">val</span> sub: <span class="t">String</span> = text.<span class="f">substring</span>(<span class="n">0</span>, <span class="n">5</span>)
+<span class="k">val</span> contains: <span class="t">Boolean</span> = text.<span class="f">contains</span>(<span class="s">"World"</span>)
+</code></pre></div>
+<h3 id="integer-and-long">Integer e Long<a class="anchor" href="#integer-and-long" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Parsing</span>
+<span class="k">val</span> i: <span class="t">Int</span> = <span class="t">JInteger</span>::<span class="f">parseInt</span>(<span class="s">"42"</span>)
+<span class="k">val</span> l: <span class="t">Long</span> = <span class="t">JLong</span>::<span class="f">parseLong</span>(<span class="s">"1234567890"</span>)
+
+<span class="c">// Conversion</span>
+<span class="k">val</span> iStr: <span class="t">String</span> = <span class="t">JInteger</span>::<span class="f">toString</span>(<span class="n">42</span>)
+<span class="k">val</span> lStr: <span class="t">String</span> = <span class="t">JLong</span>::<span class="f">toString</span>(<span class="n">1234567890L</span>)
+
+<span class="c">// Min/Max</span>
+<span class="k">val</span> max: <span class="t">Int</span> = <span class="t">JInteger</span>::<span class="t">MAX_VALUE</span>
+<span class="k">val</span> min: <span class="t">Int</span> = <span class="t">JInteger</span>::<span class="t">MIN_VALUE</span>
+</code></pre></div>
+<h3 id="math-operations">Operazioni matematiche<a class="anchor" href="#math-operations" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> abs: <span class="t">Int</span> = <span class="t">Math</span>::<span class="f">abs</span>(-<span class="n">10</span>)        <span class="c">// 10</span>
+<span class="k">val</span> ceil: <span class="t">Double</span> = <span class="t">Math</span>::<span class="f">ceil</span>(<span class="n">3.14</span>)   <span class="c">// 4.0</span>
+<span class="k">val</span> floor: <span class="t">Double</span> = <span class="t">Math</span>::<span class="f">floor</span>(<span class="n">3.14</span>) <span class="c">// 3.0</span>
+<span class="k">val</span> round: <span class="t">Long</span> = <span class="t">Math</span>::<span class="f">round</span>(<span class="n">3.14</span>)   <span class="c">// 3</span>
+<span class="k">val</span> pow: <span class="t">Double</span> = <span class="t">Math</span>::<span class="f">pow</span>(<span class="n">2.0</span>, <span class="n">3.0</span>) <span class="c">// 8.0</span>
+</code></pre></div>
+<h2 id="next-steps">Prossimi passi<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../classes-and-objects/">Classi e oggetti</a> - Programmazione a oggetti in Onion</li>
+<li><a href="../inheritance/">Ereditarietà</a> - Estendere classi Java</li>
+<li><a href="../../examples/oop/">Esempi</a> - Esempi concreti</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/it/guide/java-interop.md">Modifica questa pagina</a></p>
+<nav class="turn" aria-label="Precedente / Successiva">
+<a class="previous" rel="prev" href="../scripting/"><span>Precedente</span>Scripting</a>
+<a class="next" rel="next" href="../testing/"><span>Successiva</span>Test</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="In questa pagina"><p>In questa pagina</p><ul>
+<li><a href="#importing-java-classes">Importare classi Java</a></li>
+<li class="sub"><a href="#import-statement">L'istruzione import</a></li>
+<li class="sub"><a href="#multiple-imports">Più importazioni</a></li>
+<li class="sub"><a href="#fully-qualified-names">Nomi completi</a></li>
+<li><a href="#static-imports">Importazioni statiche</a></li>
+<li><a href="#creating-java-objects">Creare oggetti Java</a></li>
+<li class="sub"><a href="#constructor-calls">Chiamare i costruttori</a></li>
+<li class="sub"><a href="#constructor-with-parameters">Costruttore con parametri</a></li>
+<li><a href="#calling-java-methods">Chiamare metodi Java</a></li>
+<li class="sub"><a href="#instance-methods">Metodi di istanza</a></li>
+<li class="sub"><a href="#static-methods">Metodi statici</a></li>
+<li class="sub"><a href="#class-literals">Letterali di classe</a></li>
+<li class="sub"><a href="#method-chaining">Concatenare i metodi</a></li>
+<li><a href="#working-with-java-collections">Lavorare con le collezioni Java</a></li>
+<li class="sub"><a href="#arraylist">ArrayList</a></li>
+<li class="sub"><a href="#hashmap">HashMap</a></li>
+<li class="sub"><a href="#hashset">HashSet</a></li>
+<li><a href="#implementing-java-interfaces">Implementare interfacce Java</a></li>
+<li class="sub"><a href="#actionlistener-example">Esempio con ActionListener</a></li>
+<li class="sub"><a href="#runnable-example">Esempio con Runnable</a></li>
+<li class="sub"><a href="#comparable-example">Esempio con Comparable</a></li>
+<li class="sub"><a href="#a-result-that-may-be-null">Un risultato che può essere null</a></li>
+<li><a href="#records-in-java-libraries">Records in Java Libraries</a></li>
+<li><a href="#annotations">Annotations</a></li>
+<li><a href="#extending-java-classes">Estendere classi Java</a></li>
+<li class="sub"><a href="#jframe-example">Esempio con JFrame</a></li>
+<li><a href="#java-io">I/O Java</a></li>
+<li class="sub"><a href="#file-reading">Leggere file</a></li>
+<li class="sub"><a href="#file-writing">Scrivere file</a></li>
+<li><a href="#java-swing-gui">GUI con Java Swing</a></li>
+<li class="sub"><a href="#complete-gui-application">Applicazione GUI completa</a></li>
+<li><a href="#type-casting">Conversioni di tipo</a></li>
+<li class="sub"><a href="#casting-objects">Convertire oggetti</a></li>
+<li class="sub"><a href="#numeric-casting">Conversioni numeriche</a></li>
+<li><a href="#common-java-classes">Classi Java comuni</a></li>
+<li class="sub"><a href="#string-operations">Operazioni sulle stringhe</a></li>
+<li class="sub"><a href="#integer-and-long">Integer e Long</a></li>
+<li class="sub"><a href="#math-operations">Operazioni matematiche</a></li>
+<li><a href="#next-steps">Prossimi passi</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Cerca">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Cerca nella documentazione" aria-label="Cerca nella documentazione" aria-controls="site-results"><button type="submit" class="icon" aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

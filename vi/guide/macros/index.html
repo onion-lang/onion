@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Macro - Onion Programming Language</title>
+<meta name="description" content="Macro trong Onion là một định nghĩa cú pháp. Nó cho biết cách dùng trông ra sao, mỗi phần có kiểu gì và có nghĩa gì. Bạn có thể dùng macro mà không cần biết nó…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Macro - Onion Programming Language">
+<meta property="og:description" content="Macro trong Onion là một định nghĩa cú pháp. Nó cho biết cách dùng trông ra sao, mỗi phần có kiểu gì và có nghĩa gì. Bạn có thể dùng macro mà không cần biết nó…">
+<link rel="canonical" href="https://onion-lang.org/vi/guide/macros/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/macros/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/macros/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/macros/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/macros/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/macros/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/macros/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/macros/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/macros/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/macros/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/macros/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/macros/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/macros/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/macros/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/macros/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Sao chép" data-copied="Đã sao chép" data-none="Không tìm thấy gì" data-results="kết quả" data-failed="Không tải được chỉ mục tìm kiếm" data-prefix="vi/">
+<a class="skip" href="#site-main">Đến nội dung</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Tìm kiếm</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Ngôn ngữ: Tiếng Việt"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Tiếng Việt</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/macros/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/macros/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/macros/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/macros/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/macros/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/macros/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/macros/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/macros/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/macros/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/macros/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/macros/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/guide/macros/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" aria-current="true" href="./">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/macros/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Chuyển giữa sáng và tối"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Mục"><ul>
+<li><a href="../../">Trang chủ</a></li>
+<li><a href="../../getting-started/installation/">Bắt đầu</a></li>
+<li><a href="../overview/" class="open">Hướng dẫn ngôn ngữ</a></li>
+<li><a href="../testing/">Làm việc với Onion</a></li>
+<li><a href="../../examples/overview/">Ví dụ</a></li>
+<li><a href="../../tools/compiler/">Công cụ</a></li>
+<li><a href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a href="../../reference/specification/">Tham khảo</a></li>
+<li><a href="../../contributing/development/">Đóng góp</a></li>
+<li><a href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Trang chủ</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Bắt đầu</a></li>
+<li class="open"><a class="tab" href="../overview/">Hướng dẫn ngôn ngữ</a><ul>
+<li><a href="../overview/">Tổng quan</a></li>
+<li><a href="../basic-syntax/">Cú pháp cơ bản</a></li>
+<li><a href="../variables-and-types/">Biến và kiểu</a></li>
+<li><a href="../control-flow/">Luồng điều khiển</a></li>
+<li><a href="../functions/">Hàm</a></li>
+<li><a href="../classes-and-objects/">Lớp và đối tượng</a></li>
+<li><a href="../inheritance/">Kế thừa</a></li>
+<li><a href="../null-safety/">An toàn với null</a></li>
+<li><a href="../lambda-expressions/">Biểu thức lambda</a></li>
+<li><a href="../collections/">Collection</a></li>
+<li><a href="../type-classes/">Lớp kiểu</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">Tool và quyền hạn</a></li>
+<li><a href="./" aria-current="page">Macro</a></li>
+<li><a href="../web-apps/">Ứng dụng web</a></li>
+<li><a href="../../tools/ai-agents/">Tác tử AI</a></li>
+<li><a href="../scripting/">Viết script</a></li>
+<li><a href="../java-interop/">Tương tác với Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Làm việc với Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Ví dụ</a></li>
+<li><a class="tab" href="../../tools/compiler/">Công cụ</a></li>
+<li><a class="tab" href="../../batteries/llm/">Thư viện mở rộng</a></li>
+<li><a class="tab" href="../../reference/specification/">Tham khảo</a></li>
+<li><a class="tab" href="../../contributing/development/">Đóng góp</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Ghi chú thiết kế</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="macros">Macro<a class="anchor" href="#macros" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Trên trang này</summary><ul>
+<li><a href="#reading-a-definition">Đọc một định nghĩa</a></li>
+<li><a href="#blocks">Khối</a></li>
+<li><a href="#errors">Lỗi</a></li>
+<li><a href="#looking-at-what-was-written">Xem những gì đã viết</a></li>
+<li><a href="#importing">Import</a></li>
+<li><a href="#rules-for-a-definition">Rules for a definition</a></li>
+<li><a href="#in-the-editor">Trong trình soạn thảo</a></li>
+</ul></details>
+<p class="partly">Các phần tiếng Anh là phần mới, hoặc đã thay đổi sau khi trang này được dịch.</p>
+<p>Macro trong Onion là một <strong>định nghĩa cú pháp</strong>. Nó cho biết cách dùng trông ra sao, mỗi phần có kiểu gì và có nghĩa gì. Bạn có thể dùng macro mà không cần biết nó khai triển thành gì.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// timing.on</span>
+<span class="k">module</span> timing
+<span class="k">import</span> { java.time.<span class="t">Duration</span> }
+
+<span class="k">syntax</span>(seconds) n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"s"</span> : <span class="t">Duration</span> = <span class="t">Duration</span>::<span class="f">ofSeconds</span>(n <span class="k">as</span> <span class="t">Long</span>)
+
+<span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Expr</span>[<span class="t">Duration</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = {
+  <span class="k">val</span> start = <span class="t">System</span>::<span class="f">nanoTime</span>()
+  <span class="k">val</span> result: <span class="t">T</span> = body
+  <span class="k">if</span> <span class="t">System</span>::<span class="f">nanoTime</span>() - start &gt; limit.<span class="f">toNanos</span>() { <span class="f">println</span>(<span class="s">"too slow"</span>) }
+  result
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// main.on</span>
+<span class="k">import</span> <span class="k">syntax</span> { timing.* }
+
+<span class="k">val</span> t = <span class="n">1</span>s
+within!(t.<span class="f">plus</span>(<span class="n">2</span>s)) { <span class="f">println</span>(<span class="s">"working"</span>) }
+</code></pre></div>
+<p>Chạy bằng <code>onion main.on</code>: mô-đun <code>timing</code> được tìm thấy trong <code>timing.on</code> nằm cạnh nó.</p>
+<h2 id="reading-a-definition">Đọc một định nghĩa<a class="anchor" href="#reading-a-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>syntax(NAME)[T] PATTERN : RESULT = TEMPLATE</code></p>
+<div class="table" role="region" aria-label="Phần / Ý nghĩa" tabindex="0"><table>
+<thead><tr><th>Phần</th><th>Ý nghĩa</th></tr>
+</thead>
+<tbody>
+<tr><td><code>NAME</code></td><td>đặt tên cho cú pháp, dùng cho <code>import syntax</code> và cho các mẫu khác</td></tr>
+<tr><td><code>[T]</code></td><td>tham số kiểu, được xác định ở mỗi lần dùng</td></tr>
+<tr><td><code>PATTERN</code></td><td>hình thức chính xác của một lần dùng</td></tr>
+<tr><td><code>RESULT</code></td><td>kiểu của một lần dùng</td></tr>
+<tr><td><code>TEMPLATE</code></td><td>biểu thức mà nó đại diện</td></tr>
+</tbody></table></div>
+<p>Trong mẫu, <code>name:Kind</code> là biến, còn <code>"word"</code> được viết nguyên như vậy.</p>
+<div class="table" role="region" aria-label="Loại / Nhận" tabindex="0"><table>
+<thead><tr><th>Loại</th><th>Nhận</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Expr[T]</code></td><td>một biểu thức kiểu <code>T</code>, được tính một lần</td></tr>
+<tr><td><code>Literal[T]</code></td><td>một literal kiểu <code>T</code></td></tr>
+<tr><td><code>Type[T]</code></td><td>một kiểu, dưới dạng <code>Class[T]</code>: <code>make!(User)</code></td></tr>
+<tr><td><code>Name</code></td><td>một tên mới, được <code>with</code> trao cho khối</td></tr>
+<tr><td><code>Block[T]</code></td><td>một <code>{ ... }</code> có giá trị kiểu <code>T</code></td></tr>
+<tr><td><code>Loop[T]</code></td><td>một <code>{ ... }</code> mà khuôn mẫu chạy trong vòng lặp: <code>break</code> và <code>continue</code> tác động lên vòng lặp đó</td></tr>
+<tr><td>tên của một cú pháp</td><td>chỉ dạng đó: <code>limit:seconds</code> nhận <code>1s</code>, không nhận biến</td></tr>
+</tbody></table></div>
+<p>Có hai dạng sử dụng:</p>
+<ul>
+<li><strong>Một biểu thức và một từ</strong>, như <code>1s</code> hoặc <code>500ms</code>. Đó là biểu thức bình thường và kết hợp chặt hơn <code>+</code>. Cả hai nằm trên cùng một dòng.</li>
+<li><strong><code>name!( ... )</code></strong>, theo sau là một khối nếu mẫu có khối.</li>
+</ul>
+<h2 id="blocks">Khối<a class="anchor" href="#blocks" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Thêm cú pháp thứ hai vào <code>timing.on</code>. Nó chạy lại khối khi khối ném ngoại lệ:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(retry)[<span class="t">T</span>] retry!(n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"times"</span>) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = {
+  <span class="k">var</span> result: <span class="t">T</span> = <span class="k">null</span>
+  <span class="k">var</span> done = <span class="k">false</span>
+  <span class="k">var</span> left = n
+  <span class="k">while</span> !done {
+    left -= <span class="n">1</span>
+    <span class="k">try</span> {
+      result = body
+      done = <span class="k">true</span>
+    } <span class="k">catch</span> e: <span class="t">Exception</span> {
+      <span class="k">if</span> left &lt;= <span class="n">0</span> { <span class="k">throw</span> e }
+    }
+  }
+  result
+}
+</code></pre></div>
+<p><code>return</code>, <code>break</code> và <code>continue</code> trong khối tác động lên mã <strong>của bạn</strong>, không phải khuôn mẫu:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> <span class="k">syntax</span> { timing.retry }
+
+<span class="k">def</span> <span class="f">load</span>(path: <span class="t">String</span>): <span class="t">String</span> {
+  retry!(<span class="n">3</span> times) { <span class="k">return</span> <span class="t">Files</span>::<span class="f">readText</span>(path) }
+  <span class="k">return</span> <span class="s">""</span>
+}
+</code></pre></div>
+<p><code>with</code> trao cho khối một biến mang tên do người dùng chọn:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(eachLine) eachLine!(line:<span class="t">Name</span> <span class="s">"in"</span> text:<span class="t">Expr</span>[<span class="t">String</span>]) body:<span class="t">Loop</span>[<span class="t">void</span>] <span class="k">with</span> line:<span class="t">String</span> : <span class="t">void</span> = {
+  <span class="k">foreach</span> line <span class="k">in</span> text.<span class="f">split</span>(<span class="s">"</span><span class="e">\n</span><span class="s">"</span>) { body }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion">eachLine!(row <span class="k">in</span> <span class="s">"a</span><span class="e">\n</span><span class="s">b"</span>) { <span class="f">println</span>(row) }
+</code></pre></div>
+<p>Tên trong khuôn mẫu và tên ở nơi dùng không bao giờ xung đột, kể cả khi trùng nhau.</p>
+<h2 id="errors">Lỗi<a class="anchor" href="#errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Cách dùng sai là lỗi ngay tại chỗ bạn viết, trước khi có gì được khai triển:</p>
+<div class="table" role="region" aria-label="Cách viết / Lỗi" tabindex="0"><table>
+<thead><tr><th>Cách viết</th><th>Lỗi</th></tr>
+</thead>
+<tbody>
+<tr><td><code>"3"s</code></td><td>E0123: cần Expr[Int], nhưng đây là Literal[String]</td></tr>
+<tr><td><code>retry!(3 time) { }</code></td><td>E0123: cần "times", nhưng đây là <code>time</code></td></tr>
+<tr><td><code>println(1s)</code> khi chưa import</td><td>E0124, kèm dòng cần thêm</td></tr>
+</tbody></table></div>
+<p>Định nghĩa có thể thêm thông báo riêng. Các định nghĩa cùng tên được thử từ trên xuống:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Literal</span>[<span class="t">Int</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = <span class="k">error</span>(<span class="s">"Write a unit: 3s or 500ms."</span>)
+<span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Expr</span>[<span class="t">Duration</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = body
+</code></pre></div>
+<p>Giờ <code>within!(3) { ... }</code> báo "Write a unit: 3s or 500ms." (E0127).</p>
+<h2 id="looking-at-what-was-written">Xem những gì đã viết<a class="anchor" href="#looking-at-what-was-written" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Khuôn mẫu có thể lựa chọn theo kiểu cú pháp của đối số. Lựa chọn được thực hiện khi biên dịch:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(seconds) n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"s"</span> : <span class="t">Duration</span> = n <span class="k">match</span> {
+  <span class="k">case</span> k: <span class="t">Literal</span>[<span class="t">Int</span>] <span class="k">if</span> k.value &lt; <span class="n">0</span> =&gt; <span class="f">error</span>(<span class="s">"Write 0 or more seconds."</span>)
+  <span class="k">case</span> _ =&gt; <span class="t">Duration</span>::<span class="f">ofSeconds</span>(n <span class="k">as</span> <span class="t">Long</span>)
+}
+</code></pre></div>
+<ul>
+<li>Một case nêu <code>Literal[T]</code>, <code>Name</code> hoặc một cú pháp: <code>case t: seconds =&gt;</code>.</li>
+<li>Điều kiện <code>if</code> so sánh giá trị của literal. Nó không gọi được hàm của bạn.</li>
+<li>Bắt buộc phải có <code>case _</code>. Nhánh <code>error("...")</code> sẽ từ chối cách dùng đó (E0127).</li>
+</ul>
+<p><code>x.text</code> là văn bản nguồn của một đối số:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(expect) expect!(cond:<span class="t">Expr</span>[<span class="t">Boolean</span>]) : <span class="t">void</span> =
+  <span class="k">if</span> !cond { <span class="k">throw</span> <span class="k">new</span> <span class="t">AssertionError</span>(<span class="s">"failed: "</span> + cond.text) }
+</code></pre></div>
+<p><code>expect!(xs.size == 3)</code> thất bại với "failed: xs.size == 3".</p>
+<h2 id="importing">Import<a class="anchor" href="#importing" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><code>import syntax { timing.seconds }</code> đưa vào một cú pháp, còn <code>timing.*</code> đưa vào tất cả.</li>
+<li>Dòng này đứng sau <code>import { ... }</code>.</li>
+<li>Mô-đun <code>a.b</code> được tìm trong các tệp bạn biên dịch, rồi trong <code>a/b.on</code> hoặc <code>b.on</code> cạnh tệp import, rồi trên classpath.</li>
+<li>Mô-đun đã biên dịch mang theo cú pháp của nó, nên jar hoặc phụ thuộc của dự án cũng dùng theo cách đó.</li>
+<li>Không dùng được cú pháp trong chính tệp định nghĩa nó.</li>
+<li>Khi hai mô-đun đưa ra cùng một dạng, việc dùng nó là lỗi (E0125). Import theo tên được ưu tiên hơn <code>.*</code>.</li>
+</ul>
+<div class="english" lang="en">
+<h2 id="rules-for-a-definition">Rules for a definition<a class="anchor" href="#rules-for-a-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The compiler checks a definition even when nobody uses it (E0126, or the usual type errors).</p>
+<ul>
+<li>A word that ends an expression is one identifier. It cannot be a number suffix: <code>3d</code> is a Double.</li>
+<li>A word or a comma stands between two variables. Write the comma bare or quoted: <code>two!(a:Expr[T], b:Expr[T])</code>.</li>
+<li>A template cannot use <code>return</code>, <code>this</code>, <code>super</code> or a loop label.</li>
+<li>A template names its block once. Put it in a loop to run it again.</li>
+<li>A template uses public members only, and no <code>internal</code> class: it runs inside other modules.</li>
+<li>A template cannot read a top-level <code>val</code> or <code>var</code> of its file. Functions are fine.</li>
+<li><code>Name</code> and <code>Type</code> stand only inside <code>name!( ... )</code>.</li>
+</ul>
+</div>
+<h2 id="in-the-editor">Trong trình soạn thảo<a class="anchor" href="#in-the-editor" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Language server hiện mẫu khi rê chuột, dẫn từ nơi dùng tới định nghĩa, và gợi ý hoàn thành các dạng đã import cùng các từ của chúng. Không đổi tên được chính cú pháp ở đó.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/vi/guide/macros.md">Sửa trang này</a></p>
+<nav class="turn" aria-label="Trước / Tiếp">
+<a class="previous" rel="prev" href="../tools/"><span>Trước</span>Tool và quyền hạn</a>
+<a class="next" rel="next" href="../web-apps/"><span>Tiếp</span>Ứng dụng web</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Trên trang này"><p>Trên trang này</p><ul>
+<li><a href="#reading-a-definition">Đọc một định nghĩa</a></li>
+<li><a href="#blocks">Khối</a></li>
+<li><a href="#errors">Lỗi</a></li>
+<li><a href="#looking-at-what-was-written">Xem những gì đã viết</a></li>
+<li><a href="#importing">Import</a></li>
+<li><a href="#rules-for-a-definition">Rules for a definition</a></li>
+<li><a href="#in-the-editor">Trong trình soạn thảo</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Tìm kiếm">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Tìm trong tài liệu" aria-label="Tìm trong tài liệu" aria-controls="site-results"><button type="submit" class="icon" aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

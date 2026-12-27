@@ -13,6 +13,18 @@
 <link rel="canonical" href="https://onion-lang.org/tools/compiler/">
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/compiler/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/compiler/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/compiler/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/tools/compiler/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/compiler/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/compiler/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/compiler/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/compiler/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/compiler/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/compiler/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/tools/compiler/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/tools/compiler/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/tools/compiler/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/tools/compiler/">
 <link rel="icon" href="../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
@@ -29,13 +41,18 @@
 <details class="languages" id="site-languages"><summary aria-label="Language: English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>English</span></summary><ul>
 <li><a lang="en" hreflang="en" aria-current="true" href="./">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../ja/tools/compiler/">日本語</a></li>
-<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
-<li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
-<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
-<li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
-<li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
-<li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
-<li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/tools/compiler/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/tools/compiler/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../es/tools/compiler/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/tools/compiler/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../ko/tools/compiler/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../fr/tools/compiler/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../de/tools/compiler/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../ru/tools/compiler/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/tools/compiler/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/tools/compiler/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/tools/compiler/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/tools/compiler/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -106,7 +123,6 @@
 <li><a href="#running-compiled-programs">Running Compiled Programs</a></li>
 <li><a href="#module-organization">Module Organization</a></li>
 <li><a href="#compilation-errors">Compilation Errors</a></li>
-<li class="sub"><a href="#common-errors">Common Errors</a></li>
 <li><a href="#incremental-compilation">Incremental Compilation</a></li>
 <li><a href="#build-integration">Build Integration</a></li>
 <li class="sub"><a href="#makefile-example">Makefile Example</a></li>
@@ -196,7 +212,7 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 <tr><td><code>W0003</code></td><td><code>unreachable-code</code></td><td>Unreachable code</td></tr>
 <tr><td><code>W0004</code></td><td><code>deprecated</code>, <code>deprecated-feature</code></td><td>Deprecated feature (reserved)</td></tr>
 <tr><td><code>W0005</code></td><td><code>shadowed-variable</code></td><td>Shadowed variable</td></tr>
-<tr><td><code>W0006</code></td><td><code>unused-parameter</code></td><td>Unused parameter</td></tr>
+<tr><td><code>W0006</code></td><td><code>unused-parameter</code></td><td>Unused parameter (not in an empty method that a subclass can override)</td></tr>
 <tr><td><code>W0007</code></td><td><code>empty-block</code></td><td>Empty block (reserved)</td></tr>
 <tr><td><code>W0008</code></td><td><code>redundant-cast</code></td><td>Redundant cast (reserved)</td></tr>
 <tr><td><code>W0009</code></td><td><code>possible-null-deref</code>, <code>null-deref</code></td><td>Possible null dereference (reserved)</td></tr>
@@ -209,7 +225,7 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 <tr><td><code>W0016</code></td><td><code>ineffective-tail-recursive</code></td><td><code>@TailRecursive</code> annotation present but the method or its mutual-recursion group could not be optimized</td></tr>
 <tr><td><code>W0017</code></td><td><code>malformed-effect-table</code></td><td>A library jar's effect table is malformed and was ignored</td></tr>
 <tr><td><code>W0018</code></td><td><code>foreign-effect-entry</code></td><td>A library jar's effect table names classes outside the jar; those entries were ignored</td></tr>
-<tr><td><code>W0019</code></td><td><code>discarded-builder-result</code></td><td>The result of an immutable builder method is discarded, so the call has no effect</td></tr>
+<tr><td><code>W0019</code></td><td><code>discarded-builder-result</code></td><td>The result of an immutable builder method, or a changed copy such as <code>xs.sort()</code> or <code>s.trim()</code>, is discarded, so the call has no effect</td></tr>
 <tr><td><code>W0020</code></td><td><code>extension-method-shadowed</code></td><td>An extension method's name and arity exactly match an existing member, so the extension is never called</td></tr>
 <tr><td><code>W0021</code></td><td><code>history-not-proved</code></td><td>A method can break a history; the solver found a counterexample</td></tr>
 <tr><td><code>W0022</code></td><td><code>shape-not-sampled</code></td><td>The contract of a Shape was not checked: its value type cannot be sampled</td></tr>
@@ -222,6 +238,20 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 <tr><td><code>W0031</code></td><td><code>unknown-import-package</code></td><td>A wildcard import names a package that holds no class</td></tr>
 <tr><td><code>W0032</code></td><td><code>top-level-val-other-entry</code></td><td>No longer reported: a class that reads a top-level <code>val</code> finds it set</td></tr>
 <tr><td><code>W0033</code></td><td><code>function-type-spelling</code></td><td>A function type is written <code>Function1[A, B]</code>; write <code>A -&gt; B</code> (<code>onion migrate</code> rewrites it)</td></tr>
+<tr><td><code>W0034</code></td><td><code>split-by-pattern</code></td><td><code>split(".")</code> reads <code>.</code> as a regular expression; write <code>split(re"\.")</code></td></tr>
+<tr><td><code>W0035</code></td><td><code>mismatched-lookup</code></td><td><code>longs.contains(1)</code> never finds an <code>Int</code> in a <code>List[Long]</code>; write <code>contains(1L)</code></td></tr>
+<tr><td><code>W0036</code></td><td><code>empty-map-read</code></td><td><code>counts[w] += 1</code> on a map that is still empty throws; write <code>counts[w] = (counts[w] ?: 0) + 1</code></td></tr>
+<tr><td><code>W0037</code></td><td><code>written-twice</code></td><td>The same map key, <code>case</code>, <code>else if</code> condition or parameter name is written twice; only one of the two counts</td></tr>
+<tr><td><code>W0038</code></td><td><code>idle-statement</code></td><td>The statement does nothing: <code>x == 5</code> where <code>x = 5</code> was meant, or a line that starts with <code>-</code></td></tr>
+<tr><td><code>W0039</code></td><td><code>leading-zero</code></td><td><code>0755</code> is the decimal number 755; write <code>"755".toInt(8)</code> for an octal one</td></tr>
+<tr><td><code>W0040</code></td><td><code>throws-when-empty</code></td><td><code>xs.max ?: 0</code>: <code>max</code> throws for an empty list; write <code>xs.maxOrNull() ?: 0</code></td></tr>
+<tr><td><code>W0041</code></td><td><code>negative-index</code></td><td><code>xs[-1]</code> throws; write <code>xs[xs.size - 1]</code> or <code>xs.last</code></td></tr>
+<tr><td><code>W0042</code></td><td><code>shared-element</code></td><td><code>[[0] * 3] * 2</code> holds one row twice; write <code>(0..&lt;2).map { _ -&gt; [0] * 3 }</code></td></tr>
+<tr><td><code>W0043</code></td><td><code>idle-annotation</code></td><td>A bare <code>@Name</code> on a method has no effect; import the annotation or remove it</td></tr>
+<tr><td><code>W0044</code></td><td><code>hidden-override</code></td><td>A method marked <code>override</code> is private, so it overrides nothing; move it under <code>public:</code></td></tr>
+<tr><td><code>W0045</code></td><td><code>unreached-tool</code></td><td>A script declares a <code>tool</code>, but a statement at its top level runs instead; move the statement into a tool, or write a <code>main</code></td></tr>
+<tr><td><code>W0046</code></td><td><code>unwaited-server</code></td><td>A program starts a server and ends at once, because nothing waits; call <code>await()</code> on the server last</td></tr>
+<tr><td><code>W0047</code></td><td><code>list-becomes-text</code></td><td><code>names + name</code> with a text gives a text, not a longer list; write <code>names + [name]</code></td></tr>
 <tr><td><code>W0027</code></td><td><code>contract-trusted</code></td><td>A contract is relied on without being verified (<code>@Trusted</code>)</td></tr>
 </tbody></table></div>
 <h3 id="-contract-seed-n-contract-samples-n"><code>--contract-seed &lt;n&gt;</code> / <code>--contract-samples &lt;n&gt;</code><a class="anchor" href="#-contract-seed-n-contract-samples-n" aria-hidden="true" tabindex="-1">#</a></h3>
@@ -245,15 +275,10 @@ yet. <code>verify</code> (proofs) is a reserved name: the command line refuses i
 <div class="code"><pre tabindex="0"><code class="language-bash">onionc --effects MyProgram.on
 </code></pre></div>
 <h3 id="-gnone"><code>-g:none</code><a class="anchor" href="#-gnone" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Omit the LocalVariableTable from the generated class files.</p>
-<p>Without it a JVM debugger can still step through <code>.on</code> source — line numbers are always
-emitted — but shows nothing for any variable, which is most of the way to useless. The
-table is on by default and costs a few bytes per method; this is the way out for anyone
-who wants the smaller class file.</p>
+<p>Leave the names of the local variables out of the class files, to make them smaller. A debugger can
+then still step through the source, but it shows no variables.</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onionc -g:none MyProgram.on
 </code></pre></div>
-<p>Running a script with <code>onion</code> always emits the table, since a script is compiled in
-memory and there is no artefact to keep small.</p>
 <h3 id="-print-classpath"><code>--print-classpath</code><a class="anchor" href="#-print-classpath" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Print the classpath to run the compiled classes with, and exit without compiling anything.
 The line goes to stdout, separated with the platform's path separator (<code>:</code>, or <code>;</code> on
@@ -300,7 +325,8 @@ classpath. <a href="#-print-classpath"><code>--print-classpath</code></a> prints
 <p>Compile a single file:</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onionc Hello.on
 </code></pre></div>
-<p>This creates <code>Hello.class</code> in the current directory.</p>
+<p>This writes the class file to the current directory. A file that declares <code>class Hello</code> gives
+<code>Hello.class</code>. A file with statements of its own gives <code>HelloMain.class</code>.</p>
 <h3 id="multiple-files">Multiple Files<a class="anchor" href="#multiple-files" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Compile multiple source files:</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onionc Person.on Employee.on Manager.on
@@ -324,23 +350,16 @@ classpath. <a href="#-print-classpath"><code>--print-classpath</code></a> prints
   src/*.on
 </code></pre></div>
 <h2 id="running-compiled-programs">Running Compiled Programs<a class="anchor" href="#running-compiled-programs" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>After compilation, run with Java:</p>
+<p>After compilation, run with Java. The program needs <code>onion.jar</code>, which is in the directory where
+Onion is installed. On Windows, write <code>;</code> instead of <code>:</code>.</p>
 <div class="code"><pre tabindex="0"><code class="language-bash"><span class="c"># Compile</span>
 onionc -d build Main.on
 
 <span class="c"># Run with Java</span>
-java -cp build Main
+java -cp <span class="s">"/path/to/onion.jar:build"</span> Main
 </code></pre></div>
-<p>Or with a JAR:</p>
-<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c"># Compile</span>
-onionc -d build Main.on Helper.on
-
-<span class="c"># Create JAR</span>
-jar cvfe program.jar Main -C build .
-
-<span class="c"># Run JAR</span>
-java -jar program.jar
-</code></pre></div>
+<p>To hand out one JAR that runs with <code>java -jar</code>, make a <a href="../project-cli/">project</a> and use
+<code>onion package</code>. It puts the libraries and the Onion runtime into the JAR.</p>
 <h2 id="module-organization">Module Organization<a class="anchor" href="#module-organization" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Onion uses module names (packages) similar to Java:</p>
 <p><strong>MyClass.on:</strong></p>
@@ -360,30 +379,31 @@ java -jar program.jar
 <div class="code"><pre tabindex="0"><code class="language-text">build/com/example/myapp/MyClass.class
 </code></pre></div>
 <p>Run:</p>
-<div class="code"><pre tabindex="0"><code class="language-bash">java -cp build com.example.myapp.MyClass
+<div class="code"><pre tabindex="0"><code class="language-bash">java -cp <span class="s">"/path/to/onion.jar:build"</span> com.example.myapp.MyClass
 </code></pre></div>
 <h2 id="compilation-errors">Compilation Errors<a class="anchor" href="#compilation-errors" aria-hidden="true" tabindex="-1">#</a></h2>
-<h3 id="common-errors">Common Errors<a class="anchor" href="#common-errors" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><strong>Type mismatch:</strong></p>
-<div class="code"><pre tabindex="0"><code class="language-text">Error: Type mismatch
-  Expected: Int
-  Found: String
-  at MyProgram.on:10
+<p>Each error names the file, line and column, its code, and the source line. Often there is a hint:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onionc BadProgram.on
+BadProgram.on:5:18: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  5 |     val n: Int = "a"
+    |                  ~~~
+BadProgram.on:6:13: [E0002] local variable count is not found.
+  hint: `count` is a function. Call it with its arguments, or use it where a function type is written: `val f: A -&gt; B = count`, `xs.map(count)`.
+  6 |     println(count)
+    |             ~~~~~
+BadProgram.on:7:13: [E0005] a method applicable for P.getValue() is not found. Check spelling and argument types.
+  7 |     new P().getValue()
+    |             ~~~~~~~~~~
+3 errors. Start with the first one.
 </code></pre></div>
-<p><strong>Undefined variable:</strong></p>
-<div class="code"><pre tabindex="0"><code class="language-text">Error: Undefined variable 'count'
-  at MyProgram.on:15
-</code></pre></div>
-<p><strong>Method not found:</strong></p>
-<div class="code"><pre tabindex="0"><code class="language-text">Error: Method 'getValue()' not found in class Person
-  at MyProgram.on:23
-</code></pre></div>
+<p><code>onion explain E0000</code> explains a code with an example. See also the
+<a href="../../reference/error-codes/">error codes</a>.</p>
 <h2 id="incremental-compilation">Incremental Compilation<a class="anchor" href="#incremental-compilation" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>onionc</code> compiles all specified files each time. For large projects, consider:</p>
 <ol>
-<li>Compile only changed files</li>
-<li>Use a build tool (Make, Gradle)</li>
-<li>Organize code into modules</li>
+<li>Make it a <a href="../project-cli/">project</a>: <code>onion build</code> finds the sources and libraries itself</li>
+<li>Compile the parts separately, as <a href="#separate-compilation-and-linking">described below</a></li>
 </ol>
 <h2 id="build-integration">Build Integration<a class="anchor" href="#build-integration" aria-hidden="true" tabindex="-1">#</a></h2>
 <h3 id="makefile-example">Makefile Example<a class="anchor" href="#makefile-example" aria-hidden="true" tabindex="-1">#</a></h3>
@@ -401,24 +421,25 @@ clean:
     rm -rf $(OUT_DIR)
 
 run: compile
-    java -cp $(OUT_DIR) Main
+    java -cp <span class="s">"/path/to/onion.jar:$(OUT_DIR)"</span> Main
 </code></pre></div>
 <h3 id="shell-script-example">Shell Script Example<a class="anchor" href="#shell-script-example" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="code"><pre tabindex="0"><code class="language-bash"><span class="c">#!/bin/bash</span>
 
 SRC_DIR=<span class="s">"src"</span>
 OUT_DIR=<span class="s">"build/classes"</span>
-CLASSPATH=<span class="s">"lib/*"</span>
+LIBRARY=<span class="s">"lib/gson-2.11.0.jar"</span>
+ONION_JAR=<span class="s">"/path/to/onion.jar"</span>
 
 mkdir -p <span class="s">"$OUT_DIR"</span>
 
 echo <span class="s">"Compiling Onion sources..."</span>
-onionc -d <span class="s">"$OUT_DIR"</span> -classpath <span class="s">"$CLASSPATH"</span> <span class="s">"$SRC_DIR"</span>/*.on
+onionc -d <span class="s">"$OUT_DIR"</span> -classpath <span class="s">"$LIBRARY"</span> <span class="s">"$SRC_DIR"</span>/*.on
 
 <span class="k">if</span> [ $? -eq 0 ]; <span class="k">then</span>
     echo <span class="s">"Compilation successful"</span>
     echo <span class="s">"Running program..."</span>
-    java -cp <span class="s">"$OUT_DIR:$CLASSPATH"</span> Main
+    java -cp <span class="s">"$ONION_JAR:$OUT_DIR:$LIBRARY"</span> Main
 <span class="k">else</span>
     echo <span class="s">"Compilation failed"</span>
     exit 1
@@ -429,15 +450,11 @@ onionc -d <span class="s">"$OUT_DIR"</span> -classpath <span class="s">"$CLASSPA
 <p>No output typically means success:</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">$ onionc Hello.on
 $ ls
-Hello.class  Hello.on
+HelloMain.class  Hello.on
 </code></pre></div>
 <h3 id="compilation-errors_1">Compilation Errors<a class="anchor" href="#compilation-errors_1" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Errors are written to standard error:</p>
-<div class="code"><pre tabindex="0"><code class="language-bash">$ onionc BadProgram.on
-Error: Type mismatch at BadProgram.on:5
-Error: Undefined variable at BadProgram.on:10
-Compilation failed with 2 errors
-</code></pre></div>
+<p>Errors and warnings are written to standard error, and the exit code is not 0. With an error, no
+class file is written.</p>
 <h2 id="separate-compilation-and-linking">Separate Compilation and Linking<a class="anchor" href="#separate-compilation-and-linking" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Onion units can be compiled independently and linked at load time through the
 classpath — you do not need all sources in one <code>onionc</code> invocation. Compile a
@@ -521,7 +538,6 @@ when its public API changes.</p>
 <li><a href="#running-compiled-programs">Running Compiled Programs</a></li>
 <li><a href="#module-organization">Module Organization</a></li>
 <li><a href="#compilation-errors">Compilation Errors</a></li>
-<li class="sub"><a href="#common-errors">Common Errors</a></li>
 <li><a href="#incremental-compilation">Incremental Compilation</a></li>
 <li><a href="#build-integration">Build Integration</a></li>
 <li class="sub"><a href="#makefile-example">Makefile Example</a></li>

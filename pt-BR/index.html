@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/">
 <link rel="icon" href="../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" href="../">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../ja/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../zh-Hans/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../zh-Hant/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../es/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" aria-current="true" href="./">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../ko/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../fr/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../de/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../ru/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../it/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../tr/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../vi/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../id/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Alternar entre claro e escuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -53,10 +63,10 @@
 <li><a href="guide/overview/">Guia da linguagem</a></li>
 <li><a href="guide/testing/">Trabalhando com Onion</a></li>
 <li><a href="examples/overview/">Exemplos</a></li>
-<li><a href="../tools/compiler/">Ferramentas</a></li>
-<li><a href="../batteries/llm/">Baterias</a></li>
-<li><a href="../reference/specification/">Referência</a></li>
-<li><a href="../contributing/development/">Como contribuir</a></li>
+<li><a href="tools/compiler/">Ferramentas</a></li>
+<li><a href="batteries/llm/">Baterias</a></li>
+<li><a href="reference/specification/">Referência</a></li>
+<li><a href="contributing/development/">Como contribuir</a></li>
 <li><a href="../design/typed-boundaries/">Notas de projeto</a></li>
 </ul></nav>
 </header>
@@ -67,10 +77,10 @@
 <li><a class="tab" href="guide/overview/">Guia da linguagem</a></li>
 <li><a class="tab" href="guide/testing/">Trabalhando com Onion</a></li>
 <li><a class="tab" href="examples/overview/">Exemplos</a></li>
-<li><a class="tab" href="../tools/compiler/">Ferramentas</a></li>
-<li><a class="tab" href="../batteries/llm/">Baterias</a></li>
-<li><a class="tab" href="../reference/specification/">Referência</a></li>
-<li><a class="tab" href="../contributing/development/">Como contribuir</a></li>
+<li><a class="tab" href="tools/compiler/">Ferramentas</a></li>
+<li><a class="tab" href="batteries/llm/">Baterias</a></li>
+<li><a class="tab" href="reference/specification/">Referência</a></li>
+<li><a class="tab" href="contributing/development/">Como contribuir</a></li>
 <li><a class="tab" href="../design/typed-boundaries/">Notas de projeto</a></li>
 </ul></nav>
 <main id="site-main" tabindex="-1">
@@ -84,7 +94,7 @@
 <ul>
 <li><strong>Comece com um arquivo.</strong> <code>onion hello.on</code> verifica os tipos e executa. Um <code>main</code> com tipos já é uma linha de comando com <code>--help</code>.</li>
 <li><strong>Faça crescer até virar um projeto.</strong> <code>onion init</code> adiciona um manifesto e testes, e <code>onion add</code> traz bibliotecas do Maven. A linguagem continua a mesma.</li>
-<li><strong>Entregue.</strong> <a href="../tools/project-cli/#onion-package"><code>onion package</code></a> gera um único jar que roda só com Java.</li>
+<li><strong>Entregue.</strong> <a href="tools/project-cli/#onion-package"><code>onion package</code></a> gera um único jar que roda só com Java.</li>
 </ul>
 <h2 id="key-features">Principais recursos<a class="anchor" href="#key-features" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
@@ -200,25 +210,25 @@ future.map { data -&gt; <span class="f">processData</span>(data) }
 </ul>
 <h2 id="tools">Ferramentas<a class="anchor" href="#tools" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
-<li><a href="../tools/compiler/">Compilador (onionc)</a> - Compila arquivos-fonte Onion para arquivos .class</li>
-<li><a href="../tools/script-runner/">Executor de scripts (onion)</a> - Executa scripts Onion diretamente (compila e executa)</li>
-<li><a href="../tools/project-cli/">CLI de projetos (onion new/build/run/test/clean)</a> - Projetos com vários arquivos, com convenção em vez de configuração</li>
-<li><a href="../tools/repl/">REPL</a> - Console interativo para experimentar</li>
-<li><a href="../tools/github-actions/">Integração contínua</a> - Instale o Onion no GitHub Actions e verifique cada push</li>
+<li><a href="tools/compiler/">Compilador (onionc)</a> - Compila arquivos-fonte Onion para arquivos .class</li>
+<li><a href="tools/script-runner/">Executor de scripts (onion)</a> - Executa scripts Onion diretamente (compila e executa)</li>
+<li><a href="tools/project-cli/">CLI de projetos (onion new/build/run/test/clean)</a> - Projetos com vários arquivos, com convenção em vez de configuração</li>
+<li><a href="tools/repl/">REPL</a> - Console interativo para experimentar</li>
+<li><a href="tools/github-actions/">Integração contínua</a> - Instale o Onion no GitHub Actions e verifique cada push</li>
 </ul>
 <h2 id="reference">Referência<a class="anchor" href="#reference" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
-<li><a href="../reference/specification/">Especificação da linguagem</a> - Especificação completa do Onion</li>
-<li><a href="../reference/stdlib/">Biblioteca padrão</a> - IO, Option, Result, Future e mais</li>
-<li><a href="../reference/compiler-architecture/">Arquitetura do compilador</a> - Como o compilador funciona</li>
-<li><a href="../reference/error-codes/">Códigos de erro</a> - Erros de compilação comuns e como corrigi-los</li>
-<li><a href="../reference/effects/">Efeitos</a> - O vocabulário de efeitos, a tabela de efeitos e <code>--effects</code></li>
+<li><a href="reference/specification/">Especificação da linguagem</a> - Especificação completa do Onion</li>
+<li><a href="reference/stdlib/">Biblioteca padrão</a> - IO, Option, Result, Future e mais</li>
+<li><a href="reference/compiler-architecture/">Arquitetura do compilador</a> - Como o compilador funciona</li>
+<li><a href="reference/error-codes/">Códigos de erro</a> - Erros de compilação comuns e como corrigi-los</li>
+<li><a href="reference/effects/">Efeitos</a> - O vocabulário de efeitos, a tabela de efeitos e <code>--effects</code></li>
 <li><a href="../compiler/tail-call-optimization/">Por dentro do compilador</a> - Otimização de chamadas de cauda</li>
 </ul>
 <h2 id="contributing">Como contribuir<a class="anchor" href="#contributing" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
-<li><a href="../contributing/development/">Guia de desenvolvimento</a> - Como contribuir com o Onion</li>
-<li><a href="../contributing/building/">Compilar a partir do código-fonte</a> - Construa o compilador a partir do código-fonte</li>
+<li><a href="contributing/development/">Guia de desenvolvimento</a> - Como contribuir com o Onion</li>
+<li><a href="contributing/building/">Compilar a partir do código-fonte</a> - Construa o compilador a partir do código-fonte</li>
 <li><a href="../RELEASING/">Lançamentos</a> - Processo de lançamento de versões</li>
 </ul>
 <h2 id="design-notes">Notas de projeto<a class="anchor" href="#design-notes" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -242,7 +252,7 @@ future.map { data -&gt; <span class="f">processData</span>(data) }
 <ul>
 <li><a href="https://github.com/onion-lang/onion">Repositório no GitHub</a></li>
 <li><a href="https://github.com/onion-lang/onion/issues">Registro de issues</a></li>
-<li><a href="../contributing/development/">Guia de contribuição</a></li>
+<li><a href="contributing/development/">Guia de contribuição</a></li>
 </ul>
 <h2 id="license">Licença<a class="anchor" href="#license" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>O Onion é software de código aberto. Veja <a href="https://github.com/onion-lang/onion/blob/main/LICENSE">LICENSE</a> para mais detalhes.</p>

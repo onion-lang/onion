@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genel Bakış - Onion Programming Language</title>
+<meta name="description" content="Programa dönüşen betikler. Onion, JVM üzerinde çalışan ve Java'yı doğrudan çağıran, statik tipli bir dildir.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Genel Bakış - Onion Programming Language">
+<meta property="og:description" content="Programa dönüşen betikler. Onion, JVM üzerinde çalışan ve Java'yı doğrudan çağıran, statik tipli bir dildir.">
+<link rel="canonical" href="https://onion-lang.org/tr/guide/overview/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/overview/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/overview/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/overview/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/overview/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/overview/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/overview/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/overview/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/overview/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/overview/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/overview/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/overview/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/overview/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/overview/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/overview/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopyala" data-copied="Kopyalandı" data-none="Hiçbir şey bulunamadı" data-results="sonuç" data-failed="Arama dizini yüklenemedi" data-prefix="tr/">
+<a class="skip" href="#site-main">İçeriğe geç</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Ara"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Ara</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Dil: Türkçe"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Türkçe</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/overview/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/overview/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/overview/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/guide/overview/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/overview/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/overview/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/overview/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/overview/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/overview/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/overview/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/guide/overview/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" aria-current="true" href="./">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/guide/overview/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/guide/overview/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Açık/koyu görünüm"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bölümler"><ul>
+<li><a href="../../">Ana Sayfa</a></li>
+<li><a href="../../getting-started/installation/">Başlarken</a></li>
+<li><a href="./" class="open">Dil Kılavuzu</a></li>
+<li><a href="../testing/">Onion ile Çalışmak</a></li>
+<li><a href="../../examples/overview/">Örnekler</a></li>
+<li><a href="../../tools/compiler/">Araçlar</a></li>
+<li><a href="../../batteries/llm/">Ek Kütüphaneler</a></li>
+<li><a href="../../reference/specification/">Başvuru</a></li>
+<li><a href="../../contributing/development/">Katkıda Bulunma</a></li>
+<li><a href="../../../design/typed-boundaries/">Tasarım Notları</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Ana Sayfa</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Başlarken</a></li>
+<li class="open"><a class="tab" href="./">Dil Kılavuzu</a><ul>
+<li><a href="./" aria-current="page">Genel Bakış</a></li>
+<li><a href="../basic-syntax/">Temel Sözdizimi</a></li>
+<li><a href="../variables-and-types/">Değişkenler ve Tipler</a></li>
+<li><a href="../control-flow/">Denetim Akışı</a></li>
+<li><a href="../functions/">Fonksiyonlar</a></li>
+<li><a href="../classes-and-objects/">Sınıflar ve Nesneler</a></li>
+<li><a href="../inheritance/">Kalıtım</a></li>
+<li><a href="../null-safety/">Null Güvenliği</a></li>
+<li><a href="../lambda-expressions/">Lambda İfadeleri</a></li>
+<li><a href="../collections/">Koleksiyonlar</a></li>
+<li><a href="../type-classes/">Tip Sınıfları</a></li>
+<li><a href="../shapes/">Shape'ler</a></li>
+<li><a href="../tools/">Tool'lar ve Yetkiler</a></li>
+<li><a href="../macros/">Makrolar</a></li>
+<li><a href="../web-apps/">Web Uygulamaları</a></li>
+<li><a href="../../tools/ai-agents/">Yapay Zekâ Ajanları</a></li>
+<li><a href="../scripting/">Betik Yazma</a></li>
+<li><a href="../java-interop/">Java ile Birlikte Çalışma</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Onion ile Çalışmak</a></li>
+<li><a class="tab" href="../../examples/overview/">Örnekler</a></li>
+<li><a class="tab" href="../../tools/compiler/">Araçlar</a></li>
+<li><a class="tab" href="../../batteries/llm/">Ek Kütüphaneler</a></li>
+<li><a class="tab" href="../../reference/specification/">Başvuru</a></li>
+<li><a class="tab" href="../../contributing/development/">Katkıda Bulunma</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Tasarım Notları</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="language-overview">Dile Genel Bakış<a class="anchor" href="#language-overview" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Bu sayfada</summary><ul>
+<li><a href="#what-onion-is-for">Onion ne içindir</a></li>
+<li><a href="#reading-external-data">Dış verileri okuma</a></li>
+<li><a href="#design-goals">Tasarım hedefleri</a></li>
+<li><a href="#language-characteristics">Dilin Özellikleri</a></li>
+<li class="sub"><a href="#statically-typed">Statik Tipli</a></li>
+<li class="sub"><a href="#object-oriented">Nesne Yönelimli</a></li>
+<li class="sub"><a href="#functional-elements">Fonksiyonel Öğeler</a></li>
+<li class="sub"><a href="#jvm-target">JVM Hedefi</a></li>
+<li class="sub"><a href="#java-interoperability">Java ile Birlikte Çalışma</a></li>
+<li><a href="#compilation-model">Derleme Modeli</a></li>
+<li class="sub"><a href="#compilation-modes">Derleme Biçimleri</a></li>
+<li><a href="#syntax-highlights">Sözdiziminden Öne Çıkanlar</a></li>
+<li class="sub"><a href="#fields-with-val-var">val / var ile Alanlar</a></li>
+<li class="sub"><a href="#type-annotations-with">: ile Tip Bildirimleri</a></li>
+<li class="sub"><a href="#static-access-with">:: ile Statik Erişim</a></li>
+<li class="sub"><a href="#type-casting-with-as">as ile Tip Dönüşümü</a></li>
+<li class="sub"><a href="#pattern-matching-with-match">match ile Desen Eşleştirme</a></li>
+<li><a href="#whats-different-from-java">Java'dan Farkı Ne?</a></li>
+<li><a href="#current-limitations">Current Limitations</a></li>
+<li><a href="#next-steps">Sonraki Adımlar</a></li>
+</ul></details>
+<p class="partly">İngilizce bölümler yenidir veya bu sayfa çevrildikten sonra değişmiştir.</p>
+<p><strong>Programa dönüşen betikler.</strong> Onion, JVM üzerinde çalışan ve Java'yı doğrudan çağıran, statik tipli bir dildir.</p>
+<p>Java, Kotlin veya Scala yazdıysanız bu sayfanın çoğu tanıdık gelecektir: sınıflar, arayüzler, jenerikler ve lambda'lar beklediğiniz gibi çalışır. Bu sayfa bunları hızla geçer, böylece farklı olan kısma gelebilirsiniz.</p>
+<h2 id="what-onion-is-for">Onion ne içindir<a class="anchor" href="#what-onion-is-for" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion, küçük başlayan ve küçük kalmayabilecek programlar içindir. Dil her boyutta aynıdır:</p>
+<div class="table" role="region" aria-label="Aşama / Ne yaparsınız / Elinizde ne olur" tabindex="0"><table>
+<thead><tr><th>Aşama</th><th>Ne yaparsınız</th><th>Elinizde ne olur</th></tr>
+</thead>
+<tbody>
+<tr><td>Betik</td><td><code>onion report.on</code></td><td>Tipleri denetlenmiş tek bir dosya; tipleri yazılmış bir <code>main</code> ona seçenekler ve <code>--help</code> kazandırır</td></tr>
+<tr><td>Proje</td><td><code>onion init</code>, <code>onion test</code>, <code>onion add</code></td><td>Birden çok dosya, testler, Maven kütüphaneleri</td></tr>
+<tr><td>Sürüm</td><td><code>onion package</code></td><td>Yalnızca Java ile çalışan tek bir jar</td></tr>
+</tbody></table></div>
+<p>İlk aşama için <a href="../scripting/">Betik Yazma</a>, diğer ikisi için <a href="../../tools/project-cli/">Proje Komutları</a> sayfasına bakın.</p>
+<h2 id="reading-external-data">Dış verileri okuma<a class="anchor" href="#reading-external-data" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Betikler de servisler de dışarıdan metin okur. Çoğu dil sınırda size bir <code>String</code> verir (bir günlük satırı, bir JSON gövdesi, bir komut satırı argümanı) ve gerisini size bırakır. Onion bu sınırı bir kez tanımlamanızı ister; okumayı, yazmayı, hataların bildirilmesini ve komut satırını bu tek tanımdan üretir.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>) {
+  <span class="k">shape</span> common = <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+}
+
+<span class="k">val</span> each = <span class="f">file</span><span class="s">"access.log"</span>.<span class="f">eachLine</span>(<span class="t">Access</span>::<span class="f">common</span>())
+<span class="k">val</span> rows = <span class="t">Outcome</span>::<span class="f">values</span>(each)      <span class="c">// the lines that read</span>
+<span class="k">val</span> bad  = <span class="t">Outcome</span>::<span class="f">defects</span>(each)     <span class="c">// the ones that didn't, with line numbers</span>
+</code></pre></div>
+<p>Beş satırı bozuk olan bin satırlık bir günlük size 995 satır <strong>ve</strong> okunamayan beş satırı verir. Çoğu araç 995 satır verir ve diğer beşinin var olduğundan hiç söz etmez.</p>
+<p>Bu fikir <a href="../shapes/">Shape'ler</a> sayfasında anlatılır. Aşağıdakilerin hepsi dilin olağan kısmıdır.</p>
+<h2 id="design-goals">Tasarım hedefleri<a class="anchor" href="#design-goals" aria-hidden="true" tabindex="-1">#</a></h2>
+<ol>
+<li><strong>Her boyutta tek dil</strong> - bir betik, yeniden yazılmadan projeye dönüşür</li>
+<li><strong>Statik tip güvenliği</strong> - kısa yazarken hataları derleme sırasında yakalayın</li>
+<li><strong>Dürüst sınırlar</strong> - dış veriyi okuyamamak, nerede ve neden olduğunu söyleyen bir değerdir</li>
+<li><strong>Java ile birlikte çalışma</strong> - her Java kütüphanesini sarmalayıcı olmadan kullanın</li>
+<li><strong>Derleme sırasında denetim</strong> - <code>ensures result</code> ile işaretlenen yüklemler derleme sırasında çalışır</li>
+<li><strong>JVM performansı</strong> - olgun bir çalışma ortamı, kurulacak ayrı bir sanal makine yok</li>
+</ol>
+<h2 id="language-characteristics">Dilin Özellikleri<a class="anchor" href="#language-characteristics" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="statically-typed">Statik Tipli<a class="anchor" href="#statically-typed" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Her değişkenin ve ifadenin tipi derleme sırasında bilinir:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> name = <span class="s">"Alice"</span>          <span class="c">// inferred as String</span>
+<span class="k">val</span> age: <span class="t">Int</span> = <span class="n">30</span>
+<span class="k">val</span> scores = [<span class="n">95</span>, <span class="n">87</span>, <span class="n">91</span>]   <span class="c">// inferred as List[Int]</span>
+</code></pre></div>
+<p>Tip sisteminde şunlar bulunur:</p>
+<ul>
+<li>İlkel tipler: <code>Int</code>, <code>Long</code>, <code>Double</code>, <code>Float</code>, <code>Boolean</code>, <code>Byte</code>, <code>Short</code>, <code>Char</code></li>
+<li>Referans tipleri: sınıflar ve arayüzler</li>
+<li>Dizi tipleri: <code>Type[]</code></li>
+<li>Null tipi: <code>null</code> değerleri için özel işlem</li>
+<li>Alt tip: geri dönmeyen ifadeler için <code>Nothing</code></li>
+</ul>
+<h3 id="object-oriented">Nesne Yönelimli<a class="anchor" href="#object-oriented" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Onion nesne yönelimli programlamayı tam olarak destekler:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Animal</span> {
+  <span class="k">val</span> name: <span class="t">String</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(n: <span class="t">String</span>) {
+      <span class="k">this</span>.name = n
+    }
+
+    <span class="k">def</span> speak: <span class="t">String</span> {
+      <span class="k">return</span> <span class="s">"Some sound"</span>
+    }
+}
+
+<span class="k">class</span> <span class="t">Dog</span>(n: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Animal</span>(n) {
+  <span class="k">public</span>:
+    <span class="k">def</span> speak: <span class="t">String</span> {
+      <span class="k">return</span> <span class="s">"Woof!"</span>
+    }
+}
+</code></pre></div>
+<p>Özellikler:</p>
+<ul>
+<li><strong>Sınıflar</strong> - Veriyi ve davranışı bir araya toplar</li>
+<li><strong>Kalıtım</strong> - Tek sınıftan kalıtım, birden çok arayüz gerçekleştirme</li>
+<li><strong>Çok biçimlilik</strong> - Metotları geçersiz kılma ve aşırı yükleme</li>
+<li><strong>Erişim denetimi</strong> - Herkese açık veya özel görünürlük</li>
+<li><strong>Arayüzler</strong> - Soyut sözleşmeler</li>
+</ul>
+<h3 id="functional-elements">Fonksiyonel Öğeler<a class="anchor" href="#functional-elements" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Onion öncelikle nesne yönelimlidir, ama fonksiyonel programlama özellikleri de içerir:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Lambda expressions</span>
+<span class="k">val</span> filter: (<span class="t">Int</span>) -&gt; <span class="t">Boolean</span> = (x: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x &gt; <span class="n">10</span>; }
+
+<span class="c">// Closures</span>
+<span class="k">def</span> <span class="f">makeCounter</span>(): () -&gt; <span class="t">Int</span> {
+  <span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+  <span class="k">return</span> () -&gt; {
+    count = count + <span class="n">1</span>;
+    <span class="k">return</span> count;
+  };
+}
+
+<span class="k">val</span> counter: () -&gt; <span class="t">Int</span> = <span class="f">makeCounter</span>()
+<span class="f">println</span>(<span class="f">counter</span>())  <span class="c">// 1</span>
+<span class="f">println</span>(<span class="f">counter</span>())  <span class="c">// 2</span>
+</code></pre></div>
+<p>Özellikler:</p>
+<ul>
+<li><strong>Lambda ifadeleri</strong> - <code>(params) -&gt; { body }</code> sözdizimiyle adsız fonksiyonlar</li>
+<li><strong>Kapanışlar</strong> - Çevreleyen kapsamın değişkenlerini yakalayan fonksiyonlar</li>
+<li><strong>Birinci sınıf fonksiyonlar</strong> - <code>Function0</code> ile <code>Function10</code> arasındaki arayüzler sayesinde değer olarak fonksiyonlar</li>
+</ul>
+<h3 id="jvm-target">JVM Hedefi<a class="anchor" href="#jvm-target" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Onion doğrudan JVM bayt koduna derlenir:</p>
+<ul>
+<li>Derlenen <code>.class</code> dosyaları standart JVM sınıflarıdır</li>
+<li>Java sınıflarıyla birlikte JAR dosyalarına konabilir</li>
+<li>JVM'in performans özelliklerini taşır</li>
+<li>Java ekosisteminin tamamına erişim</li>
+</ul>
+<h3 id="java-interoperability">Java ile Birlikte Çalışma<a class="anchor" href="#java-interoperability" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Java'ya doğrudan, engelsiz erişim:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">ArrayList</span>;
+  java.util.<span class="t">HashMap</span>;
+  javax.swing.<span class="t">JFrame</span>;
+}
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+<span class="k">val</span> map: <span class="t">HashMap</span>[<span class="t">String</span>, <span class="t">String</span>] = <span class="k">new</span> <span class="t">HashMap</span>[<span class="t">String</span>, <span class="t">String</span>]()
+<span class="k">val</span> window: <span class="t">JFrame</span> = <span class="k">new</span> <span class="t">JFrame</span>(<span class="s">"Title"</span>)
+</code></pre></div>
+<p>Önemli noktalar:</p>
+<ul>
+<li>Java sınıflarını <code>import { }</code> ile içe aktarın</li>
+<li>Java nesnelerini <code>new</code> ile oluşturun</li>
+<li>Java metotlarını olağan biçimde çağırın</li>
+<li>Java arayüzlerini gerçekleştirin</li>
+<li>Java sınıflarını genişletin</li>
+<li>Statik metotlara <code>::</code> ile erişin</li>
+</ul>
+<h2 id="compilation-model">Derleme Modeli<a class="anchor" href="#compilation-model" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion derleyicisi çok aşamalı bir mimari izler:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Source Code (.on)
+    ↓
+[Parsing] - Tokens and grammar → Untyped AST
+    ↓
+[Rewriting] - Normalization → Transformed AST
+    ↓
+[Type Checking] - Type inference &amp; validation → Typed AST
+    ↓
+[Code Generation] - ASM bytecode generation → .class files
+</code></pre></div>
+<h3 id="compilation-modes">Derleme Biçimleri<a class="anchor" href="#compilation-modes" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li><strong>Dosya derleme</strong> (<code>onionc</code>) - <code>.class</code> dosyaları üretir</li>
+<li><strong>Betik çalıştırma</strong> (<code>onion</code>) - Belleğe derler ve hemen çalıştırır</li>
+<li><strong>Etkileşimli REPL</strong> (<code>onion repl</code>) - İfadeleri etkileşimli olarak değerlendirir</li>
+</ol>
+<h2 id="syntax-highlights">Sözdiziminden Öne Çıkanlar<a class="anchor" href="#syntax-highlights" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="fields-with-val-var"><code>val</code> / <code>var</code> ile Alanlar<a class="anchor" href="#fields-with-val-var" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Alanları <code>val</code> (değişmez) veya <code>var</code> (değişebilir) ile bildirin ve <code>this.field</code> ile erişin:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
+  <span class="k">var</span> count: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> increment: <span class="t">void</span> {
+      <span class="k">this</span>.count = <span class="k">this</span>.count + <span class="n">1</span>
+    }
+}
+</code></pre></div>
+<h3 id="type-annotations-with"><code>:</code> ile Tip Bildirimleri<a class="anchor" href="#type-annotations-with" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tip, iki noktadan sonra yazılır. Yerel bildirimlerde başlangıç değeri varsa tip yazılmayabilir:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> variable: <span class="t">Type</span> = value
+<span class="k">val</span> inferred = value
+<span class="k">def</span> <span class="f">method</span>(param: <span class="t">Type</span>): <span class="t">ReturnType</span> { }
+</code></pre></div>
+<h3 id="static-access-with"><code>::</code> ile Statik Erişim<a class="anchor" href="#static-access-with" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Statik metotlar ve alanlar <code>::</code> kullanır:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello"</span>)
+<span class="t">Math</span>::<span class="f">random</span>()
+<span class="t">System</span>::out.<span class="f">println</span>(<span class="s">"Java style"</span>)
+</code></pre></div>
+<p>Varsayılan statik içe aktarmalar, bazı sınıfların üyelerini <code>::</code> olmadan kullanılabilir kılar (örneğin <code>onion.IO</code>'dan <code>println("Hello")</code>). Bu küme bilerek dar tutulmuştur: yalnızca saf yardımcılar ve tek konsol istisnası olarak <code>onion.IO</code>. Böylece etkisi olan bir satır kendini belli eder: <code>Files::readText</code>, <code>Http::get</code>, <code>DateTime::now</code> ve <code>System::exit</code> sınıf adıyla yazılmalı ya da <code>import { onion.Files::* }</code> (sınıfın tamamı) veya <code>import { java.lang.System::exit }</code> (tek üye) ile açıkça içe aktarılmalıdır. Liste <code>src/main/resources/onion/default-static-imports.txt</code> dosyasındadır.</p>
+<h3 id="type-casting-with-as"><code>as</code> ile Tip Dönüşümü<a class="anchor" href="#type-casting-with-as" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tip dönüşümü ifadeleri <code>as</code> işlecini kullanır:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> x: <span class="t">Double</span> = <span class="n">3.14</span>
+<span class="k">val</span> y: <span class="t">Int</span> = (x <span class="k">as</span> <span class="t">Int</span>)  <span class="c">// Cast to Int</span>
+
+<span class="k">val</span> obj: <span class="t">Object</span> = <span class="s">"string"</span>
+<span class="k">val</span> str: <span class="t">String</span> = (obj <span class="k">as</span> <span class="t">String</span>)  <span class="c">// Cast to String</span>
+</code></pre></div>
+<h3 id="pattern-matching-with-match"><code>match</code> ile Desen Eşleştirme<a class="anchor" href="#pattern-matching-with-match" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Switch benzeri desen eşleştirme:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">value <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">1</span> | <span class="n">2</span> | <span class="n">3</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Small"</span>)
+  <span class="k">case</span> <span class="n">4</span> | <span class="n">5</span> | <span class="n">6</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Medium"</span>)
+  <span class="k">case</span> _ =&gt;
+    <span class="f">println</span>(<span class="s">"Large"</span>)
+}
+</code></pre></div>
+<h2 id="whats-different-from-java">Java'dan Farkı Ne?<a class="anchor" href="#whats-different-from-java" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Özellik / Java / Onion" tabindex="0"><table>
+<thead><tr><th>Özellik</th><th>Java</th><th>Onion</th></tr>
+</thead>
+<tbody>
+<tr><td>Alan bildirimi</td><td><code>Type field</code></td><td><code>val/var field: Type</code></td></tr>
+<tr><td>Değişken bildirimi</td><td><code>Type variable</code></td><td><code>val/var variable[: Type] = value</code></td></tr>
+<tr><td>Statik erişim</td><td><code>Class.method()</code></td><td><code>Class::method()</code></td></tr>
+<tr><td>Tip dönüşümü</td><td><code>(Type) value</code></td><td><code>value as Type</code></td></tr>
+<tr><td>Lambda sözdizimi</td><td><code>(x) -&gt; x + 1</code></td><td><code>x -&gt; x + 1</code></td></tr>
+<tr><td>Desen eşleştirme</td><td><code>switch</code> (Java 14+)</td><td><code>match</code></td></tr>
+<tr><td>Listeye ekleme</td><td><code>list.add(x)</code></td><td><code>list &lt;&lt; x</code></td></tr>
+</tbody></table></div>
+<div class="english" lang="en">
+<h2 id="current-limitations">Current Limitations<a class="anchor" href="#current-limitations" aria-hidden="true" tabindex="-1">#</a></h2>
+<ol>
+<li><strong>Robustness</strong> - The compiler enforces a no-crash / no-miscompile bar via a mutation fuzzer, a crash-reproducer corpus, and codegen-correctness tests; if you do hit a crash or miscompilation, please file a minimal repro</li>
+<li><strong>Erasure generics</strong> - No reified type info; type arguments are invariant, except in <code>Option</code>, <code>Result</code>, <code>Outcome</code>, <code>Future</code>, <code>Pair</code> and functions</li>
+<li><strong>Tail-call optimization</strong> - Covers direct and mutual self-recursion, not general continuation-passing style</li>
+<li><strong>Diagnostics</strong> - Some errors are reported later in the pipeline than ideal</li>
+</ol>
+<p>The examples in the <code>run/</code> directory are verified to compile and execute correctly.</p>
+</div>
+<h2 id="next-steps">Sonraki Adımlar<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../basic-syntax/">Temel Sözdizimi</a> - Temelleri öğrenin</li>
+<li><a href="../classes-and-objects/">Sınıflar ve Nesneler</a> - Nesne yönelimli programlama</li>
+<li><a href="../java-interop/">Java ile Birlikte Çalışma</a> - Java kütüphaneleriyle çalışma</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/tr/guide/overview.md">Bu sayfayı düzenle</a></p>
+<nav class="turn" aria-label="Önceki / Sonraki">
+<a class="previous" rel="prev" href="../from-python/"><span>Önceki</span>Python Programcıları İçin</a>
+<a class="next" rel="next" href="../basic-syntax/"><span>Sonraki</span>Temel Sözdizimi</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Bu sayfada"><p>Bu sayfada</p><ul>
+<li><a href="#what-onion-is-for">Onion ne içindir</a></li>
+<li><a href="#reading-external-data">Dış verileri okuma</a></li>
+<li><a href="#design-goals">Tasarım hedefleri</a></li>
+<li><a href="#language-characteristics">Dilin Özellikleri</a></li>
+<li class="sub"><a href="#statically-typed">Statik Tipli</a></li>
+<li class="sub"><a href="#object-oriented">Nesne Yönelimli</a></li>
+<li class="sub"><a href="#functional-elements">Fonksiyonel Öğeler</a></li>
+<li class="sub"><a href="#jvm-target">JVM Hedefi</a></li>
+<li class="sub"><a href="#java-interoperability">Java ile Birlikte Çalışma</a></li>
+<li><a href="#compilation-model">Derleme Modeli</a></li>
+<li class="sub"><a href="#compilation-modes">Derleme Biçimleri</a></li>
+<li><a href="#syntax-highlights">Sözdiziminden Öne Çıkanlar</a></li>
+<li class="sub"><a href="#fields-with-val-var">val / var ile Alanlar</a></li>
+<li class="sub"><a href="#type-annotations-with">: ile Tip Bildirimleri</a></li>
+<li class="sub"><a href="#static-access-with">:: ile Statik Erişim</a></li>
+<li class="sub"><a href="#type-casting-with-as">as ile Tip Dönüşümü</a></li>
+<li class="sub"><a href="#pattern-matching-with-match">match ile Desen Eşleştirme</a></li>
+<li><a href="#whats-different-from-java">Java'dan Farkı Ne?</a></li>
+<li><a href="#current-limitations">Current Limitations</a></li>
+<li><a href="#next-steps">Sonraki Adımlar</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Ara">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Belgelerde ara" aria-label="Belgelerde ara" aria-controls="site-results"><button type="submit" class="icon" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

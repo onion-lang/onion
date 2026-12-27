@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM 扩展库（onion-llm） - Onion Programming Language</title>
+<meta name="description" content="onion-llm 是 Onion 的第一个扩展库：它是可选的库，作为独立的 Maven 构件与 onion.jar 并列发布，而不是包含在其中。它通过 Anthropic Messages API 调用 Claude，并把回答读成带类型的记录，用的正是读取 JSON 文件的那个 Shape：">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="LLM 扩展库（onion-llm） - Onion Programming Language">
+<meta property="og:description" content="onion-llm 是 Onion 的第一个扩展库：它是可选的库，作为独立的 Maven 构件与 onion.jar 并列发布，而不是包含在其中。它通过 Anthropic Messages API 调用 Claude，并把回答读成带类型的记录，用的正是读取 JSON 文件的那个 Shape：">
+<link rel="canonical" href="https://onion-lang.org/zh-Hans/batteries/llm/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/batteries/llm/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/batteries/llm/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/batteries/llm/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/batteries/llm/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/batteries/llm/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/batteries/llm/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/batteries/llm/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/batteries/llm/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/batteries/llm/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/batteries/llm/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/batteries/llm/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/batteries/llm/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/batteries/llm/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/batteries/llm/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="复制" data-copied="已复制" data-none="没有找到结果" data-results="条结果" data-failed="无法加载搜索索引" data-prefix="zh-Hans/">
+<a class="skip" href="#site-main">跳到正文</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="菜单" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="语言: 简体中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>简体中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../batteries/llm/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/batteries/llm/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../../zh-Hant/batteries/llm/">繁體中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/batteries/llm/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/batteries/llm/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/batteries/llm/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/batteries/llm/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/batteries/llm/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/batteries/llm/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../../it/batteries/llm/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../../tr/batteries/llm/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../../vi/batteries/llm/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../../id/batteries/llm/">Bahasa Indonesia</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="栏目"><ul>
+<li><a href="../../">首页</a></li>
+<li><a href="../../getting-started/installation/">快速入门</a></li>
+<li><a href="../../guide/overview/">语言指南</a></li>
+<li><a href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">示例</a></li>
+<li><a href="../../tools/compiler/">工具</a></li>
+<li><a href="./" class="open">扩展库</a></li>
+<li><a href="../../reference/specification/">参考</a></li>
+<li><a href="../../contributing/development/">参与贡献</a></li>
+<li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="菜单"><ul>
+<li><a class="tab" href="../../">首页</a></li>
+<li><a class="tab" href="../../getting-started/installation/">快速入门</a></li>
+<li><a class="tab" href="../../guide/overview/">语言指南</a></li>
+<li><a class="tab" href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">示例</a></li>
+<li><a class="tab" href="../../tools/compiler/">工具</a></li>
+<li class="open"><a class="tab" href="./">扩展库</a><ul>
+<li><a href="./" aria-current="page">LLM 扩展库（onion-llm）</a></li>
+</ul></li>
+<li><a class="tab" href="../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="llm-battery-onion-llm">LLM 扩展库（<code>onion-llm</code>）<a class="anchor" href="#llm-battery-onion-llm" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本页内容</summary><ul>
+<li><a href="#install">安装</a></li>
+<li class="sub"><a href="#an-unreleased-build">尚未发布的构建</a></li>
+<li><a href="#the-api">API</a></li>
+<li class="sub"><a href="#defaults">默认值</a></li>
+<li class="sub"><a href="#how-a-response-is-read">响应的读取方式</a></li>
+<li><a href="#errors">错误</a></li>
+<li><a href="#effects-and-plan">效果与 --plan</a></li>
+<li><a href="#testing-without-an-api-key">不用 API 密钥进行测试</a></li>
+<li><a href="#building-the-battery">构建扩展库</a></li>
+</ul></details>
+<p><code>onion-llm</code> 是 Onion 的第一个<em>扩展库</em>：它是可选的库，作为独立的 Maven 构件与 <code>onion.jar</code> 并列发布，而不是包含在其中。它通过 Anthropic Messages API 调用 Claude，并把回答读成带类型的记录，用的正是读取 JSON 文件的那个 <code>Shape</code>：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.onion-lang:onion-llm:&lt;version&gt;"</span>
+<span class="k">import</span> { onion.llm.<span class="t">Llm</span>; onion.llm.<span class="t">LlmError</span> }
+
+<span class="k">record</span> <span class="t">Action</span>(owner: <span class="t">String</span>, task: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+<span class="k">record</span> <span class="t">Summary</span>(title: <span class="t">String</span>, actions: <span class="t">List</span>[<span class="t">Action</span>], risk: <span class="t">Int</span>?) { <span class="k">shape</span> doc = json }
+
+<span class="k">val</span> claude = <span class="t">Llm</span>::<span class="f">claude</span>().<span class="f">effort</span>(<span class="s">"low"</span>).<span class="f">system</span>(<span class="s">"You summarize meetings."</span>)
+<span class="k">val</span> r: <span class="t">Result</span>[<span class="t">Summary</span>, <span class="t">LlmError</span>] = claude.<span class="f">ask</span>(<span class="t">Summary</span>::<span class="f">doc</span>(), <span class="s">"Summarize: "</span> + notes)
+r <span class="k">match</span> {
+  <span class="k">case</span> ok: <span class="t">Result</span>.<span class="t">Ok</span> =&gt; <span class="f">println</span>(ok.<span class="f">value</span>().<span class="f">title</span>())
+  <span class="k">case</span> err: <span class="t">Result</span>.<span class="t">Err</span> =&gt;
+    err.<span class="f">error</span>() <span class="k">match</span> {
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Refusal</span> =&gt; <span class="f">println</span>(<span class="s">"declined: "</span> + e.<span class="f">category</span>())
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Invalid</span> =&gt; <span class="k">foreach</span> d: <span class="t">Defect</span> <span class="k">in</span> e.<span class="f">defects</span>() { <span class="f">println</span>(d.<span class="f">describe</span>()) }
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Truncated</span> =&gt; <span class="f">println</span>(<span class="s">"output cut at max_tokens"</span>)
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Api</span> =&gt; <span class="f">println</span>(<span class="s">"api "</span> + e.<span class="f">status</span>() + <span class="s">": "</span> + e.<span class="f">message</span>())
+      <span class="k">case</span> e: <span class="t">LlmError</span>.<span class="t">Transport</span> =&gt; <span class="f">println</span>(<span class="s">"network: "</span> + e.<span class="f">message</span>())
+    }
+}
+
+<span class="k">val</span> t: <span class="t">Result</span>[<span class="t">String</span>, <span class="t">LlmError</span>] = claude.<span class="f">text</span>(<span class="s">"Say hi in Japanese"</span>)
+</code></pre></div>
+<p>回答的形状只由记录描述。<code>Summary::doc().jsonSchema()</code> 作为结构化输出的格式发送，所以模型受到这个形状的约束；<code>Summary::doc().parse(...)</code> 读取回复，所以仍然不符合的内容会以带路径的缺陷返回，例如 <code>actions[1].owner</code>，而不是抛出异常。</p>
+<h2 id="install">安装<a class="anchor" href="#install" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>各版本以 <code>org.onion-lang:onion-llm</code> 发布到 Maven Central，版本号与 Onion 本身相同。脚本只需要 <code>//&gt; using dep</code> 这一行（参见<a href="../../tools/script-runner/">脚本运行器</a>）：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.onion-lang:onion-llm:&lt;version&gt;"</span>
+</code></pre></div>
+<p>项目则在 <code>onion.toml</code> 中列出它：</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
+<span class="s">"org.onion-lang:onion-llm"</span> = <span class="s">"&lt;version&gt;"</span>
+</code></pre></div>
+<div class="table" role="region" aria-label="/" tabindex="0"><table>
+<thead><tr><th></th><th></th></tr>
+</thead>
+<tbody>
+<tr><td>坐标</td><td><code>org.onion-lang:onion-llm:&lt;version&gt;</code></td></tr>
+<tr><td>包</td><td><code>onion.llm</code> (<code>Llm</code>, <code>Claude</code>, <code>LlmError</code>)</td></tr>
+<tr><td>依赖</td><td><code>com.anthropic:anthropic-java</code> 2.68.0（官方 Java SDK）</td></tr>
+<tr><td>Onion 运行时</td><td><code>org.onion-lang:onion</code>，范围为 <code>provided</code>：脚本本来就带着 <code>onion.jar</code> 运行，所以扩展库不会再带来一份</td></tr>
+</tbody></table></div>
+<p>Onion 运行时特意设为 <code>provided</code>。<code>//&gt; using dep</code> 和 <code>[dependencies]</code> 会把全部传递依赖放到 classpath 上，所以普通依赖会在正在运行脚本的编译器旁边再加载一个编译器（以及它的 ASM、JLine 和 LSP4J），版本还可能不同。直接使用这个扩展库的 Java 或 Kotlin 程序，需要自己声明相同版本的 <code>org.onion-lang:onion</code>。</p>
+<h3 id="an-unreleased-build">尚未发布的构建<a class="anchor" href="#an-unreleased-build" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>要试用尚未发布的扩展库，请从 Onion 的检出目录构建一个 Maven 仓库：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on maven --version 0.135.0-local
+</code></pre></div>
+<p>这也会运行扩展库的测试。仓库位于检出目录中的 <code>target/standalone/maven</code>，只包含你指定的版本。</p>
+<p>然后在依赖旁边写上这个仓库，用绝对的 <code>file:</code> URL。脚本中使用 <code>//&gt; using repository</code>，<code>onion.toml</code> 中使用 <code>[[repositories]]</code>：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.onion-lang:onion-llm:0.135.0-local"</span>
+<span class="c">//&gt; using repository "file:///home/you/onion/target/standalone/maven"</span>
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
+<span class="s">"org.onion-lang:onion-llm"</span> = <span class="s">"0.135.0-local"</span>
+
+<span class="k">[[repositories]</span>]
+url = <span class="s">"file:///home/you/onion/target/standalone/maven"</span>
+</code></pre></div>
+<p>在 Windows 上，URL 形如 <code>file:///C:/Users/you/onion/target/standalone/maven</code>。</p>
+<p><code>onion.jar</code> 本身不变：只有要求使用扩展库和 SDK 的脚本与项目，才会把它们放到 classpath 上。</p>
+<h2 id="the-api">API<a class="anchor" href="#the-api" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Llm::claude()</code> 返回一个 <code>Claude</code>，即对客户端的不可变描述。构建器的每一步都返回新的 <code>Claude</code>，原来的保持不变，所以可以共享一个基础客户端，再按需调整。构建过程没有效果；只有 <code>ask</code> 和 <code>text</code> 会调用 API。</p>
+<div class="table" role="region" aria-label="方法 / 含义" tabindex="0"><table>
+<thead><tr><th>方法</th><th>含义</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Llm::claude()</code></td><td>使用下面的默认值</td></tr>
+<tr><td><code>Llm::claude(model)</code></td><td>使用默认值，但换一个模型</td></tr>
+<tr><td><code>.model(id)</code></td><td>模型 ID，例如 <code>"claude-sonnet-5-5"</code></td></tr>
+<tr><td><code>.effort(level)</code></td><td><code>output_config.effort</code>: <code>"low"</code>, <code>"medium"</code>, <code>"high"</code>, <code>"xhigh"</code>, <code>"max"</code></td></tr>
+<tr><td><code>.maxTokens(n)</code></td><td><code>max_tokens</code>，输出的上限</td></tr>
+<tr><td><code>.system(text)</code></td><td>系统提示词（<code>null</code> 会去掉它）</td></tr>
+<tr><td><code>.fallbacks(on)</code></td><td>服务器端的拒绝后备，默认开启</td></tr>
+<tr><td><code>.baseUrl(url)</code></td><td>把请求发往别处：网关、代理，或测试用的本地假服务器</td></tr>
+<tr><td><code>.apiKey(key)</code></td><td>使用这个密钥，而不是从环境中取得</td></tr>
+<tr><td><code>.ask(shape, prompt)</code></td><td><code>Result[T, LlmError]</code>：通过 <code>json</code> shape 读取的回答</td></tr>
+<tr><td><code>.text(prompt)</code></td><td><code>Result[String, LlmError]</code>：自由文本的回答</td></tr>
+</tbody></table></div>
+<p>构建器的某一步得到错误的值时（<code>effort("extreme")</code>、<code>maxTokens(0)</code>、相对的 <code>baseUrl</code>），会在写下它的地方抛出 <code>IllegalArgumentException</code>。把没有 JSON Schema 的 shape 传给 <code>ask</code> 也是如此：只有 <code>shape name = json</code> 的 shape 才有（<code>Shape.hasJsonSchema()</code>），传入正则或 config shape 是编程错误，不该等到响应回来才发现。<code>Http::request</code> 的构建器遵循同样的规则。</p>
+<h3 id="defaults">默认值<a class="anchor" href="#defaults" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="table" role="region" aria-label="设置 / 默认值 / 修改方式" tabindex="0"><table>
+<thead><tr><th>设置</th><th>默认值</th><th>修改方式</th></tr>
+</thead>
+<tbody>
+<tr><td>模型</td><td><code>claude-opus-5-5</code></td><td><code>.model(...)</code></td></tr>
+<tr><td>投入程度（effort）</td><td><code>"medium"</code></td><td><code>.effort(...)</code></td></tr>
+<tr><td><code>max_tokens</code></td><td>16000</td><td><code>.maxTokens(...)</code></td></tr>
+<tr><td>拒绝后备</td><td><strong>开启</strong>：<code>fallbacks: "default"</code>，并附带 beta 头 <code>server-side-fallback-2026-07-01</code></td><td><code>.fallbacks(false)</code></td></tr>
+<tr><td>凭据</td><td><code>ANTHROPIC_API_KEY</code>，或 <code>ant auth login</code> 的配置</td><td><code>.apiKey(...)</code></td></tr>
+<tr><td>重试</td><td>由 SDK 决定：遇到 429、5xx 和连接失败时重试 2 次，间隔逐次加长</td><td>—</td></tr>
+</tbody></table></div>
+<p>拒绝后备默认开启。当安全分类器拒绝某个请求时，API 会在服务器端用 Anthropic 针对该拒绝类别推荐的后备模型重新运行它，而不是把拒绝返回给你。只有链上的每个模型都拒绝时，你才会看到 <code>LlmError.Refusal</code>。<code>.fallbacks(false)</code> 既不发送 <code>fallbacks</code> 字段，也不发送 beta 头，所以被拒绝的请求会直接作为拒绝返回。</p>
+<p>扩展库从不发送 <code>thinking</code> 参数。Claude Opus 5.5 总是会思考，对 <code>thinking: {type: "disabled"}</code> 和 token 预算都会返回 400。请用 effort 来控制：effort 越低，思考越少。请求不使用流式传输。</p>
+<p>凭据的取得方式与 SDK 的 <code>fromEnv()</code> 相同：先看 <code>ANTHROPIC_API_KEY</code>（或 <code>ANTHROPIC_AUTH_TOKEN</code>），否则使用 <code>ant auth login</code> 的配置。<code>ANTHROPIC_BASE_URL</code> 也会生效，<code>.baseUrl(...)</code> 会覆盖它。完全没有凭据时，请求仍会在未认证的状态下发出，并以 <code>LlmError.Api</code> 401 <code>authentication_error</code> 返回。</p>
+<h3 id="how-a-response-is-read">响应的读取方式<a class="anchor" href="#how-a-response-is-read" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>每次调用都按固定的顺序检查响应：</p>
+<ol>
+<li><code>stop_reason: "refusal"</code> 成为 <code>LlmError.Refusal</code>；如果 API 给出了 <code>stop_details</code> 中的类别和说明，也会一并带上。拒绝是 HTTP 200，所以要在读取内容之前检查。</li>
+<li><code>stop_reason: "max_tokens"</code>（或 <code>"model_context_window_exceeded"</code>）成为 <code>LlmError.Truncated</code>，并保留已有的部分文本。</li>
+<li>除此之外，回答就是响应中文本块的文本；思考块会被跳过。<code>text</code> 直接返回它。<code>ask</code> 用 <code>shape.parse</code> 读取它，而 <code>Outcome.Bad</code> 会成为 <code>LlmError.Invalid</code>，带有每个缺陷和原始文本。</li>
+</ol>
+<h2 id="errors">错误<a class="anchor" href="#errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>LlmError</code> 是一个密封接口，其中嵌套了五个记录。模式用点号写出嵌套类型的名称，对密封类型的 <code>match</code> 会检查是否穷尽。所以本页开头的 <code>match</code> 不需要 <code>case _</code>，漏掉一种情况就是编译错误（E0042）。</p>
+<div class="table" role="region" aria-label="情况 / 组成部分 / 何时出现" tabindex="0"><table>
+<thead><tr><th>情况</th><th>组成部分</th><th>何时出现</th></tr>
+</thead>
+<tbody>
+<tr><td><code>LlmError.Transport</code></td><td><code>message()</code>, <code>cause()</code></td><td>没有 HTTP 响应：连接失败或中断、响应无法读取，或者已配置的凭据来源无法解析</td></tr>
+<tr><td><code>LlmError.Api</code></td><td><code>status()</code>, <code>errorType()</code>, <code>message()</code>, <code>retryable()</code></td><td>API 以错误状态作答。<code>errorType()</code> 是 API 的错误类型（<code>"invalid_request_error"</code>、<code>"rate_limit_error"</code>、<code>"overloaded_error"</code> 等）。<code>retryable()</code> 对 429 和 5xx 为 true；SDK 已经重试过这些请求</td></tr>
+<tr><td><code>LlmError.Refusal</code></td><td><code>category()</code>, <code>explanation()</code></td><td><code>stop_reason: "refusal"</code>。两个组成部分都可能是 null</td></tr>
+<tr><td><code>LlmError.Truncated</code></td><td><code>stopReason()</code>, <code>partialText()</code></td><td>输出达到了 <code>max_tokens</code>：请调高 <code>.maxTokens(...)</code></td></tr>
+<tr><td><code>LlmError.Invalid</code></td><td><code>defects()</code>, <code>rawText()</code></td><td>回答无法按 shape 读取</td></tr>
+</tbody></table></div>
+<p>每种情况还有 <code>describe()</code>，用一行文字说明它。</p>
+<p>API 错误的类型是 <code>errorType()</code>，不是 <code>type()</code>：<code>type</code> 是 Onion 的保留字，所以 <code>e.type()</code> 无法解析。</p>
+<p>错误是值：<code>ask</code> 和 <code>text</code> 把它们放在 <code>Err</code> 中返回，从不抛出。例外只有上面的编程错误（<code>IllegalArgumentException</code>）和线程被中断的情况。</p>
+<h2 id="effects-and-plan">效果与 <code>--plan</code><a class="anchor" href="#effects-and-plan" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>扩展库的 jar 在 <code>META-INF/onion/effect-table.txt</code> 中附带一张效果表：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">onion.llm.Llm#*=pure
+onion.llm.Claude#*=pure
+onion.llm.Claude#ask=net:api.anthropic.com,env:ANTHROPIC_API_KEY
+onion.llm.Claude#text=net:api.anthropic.com,env:ANTHROPIC_API_KEY
+onion.llm.LlmError#*=pure
+</code></pre></div>
+<p>构建客户端是 <code>pure</code>。<code>ask</code> 和 <code>text</code> 是 <code>net</code>（访问 <code>api.anthropic.com</code>）和 <code>env</code>（读取 <code>ANTHROPIC_API_KEY</code>）。错误值是 <code>pure</code>。</p>
+<p>编译器会从 classpath 上的 jar 读取这张表（参见<a href="../../reference/effects/">效果参考</a>）。所以调用 Claude 的 <code>tool</code> 要声明真实的效果，漏掉 <code>net</code> 或 <code>env</code> 就是错误（E0077）：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">summarize</span>(notes: <span class="t">String</span>, out: <span class="t">String</span>): <span class="t">Int</span>
+  <span class="k">requires</span> { <span class="f">read</span>(notes), <span class="f">write</span>(out), net, env, console } {
+  <span class="t">Llm</span>::<span class="f">claude</span>().<span class="f">ask</span>(<span class="t">Summary</span>::<span class="f">doc</span>(), <span class="t">Files</span>::<span class="f">readText</span>(notes)) <span class="k">match</span> {
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Ok</span>(s) =&gt; <span class="t">Files</span>::<span class="f">writeText</span>(out, s.<span class="f">title</span>()); <span class="k">return</span> <span class="n">0</span>
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Err</span>(e) =&gt; <span class="f">println</span>(e.<span class="f">describe</span>()); <span class="k">return</span> <span class="n">1</span>
+  }
+}
+</code></pre></div>
+<p><code>--plan</code> 显示这个 tool 会触及什么，而不调用 API：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion summarize.on --plan notes.txt summary.txt
+plan: `summarize` would
+  read    derived from notes = notes.txt
+  write   derived from out = summary.txt
+  net     api.anthropic.com
+  env     ANTHROPIC_API_KEY
+  console
+</code></pre></div>
+<h2 id="testing-without-an-api-key">不用 API 密钥进行测试<a class="anchor" href="#testing-without-an-api-key" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>让客户端指向一个像 Messages API 那样作答的本地服务器。<code>baseUrl</code> 和 <code>apiKey</code> 就是为此准备的。绝不该访问网络的测试，可以启动一个 <code>onion.Server</code>，返回事先准备好的响应，然后停止它：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.llm.<span class="t">Llm</span>; onion.llm.<span class="t">Claude</span>; onion.llm.<span class="t">LlmError</span> }
+
+<span class="k">def</span> <span class="f">summarizeAgainst</span>(fixture: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">Summary</span>, <span class="t">LlmError</span>] {
+  <span class="k">val</span> body = <span class="t">Files</span>::<span class="f">readText</span>(<span class="s">"tests/fixtures/"</span> + fixture)
+  <span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(<span class="s">"127.0.0.1"</span>, <span class="n">0</span>).handleAll { req -&gt;
+    <span class="t">Server</span>::<span class="f">status</span>(<span class="n">200</span>, body).<span class="f">withHeader</span>(<span class="s">"Content-Type"</span>, <span class="s">"application/json"</span>)
+  }
+  <span class="k">try</span> {
+    <span class="k">val</span> claude: <span class="t">Claude</span> = <span class="t">Llm</span>::<span class="f">claude</span>().<span class="f">baseUrl</span>(<span class="s">"http://127.0.0.1:"</span> + server.<span class="f">port</span>()).<span class="f">apiKey</span>(<span class="s">"test-key"</span>)
+    <span class="k">return</span> claude.<span class="f">ask</span>(<span class="t">Summary</span>::<span class="f">doc</span>(), <span class="s">"notes"</span>)
+  } <span class="k">finally</span> {
+    server.<span class="f">stop</span>()
+  }
+}
+</code></pre></div>
+<p>事先准备的响应采用 Messages API 的形状：<code>content</code> 里先是一个思考块，再是一个文本块，另有 <code>stop_reason</code>。如果是拒绝，<code>content</code> 为空，<code>stop_reason</code> 是 <code>"refusal"</code>，<code>stop_details</code> 带有 <code>category</code> 和 <code>explanation</code>。</p>
+<h2 id="building-the-battery">构建扩展库<a class="anchor" href="#building-the-battery" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>扩展库位于 <code>batteries/llm</code>，从不包含在 <code>onion.jar</code> 中。一个任务就能构建并测试它：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on test-llm   <span class="c"># writes target/standalone/onion-llm.jar</span>
+</code></pre></div>
+<p>测试从不访问网络。它们让客户端指向本地的 <code>com.sun.net.httpserver.HttpServer</code>，后者返回准备好的 Messages API JSON 并记录每个请求，因此可以检查发送的内容：模型、<code>output_config.effort</code>、作为 <code>output_config.format</code> 的 shape 的 JSON Schema、<code>fallbacks: "default"</code> 和 beta 头。</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hans/batteries/llm.md">编辑此页</a></p>
+<nav class="turn" aria-label="上一页 / 下一页">
+<a class="previous" rel="prev" href="../../tools/language-server/"><span>上一页</span>语言服务器</a>
+<a class="next" rel="next" href="../../reference/specification/"><span>下一页</span>语言规范</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本页内容"><p>本页内容</p><ul>
+<li><a href="#install">安装</a></li>
+<li class="sub"><a href="#an-unreleased-build">尚未发布的构建</a></li>
+<li><a href="#the-api">API</a></li>
+<li class="sub"><a href="#defaults">默认值</a></li>
+<li class="sub"><a href="#how-a-response-is-read">响应的读取方式</a></li>
+<li><a href="#errors">错误</a></li>
+<li><a href="#effects-and-plan">效果与 --plan</a></li>
+<li><a href="#testing-without-an-api-key">不用 API 密钥进行测试</a></li>
+<li><a href="#building-the-battery">构建扩展库</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜索文档" aria-label="搜索文档" aria-controls="site-results"><button type="submit" class="icon" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

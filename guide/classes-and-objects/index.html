@@ -14,12 +14,17 @@
 <link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/classes-and-objects/">
 <link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/classes-and-objects/">
 <link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/classes-and-objects/">
+<link rel="alternate" hreflang="zh-Hant" href="https://onion-lang.org/zh-Hant/guide/classes-and-objects/">
 <link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/classes-and-objects/">
 <link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/classes-and-objects/">
 <link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/classes-and-objects/">
 <link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/classes-and-objects/">
 <link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/classes-and-objects/">
 <link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/classes-and-objects/">
+<link rel="alternate" hreflang="it" href="https://onion-lang.org/it/guide/classes-and-objects/">
+<link rel="alternate" hreflang="tr" href="https://onion-lang.org/tr/guide/classes-and-objects/">
+<link rel="alternate" hreflang="vi" href="https://onion-lang.org/vi/guide/classes-and-objects/">
+<link rel="alternate" hreflang="id" href="https://onion-lang.org/id/guide/classes-and-objects/">
 <link rel="icon" href="../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
@@ -37,12 +42,17 @@
 <li><a lang="en" hreflang="en" aria-current="true" href="./">English</a></li>
 <li><a lang="ja" hreflang="ja" href="../../ja/guide/classes-and-objects/">日本語</a></li>
 <li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/guide/classes-and-objects/">简体中文</a></li>
+<li><a lang="zh-Hant" hreflang="zh-Hant" href="../../zh-Hant/guide/classes-and-objects/">繁體中文</a></li>
 <li><a lang="es" hreflang="es" href="../../es/guide/classes-and-objects/">Español</a></li>
 <li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/guide/classes-and-objects/">Português (Brasil)</a></li>
 <li><a lang="ko" hreflang="ko" href="../../ko/guide/classes-and-objects/">한국어</a></li>
 <li><a lang="fr" hreflang="fr" href="../../fr/guide/classes-and-objects/">Français</a></li>
 <li><a lang="de" hreflang="de" href="../../de/guide/classes-and-objects/">Deutsch</a></li>
 <li><a lang="ru" hreflang="ru" href="../../ru/guide/classes-and-objects/">Русский</a></li>
+<li><a lang="it" hreflang="it" href="../../it/guide/classes-and-objects/">Italiano</a></li>
+<li><a lang="tr" hreflang="tr" href="../../tr/guide/classes-and-objects/">Türkçe</a></li>
+<li><a lang="vi" hreflang="vi" href="../../vi/guide/classes-and-objects/">Tiếng Việt</a></li>
+<li><a lang="id" hreflang="id" href="../../id/guide/classes-and-objects/">Bahasa Indonesia</a></li>
 </ul></details>
 <button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
 <a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
@@ -104,10 +114,12 @@
 <li class="sub"><a href="#access-modifiers">Access Modifiers</a></li>
 <li class="sub"><a href="#static-members">Static Members</a></li>
 <li><a href="#constructors">Constructors</a></li>
+<li class="sub"><a href="#code-that-runs-at-construction">Code That Runs at Construction</a></li>
 <li class="sub"><a href="#superclass-arguments">Superclass Arguments</a></li>
 <li class="sub"><a href="#classes-without-a-primary-constructor">Classes Without a Primary Constructor</a></li>
 <li class="sub"><a href="#field-initializers">Field Initializers</a></li>
 <li class="sub"><a href="#checked-exceptions">Checked Exceptions</a></li>
+<li class="sub"><a href="#an-exception-of-your-own">An Exception of Your Own</a></li>
 <li class="sub"><a href="#what-a-constructors-arguments-may-not-do">What a Constructor's Arguments May Not Do</a></li>
 <li><a href="#methods">Methods</a></li>
 <li class="sub"><a href="#instance-methods">Instance Methods</a></li>
@@ -164,6 +176,15 @@ arguments work like everywhere else.</p>
 
 <span class="k">val</span> p = <span class="k">new</span> <span class="t">Point</span>(<span class="n">3</span>, <span class="n">4</span>)        <span class="c">// p.x, p.y readable; p.x = 9 is an error (val)</span>
 <span class="k">val</span> c = <span class="k">new</span> <span class="t">Conf</span>(port = <span class="n">9090</span>)  <span class="c">// host defaults to "localhost"</span>
+</code></pre></div>
+<p>Put <code>private</code>, <code>protected</code> or <code>internal</code> before <code>val</code>/<code>var</code> to keep the field from the outside:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Session</span>(<span class="k">val</span> user: <span class="t">String</span>, <span class="k">private</span> <span class="k">val</span> key: <span class="t">String</span>, <span class="k">private</span> <span class="k">var</span> hits: <span class="t">Int</span> = <span class="n">0</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">touch</span>(): <span class="t">Int</span> { hits++; <span class="k">return</span> hits }
+}
+
+<span class="k">val</span> s = <span class="k">new</span> <span class="t">Session</span>(<span class="s">"ann"</span>, <span class="s">"k1"</span>)
+<span class="f">println</span>(s.user)      <span class="c">// s.key is an error (E0014)</span>
 </code></pre></div>
 <p>A class with a primary constructor can still declare more constructors with
 <code>def this</code>, and each of them <strong>delegates to the primary</strong> with <code>: this(...)</code>.
@@ -260,9 +281,28 @@ always constructed the way the <code>extends</code> clause says.</li>
 <span class="k">val</span> b = <span class="k">new</span> <span class="t">Point</span>(<span class="n">3</span>)                     <span class="c">// y == 0</span>
 <span class="k">val</span> c = <span class="k">new</span> <span class="t">Point</span>()                      <span class="c">// x == 0, y == 0</span>
 </code></pre></div>
-<p>A <code>def this</code> in a class with a primary constructor that does not delegate is an
-error (<code>E0087</code>). Before this rule existed, <code>class P(val x: Int) { def this { } }</code>
-compiled and <code>new P().x</code> was <code>0</code>.</p>
+<p>Any other <code>def this</code> with parameters in a class with a primary constructor is an error (<code>E0087</code>).</p>
+<h3 id="code-that-runs-at-construction">Code That Runs at Construction<a class="anchor" href="#code-that-runs-at-construction" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>def this { ... }</code>, without parameters, beside a primary constructor runs on every <code>new</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Grid</span>(<span class="k">val</span> rows: <span class="t">Int</span>, <span class="k">val</span> cols: <span class="t">Int</span>, fill: (<span class="t">Int</span>, <span class="t">Int</span>) -&gt; <span class="t">Int</span>) {
+  <span class="k">val</span> cells: <span class="t">Int</span>[][] = <span class="k">new</span> <span class="t">Int</span>[rows][cols]
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="k">if</span> rows &lt; <span class="n">1</span> { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"rows: </span><span class="i">#{</span>rows<span class="i">}</span><span class="s">"</span>) }
+    <span class="k">foreach</span> r <span class="k">in</span> <span class="n">0</span>..&lt;rows { <span class="k">foreach</span> c <span class="k">in</span> <span class="n">0</span>..&lt;cols { cells[r][c] = <span class="f">fill</span>(r, c) } }
+  }
+  <span class="k">def</span> <span class="f">at</span>(r: <span class="t">Int</span>, c: <span class="t">Int</span>): <span class="t">Int</span> = cells[r][c]
+}
+
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Grid</span>(<span class="n">2</span>, <span class="n">3</span>, (r, c) -&gt; r * <span class="n">10</span> + c).<span class="f">at</span>(<span class="n">1</span>, <span class="n">2</span>))   <span class="c">// 12</span>
+</code></pre></div>
+<ul>
+<li>It runs after the parameters are stored and the field initializers have run.</li>
+<li>It reads every parameter of the primary constructor. Assigning to a <code>val</code>/<code>var</code> parameter's name
+sets the field.</li>
+<li>A class has at most one. <code>throws</code> goes before its body, as on a method.</li>
+<li><code>def this : this(0) { }</code>, which delegates, is still an ordinary constructor.</li>
+</ul>
 <h3 id="superclass-arguments">Superclass Arguments<a class="anchor" href="#superclass-arguments" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Arguments for the superclass constructor are written on the <code>extends</code> clause, and
 only there. A secondary constructor reaches them by delegating to the primary:</p>
@@ -318,15 +358,23 @@ A plain (non-<code>val</code>/<code>var</code>) parameter is still not a field:<
 <li>In an initializer it wins over a field of the same name.</li>
 <li>A lambda in an initializer keeps its value after the constructor returns.</li>
 </ul>
-<p>A field's type can be left out when its value names it: <code>new T(...)</code>, a literal, or <code>(e as T)</code>:</p>
+<p>A field's type can be left out when its value names it: <code>new T(...)</code>, a literal such as <code>1</code> or
+<code>re"\d+"</code>, or <code>(e as T)</code>:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Cache</span> {
   <span class="k">val</span> lock = <span class="k">new</span> java.util.concurrent.locks.<span class="t">ReentrantLock</span>()
   <span class="k">val</span> seen = <span class="k">new</span> java.util.<span class="t">HashSet</span>[<span class="t">String</span>]()
+  <span class="k">val</span> word = <span class="f">re</span><span class="s">"\w+"</span>
   <span class="k">var</span> hits = <span class="n">0</span>
 }
 </code></pre></div>
 <ul>
-<li>Any other value, such as a call or a list literal, needs the type: <code>val history: List[Int] = []</code>.</li>
+<li>A list or map literal counts when its values are all of one kind: <code>val weights = ["a": 1, "b": 2]</code>.</li>
+<li>Any other value, such as a call or an empty list, needs the type: <code>val history: List[Int] = []</code>.</li>
+<li>An enum constant counts: <code>var state = State::IDLE</code>.</li>
+<li>So does a constant or a static call of a library: <code>val pool = Executors::newFixedThreadPool(4)</code>.
+A call of a class in the same program needs the type (<code>E0135</code>), as does one whose result depends on
+its arguments, such as <code>Math::abs(x)</code>.</li>
+<li>A field that keeps a constructor parameter takes its type: <code>class Lru(limit: Int) { val max = limit }</code>.</li>
 <li><code>new T(...)</code> gives exactly <code>T</code>. Write the type to keep a wider one: <code>val seen: Set[String] = ...</code>.</li>
 </ul>
 <h3 id="checked-exceptions">Checked Exceptions<a class="anchor" href="#checked-exceptions" aria-hidden="true" tabindex="-1">#</a></h3>
@@ -339,6 +387,16 @@ before the body. Onion does not check them; Java callers must catch or declare t
   <span class="k">def</span> <span class="k">this</span>(dir: <span class="t">String</span>, name: <span class="t">String</span>) : <span class="k">this</span>(dir + <span class="s">"/"</span> + name) <span class="k">throws</span> <span class="t">IOException</span> {
     <span class="k">if</span> name == <span class="s">""</span> { <span class="k">throw</span> <span class="k">new</span> <span class="t">IOException</span>(<span class="s">"no name"</span>) }
   }
+}
+</code></pre></div>
+<h3 id="an-exception-of-your-own">An Exception of Your Own<a class="anchor" href="#an-exception-of-your-own" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Hand the message and the cause on to the superclass. The cause may be left out:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">DeployFailed</span>(msg: <span class="t">String</span>, cause: <span class="t">Throwable</span>? = <span class="k">null</span>) <span class="k">extends</span> <span class="t">RuntimeException</span>(msg, cause)
+
+<span class="k">try</span> {
+  <span class="k">throw</span> <span class="k">new</span> <span class="t">DeployFailed</span>(<span class="s">"no space left"</span>)
+} <span class="k">catch</span> e: <span class="t">DeployFailed</span> {
+  <span class="f">println</span>(e.<span class="f">getMessage</span>())
 }
 </code></pre></div>
 <h3 id="what-a-constructors-arguments-may-not-do">What a Constructor's Arguments May Not Do<a class="anchor" href="#what-a-constructors-arguments-may-not-do" aria-hidden="true" tabindex="-1">#</a></h3>
@@ -517,6 +575,16 @@ are equivalent:</p>
 <span class="k">val</span> b2: <span class="t">Box</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">Box</span>[<span class="t">String</span>](<span class="s">"y"</span>)  <span class="c">// explicit — same result</span>
 <span class="k">val</span> b3 = <span class="k">new</span> <span class="t">Box</span>(<span class="s">"z"</span>)                       <span class="c">// T inferred from the argument</span>
 </code></pre></div>
+<p>A Java class takes them from its arguments too:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.* }
+
+<span class="k">record</span> <span class="t">Job</span>(id: <span class="t">Int</span>, priority: <span class="t">Int</span>)
+
+<span class="k">val</span> ages = [<span class="s">"bob"</span>: <span class="n">27</span>, <span class="s">"ann"</span>: <span class="n">41</span>]
+<span class="k">val</span> sorted = <span class="k">new</span> <span class="t">TreeMap</span>(ages)                                        <span class="c">// TreeMap[String, Int]</span>
+<span class="k">val</span> copy = <span class="k">new</span> <span class="t">ArrayList</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>])                                   <span class="c">// ArrayList[Int]</span>
+<span class="k">val</span> queue = <span class="k">new</span> <span class="t">PriorityQueue</span>((a: <span class="t">Job</span>, b: <span class="t">Job</span>) -&gt; b.<span class="f">priority</span>() - a.<span class="f">priority</span>())   <span class="c">// PriorityQueue[Job]</span>
+</code></pre></div>
 <p>Arguments that differ settle on the type they share, in a function as in a constructor:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> {}
 <span class="k">record</span> <span class="t">Circle</span>(r: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
@@ -533,9 +601,26 @@ are equivalent:</p>
 makes it a <code>List[Shape]</code>.</li>
 <li>A list in a variable keeps its type, so the other argument has to fit it.</li>
 </ul>
-<p>A lambda counts too, when it declares its parameter types:</p>
+<p>A lambda counts too. It declares its parameter types unless the class or another argument
+settles them:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Loader</span>[<span class="t">K</span>, <span class="t">V</span>](<span class="k">val</span> load: <span class="t">K</span> -&gt; <span class="t">V</span>) {}
 <span class="k">val</span> lengths = <span class="k">new</span> <span class="t">Loader</span>((k: <span class="t">String</span>) -&gt; k.<span class="f">length</span>())     <span class="c">// Loader[String, Int]</span>
+
+<span class="k">class</span> <span class="t">Grid</span>[<span class="t">T</span>](<span class="k">val</span> rows: <span class="t">Int</span>, <span class="k">val</span> cols: <span class="t">Int</span>, <span class="k">val</span> fill: (<span class="t">Int</span>, <span class="t">Int</span>) -&gt; <span class="t">T</span>) {}
+<span class="k">val</span> grid = <span class="k">new</span> <span class="t">Grid</span>(<span class="n">2</span>, <span class="n">3</span>, (r, c) -&gt; r * <span class="n">3</span> + c)          <span class="c">// Grid[Int]</span>
+
+<span class="k">def</span> <span class="f">size</span>(s: <span class="t">String</span>): <span class="t">Int</span> = s.<span class="f">length</span>()
+<span class="k">val</span> sizes = <span class="k">new</span> <span class="t">Loader</span>(size)                            <span class="c">// Loader[String, Int]</span>
+</code></pre></div>
+<p>Where a lambda and another argument disagree, the other argument decides, so a lambda may
+give a subtype or a narrower number:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Clock</span> { <span class="k">def</span> <span class="f">now</span>(): <span class="t">Long</span> }
+<span class="k">class</span> <span class="t">FixedClock</span>(<span class="k">val</span> at: <span class="t">Long</span>) <span class="k">conforms</span> <span class="t">Clock</span> { <span class="k">public</span>: <span class="k">def</span> <span class="f">now</span>(): <span class="t">Long</span> = at }
+
+<span class="k">def</span> bind[<span class="t">T</span>](kind: <span class="t">Class</span>[<span class="t">T</span>], make: () -&gt; <span class="t">T</span>): <span class="t">T</span> = <span class="f">make</span>()
+
+<span class="k">val</span> clock = <span class="f">bind</span>(<span class="t">Clock</span>::<span class="k">class</span>) { <span class="k">new</span> <span class="t">FixedClock</span>(<span class="n">42L</span>) }  <span class="c">// T is Clock</span>
+<span class="c">// bind(Clock::class) { "x" }                           // ERROR E0000: not a Clock</span>
 </code></pre></div>
 <p>Argument inference requires every type parameter to be pinned by an argument.
 When nothing determines them, the bare generic is still rejected — supply an
@@ -575,12 +660,16 @@ goes through the same method. <code>+</code> keeps string concatenation whenever
 <span class="k">var</span> total = price * <span class="n">3</span> + <span class="k">new</span> <span class="t">BigDecimal</span>(<span class="s">"4.50"</span>)   <span class="c">// 64.47, exactly</span>
 total -= <span class="k">new</span> <span class="t">BigDecimal</span>(<span class="s">"0.47"</span>)
 <span class="f">println</span>(-total / <span class="n">7</span>)                              <span class="c">// -9.142857142857142857142857142857143</span>
+<span class="f">println</span>(total &gt; <span class="n">0</span>)                               <span class="c">// true</span>
+<span class="f">println</span>(<span class="n">100</span> - total)                             <span class="c">// 36.00</span>
 </code></pre></div>
 <ul>
-<li>The other operand is the same type, an <code>Int</code> or a <code>Long</code>. A <code>Double</code> is E0001: it is not exact.</li>
+<li>The other operand, on either side, is the same type, an <code>Int</code> or a <code>Long</code>. A <code>Double</code> is E0001: it is not exact.</li>
 <li><code>/</code> on a <code>BigDecimal</code> keeps 34 significant digits, rounding half to even. To choose, call
 <code>a.divide(b, 2, RoundingMode::HALF_UP)</code>.</li>
-<li><code>==</code> compares the scale too, as <code>equals</code> does: <code>1.0</code> is not <code>1.00</code>. Use <code>a.compareTo(b) == 0</code>.</li>
+<li><code>==</code> compares the value: <code>1.0</code> equals <code>1.00</code>, and <code>a == 0</code> holds for <code>0.00</code>.</li>
+<li><code>equals</code> compares the scale too, and so do collections and records that hold amounts:
+<code>[a].contains(b)</code> is false for <code>1.0</code> and <code>1.00</code>. Give the amounts one scale first, <code>a.setScale(2)</code>.</li>
 </ul>
 <h2 id="enums">Enums<a class="anchor" href="#enums" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Enums compile to standard JVM enums. Constants get <code>name()</code> / <code>ordinal()</code>;
@@ -598,7 +687,8 @@ accessor, and constants pass constructor arguments.</p>
 <span class="k">foreach</span> p: <span class="t">Planet</span> <span class="k">in</span> <span class="t">Planet</span>::<span class="f">values</span>() {
   <span class="f">println</span>(p.<span class="f">name</span>() + <span class="s">" = "</span> + p.<span class="f">mass</span>())
 }
-<span class="t">Planet</span>::<span class="f">valueOf</span>(<span class="s">"EARTH"</span>)     <span class="c">// works with java.lang.Enum.valueOf</span>
+<span class="t">Planet</span>::<span class="f">valueOf</span>(<span class="s">"EARTH"</span>)                  <span class="c">// throws when there is no such constant</span>
+<span class="s">"PLUTO"</span>.<span class="f">toEnumOrNull</span>(<span class="t">Planet</span>::<span class="k">class</span>)       <span class="c">// null then</span>
 </code></pre></div>
 <p>Enums can declare methods in access sections after the constant list —
 instance methods see the constant's data, static methods see <code>values()</code>. A
@@ -635,6 +725,21 @@ c.<span class="f">area</span>()                      <span class="c">// 12.56</s
 accessors; a singleton case (<code>case Origin</code>) is a zero-field case used as
 <code>new Origin()</code>. The enum desugars to a <code>sealed interface</code> with one <code>record</code> per
 case, so exhaustiveness (<code>E0042</code>) and <code>match</code> pattern matching come for free.</p>
+<p>A case may also be written with its enum's name: <code>new Shape.Circle(2.0)</code>,
+<code>case Shape.Circle(r) =&gt;</code>. Both names mean the same class. A case without fields may be
+matched by its name alone, <code>case Origin =&gt;</code>, or in full, <code>case Shape.Origin =&gt;</code>.</p>
+<p>Two enums of a module may each have a case of the same name. That case is then written with
+its enum, except in a <code>match</code>, where the matched type says which one is meant:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Request</span> { <span class="k">case</span> <span class="t">Text</span>(body: <span class="t">String</span>); <span class="k">case</span> <span class="t">Close</span> }
+<span class="k">enum</span> <span class="t">Reply</span> { <span class="k">case</span> <span class="t">Text</span>(status: <span class="t">Int</span>, body: <span class="t">String</span>); <span class="k">case</span> <span class="t">Close</span> }
+
+<span class="k">def</span> <span class="f">body</span>(r: <span class="t">Reply</span>): <span class="t">String</span> = r <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Text</span>(_, b) =&gt; b
+  <span class="k">case</span> <span class="t">Close</span> =&gt; <span class="s">""</span>
+}
+
+<span class="f">body</span>(<span class="k">new</span> <span class="t">Reply</span>.<span class="t">Text</span>(<span class="n">200</span>, <span class="s">"ok"</span>))      <span class="c">// new Text(..) alone is E0003</span>
+</code></pre></div>
 <p>A <code>case</code>-style enum is a sealed hierarchy rather than a <code>java.lang.Enum</code>, so it
 does not get <code>values()</code>/<code>valueOf()</code>/<code>ordinal()</code> — use the plain constant form
 above when you want those.</p>
@@ -664,7 +769,7 @@ as a <code>record</code> beside the enum that <code>conforms</code> to it, and d
   <span class="k">case</span> <span class="t">Pong</span>(id: <span class="t">Int</span>)
 }
 
-<span class="k">record</span> <span class="t">Pang</span>(id: <span class="t">Int</span>) <span class="k">derive</span>!(<span class="t">Json</span>) <span class="k">conforms</span> <span class="t">Msg</span> {   <span class="c">// derive!/from go before conforms</span>
+<span class="k">record</span> <span class="t">Pang</span>(id: <span class="t">Int</span>) <span class="k">derive</span>!(<span class="t">Json</span>) <span class="k">conforms</span> <span class="t">Msg</span> {
 <span class="k">public</span>:
   <span class="k">static</span> <span class="k">def</span> <span class="f">idIsKept</span>(): <span class="t">Boolean</span>
     <span class="k">ensures</span> result
@@ -741,10 +846,12 @@ For a generic enum, repeat its type parameters on both sides:
 <li class="sub"><a href="#access-modifiers">Access Modifiers</a></li>
 <li class="sub"><a href="#static-members">Static Members</a></li>
 <li><a href="#constructors">Constructors</a></li>
+<li class="sub"><a href="#code-that-runs-at-construction">Code That Runs at Construction</a></li>
 <li class="sub"><a href="#superclass-arguments">Superclass Arguments</a></li>
 <li class="sub"><a href="#classes-without-a-primary-constructor">Classes Without a Primary Constructor</a></li>
 <li class="sub"><a href="#field-initializers">Field Initializers</a></li>
 <li class="sub"><a href="#checked-exceptions">Checked Exceptions</a></li>
+<li class="sub"><a href="#an-exception-of-your-own">An Exception of Your Own</a></li>
 <li class="sub"><a href="#what-a-constructors-arguments-may-not-do">What a Constructor's Arguments May Not Do</a></li>
 <li><a href="#methods">Methods</a></li>
 <li class="sub"><a href="#instance-methods">Instance Methods</a></li>

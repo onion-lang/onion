@@ -5,6 +5,7 @@ import {
   java.util.Collections
   java.util.IdentityHashMap
   java.util.LinkedHashMap
+  java.util.LinkedHashSet
   java.util.List
   java.util.Map
   java.util.Set
@@ -26,6 +27,7 @@ import {
  * - `Nested`: an object read by another document shape, or a date, an enum constant and the
  *   like (`ValueShape`), supplied through the `nested` list
  * - `List[K]`: an array whose elements are all of kind `K` (a scalar kind or `Nested`)
+ * - `Set[K]`: the same, where a value that comes twice counts once
  * - `Map[K]`: an object with any keys, whose values are all of kind `K`
  * - any of the above followed by `?`: the key may be absent or `null`, and the component
  *   is then `null`
@@ -375,7 +377,7 @@ private:
       if read.isOk() { values.add(read.get()) } else { problems.addAll(read.defects()) }
     }
     if !problems.isEmpty() { return Outcome::bad(problems) }
-    return Outcome::ok(values as Object)
+    return Outcome::ok(if kind.set { new LinkedHashSet[Object](values) as Object } else { values as Object })
   }
 
   def readMap(index: Int, kind: Kind, raw: Object, place: Where, origin: Origin, path: String): Outcome[Object] {
@@ -461,7 +463,7 @@ private:
     }
     if !kind.list { return writeElement(index, kind, v) }
     val out: List[Object?] = new ArrayList[Object?]()
-    foreach item in v as List[Object?] { out.add(writeElement(index, kind, item)) }
+    foreach item in v as java.util.Collection[Object?] { out.add(writeElement(index, kind, item)) }
     return out
   }
 
@@ -662,7 +664,8 @@ private:
     }
 
     internal val scalar: String?              // scalar tag, or null for Nested
-    internal val list: Boolean
+    internal val list: Boolean                // an array in the document, so a set as well
+    internal val set: Boolean
     internal val map: Boolean
     internal val nullable: Boolean
     internal val defaulted: Boolean           // whether an absent key falls back on a default
@@ -673,9 +676,11 @@ private:
       val tag = if marked.endsWith("=") { marked.substring(0, marked.length() - 1) } else { marked }
       this.nullable = tag.endsWith("?")
       var t = if tag.endsWith("?") { tag.substring(0, tag.length() - 1) } else { tag }
-      this.list = t.startsWith("List[") && t.endsWith("]")
+      this.set = t.startsWith("Set[") && t.endsWith("]")
+      this.list = this.set || t.startsWith("List[") && t.endsWith("]")
       this.map = t.startsWith("Map[") && t.endsWith("]")
       if t.startsWith("List[") && t.endsWith("]") { t = t.substring(5, t.length() - 1) }
+      if t.startsWith("Set[") && t.endsWith("]") { t = t.substring(4, t.length() - 1) }
       if t.startsWith("Map[") && t.endsWith("]") { t = t.substring(4, t.length() - 1) }
       if t == "Nested" && nested == null {
         throw new IllegalArgumentException("component tag " + tag + " needs a nested shape")
@@ -690,7 +695,7 @@ private:
     internal def elementExpected(): String = scalar ?: "object"
 
     /** What the whole component must be, for a defect's `expected`. */
-    internal def expected(): String = if list { "List[" + elementExpected() + "]" } else if map { "object" } else { elementExpected() }
+    internal def expected(): String = if set { "Set[" + elementExpected() + "]" } else if list { "List[" + elementExpected() + "]" } else if map { "object" } else { elementExpected() }
   }
 
 public:

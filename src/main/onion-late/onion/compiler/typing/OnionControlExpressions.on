@@ -253,7 +253,7 @@ public:
 
   /** A collection literal or a call typed for `target`; null for anything else, or when it does not fit. */
   def typedFor(e: AST.Expression, target: TypedAST.Type, context: LocalContext): TypedAST.Term? {
-    if !host.isSinglePinnable(e) { return null }
+    if !host.isSinglePinnable(e) && OnionArgumentRetyping::setLiteral(e) == null && !OnionArgumentRetyping::isRepeatedLiteral(e) { return null }
     val errorsBefore = host.suppressedErrorCount()
     val retyped: TypedAST.Term? = host.typedQuietly(e, context, target)
     if retyped == null || host.suppressedErrorCount() != errorsBefore { return null }

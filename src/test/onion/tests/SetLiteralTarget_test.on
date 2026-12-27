@@ -53,6 +53,14 @@ println((xs + [new At(new End())]) + " " + (m + ["a": new At(new End())]) + " " 
       assertEquals(["E0001"], codes("val xs: List[Int] = [1]\nprintln(xs + [\"a\"])\n"))
     }
 
+    test("after `?:` it takes the type on the left") {
+      assertEquals("[] [1] [2]", output("""
+val m: Map[String, Set[Long]] = ["b": [2L].toSet]
+println((m["a"] ?: [].toSet) + " " + (m["a"] ?: [1].toSet) + " " + (m["b"] ?: [].toSet))
+"""))
+      assertEquals(["E0001"], codes("val s: Set[Int]? = null\nprintln(s ?: [\"a\"].toSet)\n"))
+    }
+
     test("elements that do not fit are still an error") {
       assertEquals(["E0000"], codes("val s: Set[Int] = [\"a\"].toSet\nprintln(s)\n"))
       assertEquals(["E0002"], codes("val s: Set[Int] = [nope].toSet\nprintln(s)\n"))

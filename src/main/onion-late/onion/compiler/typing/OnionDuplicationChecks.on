@@ -721,6 +721,14 @@ public:
     }
   }
 
+  /** Whether the class declares the method, but in a private section, where it implements nothing. */
+  static def hasPrivate(host: DuplicationHost, clazz: TypedAST.ClassDefinition, name: String, forms: ParameterForms): Boolean {
+    foreach m in host.methodsOf(clazz) {
+      if m.name() == name && Modifier::isPrivate(m.modifier()) && !Modifier::isStatic(m.modifier()) && forms.accepts(descriptorsOf(m.arguments())) { return true }
+    }
+    return false
+  }
+
   /** A concrete class implements every abstract method of its supertypes (E0037). */
   def abstractMethodImplementation(host: DuplicationHost, clazz: TypedAST.ClassDefinition, fallback: Location): void {
     if Modifier::isAbstract(clazz.modifier()) || clazz.isInterface() { return }
@@ -785,7 +793,8 @@ public:
               // A call that found both methods is E0006 only because of this mismatch (#3494).
               host.dropAmbiguityExplainedBy(view.raw(), clazz, contract.name(), near.method.arguments())
             } else {
-              host.report(SemanticError::UNIMPLEMENTED_ABSTRACT_METHOD, fallback, Items::of(if clazz.isAnonymous() { clazz as Object } else { nameOf(clazz) }, contract.name(), namesOf(specializedArgs)))
+              val hidden = hasPrivate(host, clazz, contract.name(), forms)
+              host.report(SemanticError::UNIMPLEMENTED_ABSTRACT_METHOD, fallback, Items::of(if clazz.isAnonymous() { clazz as Object } else { nameOf(clazz) }, contract.name(), namesOf(specializedArgs), hidden as Object))
             }
           }
         }

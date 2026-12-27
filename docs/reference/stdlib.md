@@ -697,7 +697,7 @@ A component of a json shape may be:
 
 - a scalar, an enum, a `java.time` value, `BigDecimal`, `BigInteger`, `UUID` or `URI`
 - a record that declares a json shape
-- a `List[T]` or a `Map[String, T]` of these
+- a `List[T]`, a `Set[T]` or a `Map[String, T]` of these. A set is an array in the document, and a value that comes twice counts once
 - a `T?` of any of these: the key may be absent or `null`
 
 A defect inside has its path, such as `actions[2].owner`.

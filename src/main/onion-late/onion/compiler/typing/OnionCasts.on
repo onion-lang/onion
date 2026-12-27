@@ -176,8 +176,10 @@ public:
       val box = boxed(bt)
       if asType(box) === asType(ct) || asType(ct) === asType(host.rootClass()) || isTypeVariable(ct) { return true }
       if host.boxSupertypeAccepts(ct, box) { return true }
-      if viaNumber(bt) {
+      if host.isNumeric(bt) {
         foreach p in host.numericCastTypes() { if asType(boxed(p)) === asType(ct) { return true } }
+        val held: TypedAST.BasicType? = host.unboxedType(source)
+        if held != null && host.isChar(held as TypedAST.BasicType) { return true }
       }
       return false
     }
@@ -224,6 +226,15 @@ public:
     val t = term.`type`()
     if isBasic(t) && isNullable(destination) && innerOf(destination).isBasicType() && !(t === innerOf(destination)) {
       return new TypedAST.AsInstanceOf(new TypedAST.AsInstanceOf(term, innerOf(destination)), destination)
+    }
+    // `b as Char` with a boxed `b: JByte`, `c as Int` with a boxed `c: JCharacter`: only a number's box
+    // converts by itself, so the value is taken out first.
+    if destination.isBasicType() {
+      val inner = if isNullable(t) { innerOf(t) } else { t }
+      val held: TypedAST.BasicType? = if isClassType(inner) { host.unboxedType(inner) } else if isNullable(t) && inner.isBasicType() { inner as TypedAST.BasicType } else { null }
+      if held != null && !(held === destination) && (host.isChar(held as TypedAST.BasicType) || host.isChar(destination as TypedAST.BasicType)) {
+        return new TypedAST.AsInstanceOf(new TypedAST.AsInstanceOf(term, held as TypedAST.Type), destination)
+      }
     }
     return new TypedAST.AsInstanceOf(term, destination)
   }

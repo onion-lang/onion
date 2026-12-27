@@ -695,7 +695,7 @@ record R(a: String, b: Inner) from re"(\S+) (\S+)"   // E0061: Inner はサポ�
 | 句 | 読める成分の型 |
 |---|---|
 | `from re"..."`、`shape name = re"..."`、`shape name = config` | `String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`。enum。`java.time` の値。`BigDecimal`、`BigInteger`、`UUID`、`URI`。これらすべての `T?` |
-| `shape name = json`、`yaml`、`toml` | 上と同じ型。自身もこうした shape を持つレコード。これらの `List[T]` と `Map[String, T]`。これらすべての `T?` |
+| `shape name = json`、`yaml`、`toml` | 上と同じ型。自身もこうした shape を持つレコード。これらの `List[T]`、`Set[T]`、`Map[String, T]`。これらすべての `T?` |
 
 `T?` の成分は、値がなければ `null` になります。次のものはどの句でも E0061 です。キーが文字列でない `Map`、配列、
 `List[List[S]]`、`List[S?]`、shape を持たないレコード。

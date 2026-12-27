@@ -1,0 +1,46 @@
+import { regression.ShellSuite }
+
+/** A `Set[T]` component of a json, yaml or toml shape: an array in the document. */
+class SetComponentShapeSpec extends ShellSuite {
+  def output(body: String): String = captureScript("""
+enum Color { RED, BLUE }
+record P(n: Int) { shape doc = json }
+record S(tags: Set[String], colors: Set[Color]?, points: Set[P] = [].toSet) {
+  shape doc = json
+  shape yml = yaml
+  shape tml = toml
+}
+def read(text: String): S = S::doc().parse(text).getOrThrow()
+val s = read("{\"tags\":[\"b\",\"a\",\"b\"],\"colors\":[\"RED\"],\"points\":[{\"n\":1},{\"n\":1}]}")
+""" + body, "None", []).output()
+
+public:
+  def this {
+    test("a value that comes twice counts once, and the order stays") {
+      assertEquals(output("print(s)"), "S(tags=[b, a], colors=[RED], points=[P(n=1)])")
+    }
+
+    test("it prints as an array, in every format, and reads back") {
+      assertEquals(output("print(S::doc().print(s))"), "{\"tags\":[\"b\",\"a\"],\"colors\":[\"RED\"],\"points\":[{\"n\":1}]}")
+      assertEquals(output("print([S::doc(), S::yml(), S::tml()].map { d -> d.parse(d.print(s)).getOrThrow() == s })"), "[true, true, true]")
+    }
+
+    test("an absent set is null or its default") {
+      assertEquals(output("print(read(\"{\\\"tags\\\":[]}\"))"), "S(tags=[], colors=null, points=[])")
+    }
+
+    test("a defect names the element") {
+      assertEquals(output("print(S::doc().parse(\"{\\\"tags\\\":[\\\"a\\\",1],\\\"colors\\\":\\\"RED\\\"}\").defects().map { d -> d.path() })"), "[tags[1], colors]")
+    }
+
+    test("the JSON Schema is an array's") {
+      assert(output("print(S::doc().jsonSchema())").contains("\"tags\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}"))
+    }
+
+    test("a set of a type the shape cannot read is E0061") {
+      assertEquals(errorCodes("record R(xs: Set[Object]) { shape doc = json }", "Test.on", 10), ["E0061"])
+    }
+  }
+}
+
+new SetComponentShapeSpec().run()

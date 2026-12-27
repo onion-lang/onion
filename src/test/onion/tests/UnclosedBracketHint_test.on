@@ -7,6 +7,8 @@ class UnclosedBracketHintSpec extends HintSuite {
     java.text.MessageFormat::format(bundle().getString("error.parsing.hint." + key), first, second, third)
   def unclosed(image: String, line: Int, column: Int): String = hint("unclosed_bracket", image, "" + line, "" + column)
 
+  def tooSoon(line: Int, column: Int, opened: Int): String = hint("closed_too_soon", "" + line, "" + column, "" + opened)
+
   /** The one error of `source`. */
   def only(source: String): String {
     val found = errors(source, "Brackets.on", 10)
@@ -30,6 +32,20 @@ public:
     }
     test("a closing bracket that nothing opened is said to be so") {
       assert(only("println(1))\n").contains(hint("unopened_bracket", ")", "", "")))
+    }
+    test("a `}` too many inside a block is found by the indentation that goes on") {
+      assert(only("class A {\npublic:\n  def f(): Int {\n    val x = 1 }\n    return x\n  }\n  def g(): Int = 2\n}\nprintln(1)\n").contains(tooSoon(4, 15, 3)))
+    }
+    test("a `{` too many is named at the end of the file") {
+      assert(only("def a(): void { {\n  println(1)\n}\ndef b(): void { }\nb()\n").contains(unclosed("{", 1, 15)))
+    }
+    test("a condition that goes on in the next line is not taken for a lost brace") {
+      val found = only("def f(a: Boolean, b: Boolean): Int {\n  if a ||\n      b {\n    return 1\n  }\n  return (2\n}\nprintln(f(true, false))\n")
+      assert(found.contains(unclosed("(", 6, 10)))
+    }
+    test("another language's form is named when the braces fit") {
+      val found = only("def f(x: Int): Int {\n  return x > 0 ? 1 : 2\n}\nprintln(f(1))\n")
+      assert(!found.contains(unclosed("{", 1, 20)))
     }
     test("a bracket inside a string or a comment does not count") {
       assert(only("println(\"(\") // (\nprintln(1))\n").contains(hint("unopened_bracket", ")", "", "")))

@@ -9,12 +9,21 @@ import {
  * that nothing opened.
  *
  * A `}` that stands further left than the line its `{` is on was meant for an outer block, so
- * that `{` is the one without an end.
+ * that `{` is the one without an end. Code that goes on further right than a `{` closed before
+ * it shows a `}` too many.
  */
 final class OpenBrackets {
   val lines: String[]
   val open: ArrayList[Token] = new ArrayList[Token]()
+  /** The first `{` whose end is missing, as the indentation tells. */
   var early: Token? = null
+  /** The last `{` closed and its `}`, and the first such pair that was closed too soon. */
+  var opened: Token? = null
+  var closed: Token? = null
+  var soonOpened: Token? = null
+  var soonClosed: Token? = null
+  /** For a line that ends a bracket of an earlier line, that line: `f(a,` and `b) {` are one. */
+  val starts: java.util.HashMap[JInteger, JInteger] = new java.util.HashMap[JInteger, JInteger]()
 
   static def closerOf(kind: Int): Int {
     if kind == TokenKinds::LPAREN { return TokenKinds::RPAREN }
@@ -37,6 +46,24 @@ final class OpenBrackets {
     return i
   }
 
+  /** The indentation of the statement a line belongs to. */
+  def indentOfStatement(line: Int): Int {
+    val start: JInteger? = starts.get(JInteger::valueOf(line))
+    return if start == null { indentOf(line) } else { indentOf((start as JInteger).intValue()) }
+  }
+
+  /** Whether the `{` closed last was closed before its block ended: `t` starts a line that still belongs to it. */
+  def closedTooSoon(t: Token): Boolean {
+    if opened == null || closed == null || !startsLine(t) { return false }
+    val block = indentOfStatement((opened as Token).beginLine)
+    val end = closed as Token
+    if end.beginLine >= t.beginLine { return false }
+    val here = indentOf(t.beginLine)
+    if t.kind == TokenKinds::RBRACE { return here == block }
+    // `xs.map { ... }` on one line may be followed by an indented `.filter { ... }`.
+    return here > block && end.beginLine > (opened as Token).beginLine && !(startsLine(end) && indentOf(end.beginLine) == block)
+  }
+
   /** Whether the closing token is the first one on its line. */
   def startsLine(t: Token): Boolean {
     if t.beginLine < 1 || t.beginLine > lines.length { return false }
@@ -54,7 +81,51 @@ final class OpenBrackets {
     val top = last()
     if top == null || closerOf(top.kind) != t.kind { return }
     open.remove(open.size() - 1)
-    if early == null && t.kind == TokenKinds::RBRACE && startsLine(t) && indentOf(t.beginLine) < indentOf(top.beginLine) { early = top }
+    if t.kind != TokenKinds::RBRACE {
+      if t.beginLine > top.beginLine {
+        val start: JInteger? = starts.get(JInteger::valueOf(top.beginLine))
+        starts.putIfAbsent(JInteger::valueOf(t.beginLine), if start == null { JInteger::valueOf(top.beginLine) } else { start as JInteger })
+      }
+      return
+    }
+    if early == null && soonClosed == null && startsLine(t) {
+      val block = indentOfStatement(top.beginLine)
+      if indentOf(t.beginLine) < block && endsOuter(indentOf(t.beginLine)) { early = top }
+      else if indentOf(t.beginLine) > block && opened != null && isAfter(opened as Token, top) && closedTooSoon(t) { noteTooSoon() }
+    }
+    opened = top
+    closed = t
+  }
+
+  /** Whether a block that is still open starts at this indentation. */
+  def endsOuter(indent: Int): Boolean {
+    foreach t: Token in open { if t.kind == TokenKinds::LBRACE && indentOfStatement(t.beginLine) == indent { return true } }
+    return false
+  }
+
+  /** Looks at a token that may start a line of a block closed before it. */
+  def check(t: Token): void {
+    val top = last()
+    if early != null || soonClosed != null || opened == null { return }
+    if (top == null || top.kind == TokenKinds::LBRACE && isAfter(opened as Token, top)) && closedTooSoon(t) { noteTooSoon() }
+  }
+
+  def noteTooSoon(): void {
+    soonOpened = opened
+    soonClosed = closed
+  }
+
+  static def isAfter(a: Token, b: Token): Boolean =
+    a.beginLine > b.beginLine || a.beginLine == b.beginLine && a.beginColumn > b.beginColumn
+
+  /** What the indentation says went wrong before `found`; null when it fits the brackets. */
+  def misplaced(found: Token): List[String]? {
+    if early != null { return unclosed(early as Token) }
+    check(found)
+    if soonClosed == null { return null }
+    val end = soonClosed as Token
+    return ["error.parsing.hint.closed_too_soon", String::valueOf(end.beginLine), String::valueOf(end.beginColumn),
+      String::valueOf((soonOpened as Token).beginLine)]
   }
 
   static def unclosed(t: Token): List[String] =
@@ -67,6 +138,7 @@ final class OpenBrackets {
       while true {
         val t = lexer.getNextToken()
         if t.kind == TokenKinds::EOF || t.beginLine > line || (t.beginLine == line && t.beginColumn >= column) { return t }
+        if t.kind != TokenKinds::RBRACE { check(t) }
         if closerOf(t.kind) >= 0 { open.add(t) } else if isCloser(t.kind) { close(t) }
       }
     } catch e: Error {
@@ -80,23 +152,28 @@ final class OpenBrackets {
   }
 
 public:
+  /** The hint for an error on a line, when the indentation shows a `{` or `}` missing before that line; else null. */
+  static def misplacedBefore(source: String, line: Int): List[String]? {
+    val brackets = new OpenBrackets(source)
+    val found = brackets.readTo(source, line, 1)
+    return if found == null { null } else { brackets.misplaced(found) }
+  }
+
   /** The hint for an error at a position where the kinds in `expected` could follow; null when no bracket explains it. */
   static def hintAt(source: String, line: Int, column: Int, atEnd: Boolean, expected: String): List[String]? {
     val brackets = new OpenBrackets(source)
-    val found = brackets.readTo(source, line, column)
+    // At the end, the position is that of the last token, which counts.
+    val found = brackets.readTo(source, if atEnd { JInteger::MAX_VALUE } else { line }, column)
     if found == null { return null }
     val top = brackets.last()
-    val early = brackets.early
     if atEnd {
-      if early != null { return unclosed(early) }
-      if top != null { return unclosed(top) }
-      return null
+      if brackets.early != null { return unclosed(brackets.early as Token) }
+      return if top != null { unclosed(top) } else { null }
     }
+    val misplaced = brackets.misplaced(found)
     if isCloser(found.kind) {
       if !brackets.opens(found.kind) {
-        // The one that would have matched was closed too early, or there never was one.
-        if early != null { return null }
-        return ["error.parsing.hint.unopened_bracket", found.image]
+        return if misplaced != null { misplaced } else { ["error.parsing.hint.unopened_bracket", found.image] }
       }
       if top != null && closerOf(top.kind) != found.kind { return unclosed(top) }
       return null
@@ -104,13 +181,11 @@ public:
     if top != null && top.beginLine < found.beginLine && top.kind != TokenKinds::LBRACE && expected.contains("\"" + imageOf(closerOf(top.kind)) + "\"") {
       return unclosed(top)
     }
-    if top != null && top.kind == TokenKinds::LBRACE {
-      if early != null { return unclosed(early) }
-      // A line as far left as the one that opened the block, where the block cannot go on.
-      if top.beginLine < found.beginLine && brackets.startsLine(found) && brackets.indentOf(found.beginLine) <= brackets.indentOf(top.beginLine) &&
-          expected.contains("\"}\"") {
-        return unclosed(top)
-      }
+    if misplaced != null && (top == null || top.kind == TokenKinds::LBRACE) { return misplaced }
+    // A line as far left as the one that opened the block, where the block cannot go on.
+    if top != null && top.kind == TokenKinds::LBRACE && top.beginLine < found.beginLine && brackets.startsLine(found) &&
+        brackets.indentOf(found.beginLine) <= brackets.indentOfStatement(top.beginLine) && expected.contains("\"}\"") {
+      return unclosed(top)
     }
     return null
   }

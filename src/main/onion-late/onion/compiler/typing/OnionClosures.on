@@ -594,13 +594,39 @@ final class OnionClosures {
   def inferFunctionType(rawType: TypedAST.ClassType, argTypes: TypedAST.Type[], inferredReturnType: TypedAST.Type?): TypedAST.ClassType {
     if inferredReturnType == null && !rawType.isInterface() { return rawType }
     val base = host.rawOf(rawType)
-    if host.typeParameterCount(base) != argTypes.length + 1 { return rawType }
+    if host.typeParameterCount(base) != argTypes.length + 1 { return withResult(rawType, inferredReturnType) }
     var ret = asType(host.rootClass())
     if inferredReturnType != null && !host.isVoid(inferredReturnType as TypedAST.Type) { ret = inferredReturnType as TypedAST.Type }
     val typeArgs = new TypedAST.Type[argTypes.length + 1]
     for var i: Int = 0; i < argTypes.length; i++ { typeArgs[i] = boxed(argTypes[i]) }
     typeArgs[argTypes.length] = boxed(ret)
     return AppliedTypeViews::appliedType(base, typeArgs)
+  }
+
+  /**
+   * `IntFunction[U]` as `IntFunction[String]` for a lambda that gives a String: an interface whose method takes
+   * types of its own. Only a parameter the call has yet to fix, and that the method uses for its result alone.
+   */
+  def withResult(target: TypedAST.ClassType, result: TypedAST.Type?): TypedAST.ClassType {
+    if result == null || host.isVoid(result as TypedAST.Type) || !isApplied(asType(target)) { return target }
+    val applied = asApplied(asType(target))
+    val sams = AppliedTypeViews::declaredAbstracts(applied.raw())
+    if sams.size() != 1 { return target }
+    val declared: TypedAST.Type? = sams[0].returnType()
+    if declared == null || !isTypeVariable(declared) { return target }
+    val name = asTypeVariable(declared).name()
+    foreach argument in sams[0].arguments() {
+      if LambdaArguments::mentions(argument, java.util.Collections::singleton(name)) { return target }
+    }
+    val parameters = applied.raw().typeParameters()
+    val arguments = applied.typeArguments().clone() as TypedAST.Type[]
+    for var i: Int = 0; i < parameters.length; i++ {
+      if parameters[i].name() == name && TypeCheckingHelpers::containsTypeVariable(arguments[i]) {
+        arguments[i] = boxed(result as TypedAST.Type)
+        return AppliedTypeViews::appliedType(applied.raw(), arguments)
+      }
+    }
+    return target
   }
 
   /** A primitive as its box, since a type argument is a reference type. */

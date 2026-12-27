@@ -1,0 +1,66 @@
+import { regression.ShellSuite }
+
+/** Lambdas handed to Java's functional interfaces: with a parameter to work out, without one, and with a primitive one. */
+class JavaInterfaceLambdasSpec extends ShellSuite {
+  def prints(expected: String, program: String): void {
+    val out = captureScript(program, "None", [])
+    assert(out.result().succeeded(), out.output())
+    assertEquals(out.output().trim(), expected)
+  }
+
+public:
+  def this {
+    test("a `() -> ...` beside a lambda whose parameter follows from the call") {
+      prints("{1=1, 2=1}\n{1=1, 2=1}\n1", """
+import { java.util.stream.*; java.util.stream.Collectors::* }
+val words = ["a", "bb"]
+println(words.stream().collect(Collectors::groupingBy(e -> e.length(), () -> new TreeMap[Int, Long](), Collectors::counting())))
+println(words.stream().collect(groupingBy(e -> e.length(), () -> new TreeMap[Int, Long](), counting())))
+println(words.stream().collect(Collectors::toMap(e -> e, e -> e.length(), (a, b) -> a, () -> new TreeMap[String, Int]())).firstKey().length())
+""")
+    }
+
+    test("the same for a function, a method and an overload that takes an Onion function") {
+      prints("1\n2\n3 onion", """
+import { java.util.function.* }
+def first[T](_: Function[Int, Int], s: Supplier[T]): T = s.get()
+class Box {
+public:
+  def first[T](_: Function[Int, Int], s: Supplier[T]): T = s.get()
+  def either(_: Function[Int, Int], s: Supplier[Int]): String = s.get() + " java"
+  def either(_: Function[Int, Int], s: () -> Int): String = s() + " onion"
+}
+println(first(x -> x, () -> "a").length())
+println(new Box().first(x -> x, () -> "bb").length())
+println(new Box().either(x -> x, () -> 3))
+""")
+    }
+
+    test("an interface whose method takes a primitive: the result settles its type") {
+      prints("[1, 4, 9]\n3\n[0, 1, 0]\n[0, 2]\n4", """
+import { java.util.stream.*; java.util.function.* }
+println(IntStream::rangeClosed(1, 3).mapToObj(i -> "" + i * i).collect(Collectors::toList()))
+println(IntStream::rangeClosed(1, 3).mapToObj(i -> i).toList()[1] + 1)
+println(IntStream::range(0, 3).mapToObj(i -> if i == 1 { [i] } else { [] }).map(s -> s.size()).toList())
+println(LongStream::range(0L, 2L).mapToObj(i -> { return i * 2 }).toList())
+def through[K, V](k: K, f: ToLongFunction[K], g: LongFunction[V]): V = g.apply(f.applyAsLong(k))
+println(through("abc", s -> s.length() as Long, n -> n + 1))
+""")
+    }
+
+    test("a result the target does not take is still an error") {
+      assertEquals(errorCodes("""
+import { java.util.function.* }
+val f: IntFunction[String] = i -> i
+""", "Test.on", 10), ["E0000"])
+    }
+
+    test("nesting costs no more than its length") {
+      var nested = "1"
+      foreach _ in 1..18 { nested = "first(x -> x, () -> " + nested + ")" }
+      prints("1", "import { java.util.function.* }\ndef first[T](_: Function[Int, Int], s: Supplier[T]): T = s.get()\nprintln(" + nested + ")\n")
+    }
+  }
+}
+
+new JavaInterfaceLambdasSpec().run()

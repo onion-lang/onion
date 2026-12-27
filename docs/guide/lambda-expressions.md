@@ -353,6 +353,12 @@ val names = people.stream().collect(
 A call without arguments takes its types from the call around it, too:
 `val evens = [1, 2].stream().collect(Collectors::toList())` is a `List[Int]`.
 
+A function's name says its types itself, so it works anywhere in such a call:
+`Collectors::toMap(Person::name, Person::age, (a, b) -> a + b)`.
+
+Java may pass null for a number. Ask for it as usual:
+`counts.compute(word, (key, n) -> (n ?: 0) + 1)`.
+
 In a chain nothing follows the first call to say it, so write the type once:
 `Comparator::comparing((p: Person) -> p.age()).thenComparing(p -> p.name())`.
 

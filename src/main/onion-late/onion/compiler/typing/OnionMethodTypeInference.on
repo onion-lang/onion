@@ -727,6 +727,7 @@ public:
   def limitsConflict(): Boolean = conflict
 
   def constrainedOnly(): Map[String, TypedAST.Type] {
+    functionsAsInterfaces = true
     collect()
     val result = new LinkedHashMap[String, TypedAST.Type]()
     foreach tp in typeParams {
@@ -741,7 +742,6 @@ public:
    * `Comparator[Job]` holds `Job`s, as Java's `new PriorityQueue<>(cmp)` does.
    */
   def constrainedOrLimited(): Map[String, TypedAST.Type] {
-    functionsAsInterfaces = true
     val result = constrainedOnly()
     foreach tp in typeParams {
       val limit: TypedAST.Type? = upperConstraints.get(tp.name())

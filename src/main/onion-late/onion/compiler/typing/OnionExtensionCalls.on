@@ -219,7 +219,8 @@ final class OnionExtensionCalls {
     foreach i in untyped { lambdas.add(i + 1) }
     val completed: TypedAST.Term[]? = LambdaArguments::complete(method, knownStatic, lambdas, formals,
       (given: TypedAST.Term[]) -> host.preliminaryFormals(node, method, given, asType(expected)) as TypedAST.Type[],
-      (i: Int, slot: TypedAST.Type) -> termSlot(host.typed(args[i - 1], context, slot)), false)
+      (given: TypedAST.Term[]) -> host.preliminaryFormals(node, method, given, asType(expected)) as TypedAST.Type[],
+      (i: Int, slot: TypedAST.Type) -> termSlot(host.typed(args[i - 1], context, slot)), new java.util.ArrayList[Integer](), false)
     if completed == null { return null }
     val allLambdas = new ArrayList[Integer]()
     foreach i: Integer in CallParts::lambdasAt(args) { allLambdas.add(i.intValue() + 1) }

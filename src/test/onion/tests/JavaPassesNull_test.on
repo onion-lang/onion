@@ -1,0 +1,30 @@
+import { regression.ShellSuite }
+
+/** Java hands a lambda null for a number: `compute` for a new key, `handle` after an error. */
+class JavaPassesNullSpec extends ShellSuite {
+  def out(body: String): String = captureScript("""import { java.util.concurrent.CompletableFuture }
+val m = new java.util.HashMap[String, Int]()
+val f: CompletableFuture[Int] = CompletableFuture::supplyAsync(() -> { if true { throw new RuntimeException("x") }; 1 })
+val g: CompletableFuture[Int] = CompletableFuture::supplyAsync(() -> 41)
+""" + body, "None", []).output().trim()
+
+public:
+  def this {
+    test("compute asks whether the key was there") {
+      assertEquals(expected = "1 2", actual = out("""val a = m.compute("k", (k, n) -> if n == null { 1 } else { n + 1 })
+val b = m.compute("k", (k, n) -> (n ?: 0) + 1)
+println(a + " " + b)"""))
+    }
+    test("a parameter that the lambda does not use may be null") {
+      assertEquals(expected = "7", actual = out("println(m.compute(\"k\", (k, n) -> 7))"))
+    }
+    test("handle gives a value or an error") {
+      assertEquals(expected = "bad", actual = out("println(f.handle((n, e) -> if e != null { \"bad\" } else { \"ok \" + (n + 1) }).join())"))
+      assertEquals(expected = "ok 42", actual = out("println(g.handle((n, e) -> if e != null { \"bad\" } else { \"ok \" + (n + 1) }).join())"))
+    }
+    test("a number of a function of Onion is still never null") {
+      assertEquals(expected = java.util.List::of("E0001"), actual = errorCodes("val f: (Int) -> Boolean = (n) -> n == null\nprintln(f(1))", "Test.on", 10))
+    }
+  }
+}
+new JavaPassesNullSpec().run()

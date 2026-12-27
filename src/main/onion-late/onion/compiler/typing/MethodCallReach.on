@@ -63,6 +63,7 @@ public:
     try { return typedQuietly(arg, context, null) } finally { if isNew { handed.answered(arg) } }
   }
   def include(set: Object, i: Int): void { CallReachParts::indices(set).add(i) }
+  def saying(nodes: AST.Expression[], context: LocalContext): java.util.List[Integer] = calls.saying(nodes, context)
   def isAsked(call: Object): Boolean = typing.handedLambdas().isAsked(call)
   def typedQuietly(node: AST.Expression, context: LocalContext, slot: TypedAST.Type): TypedAST.Term? =
     typing.withSuppressedReporting(() -> calls.typed(node, context, slot))
@@ -244,6 +245,9 @@ public:
   }
   def inferWithoutDefaults(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, expected: TypedAST.Type?): Object =
     GenericMethodTypeArguments::inferWithoutDefaults(typing, node, method, params, CallReachParts::subst(classSubst), expected as TypedAST.Type)
+  /** The same, with `Emp` for a `T` that is only known to take an `Emp`. */
+  def inferWithLimits(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, expected: TypedAST.Type?): Object =
+    GenericMethodTypeArguments::inferWithLimits(typing, node, method, params, CallReachParts::subst(classSubst), expected as TypedAST.Type)
   def infer(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, expected: TypedAST.Type?): Object =
     GenericMethodTypeArguments::infer(typing, node, method, params, CallReachParts::subst(classSubst), expected as TypedAST.Type, true)
   /** The parameter types with type variables left unbound when the arguments do not pin them. */

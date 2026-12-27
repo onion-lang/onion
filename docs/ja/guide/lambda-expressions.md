@@ -336,6 +336,12 @@ val names = people.stream().collect(
 引数のない呼び出しの型も、外側の呼び出しから決まります。
 `val evens = [1, 2].stream().collect(Collectors::toList())` は `List[Int]` です。
 
+関数の名前は型を自分で示すので、このような呼び出しのどこにでも書けます。
+`Collectors::toMap(Person::name, Person::age, (a, b) -> a + b)`
+
+Javaは、数の引数にnullを渡すことがあります。いつもどおり確かめられます。
+`counts.compute(word, (key, n) -> (n ?: 0) + 1)`
+
 メソッドをつなげるときは、最初の呼び出しの型を決めるものがありません。そこにだけ型を書きます。
 `Comparator::comparing((p: Person) -> p.age()).thenComparing(p -> p.name())`
 

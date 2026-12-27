@@ -31,7 +31,9 @@ public:
     }
     if isNullable(t) { return mentions(asType(innerOf(t)), names) }
     if isArray(t) { return mentions(asArray(t).component(), names) }
-    return isWildcard(t) && mentions(asWildcard(t).upperBound(), names)
+    if !isWildcard(t) { return false }
+    val lower = asWildcard(t).lowerBoundOrNull() as TypedAST.Type?
+    return mentions(asWildcard(t).upperBound(), names) || (lower != null && mentions(lower as TypedAST.Type, names))
   }
 
 private:
@@ -42,6 +44,12 @@ private:
     return -1
   }
 
+  /** The place in `open` of a lambda that says itself what it takes: `Emp::pay`, `(e: Emp) -> e.pay()`. */
+  static def firstSaying(open: List[Integer], saying: Collection[Integer]): Int {
+    for var k: Int = 0; k < open.size(); k++ { if saying.contains(open.get(k)) { return k } }
+    return -1
+  }
+
 public:
   /** Whether a type the lambda takes is still one of the method's own parameters. Its result may be. */
   static def waits(slot: TypedAST.Type?, names: Set[String]): Boolean {
@@ -49,6 +57,10 @@ public:
     val t: TypedAST.Type = if isNullable(slot) { asType(innerOf(slot)) } else { slot as TypedAST.Type }
     if !isApplied(t) { return false }
     val arguments = asApplied(t).typeArguments()
+    if !asApplied(t).raw().name().startsWith("onion.Function") {
+      val sams = AppliedTypeViews::declaredAbstracts(asApplied(t).raw())
+      if sams.size() == 1 { return takes(asApplied(t), sams[0], names) }
+    }
     for var i: Int = 0; i < arguments.length - 1; i++ {
       if mentions(arguments[i], names) { return true }
     }
@@ -57,18 +69,30 @@ public:
       mentions(arguments[arguments.length - 1], names)
   }
 
+  /** `BinaryOperator[U]` has its method from an interface above it; `Function[T, U]` takes a `T` and gives a `U`. */
+  static def takes(slot: TypedAST.AppliedClassType, sam: TypedAST.Method, names: Set[String]): Boolean {
+    val parameters = slot.raw().typeParameters()
+    foreach taken in sam.arguments() {
+      for var k: Int = 0; k < parameters.length; k++ {
+        if mentions(taken, java.util.Collections::singleton(parameters[k].name())) && mentions(slot.typeArguments()[k], names) { return true }
+      }
+    }
+    return false
+  }
+
   /**
    * `given` with every null slot filled: those are the lambdas. Null when one failed. A lambda whose
    * parameters nothing settles is typed all the same, so its own error shows.
    *
    * `first` holds the parameter types under what `given` settles, and `slotsAfter` works them out
    * again once more arguments are typed. `typed` types argument `index` against its parameter type.
-   * With `waits`, a lambda that nothing settles is left alone, and the answer is null: the call around
-   * this one will say.
+   * `limited` does so too, and takes `Emp` for a `T` of which the arguments only say `? super T`, as `Emp::dept` does.
+   * One in `saying` needs nobody else, so it goes first where none is ready. With `waits`, any other lambda
+   * that nothing settles is left alone, and the answer is null: the call around this one will say.
    */
   static def complete(method: TypedAST.Method, given: TypedAST.Term[], untyped: Collection[Integer], first: TypedAST.Type[],
-                      slotsAfter: TypedAST.Term[] -> TypedAST.Type[],
-                      typed: (Int, TypedAST.Type) -> TypedAST.Term, waits: Boolean): TypedAST.Term[] {
+                      slotsAfter: TypedAST.Term[] -> TypedAST.Type[], limited: TypedAST.Term[] -> TypedAST.Type[],
+                      typed: (Int, TypedAST.Type) -> TypedAST.Term, saying: Collection[Integer], waits: Boolean): TypedAST.Term[] {
     val names = new HashSet[String]()
     foreach p in method.typeParameters() { names.add(p.name()) }
     val open = new ArrayList[Integer]()
@@ -83,6 +107,11 @@ public:
       if at < 0 && stale {
         slots = slotsAfter.call(result)
         stale = false
+        at = firstReady(method, open, slots, names)
+      }
+      if at < 0 { at = firstSaying(open, saying) }
+      if at < 0 {
+        slots = limited.call(result)
         at = firstReady(method, open, slots, names)
       }
       // After an error, what still waits would only report the same gap again.

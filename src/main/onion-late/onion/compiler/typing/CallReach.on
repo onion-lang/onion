@@ -54,6 +54,7 @@ public:
   def report(error: SemanticError, node: AST.Node, items: Object[]): void { typing.report(error, node, items) }
   /** A lambda that reads a name whose declaration failed has its error already, too. */
   def problemCount(): Int = typing.accountedCount()
+  def saying(nodes: AST.Expression[], context: LocalContext): java.util.List[Integer] = calls.saying(nodes, context)
   def isAsked(call: Object): Boolean = typing.handedLambdas().isAsked(call)
   /** The arguments with lambdas that return one type parameter typed for what they join to. */
   def joinLambdas(node: AST.Node, method: TypedAST.Method, given: TypedAST.Term[], lambdas: java.util.Collection[Integer], classSubst: Object,
@@ -144,6 +145,9 @@ public:
     GenericMethodTypeArguments::explicit(typing, node, method, typeArgs, CallReachParts::subst(classSubst))
   def inferWithoutDefaults(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, expected: TypedAST.Type): Object =
     GenericMethodTypeArguments::inferWithoutDefaults(typing, node, method, params, CallReachParts::subst(classSubst), expected)
+  /** The same, with `Emp` for a `T` that is only known to take an `Emp`. */
+  def inferWithLimits(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, expected: TypedAST.Type): Object =
+    GenericMethodTypeArguments::inferWithLimits(typing, node, method, params, CallReachParts::subst(classSubst), expected as TypedAST.Type)
   def infer(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, expected: TypedAST.Type): Object =
     GenericMethodTypeArguments::infer(typing, node, method, params, CallReachParts::subst(classSubst), expected, true)
   def substitute(t: TypedAST.Type, classSubst: Object, methodSubst: Object): TypedAST.Type =

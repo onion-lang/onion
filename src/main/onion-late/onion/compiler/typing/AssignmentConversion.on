@@ -7,6 +7,7 @@ import {
   onion.compiler.Absent
   onion.compiler.SemanticError
   onion.compiler.SemanticErrorReporter
+  onion.compiler.OnionTermScans
   onion.compiler.TypedAST
   onion.compiler.Types::*
 }
@@ -404,11 +405,14 @@ public:
     if actual.isBottomType() {
       // A jump leaves no operand. An erased Future[Nothing] call leaves a reference
       // that still has to verify when the destination is primitive (#314).
-      if term is TypedAST.StatementTerm { return term }
+      if OnionTermScans::jumpsAway(term) { return term }
       if expected is TypedAST.BasicType && !host.isVoid(expected) && !term.isBasicType() {
         val primitive = expected as TypedAST.BasicType
         val cast = new TypedAST.AsInstanceOf(node.location(), term, asType(host.boxedType(primitive)))
         return host.unboxing(cast, primitive)
+      }
+      if !expected.isBasicType() && !expected.isBottomType() && !expected.isNullType() {
+        return new TypedAST.AsInstanceOf(node.location(), term, expected)
       }
       return term
     }

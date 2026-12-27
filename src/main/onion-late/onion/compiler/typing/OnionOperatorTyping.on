@@ -435,6 +435,10 @@ public:
     if l0 == null || r0 == null { return Absent::noTerm() }
     val left = l0 as TypedAST.Term
     val right = r0 as TypedAST.Term
+    if host.isVoid(left.`type`()) || host.isVoid(right.`type`()) {
+      operandError(node, left.`type`(), right.`type`())
+      return Absent::noTerm()
+    }
     if isMixedBoxes(left, right) { return boxedNumbersEqual(kind, node, left, right, context) }
     val loose = looseEquals(kind, left, right)
     if loose != null { return loose as TypedAST.Term }

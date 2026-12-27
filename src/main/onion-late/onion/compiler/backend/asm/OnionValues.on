@@ -1,6 +1,7 @@
 module onion.compiler.backend.asm
 
 import {
+  onion.compiler.OnionTermScans
   onion.compiler.TypedAST
   onion.compiler.Types::*
   org.objectweb.asm.Opcodes
@@ -155,7 +156,7 @@ public:
       sink.visit(terms[i])
       if i < terms.length - 1 {
         val tp = terms[i].`type`()
-        if tp.isBottomType() || tp === TypedAST.BasicType::VOID {
+        if tp === TypedAST.BasicType::VOID || tp.isBottomType() && OnionTermScans::jumpsAway(terms[i]) {
           // nothing was pushed
         } else if tp === TypedAST.BasicType::LONG || tp === TypedAST.BasicType::DOUBLE {
           gen.pop2()
@@ -174,7 +175,7 @@ public:
       // The element of a `[null]`: the JVM takes only a null it can see for any class.
       gen.pop()
       gen.visitInsn(Opcodes::ACONST_NULL)
-    } else if source.isBottomType() && !(node.target() is TypedAST.StatementTerm) {
+    } else if source.isBottomType() && !OnionTermScans::jumpsAway(node.target()) {
       // `xs.fold((throw e)) { ... } as String`: the call leaves an Object.
       if destination.isBasicType() { gen.unbox(AsmUtil::asmType(destination)) } else { gen.checkCast(AsmUtil::asmType(destination)) }
     } else if source.isBasicType() && destination.isBasicType() {

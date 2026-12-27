@@ -16,8 +16,21 @@ public:
       assert(text("val xs = new List[Int]()\n").contains("`[]`"))
       assert(text("val m = new Map[String, Int]()\n").contains("`[:]`"))
     }
-    test("a class that gives no object keeps the general advice") {
-      assert(!text("val m = new Math()\n").contains("Math::"))
+    test("a class whose methods are all static says how they are called") {
+      assert(text("val m = new Math()\n").contains("`Math::name(...)`"))
+      assert(text("val j = new Json()\n").contains("`Json::name(...)`"))
+    }
+    test("a nested class is looked for in the class around it") {
+      assert(text("val c = new Concurrent.Channel[Int](4)\n").contains("`Concurrent::channel(Int)`"))
+      assert(text("val r = new Server.Response(200, \"x\")\n").contains("`Server::"))
+    }
+    test("available constructors are written as in a source") {
+      val found = text("val e = new java.util.AbstractMap.SimpleEntry[String, Int](1)\n")
+      assert(found.contains("AbstractMap.SimpleEntry") && !found.contains("AbstractMap" + "$"), found)
+    }
+    test("the output of Proc::run has no status, and a result's parts have their names") {
+      assert(text("val p = Proc::run([\"ls\"])\nprintln(p.status())\n").contains("Proc::capture([...])"))
+      assert(text("val p = Proc::capture([\"ls\"])\nprintln(p.output())\n").contains(": stdout"))
     }
     test("a call without parameters is told so") {
       val none = java.util.ResourceBundle::getBundle("errorMessage", java.util.Locale::getDefault()).getString("suggestion.argumentsNone")

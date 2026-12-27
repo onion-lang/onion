@@ -15,7 +15,7 @@ import {
 }
 
 /** What came of a call tried out: its term, or null when it failed, and whether an error was held back. */
-record Tried(result: TypedAST.Term?, withError: Boolean)
+record Tried(result: TypedAST.Term?, withError: Boolean, problems: List[Runnable])
 
 /**
  * A call that is tried out: the node, what is expected of it and what it sees.
@@ -98,6 +98,8 @@ final class TypingBodyPass {
   val notFound: java.util.IdentityHashMap[AST.Node, Boolean] = new java.util.IdentityHashMap[AST.Node, Boolean]()
   val settled: java.util.IdentityHashMap[AST.Expression, TypedAST.Type] = new java.util.IdentityHashMap[AST.Expression, TypedAST.Type]()
   /** What came of the calls tried out; forgotten once a typing counts again. */
+  /** How many expressions are being typed around this one. */
+  var nesting: Int = 0
   val tries: java.util.HashMap[Attempt, Tried] = new java.util.HashMap[Attempt, Tried]()
   val plain: java.util.IdentityHashMap[AST.Expression, Boolean] = new java.util.IdentityHashMap[AST.Expression, Boolean]()
   val mentionedNames: MentionedNames = new MentionedNames()
@@ -182,14 +184,15 @@ public:
     val attempt = new Attempt(node, expected, context, context.typingViewFor(mentionedNames.of(node)))
     val known: Tried? = tries.get(attempt)
     if known != null {
-      if known.withError() { typing.noteSuppressed() }
+      if known.withError() { typing.noteSuppressed(); typing.muteAgain(known.problems()) }
       val again = known.result()
       if again != null { typing.put(node, again) }
       return again
     }
     val before = typing.suppressedErrorCount()
+    val mark = typing.mutedErrors().mark()
     val result: TypedAST.Term? = typedNow(node, context, expected)
-    if result == null || isPlain(node) { tries.put(attempt, new Tried(result, typing.suppressedErrorCount() != before)) }
+    if result == null || isPlain(node) { tries.put(attempt, new Tried(result, typing.suppressedErrorCount() != before, typing.mutedErrors().since(mark))) }
     return result
   }
 
@@ -202,16 +205,21 @@ public:
   }
 
   def typedNow(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term? {
-    val mark = typing.mutedBoundErrorMark()
-    var result: TypedAST.Term? = dispatch.typed(node, context, expected)
+    val muted = typing.mutedErrors()
+    val mark = muted.mark()
+    nesting++
+    var result: TypedAST.Term? = null
+    try { result = dispatch.typed(node, context, expected) } finally { nesting-- }
     if result != null {
       if controlHost.lookupChecked(node, result as TypedAST.Term, context) { checkedLookups.put(result, true) }
       result = controlHost.narrowedPath(node, result as TypedAST.Term, context)
     }
     if result != null { typing.put(node, result) }
-    // A muted bound error belongs to this result. Report it only when the term is kept (#2538).
-    typing.claimMutedBoundErrors(mark, node, result)
-    if result != null { typing.reportBoundErrorsKeptIn(result) }
+    // An error found while this was only tried out is reported once the term is used (#2538).
+    if result != null {
+      muted.giveTo(result as TypedAST.Term, mark)
+      if nesting == 0 { typing.reportErrorsKeptIn(result) }
+    }
     return result
   }
 
@@ -388,8 +396,11 @@ public:
   def castTerm(term: TypedAST.Term, destination: TypedAST.Type): TypedAST.Term =
     casts.castTerm(term, destination)
 
-  def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
-    lowering.translate(node, context)
+  def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement {
+    val statement = lowering.translate(node, context)
+    if nesting == 0 && statement != null { typing.reportErrorsKeptIn(statement) }
+    return statement
+  }
   /** A statement of the script itself, with what the ones before it settled about a `var`. */
   def typeStatement(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
     FlowNarrowingGuard::typeElement(bodyContext, node, context, () -> translate(node, context))

@@ -7,6 +7,7 @@ import {
   java.util.ArrayList
   java.util.HashSet
   onion.compiler.TypedAST
+  onion.compiler.environment.AsmRefs
   onion.compiler.Types::*
   onion.compiler.toolbox.MessageBundle
   onion.compiler.typing.TypeSubstitution
@@ -763,10 +764,32 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       val shown = simpleClassName(typeName(target)) + "::" + signature("", m)
       if acceptsArity(m, args.length) && (m.isVararg() || acceptsTypes(m.arguments(), false, args)) { fitting.add(shown) } else { others.add(shown) }
     }
+    // `Concurrent::channel(4)` gives a `Concurrent.Channel`, a class inside `Concurrent`.
+    val outer = if target is AsmRefs.AsmClassType { (target as AsmRefs.AsmClassType).enclosing() } else { null }
+    if outer != null {
+      foreach m in (outer as TypedAST.ClassType).methods() {
+        if !Modifier::isStatic(m.modifier()) || !Modifier::isPublic(m.modifier()) || !isClassType(m.returnType()) { continue }
+        if !same(rawName(asClassType(m.returnType())), rawName(target)) { continue }
+        val shown = simpleClassName(typeName(outer)) + "::" + signature("", m)
+        if acceptsArity(m, args.length) && (m.isVararg() || acceptsTypes(m.arguments(), false, args)) { fitting.add(shown) } else { others.add(shown) }
+      }
+    }
     val chosen = if fitting.isEmpty() { others } else { fitting }
-    if chosen.isEmpty() { return null }
+    if chosen.isEmpty() { return if onlyStatic(target) { format1(message("suggestion.onlyStatic"), simpleClassName(typeName(target))) } else { null } }
     java.util.Collections::sort(chosen)
     return format1(message("suggestion.useFactory"), String::join("`, `", chosen.subList(0, Math::min(3, chosen.size()))))
+  }
+
+  /** Whether a compiled class has public methods, and every one it declares is static: `Json`, `Files`, `Math`. */
+  static def onlyStatic(owner: TypedAST.ClassType): Boolean {
+    if owner is TypedAST.ClassDefinition { return false }
+    var any = false
+    foreach m in owner.methods() {
+      if !Modifier::isPublic(m.modifier()) { continue }
+      if !Modifier::isStatic(m.modifier()) { return false }
+      any = true
+    }
+    return any
   }
 
   /** `enum Light { RED(30) }`: the values a constant holds are declared after the enum's name. */
@@ -1156,6 +1179,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "pascalCase" | "upperCamelCase" => return "toPascalCase"
       case "snakeCase" | "underscore" => return "toSnakeCase"
       case "kebabCase" | "dasherize" => return "toKebabCase"
+      case "escapeHtml" | "escapeHTML" | "htmlEncode" | "encodeHtml" | "escapeXml" => return "htmlEscape"
       case "withIndex" | "enumerate" | "each" | "forEach" => return "toList." + name
       case _ => return null
     }
@@ -1271,6 +1295,13 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         case "select" | "all" | "fetchAll" | "executeQuery" => return "query"
         case "one" | "first" | "fetchOne" | "findOne" => return "queryOne"
         case "withTransaction" | "tx" | "begin" => return "transaction"
+        case _ => return null
+      }
+    }
+    if owner == "onion.Proc" + DOLLAR + "Result" {
+      name match {
+        case "out" | "output" | "getOutput" | "getStdout" => return "stdout"
+        case "errors" | "error" | "getErrors" | "getStderr" => return "stderr"
         case _ => return null
       }
     }
@@ -1913,6 +1944,10 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       suggestion = format1(message("suggestion.didYouMean"), (enclosingStaticOwner as String) + "::" + name)
     } else if !calledStatically && stringName != null && isClassNamed(targetType, "java.lang.String") {
       suggestion = format1(message("suggestion.didYouMean"), stringName as String)
+    } else if !calledStatically && argTypes.length == 0 && isClassNamed(targetType, "java.lang.String") &&
+              (isForeignExitCodeName(name) || ["status", "stdout", "stderr"].contains(name)) {
+      // `Proc::run` gives the output, and throws when the program fails.
+      suggestion = format1(message("suggestion.writeInstead"), "Proc::capture([...])")
     } else if !calledStatically && argTypes.length == 0 && isForeignExitCodeName(name) && isClassNamed(targetType, "onion.Proc" + DOLLAR + "Result") {
       suggestion = format1(message("suggestion.didYouMean"), "status")
     } else if calledStatically && foreignStaticName(targetType, name) != null {
@@ -2178,7 +2213,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       val text = new StringBuilder(message("error.suggestion.availableConstructors"))
       val all = constructors as TypedAST.ConstructorRef[]
       for var i: Int = 0; i < all.length; i++ {
-        text.append(separator).append("  ").append(asType(typeRef).name()).append("(")
+        text.append(separator).append("  ").append(typeName(typeRef)).append("(")
         val params = all[i].getArgs()
         for var k: Int = 0; k < params.length; k++ {
           if k > 0 { text.append(", ") }
@@ -2613,6 +2648,10 @@ public:
         if hint == null && items.length > 1 {
           return appendSuggestion(format1(message("error.semantic.bodyHasNoValue"), typeName(items[0])),
             if isTrue(items[1]) { message("suggestion.ifWithoutElse") } else { null })
+        }
+        // A bare `return` where a value is due.
+        if hint == null && items.length == 1 && !(items[0] === TypedAST.BasicType::VOID) {
+          return format1(message("error.semantic.returnNeedsValue"), typeName(items[0]))
         }
         return appendSuggestion(message("error.semantic.cannotReturnValue"), hint)
       case "ILLEGAL_METHOD_CALL" =>

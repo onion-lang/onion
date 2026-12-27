@@ -1752,6 +1752,7 @@ Strings::isEmpty("")  // true
 Strings::isBlank("   ")  // true
 Strings::isNotEmpty("a")  // true
 Strings::isNotBlank("   ")  // false
+name.isNullOrBlank()                     // on a String?: null, empty or only spaces; also `isNullOrEmpty()`
 Strings::reverse("abc")                  // "cba"
 Strings::lines("a\nb\r\nc")              // List[String] ["a","b","c"]
 ```

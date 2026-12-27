@@ -197,6 +197,9 @@ class Cache {
 
 - リストやマップのリテラルは、値がすべて同じ種類なら型を省けます: `val weights = ["a": 1, "b": 2]`。
 - 呼び出しや空のリストなど、ほかの値では型が必要です: `val history: List[Int] = []`。
+- enum の定数でも型を省けます: `var state = State::IDLE`。
+- ライブラリの定数や静的な呼び出しでも省けます: `val pool = Executors::newFixedThreadPool(4)`。
+  同じプログラムの中のクラスを呼ぶときは、型が必要です（`E0135`）。`Math::abs(x)` のように、結果の型が引数で変わるときも同じです。
 - コンストラクタの引数をそのまま入れるフィールドは、引数の型になります: `class Lru(limit: Int) { val max = limit }`。
 - `new T(...)` の型はちょうど `T` です。より広い型にしたいときは型を書きます: `val seen: Set[String] = ...`。
 

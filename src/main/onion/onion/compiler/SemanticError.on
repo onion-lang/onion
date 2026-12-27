@@ -11,7 +11,7 @@ module onion.compiler
  * Semantic Error Codes for the Onion Compiler
  *
  * This enum defines all semantic error types that can be reported during
- * type checking. Each error has a unique code (E0000-E0134) for identification
+ * type checking. Each error has a unique code (E0000-E0135) for identification
  * and i18n message lookup.
  *
  * == Error Categories ==
@@ -47,10 +47,11 @@ module onion.compiler
  *   - INVALID_METHOD_CALL_TARGET, STATIC_CALL_ON_INSTANCE, CLASS_USED_AS_VALUE
  *   - CANNOT_INSTANTIATE_PRIMITIVE_TYPE, DO_STEP_NOT_MONAD, MISSING_NUMERIC_INSTANCE, SPREAD_WITHOUT_VARARGS
  *
- * '''Assignment and Declaration Errors (E0028, E0036, E0051-E0052, E0055, E0069, E0085, E0096, E0120, E0130, E0134)'''
+ * '''Assignment and Declaration Errors (E0028, E0036, E0051-E0052, E0055, E0069, E0085, E0096, E0120, E0130, E0134, E0135)'''
  *   - LVALUE_REQUIRED, CANNOT_ASSIGN_TO_VAL, RETURN_TYPE_REQUIRED
  *   - LAMBDA_PARAM_TYPE_REQUIRED, FUNCTION_BODY_REQUIRED, VAL_REQUIRES_INITIALIZER, FIELD_WITHOUT_VALUE
  *   - STATIC_METHOD_WITHOUT_BODY, PRIVATE_ABSTRACT_METHOD, ILLEGAL_ANNOTATION_DECLARATION, ILLEGAL_ANNOTATION
+ *   - FIELD_TYPE_REQUIRED
  *
  * '''Generic Type Errors (E0030-E0035, E0057, E0066)'''
  *   - TYPE_NOT_GENERIC, TYPE_ARGUMENT_ARITY_MISMATCH, TYPE_ARGUMENT_MUST_BE_REFERENCE
@@ -474,7 +475,13 @@ enum SemanticError(code: Int) {
    * E0134: `@Name(...)` that names no annotation, stands where it may not, or gives its
    * components wrong values.
    */
-  ILLEGAL_ANNOTATION(134)
+  ILLEGAL_ANNOTATION(134),
+
+  /**
+   * E0135: `val limit = Settings::MAX` as a field: the value is not a constant of the class it
+   * is read from, so it does not name the field's type.
+   */
+  FIELD_TYPE_REQUIRED(135)
 public:
   def errorCode(): String = String::format("E%04d", this.code())
 }

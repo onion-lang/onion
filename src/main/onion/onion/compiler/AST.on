@@ -74,6 +74,19 @@ public:
   static def withMethodParts(method: MethodDeclaration, args: List[Argument], block: BlockExpression): MethodDeclaration =
     method.copy(argsList = args, block = block)
   static def withoutBody(method: MethodDeclaration): MethodDeclaration = method.copy(block = null)
+  /** The class `A::b` or `A::b(x)` is read from; null for any other value. */
+  static def sourceClass(value: Expression?): TypeNode? {
+    if value is StaticMemberSelection { return (value as StaticMemberSelection).typeRef() }
+    if value is StaticMethodCall { return (value as StaticMethodCall).typeRef() }
+    return null
+  }
+
+  /** Whether `field` was written without a type and `A::b` or `A::b(x)` as its value, so that its type node is only `A`. */
+  static def takesTypeFromMember(field: FieldDeclaration): Boolean {
+    val source = sourceClass(field.init())
+    return source != null && source === field.typeRef()
+  }
+
   static def withInit(field: FieldDeclaration, value: Expression): FieldDeclaration = field.copy(init = value)
   static def withoutRequires(method: MethodDeclaration): MethodDeclaration =
     method.copy(requiresList = Collections::emptyList[Expression]())

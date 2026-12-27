@@ -2145,6 +2145,21 @@ public:
 Fix: give each component a literal, a `static val`, an enum constant, `T::class`, or a
 list of these ([Using Annotations](specification.md#using-annotations)).
 
+### `E0135` — Field type required
+
+A field without a type takes it from its value. The value here does not settle one:
+
+- it is a static member of a class in this program, whose members are not known yet
+- or a call whose result depends on its arguments
+
+```onion
+class Distance {
+  val step = Math::abs(-3)   // E0135: `abs` gives an Int, a Long, a Float or a Double
+}
+```
+
+Fix: write the type, `val step: Int = Math::abs(-3)`.
+
 ### `E0060` — Regex capture group / binding count mismatch
 
 A `case re"..." (b1, b2, ...)` pattern (or a `record ... from re"..."`
@@ -2360,6 +2375,7 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0132` | … is too large, takes too many values, or is nested too deeply |
 | `E0133` | `xs...` fills a parameter declared `T...`, and there is none here |
 | `E0134` | an annotation that does not exist, may not stand there, or has a wrong value |
+| `E0135` | the field … needs its type |
 
 ## See also
 

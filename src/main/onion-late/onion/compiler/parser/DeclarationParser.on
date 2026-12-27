@@ -1127,6 +1127,9 @@ protected:
         if param.name() == (init as AST.Id).name() && !param.isVararg() { return param.typeRef() }
       }
     }
+    // The class of `Dir::UP` or `LocalDate::now()` stands for the type until the outline pass finds it.
+    val source = AST::sourceClass(init)
+    if source != null { return source }
     return namedType(init)
   }
 

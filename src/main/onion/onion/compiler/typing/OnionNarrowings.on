@@ -179,6 +179,29 @@ final class OnionNarrowings {
     return both(positive, first, rest)
   }
 
+  /** `s` of `s.isNullOrEmpty()` and `s.isNullOrBlank()`, which say of a `String?` that it is there when they do not hold. */
+  static def askedForText(condition: AST.Expression): AST.Expression? {
+    if condition is AST.MethodCall {
+      val call = condition as AST.MethodCall
+      return if call.argsList().isEmpty() && asksForText(call.name()) { call.target() } else { null }
+    }
+    if condition is AST.MemberSelection {
+      val read = condition as AST.MemberSelection
+      return if asksForText(read.name()) { read.target() } else { null }
+    }
+    return null
+  }
+
+  static def asksForText(name: String): Boolean = name == "isNullOrEmpty" || name == "isNullOrBlank"
+
+  /** `info` when all it tells is of a String: a class may have an `isNullOrEmpty` of its own. */
+  static def ofText(info: TypeNarrowingAnalysis.NarrowingInfo): TypeNarrowingAnalysis.NarrowingInfo {
+    foreach tp in merged(info.negative(), info.mutableNegative()).values() {
+      if tp.name() != "java.lang.String" { return nothing() }
+    }
+    return info
+  }
+
   def found(lookup: AST.Expression, context: LocalContext, positive: Boolean, ask: NarrowingQuestions): TypeNarrowingAnalysis.NarrowingInfo {
     val read = ask.checkedLookup(lookup, context)
     return if read == null { nothing() } else { holding(positive, read.fact(), read.tp()) }
@@ -260,6 +283,8 @@ public:
         none(), merged(left.negative(), right.negative()),
         none(), merged(left.mutableNegative(), right.mutableNegative()))
     }
+    val blank = askedForText(condition)
+    if blank != null && mayBeChecked(blank) { return ofText(checked(blank as AST.Expression, context, false, ask)) }
     if condition is AST.MethodCall {
       val call = condition as AST.MethodCall
       val asks = call.name() == "containsKey" || call.name() == "contains"

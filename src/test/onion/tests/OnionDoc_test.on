@@ -98,6 +98,11 @@ public:
       assert(alsoGood.doc() != null && alsoGood.doc()!!.body().contains("Also fine"))
     }
 
+    test("writes number types as the source does") {
+      val f = DocModel::fromSource("class A {\npublic:\n  def f(n: Int, xs: Long[]): Boolean? = null\n  def g(): void {}\n}\n", "A.on").types[0]
+      assertEquals(f.methods.map { m -> m.signature }.sorted, ["def f(n: Int, xs: Long[]): Boolean?", "def g(): void"])
+    }
+
     test("runs end-to-end via OnionDoc.run") {
       val srcDir = Files::createTempDirectory(scratch(), "oniondoc-src").toFile()
       val srcFile = new File(srcDir, "Greeter.on")

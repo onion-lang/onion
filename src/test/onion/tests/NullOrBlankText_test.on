@@ -1,0 +1,31 @@
+import { regression.ShellSuite }
+
+/** `s.isNullOrBlank()` on a `String?`, and what the check says about `s`. */
+class NullOrBlankTextSpec extends ShellSuite {
+  def output(program: String): String = captureScript(program, "None", []).output().trim()
+
+public:
+  def this {
+    test("null, empty and blank texts") {
+      assertEquals(output("""foreach s in [null, "", " ", "a"] { println(s.isNullOrEmpty() + " " + s.isNullOrBlank()) }"""),
+        "true true\ntrue true\nfalse true\nfalse false")
+    }
+
+    test("a text that passed the check is not null") {
+      assertEquals(output("""record P(name: String?)
+def size(s: String?): Int { if s.isNullOrEmpty() { return -1 }; s.length }
+def name(p: P): String = if !p.name().isNullOrBlank() && p.name().length > 1 { p.name().trim() } else { "?" }
+def upper(s: String?): String = if s.isNullOrBlank { "none" } else { s.toUpperCase() }
+var v: String? = "z"
+if !v.isNullOrEmpty() { println(v.length) }
+println(size(null) + " " + size("ab") + " " + name(new P(null)) + " " + name(new P(" xy ")) + " " + upper(" ") + " " + upper("q"))"""),
+        "1\n-1 2 ? xy none Q")
+    }
+
+    test("the check says nothing where the text is missing or blank") {
+      assertEquals(errorCodes("def f(s: String?): Int = if s.isNullOrBlank() { s.length } else { 0 }", "Test.on", 10), ["E0070"])
+    }
+  }
+}
+
+new NullOrBlankTextSpec().run()

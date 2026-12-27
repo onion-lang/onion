@@ -590,6 +590,7 @@ onion.prelude.Extension$float_Array#*=pure
 onion.prelude.Extension$boolean_Array#*=pure
 onion.prelude.Extension$char#*=pure
 onion.prelude.Extension$char_Array#*=pure
+onion.prelude.Extension$String_OrNull#*=pure
 onion.prelude.Extension$byte_Array#*=pure
 onion.prelude.Extension$short_Array#*=pure
 onion.Shape#*=pure

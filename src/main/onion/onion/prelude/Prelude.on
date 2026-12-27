@@ -1033,6 +1033,15 @@ extension[T] Set[T] {
   }
 }
 
+// A text that may be missing: `name.isNullOrBlank()` instead of a check and a `?.`.
+extension String? {
+  // Whether there is no text, or none in it.
+  def isNullOrEmpty(): Boolean = this == null || (this as String).isEmpty()
+
+  // Whether there is no text, or only spaces.
+  def isNullOrBlank(): Boolean = this == null || onion.Strings::isBlank(this as String)
+}
+
 // What a character is, and its other case. A text's characters are `Char`: `s[0].isDigit()`.
 extension Char {
   def isDigit(): Boolean = Character::isDigit(this)

@@ -1,4 +1,5 @@
 import {
+  onion.tools.doc.DocModel
   onion.tools.lsp.*
   regression.LspSuite
   regression.RecordingClient
@@ -22,6 +23,53 @@ public:
   def go(): String { names.add("z"); row[1] = 4; grid[1][2] = 6; return "" + names + row[1] + grid[1][2] + any }
 }
 println(new C().go())""") == "[z]46k")
+    }
+
+    test("an enum constant, or a constant of its own Java class") {
+      assert(output("""enum Dir { UP, DOWN }
+class C {
+  static val START = Dir::DOWN
+  var dir = Dir::UP
+  val unit = java.util.concurrent.TimeUnit::SECONDS
+  val none = java.time.Duration::ZERO
+public:
+  def go(): String { val before: Dir = dir; dir = START; return "" + before + dir + unit + none.toMillis() }
+}
+println(new C().go())""") == "UPDOWNSECONDS0")
+    }
+
+    test("a constant or a call of a library class") {
+      assert(output("""class C {
+  static val LOG = java.util.logging.Logger::getLogger("log")
+  val big = Long::MAX_VALUE
+  val day = java.time.LocalDate::of(2026, 1, 2)
+  val home = System::getenv("NO_SUCH_NAME")
+  val there = Files::exists("/no/such/file")
+  var n = Integer::parseInt("3")
+public:
+  def go(): String { n += 1; return "" + LOG.name + (big > 0) + day.plusDays(1) + home + there + n }
+}
+println(new C().go())""") == "logtrue2026-01-03nullfalse4")
+    }
+
+    test("a value that does not settle the type is E0135") {
+      assertEquals(codes("class M { public: static val ZERO: M = new M() }\nclass C {\n  val a = M::ZERO\n}"), ["E0135"])
+      assertEquals(codes("class M { public: static def make(): Int = 1 }\nclass C {\n  val a = M::make()\n}"), ["E0135"])
+      assertEquals(codes("class C {\n  val a = java.util.Collections::unmodifiableList([1])\n}"), ["E0135"])
+      assertEquals(codes("class C {\n  val a = Math::abs(-3)\n}"), ["E0135"])
+      assertEquals(codes("class C {\n  val a = System::gc()\n}"), ["E0135"])
+    }
+
+    test("a member that does not exist is reported as such") {
+      assertEquals(codes("enum Dir { UP }\nclass C {\n  val a = Dir::LEFT\n}"), ["E0004"])
+      assertEquals(codes("class C {\n  val a = java.time.LocalDate::nov()\n}"), ["E0005"])
+      assertEquals(codes("class C {\n  val a = Nope::X\n}"), ["E0003"])
+    }
+
+    test("onion doc shows the value where no type is written") {
+      val fields = DocModel::fromSource("class C {\npublic:\n  val now = LocalDate::now()\n  val big = Long::MAX_VALUE\n  val n: Int = 1\n}\n", "C.on").types[0].fields
+      val shown = fields.map { f -> f.signature }.join("\n")
+      assert(shown.contains("now = LocalDate::now(...)") && shown.contains("big = Long::MAX_VALUE") && shown.contains("n: Int"), shown)
     }
 
     test("a parameter after the class name") {

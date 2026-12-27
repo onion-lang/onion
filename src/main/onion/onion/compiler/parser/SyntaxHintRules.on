@@ -81,13 +81,13 @@ final class SyntaxHintRules {
   static val FunExtensionDeclaration: Pattern = re"\b(?:fun|func|fn|function)\s+([A-Za-z_]\w*)\.([A-Za-z_]\w*)\s*\("
   static val ParenthesizedCatchClause: Pattern = re"\bcatch\s*\("
   static val CStyleForLoop: Pattern = re"^\s*for\s*\("
-  static val ForEachDestructureMistake: Pattern = re"^\s*for\s*\(?\s*([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)+)\s*\)?\s*in\s+([^{]+?)\s*\{?\s*$"
+  static val ForEachDestructureMistake: Pattern = re"^\s*for\s*\(?\s*([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)+)\s*\)?\s*in\s+([^{]+?)\s*(?:\{.*)?$"
   // The whole `for (vars in coll)` clause wrapped in one outer paren pair: unlike
   // ForEachDestructureMistake's optional parens around the vars alone, the closing
   // paren here belongs to the wrapper, not to the collection expression, so it must
   // be matched explicitly -- otherwise it leaks into the captured collection text
   // (e.g. "entries)" instead of "entries").
-  static val ForEachDestructureWrappedMistake: Pattern = re"^\s*for\s*\(\s*([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)+)\s*in\s+([^{]+?)\)\s*\{?\s*$"
+  static val ForEachDestructureWrappedMistake: Pattern = re"^\s*for\s*\(\s*(?:\(\s*(?=[^()]*\)\s*in\b)|(?=[^()]*\sin\b))([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)+)\s*\)?\s*in\s+([^{]+?)\)\s*(?:\{.*)?$"
   static val JavaStyleEnhancedForLoop: Pattern = re"^\s*for\s*\(\s*(?:final\s+)?([A-Za-z_][\w.\[\],\s]*\??)\s+([A-Za-z_]\w*)\s*:\s*(.+?)\s*\)\s*\{?\s*$"
   // A JavaScript/TypeScript-style `for (const x of arr)` (or `let`/`var`, or no
   // declarator at all) -- unlike JavaStyleEnhancedForLoop's `Type name : expr` shape,

@@ -312,6 +312,12 @@ A `List` and an array are taken apart by index. One that is shorter than the nam
 val (key, value) = "name=Alice".split("=", 2)   // key = "name", value = "Alice"
 ```
 
+The last name takes the elements that are left when `...` follows it:
+
+```onion
+val (command, args...) = "add milk eggs".split(" ")   // command = "add", args = ["milk", "eggs"]
+```
+
 A part can be taken apart in its turn:
 
 ```onion

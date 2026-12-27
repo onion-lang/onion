@@ -110,6 +110,10 @@ public:
       assertSuccess("mutable", eval(mutability("m.mapValues((v: Int) -> v * 2).put(\"z\", 0)")))
     }
 
+    test("mapValues hands over the key too when the block takes two") {
+      assertSuccess("{b=b2, a=a1, c=c3}", eval("return \"\" + m.mapValues { k, v -> k + v }"))
+    }
+
     test("mapValues changes the value type") {
       assertSuccess("N2", eval("""    val names: Map[String, String] = m.mapValues { v -> "n" + v }
     return names["b"].toUpperCase()"""))

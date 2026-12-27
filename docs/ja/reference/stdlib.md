@@ -1766,6 +1766,8 @@ Strings::toDoubleOrNull("3.14")
 Strings::toIntOr("nope", 0)              // 0
 Strings::toBigDecimalOrNull("19.99")     // 誤差のない10進数。金額に使います
 "19.99".toBigDecimal() * 3               // 59.97。Strings::toBigDecimal は、読めなければ例外を投げます
+Strings::toLocalDateOrNull("2026-02-28")             // LocalDate。"2026-02-30" なら null
+Strings::toLocalDateTimeOrNull("2026-02-28T09:30")   // LocalDateTime
 ```
 
 正規表現リテラルを受け取るメソッドもあります。
@@ -1827,6 +1829,7 @@ val empty: Map[String, Int] = [:]            // 空で変更可能
 
 ```onion
 m.mapValues((v: Int) -> v * 2)                 // 同じキーに新しい値。変更可能
+m.mapValues { k, v -> "#{k}=#{v}" }            // キーも受け取れます
 m.mapKeys((k: String) -> k.toUpperCase())      // 新しいキー。変更可能。キーが重なれば後のエントリが残る
 m.filter((k: String, v: Int) -> v > 0)         // 条件を満たすエントリ。変更可能
 m.filterKeys((k: String) -> k.startsWith("a")) // キーで絞る。変更可能

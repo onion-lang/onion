@@ -131,6 +131,12 @@ mx = mx + 1
 val (key, value) = "name=Alice".split("=", 2)   // key = "name", value = "Alice"
 ```
 
+最後の名前に `...` を付けると、残りの要素を受け取ります。
+
+```onion
+val (command, args...) = "add milk eggs".split(" ")   // command = "add", args = ["milk", "eggs"]
+```
+
 要素も、その場で分解できます。
 
 ```onion

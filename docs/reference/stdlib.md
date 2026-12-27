@@ -1787,6 +1787,8 @@ Strings::toDoubleOrNull("3.14")
 Strings::toIntOr("nope", 0)              // 0
 Strings::toBigDecimalOrNull("19.99")     // an exact decimal, for money
 "19.99".toBigDecimal() * 3               // 59.97; Strings::toBigDecimal throws on bad text
+Strings::toLocalDateOrNull("2026-02-28")             // a LocalDate; null for "2026-02-30"
+Strings::toLocalDateTimeOrNull("2026-02-28T09:30")   // a LocalDateTime
 ```
 
 `toDoubleOrNull` accepts only a plain decimal or scientific-notation number (`3.14`, `-2.5e10`); Java literal forms such as `1d`, `0x1p3`, `NaN` and `Infinity` give `null`.
@@ -4297,6 +4299,7 @@ A result map keeps the receiver's iteration order.
 
 ```onion
 m.mapValues((v: Int) -> v * 2)                 // same keys, new values; mutable
+m.mapValues { k, v -> "#{k}=#{v}" }            // the block may take the key too
 m.mapKeys((k: String) -> k.toUpperCase())      // new keys; mutable. Equal new keys: the later entry wins
 m.filter((k: String, v: Int) -> v > 0)         // the accepted entries; mutable
 m.filterKeys((k: String) -> k.startsWith("a")) // by key; mutable

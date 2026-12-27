@@ -91,7 +91,7 @@ function_decl         ::= modifiers 'def' id type_params?
                          ['(' args? ')'] [':' return_type]
                          (block | '=' term eos | eos)
 global_var_decl       ::= modifiers ('val' | 'var') id ':' type ['=' term] eos
-local_var_decl        ::= ('val' | 'var') (id (':' type ['=' term] | '=' term) | parts '=' term) eos
+local_var_decl        ::= ('val' | 'var') (id (':' type ['=' term] | '=' term) | parts '=' term | '(' (part ',')+ id '...' ')' '=' term) eos
 parts                 ::= '(' part (',' part)+ ')'
 part                  ::= id | parts
 local_fun_decl        ::= 'def' id '(' args? ')' [':' return_type] (block | '=' term eos)

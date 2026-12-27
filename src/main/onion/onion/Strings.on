@@ -2,6 +2,9 @@ module onion
 
 import {
   java.math.BigDecimal
+  java.time.LocalDate
+  java.time.LocalDateTime
+  java.time.format.DateTimeParseException
   java.util.ArrayList
   java.util.List
   java.util.Locale
@@ -558,6 +561,18 @@ public:
     } catch e: NumberFormatException {
       return null
     }
+  }
+
+  /** Reads a date such as `2026-12-27`; null if `str` is not one, `2026-02-30` included. */
+  static def toLocalDateOrNull(str: String?): LocalDate? {
+    if str == null { return null }
+    try { return LocalDate::parse(str.trim()) } catch e: DateTimeParseException { return null }
+  }
+
+  /** Reads a date and time such as `2026-12-27T09:30`; null if `str` is not one. */
+  static def toLocalDateTimeOrNull(str: String?): LocalDateTime? {
+    if str == null { return null }
+    try { return LocalDateTime::parse(str.trim()) } catch e: DateTimeParseException { return null }
   }
 
   /** Reads an exact decimal by the rules of `toBigDecimalOrNull`, throwing like `toDouble`. */

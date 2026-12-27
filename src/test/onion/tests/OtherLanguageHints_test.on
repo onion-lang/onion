@@ -32,7 +32,8 @@ public:
       assert(text("val r = [1].iterator()\nwhile (var l = r.next()) != null { }\n").contains("while (l = r.next()) != null"))
       assert(text("val r = [1].iterator()\nwhile val l = r.next() { }\n").contains("while (l = ...) != null"))
       assert(text("val m = [\"a\": 1]\nif true { for (k, v) in m { } }\n").contains("foreach (k"))
-      assert(text("val xs = [1]\nval [first, ...rest] = xs\n").contains("val rest = xs.drop(1)"))
+      assert(text("val xs = [1]\nval [first, ...rest] = xs\n").contains("`val (first, rest...) = xs`"))
+      assert(text("val xs = [1, 2]\nval [a, b] = xs\n").contains("val (a, b)"))
     }
 
     test("an operator defined under its symbol") {
@@ -170,6 +171,11 @@ public:
       assert(text("val a: Int[] = [1, 2].toArray()\n").contains("xs.toIntArray()"))
       assert(text("def f(n: Short): Short = n\nprintln(f(1L))\n").contains("`(x as Short)`"))
       assert(text("println(\"abc\".toByteArray())\n").contains("getBytes()"))
+    }
+
+    test("the library's WebSocket types and a defect's text") {
+      assert(text("def f(s: WebSocket): void { }\n").contains("Server.WebSocket"))
+      assert(text("def f(d: Defect): String = d.message()\n").contains("describe"))
     }
 
     test("Python's *rest and a nullable tuple type") {

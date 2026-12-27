@@ -29,7 +29,11 @@ public:
     test("is the text the compiler reports") {
       val reporter = new WarningReporter()
       reporter.platformUnboxing(null, "java.lang.Integer", "Int")
-      val expected = MessageBundle::apply("warning.W0015", "java.lang.Integer", "Int")
+      val parts = new Object[3]
+      parts[0] = "java.lang.Integer"
+      parts[1] = "Int"
+      parts[2] = "0"
+      val expected = MessageBundle::apply("warning.W0015", parts)
       assertEquals(reporter.getWarnings().map { it -> it.message() }, [expected])
       assert(expected.contains("'java.lang.Integer'"))
     }

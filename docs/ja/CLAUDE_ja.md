@@ -222,6 +222,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Codec` - Base64/hex/URLエンコード・デコード
 - `Hash` - 暗号学的/チェックサムダイジェスト (md5, sha256, ...)、`hmacSha256(key, text)`、時間が一定の比較 `same(a, b)`
 - `Crypt` - 共有の鍵による暗号化（`newKey`、`encrypt`、`decrypt`。鍵やテキストが違えば null）
+- `Jwt` - 署名付きトークン（JWT）。`Jwt::secret(key).sign(["sub": "42"], 3600L)`、`verify(text)` は `Result` を返す。`keyPair`、`publicKey`、`keySet`（JWKS）、`.issuer`、`.audience`
 - `Outcome`, `Defect` - 外部データの読み取り結果: 値、またはそれが読めなかったすべての理由
 - `Pair` - 型を持つ2つの値。`record Pair[A, B](first: A, second: B)`。`xs.zip(ys)` が返す
 - `Origin` - 値がどこから来たか（読み取り元のテキスト上の位置）

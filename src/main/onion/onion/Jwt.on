@@ -1,0 +1,321 @@
+module onion
+
+import {
+  java.math.BigInteger
+  java.nio.charset.StandardCharsets
+  java.security.AlgorithmParameters
+  java.security.GeneralSecurityException
+  java.security.KeyFactory
+  java.security.MessageDigest
+  java.security.PrivateKey
+  java.security.PublicKey
+  java.security.Signature
+  java.security.interfaces.ECPublicKey
+  java.security.interfaces.RSAPublicKey
+  java.security.spec.ECGenParameterSpec
+  java.security.spec.ECParameterSpec
+  java.security.spec.ECPoint
+  java.security.spec.ECPublicKeySpec
+  java.security.spec.InvalidKeySpecException
+  java.security.spec.PKCS8EncodedKeySpec
+  java.security.spec.RSAPublicKeySpec
+  java.security.spec.X509EncodedKeySpec
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  javax.crypto.Mac
+  javax.crypto.spec.SecretKeySpec
+}
+
+/**
+ * Signed tokens (JSON Web Tokens, RFC 7519): what a server hands out so that a later request
+ * proves who sent it, and what a sign-in service such as Google answers with.
+ *
+ *   val tokens = Jwt::secret(System::getenv("TOKEN_KEY")).issuer("https://example.com")
+ *   val text = tokens.sign(["sub": "42"], 3600L)       // good for an hour
+ *   tokens.verify(text) match {
+ *     case Ok(claims) => claims["sub"]
+ *     case Err(problem) => problem                     // EXPIRED, SIGNATURE, ...
+ *   }
+ *
+ * Anyone can read a token: it is signed, not encrypted. Nobody can take one back before it
+ * ends, so for a page of your own server `Sessions` is the better fit.
+ *
+ * The keys given here decide the algorithm, never the token.
+ */
+final class Jwt {
+public:
+  /** Why a token was refused. */
+  enum Problem {
+    /** Not a token, or its claims do not fit the record. */
+    MALFORMED,
+    /** Signed with another key or another algorithm, or changed. */
+    SIGNATURE,
+    /** Its time is over, or it says no end. */
+    EXPIRED,
+    /** It is not good yet. */
+    EARLY,
+    /** Another issuer made it. */
+    ISSUER,
+    /** It is meant for another audience. */
+    AUDIENCE
+  }
+
+  /** Signs and checks with one secret of at least 32 bytes (HS256). `Crypt::newKey()` makes one. */
+  static def secret(key: String): Jwt {
+    val bytes = key.getBytes(StandardCharsets::UTF_8)
+    if bytes.length < 32 { throw new IllegalArgumentException("Jwt.secret: the key needs at least 32 bytes, got " + bytes.length) }
+    return new Jwt([new Key(null, "HS256", bytes, null, null)], null, null, 0L)
+  }
+
+  /** Checks tokens with the PEM text of a public key: RS256 for RSA, ES256 for the curve P-256. It cannot sign. */
+  static def publicKey(pem: String): Jwt = new Jwt([keyOf(null, readPublic(pem))], null, null, 0L)
+
+  /** Signs with a private key (PEM, `BEGIN PRIVATE KEY`) and checks with its public key. */
+  static def keyPair(privatePem: String, publicPem: String): Jwt {
+    val shown = keyOf(null, readPublic(publicPem))
+    val own = readPrivate(privatePem, if shown.algorithm == "ES256" { "EC" } else { "RSA" })
+    return new Jwt([new Key(null, shown.algorithm, null, shown.open, own)], null, null, 0L)
+  }
+
+  /**
+   * Checks tokens with the key set (JWKS) a sign-in service publishes, by the key each token
+   * names. The service changes its keys now and then: read the text again once a day, say.
+   */
+  static def keySet(json: String): Jwt {
+    val found: List[Key] = new ArrayList[Key]()
+    val whole = Json::parseOrNull(json)
+    val listed: Object? = if whole is Map { (whole as Map[String, Object])["keys"] } else { null }
+    if !(listed is List) { throw new IllegalArgumentException("Jwt.keySet: expected a JSON object with `keys`") }
+    foreach one in listed as List[Object] {
+      if one is Map {
+        val key = keyFrom(one as Map[String, Object])
+        if key != null { found.add(key) }
+      }
+    }
+    if found.isEmpty() { throw new IllegalArgumentException("Jwt.keySet: no RSA or P-256 key for signatures in it") }
+    return new Jwt(found, null, null, 0L)
+  }
+
+  /** The same keys, for one issuer: it is written into each token, and required of each one checked. */
+  def issuer(name: String): Jwt = new Jwt(keys, name, audienceName, slack)
+
+  /** The same keys, for one audience: it is written into each token, and required of each one checked. */
+  def audience(name: String): Jwt = new Jwt(keys, issuerName, name, slack)
+
+  /** The same keys, allowing for clocks that differ by some seconds. */
+  def leeway(seconds: Long): Jwt = new Jwt(keys, issuerName, audienceName, seconds)
+
+  /** A token with these claims, good for some seconds from now. */
+  def sign[V](claims: Map[String, V], seconds: Long): String {
+    val key = keys[0]
+    if key.secret == null && key.own == null { throw new IllegalStateException("Jwt.sign: a public key can only check tokens") }
+    val body: Map[String, Object?] = new LinkedHashMap[String, Object?]()
+    if issuerName != null { body["iss"] = issuerName }
+    if audienceName != null { body["aud"] = audienceName }
+    foreach (name, value) in claims { body[name] = value }
+    val now = System::currentTimeMillis() / 1000L
+    body["iat"] = now
+    body["exp"] = now + seconds
+    val head: Map[String, Object?] = new LinkedHashMap[String, Object?]()
+    head["alg"] = key.algorithm
+    head["typ"] = "JWT"
+    val text = Codec::base64UrlEncode(Json::stringify(head)) + "." + Codec::base64UrlEncode(Json::stringify(body))
+    return text + "." + Codec::base64UrlEncodeBytes(key.sign(text.getBytes(StandardCharsets::US_ASCII)))
+  }
+
+  /** A token with a record's components as its claims. */
+  def sign[T](value: T, shape: Shape[T], seconds: Long): String {
+    val tree = Json::parseOrNull(shape.print(value))
+    if !(tree is Map) { throw new IllegalArgumentException("Jwt.sign: expected the JSON shape of a record, got " + shape.describe()) }
+    return sign(tree as Map[String, Object?], seconds)
+  }
+
+  /** The claims of a token that is good now, or why it is not. */
+  def verify(token: String): Result[Map[String, Object?], Problem] {
+    val parts = token.split("\\.", -1)
+    if parts.length != 3 { return Result::err(Problem::MALFORMED) }
+    val head = objectIn(parts[0])
+    val claims = objectIn(parts[1])
+    val signature = bytesIn(parts[2])
+    if head == null || claims == null || signature == null { return Result::err(Problem::MALFORMED) }
+    // An extension this does not know must not be passed over (RFC 7515, 4.1.11).
+    if head.containsKey("crit") { return Result::err(Problem::MALFORMED) }
+    val signed = (parts[0] + "." + parts[1]).getBytes(StandardCharsets::US_ASCII)
+    var good = false
+    foreach key in keys { if key.fits(head) && key.check(signed, signature) { good = true } }
+    if !good { return Result::err(Problem::SIGNATURE) }
+    val problem = refused(claims)
+    if problem != null { return Result::err(problem) }
+    return Result::ok(claims)
+  }
+
+  /** The claims as a record. Claims the record does not name are left out. */
+  def verify[T](token: String, shape: Shape[T]): Result[T, Problem] {
+    val checked = verify(token)
+    if checked.isErr() { return Result::err(checked.getError()) }
+    val read = shape.parse(Json::stringify(checked.get()))
+    if read.isBad() { return Result::err(Problem::MALFORMED) }
+    return Result::ok(read.get())
+  }
+
+  override def toString(): String = "Jwt(" + keys[0].algorithm + ")"
+
+private:
+  val keys: List[Key]
+  val issuerName: String?
+  val audienceName: String?
+  val slack: Long
+
+  def this(keys: List[Key], issuerName: String?, audienceName: String?, slack: Long) {
+    this.keys = keys
+    this.issuerName = issuerName
+    this.audienceName = audienceName
+    this.slack = slack
+  }
+
+  /** One key, and what it is for. */
+  final class Key {
+    internal val id: String?
+    internal val algorithm: String
+    internal val secret: Byte[]?
+    internal val open: PublicKey?
+    internal val own: PrivateKey?
+
+    internal def this(id: String?, algorithm: String, secret: Byte[]?, open: PublicKey?, own: PrivateKey?) {
+      this.id = id
+      this.algorithm = algorithm
+      this.secret = secret
+      this.open = open
+      this.own = own
+    }
+
+    /** Whether a token with that header may be this key's. */
+    internal def fits(head: Map[String, Object?]): Boolean {
+      val named: Object? = head["kid"]
+      return algorithm.equals(head["alg"]) && (id == null || named == null || id.equals(named))
+    }
+
+    internal def sign(data: Byte[]): Byte[] {
+      if secret != null { return mac(data) }
+      val made = Signature::getInstance(javaName())
+      made.initSign(own!!)
+      made.update(data)
+      return made.sign()
+    }
+
+    internal def check(data: Byte[], signature: Byte[]): Boolean {
+      if secret != null { return MessageDigest::isEqual(mac(data), signature) }
+      try {
+        val checker = Signature::getInstance(javaName())
+        checker.initVerify(open!!)
+        checker.update(data)
+        return checker.verify(signature)
+      } catch e: GeneralSecurityException { return false }
+    }
+
+    def mac(data: Byte[]): Byte[] {
+      val mac = Mac::getInstance("HmacSHA256")
+      mac.init(new SecretKeySpec(secret!!, "HmacSHA256"))
+      return mac.doFinal(data)
+    }
+
+    // The token holds the two numbers of an ES256 signature side by side, not in DER.
+    def javaName(): String = if algorithm == "ES256" { "SHA256withECDSAinP1363Format" } else { "SHA256withRSA" }
+  }
+
+  /** What is wrong with the claims of a token whose signature is right; null when nothing is. */
+  def refused(claims: Map[String, Object?]): Problem? {
+    val now = System::currentTimeMillis() / 1000L
+    val ends: Object? = claims["exp"]
+    val starts: Object? = claims["nbf"]
+    if !(ends is Number) || now >= (ends as Number).longValue() + slack { return Problem::EXPIRED }
+    if starts != null && (!(starts is Number) || now < (starts as Number).longValue() - slack) { return Problem::EARLY }
+    if issuerName != null && !issuerName.equals(claims["iss"]) { return Problem::ISSUER }
+    if audienceName != null {
+      val meant: Object? = claims["aud"]
+      val named = if meant is List { (meant as List[Object]).contains(audienceName) } else { audienceName.equals(meant) }
+      if !named { return Problem::AUDIENCE }
+    }
+    return null
+  }
+
+  static def bytesIn(part: String): Byte[]? {
+    try { return Codec::base64UrlDecodeBytes(part) } catch e: IllegalArgumentException { return null }
+  }
+
+  static def objectIn(part: String): Map[String, Object?]? {
+    val bytes = bytesIn(part)
+    if bytes == null { return null }
+    val value = Json::parseOrNull(new String(bytes, StandardCharsets::UTF_8))
+    return if value is Map { value as Map[String, Object?] } else { null }
+  }
+
+  static def pemBytes(pem: String, what: String): Byte[] {
+    val start = pem.indexOf("-----BEGIN " + what + "-----")
+    val end = pem.indexOf("-----END " + what + "-----")
+    if start < 0 || end < start { throw new IllegalArgumentException("Jwt: expected a PEM text with `BEGIN " + what + "`") }
+    val body = pem.substring(start + what.length() + 16, end).replaceAll("\\s", "")
+    try { return java.util.Base64::getDecoder().decode(body) } catch e: IllegalArgumentException {
+      throw new IllegalArgumentException("Jwt: the PEM text is damaged")
+    }
+  }
+
+  static def readPublic(pem: String): PublicKey {
+    val spec = new X509EncodedKeySpec(pemBytes(pem, "PUBLIC KEY"))
+    try { return KeyFactory::getInstance("RSA").generatePublic(spec) } catch e: InvalidKeySpecException { }
+    try { return KeyFactory::getInstance("EC").generatePublic(spec) } catch e: InvalidKeySpecException {
+      throw new IllegalArgumentException("Jwt: expected an RSA or a P-256 public key")
+    }
+  }
+
+  static def readPrivate(pem: String, kind: String): PrivateKey {
+    val spec = new PKCS8EncodedKeySpec(pemBytes(pem, "PRIVATE KEY"))
+    try { return KeyFactory::getInstance(kind).generatePrivate(spec) } catch e: InvalidKeySpecException {
+      throw new IllegalArgumentException("Jwt: the private key is not of the public key's kind, " + kind)
+    }
+  }
+
+  static def keyOf(id: String?, key: PublicKey): Key {
+    if key is RSAPublicKey {
+      if (key as RSAPublicKey).getModulus().bitLength() < 2048 { throw new IllegalArgumentException("Jwt: an RSA key needs at least 2048 bits") }
+      return new Key(id, "RS256", null, key, null)
+    }
+    if key is ECPublicKey && (key as ECPublicKey).getParams().getOrder().equals(curve().getOrder()) { return new Key(id, "ES256", null, key, null) }
+    throw new IllegalArgumentException("Jwt: expected an RSA or a P-256 public key")
+  }
+
+  static def curve(): ECParameterSpec {
+    val parameters = AlgorithmParameters::getInstance("EC")
+    parameters.init(new ECGenParameterSpec("secp256r1"))
+    return parameters.getParameterSpec(ECParameterSpec::class) as ECParameterSpec
+  }
+
+  /** A key of a key set; null for one that is of another kind, or not for signatures. */
+  static def keyFrom(jwk: Map[String, Object]): Key? {
+    val use: Object? = jwk["use"]
+    if use != null && !"sig".equals(use) { return null }
+    val id: Object? = jwk["kid"]
+    val name = if id is String { id as String } else { null }
+    val kind: Object? = jwk["kty"]
+    try {
+      if "RSA".equals(kind) {
+        val algorithm: Object? = jwk["alg"]
+        if algorithm != null && !"RS256".equals(algorithm) { return null }
+        return keyOf(name, KeyFactory::getInstance("RSA").generatePublic(new RSAPublicKeySpec(number(jwk, "n"), number(jwk, "e"))))
+      }
+      if "EC".equals(kind) && "P-256".equals(jwk["crv"]) {
+        return keyOf(name, KeyFactory::getInstance("EC").generatePublic(new ECPublicKeySpec(new ECPoint(number(jwk, "x"), number(jwk, "y")), curve())))
+      }
+    } catch e: GeneralSecurityException { throw new IllegalArgumentException("Jwt.keySet: a key in it is damaged") }
+    return null
+  }
+
+  static def number(jwk: Map[String, Object], name: String): BigInteger {
+    val text: Object? = jwk[name]
+    val bytes = if text is String { bytesIn(text as String) } else { null }
+    if bytes == null { throw new IllegalArgumentException("Jwt.keySet: a key in it has no `" + name + "`") }
+    return new BigInteger(1, bytes)
+  }
+}

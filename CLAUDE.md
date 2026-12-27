@@ -239,6 +239,7 @@ Source Files (.on)
 - `Codec` - Base64/hex/URL encoding and decoding
 - `Hash` - Cryptographic and checksum digests (md5, sha256, ...), `hmacSha256(key, text)`, `same(a, b)` in constant time
 - `Crypt` - Encryption with a shared key (`newKey`, `encrypt`, `decrypt`: null when the key or the text is wrong)
+- `Jwt` - Signed tokens (JWT): `Jwt::secret(key).sign(["sub": "42"], 3600L)`, `verify(text)` gives a `Result` with `EXPIRED`, `SIGNATURE`...; `keyPair`, `publicKey`, `keySet` (JWKS), `.issuer`, `.audience`
 - `Outcome`, `Defect` - Reading external data: a value, or every reason it could not be read
 - `Pair` - Two values with their own types, `record Pair[A, B](first: A, second: B)`; what `xs.zip(ys)` gives
 - `Origin` - Where a value came from, in the text it was read out of

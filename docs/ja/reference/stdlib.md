@@ -2065,6 +2065,40 @@ Crypt::decrypt(key, hidden)                     // "4111-1111"
 - 鍵でないテキストを渡すと `IllegalArgumentException` になります。
 - サインイン用のパスワードには `Hash::password` を使います。元に戻せない形で保存できます。
 
+## Jwt モジュール
+
+署名付きトークン（`onion.Jwt`、JSON Web Token）を扱います。サーバーが渡したトークンで、後のリクエストの送り主を確かめられます。
+Googleなどのログインサービスも、この形で答えます。
+
+```onion
+import { onion.Result.Ok; onion.Result.Err }
+
+val tokens = Jwt::secret(System::getenv("TOKEN_KEY")!!).issuer("https://example.com")
+val text = tokens.sign(["sub": "42"], 3600L)     // 1時間有効
+
+tokens.verify(text) match {
+  case Ok(claims) => println("user #{claims["sub"]}")
+  case Err(problem) => println("refused: #{problem}")
+}
+```
+
+| 呼び出し | 用途 |
+|---|---|
+| `Jwt::secret(key)` | 32バイト以上の1つの鍵で、署名も確認もします（HS256）。鍵は `Crypt::newKey()` で作れます |
+| `Jwt::keyPair(privatePem, publicPem)` | 秘密鍵で署名します。RSAはRS256、P-256はES256です |
+| `Jwt::publicKey(pem)` | 確認だけをします |
+| `Jwt::keySet(json)` | ログインサービスが公開する鍵の一覧（JWKS）で確認します |
+| `.issuer(name)`、`.audience(name)` | トークンに書き込み、確認のときにも一致を求めます |
+| `.leeway(seconds)` | 時計のずれを許します |
+| `sign(user, User::doc(), 3600L)` | レコードの要素をクレーム（トークンに書く項目）にします |
+| `verify(text, User::doc())` | クレームをレコードとして読みます |
+
+`verify` は `Result` を返します。エラーは `Jwt.Problem` で、`MALFORMED`、`SIGNATURE`、`EXPIRED`、`EARLY`、`ISSUER`、`AUDIENCE` のどれかです。
+
+- トークンの中身は誰でも読めます。署名されているだけで、暗号化はされていません。
+- 期限が来る前に、トークンを取り消すことはできません。自分のサーバーのページには `Sessions` が向いています。
+- 方式を決めるのは、トークンではなく渡した鍵です。期限（`exp`）のないトークンは拒否します。
+
 ## Stats モジュール
 
 数値リストの集計（`onion.Stats`）。`sum` は要素型のまま正確に合計します。ほかの集計は `List[Int]`/`List[Long]`/`List[Double]` を受け付け、倍精度で計算します。

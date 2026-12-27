@@ -49,6 +49,7 @@ public:
     if sources.isEmpty() { throw ProjectGlue::failure("Project has no production sources") }
     validatePaths(paths)
     val contents = readSources(sources)
+    val java = new JavaSources(paths)
     val projects = local.collect(paths.root(), manifest)
     local.saveCommits(paths, err)
     val libraries = local.build(host, paths.root(), manifest, projects, err)
@@ -56,7 +57,10 @@ public:
     val resolved = withLibraries(resolveDependencies(host, paths, OnionPathDependencies::withMaven(manifest, projects), err), libraries)
     val relatives = new ArrayList[String]()
     foreach source in sources { relatives.add(source.relative()) }
-    val fingerprint = new OnionProjectFiles().fingerprint(manifest.bytes(), relatives, contents, host.compilerIdentity(),
+    foreach source in java.all() { relatives.add(source.relative()) }
+    val inputs = new ArrayList[Byte[]](contents)
+    inputs.addAll(readSources(java.all()))
+    val fingerprint = new OnionProjectFiles().fingerprint(manifest.bytes(), relatives, inputs, host.compilerIdentity(),
       host.javaFeature(), resolved.coordinates())
     val cached = cachedBuild(paths, manifest, layout, fingerprint, resolved, libraries)
     if cached != null { return cached!! }
@@ -204,8 +208,10 @@ private:
   def compileStaged(host: ProjectBuilder, paths: ProjectPaths, manifest: ProjectManifest, layout: ProjectLayout,
                     sources: java.util.List[ProjectSource], contents: java.util.List[Byte[]], fingerprint: String,
                     resolved: ResolvedDependencies, libraries: BuiltLibraries, staging: Path, err: PrintStream): ProjectBuild {
-    val classPath = new ArrayList[String]()
-    foreach jar in resolved.classpath() { classPath.add(jar.toString()) }
+    val jars = new ArrayList[String]()
+    foreach jar in resolved.classpath() { jars.add(jar.toString()) }
+    val java = new JavaSources(paths)
+    val classPath = java.ahead(jars)
     val names = new ArrayList[String]()
     foreach source in sources { names.add(source.path().toString()) }
     val compiled = ProjectGlue::compileSources(classPath, staging.resolve("classes").toString(), names, contents,
@@ -216,7 +222,8 @@ private:
       if parsed != null {
         OnionPathDependencies::rejectHiddenFiles(name, new OnionEntryPoints().topLevelClasses(paths.root(), parsed!!),
           libraries.direct())
-      } 
+      }
+      reportJava(java.ownErrors(jars), err)
       throw ProjectGlue::failure("Project compilation failed")
     }
     val units = ProjectBuilder::requireParsedUnits(compiled.units())
@@ -225,6 +232,7 @@ private:
     val classNames = new TreeSet[String]()
     foreach c in compiled.classes() { classNames.add((c as CompiledClass).className()) }
     if classNames.isEmpty() { throw ProjectGlue::failure("Internal project error: successful compilation returned no classes") }
+    if !java.isEmpty() { addJava(java, jars, staging.resolve("classes"), classNames, err) }
     OnionMigrations::writeIndex(sources, classNames, staging.resolve("classes"))
     OnionPathDependencies::rejectSharedClasses(name, classNames, staging.resolve("classes"), libraries.libraries())
     val distinct = new ArrayList[EntryPoint](new LinkedHashSet[EntryPoint](entryPoints))
@@ -239,6 +247,24 @@ private:
     }
     new OnionBuildRecords().promote(paths, staging, host.mover())
     return new ProjectBuild(paths, manifest, layout, state, false, resolved, functionClasses(manifest, resolved, libraries))
+  }
+
+  static def reportJava(problems: java.util.List[JavaProblem], err: PrintStream): void {
+    foreach problem in problems { err.println(problem.text()) }
+  }
+
+  /** Compiles the project's Java files against its Onion classes, and names what they made. */
+  def addJava(java: JavaSources, jars: java.util.List[String], classes: Path, classNames: TreeSet[String], err: PrintStream): void {
+    val classPath = new ArrayList[String]()
+    classPath.add(classes.toString())
+    classPath.addAll(jars)
+    val problems = java.compile(classPath, classes)
+    reportJava(problems, err)
+    if JavaSources::hasErrors(problems) { throw ProjectGlue::failure("Project compilation failed") }
+    foreach file in new OnionProjectFiles().filesEnding(classes, classes, ".class") {
+      val path = file.relative()
+      classNames.add(path.substring(0, path.length() - ".class".length()).replace('/', '.'))
+    }
   }
 
   def readSources(sources: java.util.List[ProjectSource]): java.util.List[Byte[]] {

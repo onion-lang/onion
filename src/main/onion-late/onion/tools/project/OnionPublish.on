@@ -233,6 +233,7 @@ private:
       foreach source in build.layout().productionSources() {
         out.add(sourceName(source), Files::readAllBytes(source.path()))
       }
+      foreach source in new JavaSources(build.paths()).all() { out.add(sourceName(source), Files::readAllBytes(source.path())) }
     }
   }
 

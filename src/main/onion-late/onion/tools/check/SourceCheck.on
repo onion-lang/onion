@@ -27,6 +27,8 @@ import {
   onion.tools.CompiledClassWriter
   onion.tools.ScriptDependencies
   onion.tools.format.FormatCommand
+  onion.tools.project.JavaProblem
+  onion.tools.project.JavaSources
   onion.tools.project.OnionEntryPoints
   onion.tools.project.OnionProjectBuilder
   onion.tools.project.OnionTestDependencies
@@ -103,6 +105,13 @@ final class SourceCheck {
       diagnostic.codeOrNull(), diagnostic.message(), text))
   }
 
+  def addJava(problem: JavaProblem): void {
+    val file = problem.file()
+    val name = if file == null { "" } else { shown(file.toString()) }
+    val at = new Location(0, 0, problem.line(), problem.column())
+    findings.add(new Finding(name, problem.line(), problem.column(), at.endLineOrNone(), at.endColumnOrNone(), problem.isError(), null, problem.message(), problem.text()))
+  }
+
   def collect(result: CompilationResult): void {
     foreach w in result.diagnostics().warnings() { add(w, false, DiagnosticRenderer::formatWarning(w)) }
     foreach e in result.diagnostics().allErrors() { add(e, true, DiagnosticRenderer::formatError(e)) }
@@ -174,13 +183,16 @@ public:
     val jars = new ArrayList[String]()
     foreach entry in dependencies.resolved().classpath() { jars.add(entry.toString()) }
     files += names.size()
-    val main = compile(names, texts, jars, dependencies.functionClasses())
+    val java = new JavaSources(paths)
+    val main = compile(names, texts, java.ahead(jars), dependencies.functionClasses())
     collect(main)
     val tests = layout.testSources()
-    if tests.isEmpty() { return }
+    if tests.isEmpty() && java.isEmpty() { return }
     // Every use of a class that did not compile would be one more error.
     if main.hasErrors() {
-      notes.add("" + tests.size() + " test file(s) not checked: fix the errors in src/ first")
+      if !tests.isEmpty() { notes.add("" + tests.size() + " test file(s) not checked: fix the errors in src/ first") }
+      foreach found in java.ownErrors(jars) { addJava(found) }
+      if !java.isEmpty() { notes.add("" + java.all().size() + " Java file(s) not fully checked: fix the errors in src/ first") }
       return
     }
     val forTests = new OnionTestDependencies().add(ProjectBuilder::system(), paths, manifest, dependencies, progress)
@@ -188,6 +200,14 @@ public:
     try {
       val classpath = new ArrayList[String]()
       classpath.add(place(main.classes(), classes).toString())
+      if !java.isEmpty() {
+        val made = Files::createDirectory(classes.resolve("java"))
+        files += java.all().size()
+        val libraries = new ArrayList[String](classpath)
+        libraries.addAll(jars)
+        foreach found in java.compile(libraries, made) { addJava(found) }
+        classpath.add(made.toString())
+      }
       foreach entry in forTests.resolved().classpath() { classpath.add(entry.toString()) }
       val units = ProjectBuilder::requireParsedUnits(main.debugArtifacts().parsedUnitsOrNull())
       val functions = new ArrayList[String](new OnionEntryPoints().topLevelClasses(paths.root(), units))

@@ -1,0 +1,187 @@
+module onion.tools.project
+
+import {
+  java.io.File
+  java.io.IOException
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.LinkOption
+  java.nio.file.Path
+  java.nio.file.attribute.FileTime
+  java.security.MessageDigest
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.HexFormat
+  javax.tools.DiagnosticCollector
+  javax.tools.JavaFileObject
+  javax.tools.ToolProvider
+}
+
+/** What javac says about one place; `text` is its whole message, with the line it is about, and `code` its kind. */
+record JavaProblem(file: Path?, line: Int, column: Int, isError: Boolean, code: String, message: String, text: String) {
+public:
+  /** Whether it is about a name that javac does not know, which may be an Onion class. */
+  def isUnknownName(): Boolean = code.contains("cant.resolve") || code.contains("doesnt.exist")
+}
+
+/**
+ * The `.java` files under a project's `src`, which are compiled with the JDK's own compiler.
+ *
+ * Java and Onion may use each other's classes. The Java files that compile without the project's
+ * Onion classes go first (`ahead`), then Onion with those, then all of Java with the Onion classes
+ * (`compile`). Only a Java class and an Onion class that need each other do not work.
+ */
+final class JavaSources {
+  val paths: ProjectPaths
+  val sources: List[ProjectSource]
+
+  /** The library every compiled Onion class needs. */
+  static def onionJar(): String = Path::of(onion.IO::class.getProtectionDomain().getCodeSource().getLocation().toURI()).toString()
+
+  static def problem(root: Path, d: javax.tools.Diagnostic[JavaFileObject]): JavaProblem {
+    val from = d.getSource() as Object
+    val file: Path? = if from == null { null } else { Path::of((from as JavaFileObject).toUri()) }
+    val text = d.toString().replace(root.toString() + File::separator, "")
+    return new JavaProblem(file, Math::max(d.getLineNumber(), 0L) as Int, Math::max(d.getColumnNumber(), 0L) as Int,
+      d.getKind() == javax.tools.Diagnostic.Kind::ERROR, "" + d.getCode(), d.getMessage(null), text)
+  }
+
+  static def run(root: Path, files: List[Path], classpath: List[String], output: Path): List[JavaProblem] {
+    val compiler = ToolProvider::getSystemJavaCompiler() as Object
+    if compiler == null {
+      throw ProjectGlue::failure("src/ has .java files, and this Java has no compiler: run Onion with a JDK, not a JRE")
+    }
+    val entries = new ArrayList[String](classpath)
+    entries.add(onionJar())
+    val options = new ArrayList[String]()
+    foreach option in ["-d", output.toString(), "-classpath", String::join(File::pathSeparator, entries)] { options.add(option) }
+    foreach option in ["-encoding", "UTF-8", "-g", "-parameters", "-implicit:none"] { options.add(option) }
+    val found = new DiagnosticCollector[JavaFileObject]()
+    val problems = new ArrayList[JavaProblem]()
+    try (val manager = (compiler as javax.tools.JavaCompiler).getStandardFileManager(found, null, StandardCharsets::UTF_8)) {
+      val units = manager.getJavaFileObjectsFromPaths(files)
+      val ok = (compiler as javax.tools.JavaCompiler).getTask(null, manager, found, options, null, units).call()
+      foreach d in found.getDiagnostics() { problems.add(problem(root, d as javax.tools.Diagnostic[JavaFileObject])) }
+      if !ok && !hasErrors(problems) { problems.add(new JavaProblem(null, 0, 0, true, "", "javac failed", "javac failed")) }
+    }
+    return problems
+  }
+
+  def key(classpath: List[String]): String {
+    val digest = MessageDigest::getInstance("SHA-256")
+    digest.update((System::getProperty("java.version") + "\n" + String::join("\n", classpath)).getBytes(StandardCharsets::UTF_8))
+    foreach source in sources {
+      digest.update(("\n" + source.relative() + "\n").getBytes(StandardCharsets::UTF_8))
+      digest.update(Files::readAllBytes(source.path()))
+    }
+    return HexFormat::of().formatHex(digest.digest()).substring(0, 32)
+  }
+
+  def files(): List[Path] {
+    val out = new ArrayList[Path]()
+    foreach source in sources { out.add(source.path()) }
+    return out
+  }
+
+  /** Classes of the files that compile alone: those with an error are left out until none has one. */
+  def compileAlone(classpath: List[String], work: Path): Path {
+    var remaining: List[Path] = files()
+    var round: Int = 0
+    while true {
+      val output = Files::createDirectory(work.resolve("round" + round))
+      if remaining.isEmpty() { return output }
+      val failing = new HashSet[Path]()
+      foreach p in JavaSources::run(paths.root(), remaining, classpath, output) { if p.isError() { failing.add(p.file() as Path) } }
+      if failing.isEmpty() { return output }
+      val next = new ArrayList[Path]()
+      foreach file in remaining { if !failing.contains(file) { next.add(file) } }
+      // An error that names none of the files would come back for ever.
+      remaining = if next.size() == remaining.size() { new ArrayList[Path]() } else { next }
+      round++
+    }
+    return work
+  }
+
+  /** Forgets the classes of earlier versions; an hour, as an editor may still be reading them. */
+  def forgetOld(directory: Path): void {
+    val limit = System::currentTimeMillis() - 3600000L
+    val old = new ArrayList[Path]()
+    try (val entries = Files::list(directory)) {
+      val each = entries.iterator()
+      while each.hasNext() {
+        val entry: Path = each.next()
+        if Files::getLastModifiedTime(entry, LinkOption::NOFOLLOW_LINKS).toMillis() < limit { old.add(entry) }
+      }
+    }
+    foreach entry in old { new OnionProjectFiles().deleteTree(entry, paths.target()) }
+  }
+
+public:
+  def this(paths: ProjectPaths) {
+    this.paths = paths
+    val directory = paths.root().resolve("src")
+    this.sources = if Files::isDirectory(directory, LinkOption::NOFOLLOW_LINKS) {
+      new OnionProjectFiles().filesEnding(directory, paths.root(), ".java")
+    } else { new ArrayList[ProjectSource]() }
+  }
+
+  def all(): List[ProjectSource] = sources
+  def isEmpty(): Boolean = sources.isEmpty()
+
+  static def hasErrors(problems: List[JavaProblem]): Boolean {
+    foreach p in problems { if p.isError() { return true } }
+    return false
+  }
+
+  /** `classpath`, after the classes of the Java files that need none of the project's Onion classes. */
+  def ahead(classpath: List[String]): List[String] {
+    if sources.isEmpty() { return classpath }
+    val directory = paths.onionState().resolve("java")
+    val done = directory.resolve(key(classpath))
+    if Files::isDirectory(done, LinkOption::NOFOLLOW_LINKS) {
+      Files::setLastModifiedTime(done, FileTime::fromMillis(System::currentTimeMillis()))
+    } else {
+      Files::createDirectories(directory)
+      forgetOld(directory)
+      val work = Files::createTempDirectory(directory, "work-").toRealPath()
+      try {
+        val made = compileAlone(classpath, work)
+        try {
+          Files::move(made, done)
+        } catch error: IOException {
+          // Another process was first with the same classes.
+          if !Files::isDirectory(done, LinkOption::NOFOLLOW_LINKS) { throw error }
+        }
+      } finally {
+        new OnionProjectFiles().deleteTree(work, paths.target())
+      }
+    }
+    val out = new ArrayList[String]()
+    out.add(done.toString())
+    out.addAll(classpath)
+    return out
+  }
+
+  /**
+   * When Onion failed: the errors of the Java files that have nothing to do with it, as the class
+   * that Onion misses may be in one of them. A file with an unknown name may only miss Onion's.
+   */
+  def ownErrors(classpath: List[String]): List[JavaProblem] {
+    val out = new ArrayList[JavaProblem]()
+    if sources.isEmpty() { return out }
+    val work = Files::createTempDirectory("onion-java-").toRealPath()
+    try {
+      val found = JavaSources::run(paths.root(), files(), classpath, work)
+      val waiting = new HashSet[Path]()
+      foreach p in found { if p.isUnknownName() && p.file() != null { waiting.add(p.file() as Path) } }
+      foreach p in found { if p.isError() && !(p.file() != null && waiting.contains(p.file())) { out.add(p) } }
+    } finally {
+      new OnionProjectFiles().deleteTree(work, work.getParent())
+    }
+    return out
+  }
+
+  /** Compiles every Java file into `output`; `classpath` has the project's Onion classes too. */
+  def compile(classpath: List[String], output: Path): List[JavaProblem] =
+    if sources.isEmpty() { new ArrayList[JavaProblem]() } else { JavaSources::run(paths.root(), files(), classpath, output) }
+}

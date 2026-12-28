@@ -7,6 +7,86 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.173.0] - 2026-12-28
+
+### Breaking
+
+- **`pick(1)` calls `pick(a: Int)`, not `pick(a: Int, b: Int = 2)`.** The overload that needs no default comes first, as in
+  Java, Kotlin and Scala. It holds for functions, methods and an inherited `pick(a)`. For the other one, write `pick(1, 2)`.
+- **A lambda for an interface with two methods to write is always E0005.** When one of the two was inherited, it compiled,
+  and calling that one threw `AbstractMethodError`. Write `new B { ... }`, as the hint shows.
+- **An extension method that takes a function gets the lambda before one that takes an `Object`.**
+  - Before: `"a".put(() -> "x")` called `put(o: Object)`, although `put(s: Supplier[String])` stood beside it.
+  - Now: it calls the second, as for any other method. Write `(() -> "x") as Object` for the first.
+- **A lambda goes to a functional interface before an `Object`, as in Java.** Spring's `registerBean(Greeter::class, () -> new Greeter())` works.
+  - Before: with `f(x: Object)` and `f(x: Supplier[String])`, `f(() -> "a")` called the first.
+  - Now: it calls the second. Write `f((() -> "a") as Object)` for the other.
+- **An overload that names a type comes before one that takes anything, as in Java.** `assertThat([1, 2]).hasSize(2)` of AssertJ compiles.
+  - Before: `t([1, 2])` called `t[T](x: T)` although `t[E](xs: List[? extends E])` was there, too.
+  - Now: the more specific one is called. Write `t([1, 2] as Object)` for the other.
+
+### Added
+
+- **`new Class[0]` needs no type arguments.** It is a `Class[?][]`, as `new List[3]` is a `List[?][]`. Before: E0066.
+- **The compiler proves contracts in ordinary code.**
+  - Before: only methods of a class that used `Int` alone, without a loop, were looked at.
+  - Now: top-level functions, loops, early `return`, `Long`, `Boolean`, arrays, records, fields and calls too.
+  - The size of a list is followed through `add`, `clear` and `remove(position)`.
+  - A broken clause comes with values: `lo = 536870914, hi = 1619001342, result = -1069547520` (`W0028`).
+- **`while c invariant e { ... }` says what stays true in every round of a loop.** `for` and `foreach` take it too.
+- **`@Verified` on a class or a method makes an incomplete specification an error.**
+  - `ensures true` is refused: the clauses must settle the result and what the public methods answer afterwards.
+  - `@Loose` on a method says that more than one outcome is meant.
+- **`--contracts verify` makes a broken or unproved contract an error** (`E0136`, `E0137`).
+- **Java code can leave out Onion's default arguments.** For `def tax(item: Item, count: Int = 1)`, `till.tax(item)` compiles in Java.
+  - Constructors too: a class whose parameters all have defaults has a constructor without arguments, which many Java frameworks want.
+- **A constructor or a new array goes where a function is wanted.** `names.map(User::new)`, `stream.toArray(String[]::new)`, `Collectors::toCollection(TreeSet::new)`.
+- **`Named.super.hello()` calls the default method of one interface.** `super.hello()` stays E0006 where two interfaces give one.
+- **`String[]::class` and `Int[]::class` are the classes of arrays.**
+- **`transient var cache: Int = 0` is left out by Java serialization.**
+- **A project may mix Java and Onion.** Put `.java` files beside the `.on` files under `src/`; `onion build`, `run`, `test`, `check` and `package` compile both.
+  - Java may use the project's Onion classes, and Onion its Java classes.
+- **`MethodHandle` and `VarHandle` calls work.** `length.invokeExact("abcd") as Int` uses the types written at the call,
+  as in Java. Before, it compiled and threw `WrongMethodTypeException` when run.
+- **An interface may have `private def` and `private static def` methods.** Only the interface's own methods call them.
+- **`static { ... }` in a class has a hint:** give the `static val` its value where it is declared.
+
+### Changed
+
+- **A contract that cannot be proved gives the new warning `W0048`.** The message names the missing clause and its line. A build with `--warn error` may need one more clause, or `--Wno W0048`.
+- **A call that can break a `requires` gives the warning `W0028`.**
+- **`Files::readString(path)` after `import { java.nio.file.* }` explains itself:** `Files` is `onion.Files` there, and the hint names the import to write.
+
+### Fixed
+
+- **`SemVer::of("1.3.0").satisfies("1.2.0 - 1.4.0")` is `true` (#4271).**
+  - Before: npm's hyphen range threw `IllegalArgumentException`.
+  - Now: `A - B` means `>=A <=B`, so `1.2 - 1.4` takes any 1.4, as in npm.
+- **`two!(null, "x")` compiles when both slots are `Expr[T]`.**
+  - Before: E0123, because the `null` fixed `T` first.
+  - Now: a `null` leaves `T` open, and `"x"` makes it a `String`, as `two!("x", null)` already did.
+- **`pick(a = 1)` is no longer ambiguous (E0006)** beside a `pick(a: Int, b: Int = 2)`.
+- **`h.invokeExact(JLong::valueOf(9L))` passes the boxed value.**
+  - Before: `WrongMethodTypeException`, because the value was unboxed.
+- **`ArrayListMultimap::create[String, Int]().put("a", 1)` of Guava runs.** A public Java class whose method comes from a class private to its package works, and so do its fields.
+  - Before: it compiled, and stopped with `IllegalAccessError`.
+- **`assertAll({ -> f() }, { -> g() })` of JUnit 5 compiles** after `import { org.junit.jupiter.api.Assertions::* }`. An imported function takes lambdas for a varargs parameter of a Java interface.
+  - Before: E0005; only `Assertions::assertAll(...)` worked.
+- **`java.lang.Double`, `java.lang.Long` and the like are names of classes everywhere.** They were a syntax error as a type or before `::`.
+- **A `match` that names every constant of a Java enum needs no `case _`,** also when the constants have bodies. It was E0129.
+- **`user.name = "a"` calls `setName` when the Java class keeps `name` private.** It was E0014.
+- **A script's libraries are the versions it asks for.** With Logback 1.5, `LoggerFactory` came from the old slf4j inside Onion's tools, and nothing was logged.
+- **`jdbi.withHandle { h -> h.createQuery(sql).mapTo(String::class).list() }` compiles.** The lambda's result was read as the wrong type parameter when an interface has more of them (`HandleCallback[T, X]`).
+  - Before: E0000.
+- **`assertThat("abc").startsWith("a").endsWith("c")` of AssertJ compiles.** A value whose type is unknown (`?`) has the methods of the bound it was declared with.
+  - Before: E0005, `Object.endsWith`.
+- **`Enum[?]` is accepted**, as is any `?` where the parameter has a bound. Before: E0000.
+- **`ctx.transaction { c -> c.delete() }` of jOOQ compiles.** Before: E0006, although the other overload takes a lambda without parameters.
+- **A library that cannot be fetched says why:** `repo.maven.apache.org answered HTTP 429: too many requests`. Before: `not found`, also for a busy, closed or unreachable repository.
+- **A lambda goes to a Java interface when the `T...` after it is left out.** With `f(x: Supplier[String], rest: Object...)`, `f(() -> "a")` was E0005.
+- **`flux.subscribe { x -> println(x) }` of Reactor compiles.** An interface that inherits further abstract methods takes no lambda, so the overload with it does not compete.
+  - Before: E0006, ambiguous between `subscribe(Consumer)` and `subscribe(CoreSubscriber)`.
+
 ## [0.172.0] - 2026-12-27
 
 ### Breaking

@@ -7,6 +7,7 @@ import {
   onion.compiler.Absent
   onion.compiler.Location
   onion.compiler.Modifier
+  onion.compiler.OnionTermScans
   onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.Types::*
@@ -173,15 +174,30 @@ public:
 
   def checkCapabilities(host: EffectPassHost, classes: TypedAST.ClassDefinition[]): void = EffectChecks::checkCapabilities(host, classes)
 
+  /** `xs` in `xs.length`, when `xs` is a `val`: an array never changes its length. */
+  static def measuredFields(clause: Object): List[TypedAST.RefField] {
+    val out = new ArrayList[TypedAST.RefField]()
+    new OnionTermScans().exists(clause, false, false, (n: Object) -> {
+      if n is TypedAST.ArrayLength && (n as TypedAST.ArrayLength).target() is TypedAST.RefField {
+        val r = (n as TypedAST.ArrayLength).target() as TypedAST.RefField
+        val f = r.field()
+        if Modifier::isFinal(f.modifier()) || f is TypedAST.FieldDefinition && (f as TypedAST.FieldDefinition).readOnly() { out.add(r) }
+      }
+      return false
+    })
+    return out
+  }
+
   def checkClauses(host: ContractPassHost, cd: TypedAST.ClassDefinition, clauses: TypedAST.Term[], sources: AST.Expression[]): void {
     for var i: Int = 0; i < clauses.length; i++ {
       val clause: Object? = clauses[i]
       if clause != null {
         val source: AST.Expression? = if i < sources.length { sources[i] } else { absent() }
+        val measured = measuredFields(clause)
         foreach r in host.fieldReads(clause as TypedAST.Term, false) {
           val f = r.field()
           val fieldType: Object = f.`type`()
-          if !isValueType(fieldType) {
+          if !isValueType(fieldType) && !measured.contains(r) {
             val location: Location? = if r.location() != null { r.location() } else { fieldLocation(source, f.name()) }
             val items = new Object[2]
             items[0] = f.name()

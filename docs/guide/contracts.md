@@ -73,6 +73,40 @@ def root(n: Int): Int
 - Without it, the message names the loop's line and asks for one (`W0048`).
 - A counter that goes up or down by one often needs no `invariant` for its bounds.
 
+## Every element
+
+`all`, `any` and `none` say something about each element, as they do in any other code:
+
+```onion
+def fill(xs: Int[], v: Int): void
+  ensures (0..<xs.length).all { i -> xs[i] == v }
+{
+  for var i: Int = 0; i < xs.length; i++
+    invariant (0..<i).all { j -> xs[j] == v }
+  {
+    xs[i] = v
+  }
+}
+```
+
+- The `invariant` says the same of the part that the loop has done so far. That is the usual shape.
+- `xs.toList.all { x -> x > 0 }` speaks of the elements of an array without their positions.
+- `xs.all { x -> x > 0 }` does so for a `List`.
+- For a sorted array, compare every pair:
+  `(0..<n).all { i -> (i..<n).all { j -> xs[i] <= xs[j] } }`.
+
+A mistake comes with an array that shows it. A `max` that returns `xs[0]`:
+
+```text
+warning W0028: 'max' can break its ensures: for example when xs = [2, 3, 0].
+```
+
+`old(...)` cannot stand inside the braces (`E0107`), so "the other elements stay as they were"
+cannot be written yet.
+
+[`run/VerifiedSearch.on`](https://github.com/onion-lang/onion/blob/main/run/VerifiedSearch.on)
+has a sort and a binary search, both proved for arrays of every length.
+
 ## `@Verified`: a specification with no gaps
 
 An empty promise such as `ensures true` is easy to keep. `@Verified` on a class refuses it:
@@ -104,7 +138,7 @@ With `@Verified`, each of these is an error:
 - a clause that is broken (`E0136`) or not proved (`E0137`)
 - a public method that returns or changes something, and has no `ensures`
 - an `ensures` that two different outcomes satisfy. The outcomes are the result, and what the
-  public methods without arguments answer afterwards
+  public methods without arguments answer afterwards. For an array it is the length and what it holds
 - a `requires` that no call can meet
 - `@Trusted`, which skips a proof, on a method or on one it relies on
 
@@ -139,8 +173,8 @@ The compiler follows:
 - fields, arrays, records, enums, `null`, the length of a `String`
 - `if`, `match`, loops, early `return`, `break`, `throw`, calls and recursion
 
-It does not follow `Float` and `Double` arithmetic, what a `try` leaves behind, the elements of
-a `List` or `Map`, or what a function value does. A clause that depends on one of these is
+It does not follow `Float` and `Double` arithmetic, what a `try` leaves behind, the elements
+of a `Map`, what adding to a `List` leaves in it, or what a function value does. A clause that depends on one of these is
 reported as not proved, never as proved.
 
 A proof says: **if** the method returns, the clause holds. So these are not covered:
@@ -148,9 +182,7 @@ A proof says: **if** the method returns, the clause holds. So these are not cove
 - a loop that never ends, and an exception that is thrown
 - another thread that changes the same object at the same time
 - an `equals`, `hashCode` or `toString` that writes a field
-
-There is no "for all elements" clause yet, so a promise about every element of an array cannot
-be written.
+- a `List[Int]` in which Java code put a `null`
 
 The whole example is in
 [`run/VerifiedAccount.on`](https://github.com/onion-lang/onion/blob/main/run/VerifiedAccount.on).

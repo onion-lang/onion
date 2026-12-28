@@ -73,6 +73,39 @@ def root(n: Int): Int
 - 書かないと、メッセージがループの行を示して、書くように求めます（`W0048`）。
 - 1ずつ増減するカウンタの範囲には、`invariant` が要らないことがよくあります。
 
+## すべての要素
+
+`all`、`any`、`none` で、要素のひとつひとつについての約束を書けます。ふつうのコードと同じ書き方です。
+
+```onion
+def fill(xs: Int[], v: Int): void
+  ensures (0..<xs.length).all { i -> xs[i] == v }
+{
+  for var i: Int = 0; i < xs.length; i++
+    invariant (0..<i).all { j -> xs[j] == v }
+  {
+    xs[i] = v
+  }
+}
+```
+
+- `invariant` には、ループが済ませた部分について同じことを書きます。これが基本の形です。
+- `xs.toList.all { x -> x > 0 }` は、位置を使わずに配列の要素について述べます。
+- `List` なら `xs.all { x -> x > 0 }` と書けます。
+- 整列済みの配列は、すべての組を比べて表します。
+  `(0..<n).all { i -> (i..<n).all { j -> xs[i] <= xs[j] } }`
+
+間違いがあると、それが起きる配列を示します。`xs[0]` をそのまま返す `max` の例です。
+
+```text
+warning W0028: 'max' can break its ensures: for example when xs = [2, 3, 0].
+```
+
+波かっこの中に `old(...)` は書けません（`E0107`）。そのため「ほかの要素は元のまま」という約束は、まだ書けません。
+
+[`run/VerifiedSearch.on`](https://github.com/onion-lang/onion/blob/main/run/VerifiedSearch.on)
+に、整列と二分探索の例があります。どちらも、あらゆる長さの配列について証明されます。
+
 ## `@Verified`: 抜けのない仕様
 
 `ensures true` のような空の約束は、簡単に守れてしまいます。クラスに `@Verified` を付けると、
@@ -139,7 +172,7 @@ For example when balance() = 9 or 8.
 - フィールド、配列、レコード、enum、`null`、`String` の長さ
 - `if`、`match`、ループ、途中の `return`、`break`、`throw`、呼び出し、再帰
 
-`Float` と `Double` の計算、`try` の後の状態、`List` や `Map` の要素、関数値の動作は追いません。
+`Float` と `Double` の計算、`try` の後の状態、`Map` の要素、`List` に追加した後の中身、関数値の動作は追いません。
 これらに左右される節は「証明できない」と報告します。証明できたことにはしません。
 
 証明の意味は「メソッドが戻る**なら**、節が成り立つ」です。次のことは対象外です。
@@ -147,8 +180,7 @@ For example when balance() = 9 or 8.
 - 終わらないループと、投げられる例外
 - 同じオブジェクトを同時に変更する別のスレッド
 - フィールドに書き込む `equals`、`hashCode`、`toString`
-
-「すべての要素について」と書く節は、まだありません。そのため、配列の全要素についての約束は書けません。
+- Javaのコードが `null` を入れた `List[Int]`
 
 この例の全体は
 [`run/VerifiedAccount.on`](https://github.com/onion-lang/onion/blob/main/run/VerifiedAccount.on)

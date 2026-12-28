@@ -36,6 +36,12 @@ public:
   def id(): String = name
 }
 
+/** After writes into the arrays `owners` alone: their places are as in `above`, all others as in `below`. */
+record Within(below: Memory, owners: List[Word], above: Memory, name: String) conforms Memory {
+public:
+  def id(): String = name
+}
+
 record Either(condition: Int, first: Memory, second: Memory, name: String) conforms Memory {
 public:
   def id(): String = name

@@ -1,0 +1,47 @@
+// A sorted search and a sort that the compiler proves for arrays of every length.
+// Try it: start `j` at `i + 2` in `sort`, or write `hi = m` in `find`, and run
+//   onionc --contracts verify run/VerifiedSearch.on
+
+def sort(xs: Int[]): void
+  ensures (0..<xs.length).all { i -> (i..<xs.length).all { j -> xs[i] <= xs[j] } }
+{
+  for var i: Int = 0; i < xs.length; i++
+    invariant i >= 0 && i <= xs.length
+    invariant (0..<i).all { a -> (a..<xs.length).all { b -> xs[a] <= xs[b] } }
+  {
+    var least = i
+    for var j: Int = i + 1; j < xs.length; j++
+      invariant i <= least && least < xs.length && j > i
+      invariant (i..<j).all { b -> xs[least] <= xs[b] }
+    { if xs[j] < xs[least] { least = j } }
+    val t = xs[i]
+    xs[i] = xs[least]
+    xs[least] = t
+  }
+}
+
+def find(xs: Int[], k: Int): Int
+  requires (0..<xs.length).all { i -> (i..<xs.length).all { j -> xs[i] <= xs[j] } }
+  ensures result < 0 || result < xs.length && xs[result] == k
+  ensures result >= 0 || xs.toList.none { x -> x == k }
+{
+  var lo = 0
+  var hi = xs.length - 1
+  while lo <= hi
+    invariant lo >= 0 && hi < xs.length && lo <= hi + 1
+    invariant (0..<lo).all { i -> xs[i] < k }
+    invariant (hi + 1..<xs.length).all { i -> xs[i] > k }
+  {
+    val m = lo + (hi - lo) / 2
+    if xs[m] == k { return m }
+    if xs[m] < k { lo = m + 1 } else { hi = m - 1 }
+  }
+  return -1
+}
+
+val xs = new Int[5]
+foreach (i, x) in [0: 42, 1: 7, 2: 19, 3: 3, 4: 30] { xs[i] = x }
+sort(xs)
+val found = find(xs, 19)
+val missing = find(xs, 20)
+println("#{xs.toList}: 19 is at #{found}, 20 at #{missing}")

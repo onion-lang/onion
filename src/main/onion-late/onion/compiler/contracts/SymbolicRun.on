@@ -49,6 +49,9 @@ enum Asked { Ensures, Requires, LoopStart, LoopStep, Invariant }
  */
 record Question(asked: Asked, path: Int, goal: Int, known: Int, clause: TypedAST.Term, at: Location?, callee: String, locals: LinkedHashMap[Int, Word])
 
+/** What an array holds at one point of a run. */
+record Numbers(memory: Memory, array: Word, tp: TypedAST.Type)
+
 /**
  * Hoare logic, forward: a method's body is followed once, over all inputs at the same time.
  *
@@ -86,6 +89,8 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
   val entryState: BitSet = new BitSet()
   /** What was put in the boxes made here. */
   val boxes: HashMap[String, Word] = new HashMap[String, Word]()
+  /** The lists that hold the sorted elements of an array. */
+  val sortedArrays: HashMap[String, Numbers] = new HashMap[String, Numbers]()
   val texts: HashMap[String, Word] = new HashMap[String, Word]()
   val names: HashMap[String, String] = new HashMap[String, String]()
   val unfolded: HashSet[String] = new HashSet[String]()
@@ -360,11 +365,6 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
     return result
   }
 
-  static def elementOf(array: TypedAST.Type): TypedAST.Type {
-    val a = inner(array) as TypedAST.ArrayType
-    return if a.dimensions == 1 { a.element } else { a.base() }
-  }
-
   /** The place `a[i]`; a run that leaves the array goes no further. */
   def place(target: TypedAST.Term, index: TypedAST.Term): List[Word] {
     val a = value(target)
@@ -450,7 +450,7 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
     case n: TypedAST.SynchronizedTerm =>
       value(n.lock())
       value(n.body())
-    case n: TypedAST.CallStatic => everyElement(n) ?: called(n, n.method(), null, n.parameters(), true)
+    case n: TypedAST.CallStatic => everyElement(n) ?: sortedArray(n) ?: called(n, n.method(), null, n.parameters(), true)
     case n: TypedAST.Call =>
       val target = value(n.target())
       notNull(target)
@@ -698,6 +698,71 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
     })
   }
 
+  // ---- the same numbers in another order ---------------------------------------------------
+
+  /** `xs.toList.sorted()` for an array: a list that `sameNumbers` can tell from another; null for any other call. */
+  def sortedArray(n: TypedAST.CallStatic): Word? {
+    if !ProgramFacts::isSortedArray(n) { return null }
+    val array = (ProgramFacts::uncast(n.parameters()[0]) as TypedAST.CallStatic).parameters()[0]
+    val a = value(array)
+    notNull(a)
+    val memory = now.heap().memory(ProgramFacts::elements(array.`type`()))
+    val list = function("sorted " + memory.id(), [a], n.`type`(), doubt("library", "sorted", n.location()))
+    fact(-words.eq(list, zero(32)))
+    sortedArrays[list.id()] = new Numbers(memory, a, elementOf(array.`type`()))
+    return list
+  }
+
+  /** Two sorted lists are equal when the arrays they come from hold every number equally often. */
+  def sameNumbers(a: Numbers, b: Numbers, at: Location?): Int {
+    val long = words.eq(length(a.array()), length(b.array()))
+    if rounds > 0 {
+      // Short arrays: each number in the one is counted in both.
+      var all = long
+      for var k: Int = 0; k < rounds; k++ {
+        val v = read(a.memory(), [a.array(), whole(k)], a.tp(), false)
+        val there = words.less(whole(k), length(a.array()))
+        all = gates.conj(all, gates.disj(-there, words.eq(countedOneByOne(a, v), countedOneByOne(b, v))))
+      }
+      foreach x in [a, b] { known.add(-gates.conj(now.path(), words.less(whole(rounds), length(x.array())))) }
+      return all
+    }
+    val holds = words.lit(unknown(TypedAST.BasicType::BOOLEAN, doubt("every", "", at)))
+    fact(gates.disj(-holds, long))
+    claims.addSame(holds, words.fresh(widthOf(a.tp())), (v) -> words.eq(counted(a.memory(), a.array(), v, a.tp()), counted(b.memory(), b.array(), v, b.tp())))
+    return holds
+  }
+
+  def countedOneByOne(x: Numbers, v: Word): Word {
+    var n = zero(32)
+    for var k: Int = 0; k < rounds; k++ {
+      val i = whole(k)
+      val there = gates.conj(words.less(i, length(x.array())), words.eq(read(x.memory(), [x.array(), i], x.tp(), false), v))
+      n = words.add(n, words.choose(there, whole(1), zero(32)))
+    }
+    return n
+  }
+
+  /** How often the array `a` holds the number `v`. A write takes one number away and puts one in its place. */
+  def counted(memory: Memory, a: Word, v: Word, tp: TypedAST.Type): Word =
+    words.apply(Words::COUNTED + memory.id(), [a, v], 32, () -> memory match {
+      case m: Untouched => traced(unknown(TypedAST.BasicType::INT, m.doubt()), [a])
+      case m: Changed =>
+        val below = counted(m.below(), a, v, tp)
+        val here = words.eq(a, m.at()[0])
+        if here == gates.fls { below } else {
+          val gone = words.choose(words.eq(read(m.below(), m.at(), tp, false), v), whole(1), zero(32))
+          val come = words.choose(words.eq(m.value(), v), whole(1), zero(32))
+          words.choose(here, words.add(words.sub(below, gone), come), below)
+        }
+      case m: Zeroed => words.choose(words.eq(a, m.owner()), words.choose(words.eq(v, zero(v.width)), length(a), zero(32)), counted(m.below(), a, v, tp))
+      case m: Within =>
+        var inside = gates.fls
+        foreach o in m.owners() { inside = gates.disj(inside, words.eq(a, o)) }
+        words.choose(inside, counted(m.above(), a, v, tp), counted(m.below(), a, v, tp))
+      case m: Either => words.choose(m.condition(), counted(m.first(), a, v, tp), counted(m.second(), a, v, tp))
+    })
+
   /** The element of a list. */
   def item(list: Word, i: Word): Word {
     val memory = now.heap().memory(ProgramFacts::LIBRARY)
@@ -919,6 +984,9 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
   def equalAs(a: Word, b: Word, t: Object?, at: Location?, depth: Int): Int {
     val same = words.eq(a, b)
     if same == gates.tru || t is TypedAST.BasicType && isWhole(t as TypedAST.BasicType) || t != null && nameOf(t) == "java.lang.String" || isEnum(t) { return same }
+    val one = sortedArrays[a.id()]
+    val other = sortedArrays[b.id()]
+    if one != null && other != null && one.tp() === other.tp() { return sameNumbers(one, other, at) }
     val oneNull = gates.disj(words.eq(a, zero(32)), words.eq(b, zero(32)))
     foreach tp in [TypedAST.BasicType::INT, TypedAST.BasicType::LONG, TypedAST.BasicType::BOOLEAN, TypedAST.BasicType::CHAR, TypedAST.BasicType::SHORT, TypedAST.BasicType::BYTE] {
       if t != null && boxOf(tp) == nameOf(t) {
@@ -1515,7 +1583,7 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
     now = here
     if i == null || limit.width != i.width || limit.id() == i.id() { return }
     var answer: Answer? = null
-    while answer == null || answer.verdict() == SatSolver::SATISFIABLE && words.refine(answer.model()) {
+    while answer == null || answer.verdict() == SatSolver::SATISFIABLE && words.refine(answer.model(), false) {
       val asked = new ArrayList[Int](words.always())
       asked.addAll(known)
       asked.add(here.path())
@@ -1602,15 +1670,23 @@ public:
     }
   }
 
+  static def elementOf(array: TypedAST.Type): TypedAST.Type {
+    val a = inner(array) as TypedAST.ArrayType
+    return if a.dimensions == 1 { a.element } else { a.base() }
+  }
+
   static def isWhole(tp: TypedAST.Type): Boolean =
     tp is TypedAST.BasicType && tp !== TypedAST.BasicType::FLOAT && tp !== TypedAST.BasicType::DOUBLE && tp !== TypedAST.BasicType::VOID
 
   def asked(): List[Question] = questions
   /** Thinks of more positions, after the example `model`; false when there are none. */
-  def refine(model: Boolean[]): Boolean {
-    val calls = words.refine(model)
-    return claims.refine(model) || calls
+  def refine(model: Boolean[], counted: Boolean, arithmetic: Boolean): Boolean {
+    val calls = arithmetic && words.refine(model, counted)
+    return claims.refine(model, counted) || calls
   }
+  def asksToCount(asked: BitSet): Boolean = claims.asksToCount(asked)
+  def everyLaws(): List[Int] = claims.everyLaws()
+  def countingLaws(): List[Int] = claims.countingLaws()
   def speaksOfEvery(): Boolean = !claims.isEmpty()
   def elementsShown(): List[Element] = elements
   def facts(): List[Int] = known

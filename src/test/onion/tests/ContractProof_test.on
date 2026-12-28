@@ -252,6 +252,35 @@ public:
     ensures (0..<xs.length).all { i -> xs[i] == old(top) }
   { for var i: Int = 0; i < xs.length; i++ invariant (0..<i).all { j -> xs[j] == top } invariant top == old(top) { xs[i] = top }; top = 9 }
 }""")
+    proves("that sorting by swaps keeps the numbers, also through a call", """def swap(xs: Long[], a: Int, b: Int): void
+  requires 0 <= a && a < xs.length && 0 <= b && b < xs.length
+  ensures xs.toList.sorted() == old(xs.toList.sorted())
+{ val t = xs[a]; xs[a] = xs[b]; xs[b] = t }
+def bubble(xs: Long[]): void
+  ensures xs.toList.sorted() == old(xs.toList.sorted())
+{
+  for var i: Int = 0; i < xs.length; i++ invariant xs.toList.sorted() == old(xs.toList.sorted()) {
+    for var j: Int = 0; j + 1 < xs.length; j++
+      invariant j >= 0
+      invariant xs.toList.sorted() == old(xs.toList.sorted())
+    { if xs[j] > xs[j + 1] { swap(xs, j, j + 1) } }
+  }
+}""")
+    proves("that arrays with the same numbers are equally long", """def f(xs: Int[], ys: Int[]): Int
+  requires xs.toList.sorted() == ys.toList.sorted()
+  ensures result == 0 = xs.length - ys.length""")
+    warns("a number lost", """def lose(xs: Int[]): void
+  requires xs.length >= 2
+  ensures xs.toList.sorted() == old(xs.toList.sorted())
+{ xs[0] = xs[1] }""", "W0028 1", ["xs = ["])
+    warns("a swap does not change the numbers", """def f(xs: Char[]): void
+  requires xs.length > 1
+  ensures xs.toList.sorted() != old(xs.toList.sorted())
+{ val t = xs[0]; xs[0] = xs[1]; xs[1] = t }""", "W0028 1", ["xs = ["])
+    warns("another array may be the same one", """def f(xs: Int[], ys: Int[]): void
+  requires xs.length > 0 && ys.length > 0
+  ensures xs.toList.sorted() == old(xs.toList.sorted())
+{ ys[0] = 5 }""", "W0028 1", [])
     warns("a write to an element that should stay", """def put(xs: Int[], at: Int, v: Int): void
   requires 0 <= at && at < xs.length
   ensures (0..<xs.length).all { i -> i == at || xs[i] == old(xs[i]) }

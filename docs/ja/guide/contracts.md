@@ -117,6 +117,19 @@ def swap(xs: Int[], a: Int, b: Int): void
 }
 ```
 
+整列は、数を並べ替えてもよいですが、なくしてはいけません。前と後の、整列したリストを比べます。
+
+```onion
+def sort(xs: Int[]): void
+  ensures (0..<xs.length).all { i -> (i..<xs.length).all { j -> xs[i] <= xs[j] } }
+  ensures xs.toList.sorted() == old(xs.toList.sorted())
+{ ... }
+```
+
+- 要素を動かすループには、2つ目の節を `invariant` としても書きます。
+- 証明できるのは、整数と `Char` の配列で、要素を入れ替えるコードです。1つの数を別に取っておいて
+  ほかをずらすコードでは、途中でこの節が成り立ちません。
+
 `--contracts runtime` を付けても、波かっこの中に `old(...)` がある節は、実行中には検査されません（`W0026`）。
 
 [`run/VerifiedSearch.on`](https://github.com/onion-lang/onion/blob/main/run/VerifiedSearch.on)
@@ -201,7 +214,8 @@ If this is not acceptable, add an `ensures` that rules it out, and audit again.
 Auditor: codex (OpenAI). Author: claude.
 ```
 
-あなたが決めることは1つです。この実装で困りますか？
+あなたが決めることは1つです。この実装で困りますか？ この例では困るので、
+`ensures xs.toList.sorted() == old(xs.toList.sorted())` を足して防ぎます。
 
 | オプション | 意味 |
 |---|---|
@@ -223,6 +237,7 @@ Auditor: codex (OpenAI). Author: claude.
 - **「穴が見つからない」は証明ではありません。** そのモデルには見つけられなかった、という意味です。
 - **戻らない実装や、必ず例外を投げる実装も、** 証明は通ります。監査役には出さないよう伝えますが、
   コンパイラは拒否しません。
+- **元の本体にない画面出力やファイルの読み書きを足した実装は、** 穴に数えません。契約は値について述べるものです。
 - 終了コードは、穴がなければ0、穴があれば1、監査できなければ2です。
 
 ## 警告かエラーか

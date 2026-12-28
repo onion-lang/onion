@@ -118,6 +118,19 @@ def swap(xs: Int[], a: Int, b: Int): void
 }
 ```
 
+A sort may move the numbers, but not lose one. Compare the sorted lists before and after:
+
+```onion
+def sort(xs: Int[]): void
+  ensures (0..<xs.length).all { i -> (i..<xs.length).all { j -> xs[i] <= xs[j] } }
+  ensures xs.toList.sorted() == old(xs.toList.sorted())
+{ ... }
+```
+
+- Each loop that moves elements needs the second clause as an `invariant` too.
+- It is proved for arrays of whole numbers and of `Char`, when the code swaps elements. Code that holds one
+  number aside while it moves the others breaks the clause in between.
+
 With `--contracts runtime`, a clause that has `old(...)` inside the braces is not checked while the
 program runs (`W0026`).
 
@@ -204,7 +217,8 @@ If this is not acceptable, add an `ensures` that rules it out, and audit again.
 Auditor: codex (OpenAI). Author: claude.
 ```
 
-You decide one thing: is this implementation acceptable?
+You decide one thing: is this implementation acceptable? Here it is not, and
+`ensures xs.toList.sorted() == old(xs.toList.sorted())` rules it out.
 
 | Option | Meaning |
 |---|---|
@@ -226,6 +240,7 @@ You decide one thing: is this implementation acceptable?
 - **"No hole found" is not a proof.** It says that this model found none.
 - **An implementation that never returns, or always throws,** is proved too. The auditor is told not to
   hand one in, but the compiler does not refuse it.
+- **A body that prints, or reads or writes a file, where yours does not,** is no hole. A contract speaks of values.
 - The exit code is 0 for no hole, 1 for a hole, and 2 when nothing was audited.
 
 ## Warnings or errors

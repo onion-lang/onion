@@ -22,6 +22,7 @@ import {
   onion.compiler.Location
   onion.compiler.OnionCompiler
   onion.compiler.StringInputSource
+  onion.compiler.TypedAST
   onion.compiler.diagnostics.Diagnostic
   onion.compiler.diagnostics.DiagnosticRenderer
   onion.compiler.pipeline.CompilationResult
@@ -72,6 +73,7 @@ final class SourceCheck {
   val notes: List[String] = new ArrayList[String]()
   var files: Int = 0
 
+  val typed: ArrayList[TypedAST.ClassDefinition] = new ArrayList[TypedAST.ClassDefinition]()
   // What a file is taken to say, in place of what is on the disk.
   val instead: Map[Path, String] = new java.util.HashMap[Path, String]()
   var contracts: ContractMode = ContractMode::Check
@@ -120,6 +122,8 @@ final class SourceCheck {
   }
 
   def collect(result: CompilationResult): void {
+    val classes = result.debugArtifacts().typedClassesOrNull()
+    if classes != null { typed.addAll(classes) }
     foreach w in result.diagnostics().warnings() { add(w, false, DiagnosticRenderer::formatWarning(w)) }
     foreach e in result.diagnostics().allErrors() { add(e, true, DiagnosticRenderer::formatError(e)) }
   }
@@ -161,6 +165,9 @@ public:
     this.cwd = cwd.toAbsolutePath().normalize()
     this.progress = progress
   }
+
+  /** The classes of what was checked, with their types. */
+  def classes(): List[TypedAST.ClassDefinition] = typed
 
   /** Every contract clause must be proved. */
   def proving(): SourceCheck {

@@ -210,6 +210,13 @@ def root(n: Int): Int
   { r++ }
   return r
 }
+def fill(xs: Int[], v: Int): void
+  ensures (0..<xs.length).all { i -> xs[i] == v }
+{
+  for var i: Int = 0; i < xs.length; i++
+    invariant (0..<i).all { j -> xs[j] == v }
+  { xs[i] = v }
+}
 ```
 
 - 呼ぶ側から見えることを、公開メソッドの言葉で書きます。本体を節に写しません。

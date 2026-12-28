@@ -1193,6 +1193,8 @@ class A {
 
 Fix: name a field of such a type, or call a pure method that reads the object.
 
+A clause may also name the length of an array that a `val` holds (`invariant n <= items.length`): it never changes.
+
 A field that a clause names may be written only through `this` (`n` or `this.n`):
 
 ```onion

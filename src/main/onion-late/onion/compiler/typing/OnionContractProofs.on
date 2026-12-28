@@ -42,8 +42,8 @@ final class Purse {
   static val WHOLE: Long = 100000000L
   var left: Long = WHOLE
 public:
-  /** One question gets at most a quarter of what is left. */
-  def share(): Long = left / 4L
+  /** One question gets at most half of what is left. */
+  def share(): Long = left / 2L
   def pay(work: Long): void { left -= work }
 }
 
@@ -62,6 +62,13 @@ final class Judge(val run: SymbolicRun, val names: Map[Int, String], val types: 
     return cone
   }
 
+  def coneOf(w: Word): BitSet {
+    val out = new BitSet()
+    foreach b in words.bits(w) { out.`or`(coneOf(b)) }
+    out.clear(Math::abs(words.circuit().tru))
+    return out
+  }
+
   /** The facts and laws that share something with `roots`: the others cannot matter. */
   def withFacts(roots: List[Int], known: Int): List[Int] {
     val all = new ArrayList[Int](roots)
@@ -71,9 +78,24 @@ final class Judge(val run: SymbolicRun, val names: Map[Int, String], val types: 
     val facts = run.facts()
     for var i: Int = 0; i < known; i++ { left.add(facts[i]) }
     left.addAll(words.always())
+    val together = new ArrayList[BitSet]()
+    foreach f in words.families() {
+      val cone = new BitSet()
+      foreach call in f {
+        foreach w in call.args() { cone.`or`(coneOf(w)) }
+        foreach w in call.results() { cone.`or`(coneOf(w)) }
+      }
+      together.add(cone)
+    }
     var more = true
     while more {
       more = false
+      // What is known of one call of a function may matter for another.
+      together.removeIf((cone: BitSet) -> {
+        if !cone.intersects(near) { return false }
+        near.`or`(cone)
+        return true
+      })
       val others = new ArrayList[Int]()
       foreach f in left {
         if coneOf(f).intersects(near) || Math::abs(f) == Math::abs(words.circuit().tru) {
@@ -123,12 +145,22 @@ final class Judge(val run: SymbolicRun, val names: Map[Int, String], val types: 
     return out
   }
 
+  /** Asks, and asks again with more written out, as long as the example found goes against something. */
   def settle(roots: List[Int], q: Question, conflicts: Int): Answer {
-    val gates = words.circuit()
-    val before = gates.effort()
-    val answer = gates.ask(withFacts(roots, q.known()), conflicts, purse.share())
-    purse.pay(gates.effort() - before)
-    return answer
+    val most = purse.share()
+    var spent = 0L
+    while spent < most {
+      val gates = words.circuit()
+      val before = gates.effort()
+      val facts = withFacts(roots, q.known())
+      val answer = gates.ask(facts, conflicts, most - spent)
+      // Gathering the facts is work too: a look at 64 variables costs a twentieth of a step.
+      val cost = gates.effort() - before + (facts.size() as Long) * gates.numVars() / 1280L
+      spent += cost
+      purse.pay(cost)
+      if answer.verdict() != SatSolver::SATISFIABLE || !run.refine(answer.model()) { return answer }
+    }
+    return new Answer(SatSolver::UNKNOWN, new Boolean[0])
   }
 
 public:
@@ -142,6 +174,14 @@ public:
     val doubts = new ArrayList[Doubt](doubtsUnder(roots))
     // A `requires` that is not understood may rule this example out.
     foreach d in doubtsUnder(onEntry(roots)) { if !doubts.contains(d) { doubts.add(d) } }
+    if run.speaksOfEvery() {
+      // Not every position was tried, so what the solver found may break a clause about all of them.
+      foreach d in doubtsUnder(withFacts(roots, q.known())) {
+        if d.hint() == "every" {
+          return new Answered(Finding::Open, example(q, simple(q, roots, answer.model()), roots), if doubts.isEmpty() { d } else { doubts[0] })
+        }
+      }
+    }
     if doubts.isEmpty() { return new Answered(Finding::Broken, example(q, simple(q, roots, answer.model()), roots), null, q.goal() == gates.fls) }
     // A way that meets none of the guesses is a real one.
     val sure = new ArrayList[Int](roots)
@@ -156,18 +196,21 @@ public:
   /** An example with small numbers, when there is one: it is easier to follow. */
   def simple(q: Question, roots: List[Int], found: Boolean[]): Boolean[] {
     val gates = words.circuit()
-    val shown = new ArrayList[Word]()
+    val values = new ArrayList[Word]()
+    val lengths = new ArrayList[Word]()
     foreach slot in q.locals().keySet() {
       val tp: TypedAST.Type? = types[slot]
-      if tp != null && (slot < 0 || names[slot] != null) { inputs(q.locals()[slot] as Word, tp, shown) }
+      if tp != null && (slot < 0 || names[slot] != null) { inputs(q.locals()[slot] as Word, tp, values, lengths) }
     }
-    foreach s in run.fieldsShown() { inputs(s.value(), s.valueType(), shown) }
-    foreach size in [10L, 1000L] {
+    foreach s in run.fieldsShown() { inputs(s.value(), s.valueType(), values, lengths) }
+    foreach e in run.elementsShown() { inputs(e.value(), e.valueType(), values, lengths) }
+    foreach (size, longest) in [4L: 4L, 10L: 10L, 1000L: 4L, 1001L: 1001L] {
       val small = new ArrayList[Int](roots)
-      foreach w in shown {
+      foreach w in values {
         small.add(words.less(w, words.constant(w.width, size)))
         small.add(words.less(words.constant(w.width, -size), w))
       }
+      foreach w in lengths { small.add(words.less(w, words.constant(w.width, longest))) }
       if small.contains(gates.fls) { continue }
       val answer = settle(small, q, CONFLICTS / 10)
       if answer.verdict() == SatSolver::SATISFIABLE { return answer.model() }
@@ -175,11 +218,11 @@ public:
     return found
   }
 
-  def inputs(w: Word, tp: TypedAST.Type, out: ArrayList[Word]): void {
+  def inputs(w: Word, tp: TypedAST.Type, values: ArrayList[Word], lengths: ArrayList[Word]): void {
     if !SymbolicRun::isWhole(tp) {
       val size = run.lengthIfAsked(w)
-      if size != null { inputs(size, TypedAST.BasicType::INT, out) }
-    } else if w.width >= 32 && !w.isConstant() { out.add(w) }
+      if size != null && !size.isConstant() { lengths.add(size) }
+    } else if w.width >= 32 && !w.isConstant() { values.add(w) }
   }
 
   /** `x = 3, result = 4`: the values that matter, among the locals and the fields read. */
@@ -222,7 +265,7 @@ public:
   def show(name: String, value: Word, tp: TypedAST.Type, model: Boolean[], near: BitSet, seen: HashSet[String], out: ArrayList[String]): void {
     if !SymbolicRun::isWhole(tp) {
       val size = run.lengthIfAsked(value)
-      if size != null { show(name + ".length", size, TypedAST.BasicType::INT, model, near, seen, out) }
+      if size != null && !elements(name, value, size, model, near, seen, out) { show(name + ".length", size, TypedAST.BasicType::INT, model, near, seen, out) }
       return
     }
     if value.isConstant() && name != "result" { return }
@@ -234,6 +277,32 @@ public:
     }
     if !matters || !seen.add(name) { return }
     out.add(name + " = " + text(words.circuit().valueOf(model, bits), tp))
+  }
+
+  /** `xs = [3, 0, 7]`, when what is in the array matters and it is short; false when it is not shown so. */
+  def elements(name: String, array: Word, size: Word, model: Boolean[], near: BitSet, seen: HashSet[String], out: ArrayList[String]): Boolean {
+    val length = numberOf(size, model)
+    if length == null || (length as Long) >= 10L { return false }
+    val found = new HashMap[Long, String]()
+    foreach e in run.elementsShown() {
+      if e.array().id() != array.id() || !SymbolicRun::isWhole(e.valueType()) { continue }
+      val at = numberOf(e.index(), model)
+      val v = numberOf(e.value(), model)
+      var matters = false
+      foreach b in words.bits(e.value()) { if near.get(Math::abs(b)) { matters = true } }
+      if at != null && v != null && matters { found[at as Long] = Judge::text(v as Long, e.valueType()) }
+    }
+    if found.isEmpty() || !seen.add(name) { return false }
+    val all = new ArrayList[String]()
+    for var i: Long = 0L; i < (length as Long); i++ { all.add(found[i] ?: "_") }
+    out.add(name + " = [" + String::join(", ", all) + "]")
+    return true
+  }
+
+  def numberOf(w: Word, model: Boolean[]): Long? {
+    val bits = words.bits(w)
+    foreach b in bits { if Math::abs(b) >= model.length { return null } }
+    return words.circuit().valueOf(model, bits)
   }
 
   static def text(value: Long, tp: TypedAST.Type): String {
@@ -425,7 +494,7 @@ final class OnionContractProofs(val typing: Typing, val classes: List[TypedAST.C
       report(unit.owner, m, false, false, m.location(), text("contract.neverCallable", Items::of(m.name())))
       return
     }
-    if m.returnType() === TypedAST.BasicType::VOID && fields.isEmpty() { return }
+    if m.returnType() === TypedAST.BasicType::VOID && fields.isEmpty() && !facts.footprint(m).kinds.contains(ProgramFacts::ARRAYS) { return }
     if ProgramFacts::promises(m).stream().noneMatch((p) -> !p.method().postconditions().isEmpty()) {
       report(unit.owner, m, false, false, m.location(), text("contract.noEnsures", Items::of(m.name())))
       return

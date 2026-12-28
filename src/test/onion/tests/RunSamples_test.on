@@ -147,6 +147,9 @@ public:
     test("runs VerifiedAccount.on, whose contracts are proved") {
       assertSuccess(null, runSample("run/VerifiedAccount.on"))
     }
+    test("runs VerifiedSearch.on, whose contracts are proved") {
+      assertSuccess(null, runSample("run/VerifiedSearch.on"))
+    }
     test("runs ArchiveDemo.on") {
       assertSuccess(null, runSample("run/ArchiveDemo.on"))
     }

@@ -44,7 +44,9 @@ class ContractProofFuzzSpec extends ShellSuite {
   def test(r: Random, depth: Int, callees: Int): String {
     val l = expr(r, depth, callees)
     val m = expr(r, depth, callees)
-    return r.nextInt(8) match {
+    return r.nextInt(10) match {
+      case 8 => every(r, "(#{number(r)}..<#{l}).", m)
+      case 9 => every(r, if r.nextInt(2) == 0 { "xs.toList." } else { "[#{l}, #{m}]." }, m)
       case 0 => "#{l} == #{m}"
       case 1 => "#{l} != #{m}"
       case 2 => "(#{l} <= #{m} && x != #{number(r)})"
@@ -52,6 +54,17 @@ class ContractProofFuzzSpec extends ShellSuite {
       case 4 => "!(#{l} < #{m})"
       case _ => "#{l} < #{m}"
     }
+  }
+
+  /** A question about every element, where `other` may be anything. */
+  def every(r: Random, source: String, other: String): String {
+    count += 1
+    val q = "q" + count
+    val kind = ["all", "any", "none"][r.nextInt(3)]
+    val op = ["<", "!=", "<=", "=="][r.nextInt(4)]
+    val left = ["#{q}", "xs[#{q} & 3]", "#{q} * #{q}", "#{q} + #{NAMES[r.nextInt(4)]}", "12 / #{q}"][r.nextInt(5)]
+    val right = if r.nextInt(3) == 0 { other } else { NAMES[r.nextInt(4)] }
+    return "#{source}#{kind} { #{q} -> #{left} #{op} #{right} }"
   }
 
   def block(r: Random, depth: Int, size: Int, inLoop: Boolean, callees: Int): String {

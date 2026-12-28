@@ -29,7 +29,9 @@ public:
       case n: AST.NullLiteral => return "null"
       case n: AST.MethodCall =>
         if !n.typeArgsList().isEmpty() { return "..." }
-        return (if n.target() == null { "" } else { wrap(n.target()) + "." }) + n.name() + arguments(n.argsList())
+        return (if n.target() == null { "" } else { wrap(n.target()) + "." }) + n.name() + withLambda(n.argsList())
+      case n: AST.NewObject =>
+        return range(n) ?: "..."
       case n: AST.StaticMethodCall =>
         if !n.typeArgsList().isEmpty() || n.typeRef() == null { return "..." }
         val desc: Object = n.typeRef().desc()
@@ -68,6 +70,34 @@ private:
   /** Parenthesise an operand that is itself an operation, so the text keeps its meaning. */
   static def wrap(e: AST.Expression): String =
     if e is AST.BinaryExpression && !(e is AST.Indexing) { "(" + of(e) + ")" } else { of(e) }
+
+  /** `a..<b`, which is read as `new onion.Range(a, b, false)`. */
+  static def range(n: AST.NewObject): String? {
+    val desc: Object = n.typeRef().desc()
+    val args = n.argsList()
+    if !(desc is AST.ReferenceType) || (desc as AST.ReferenceType).name() != "onion.Range" || args.size() != 3 || !(args[2] is AST.BooleanLiteral) { return null }
+    return "(" + wrap(args[0]) + (if (args[2] as AST.BooleanLiteral).value() { ".." } else { "..<" }) + wrap(args[1]) + ")"
+  }
+
+  /** The arguments, with a last one like `{ x -> x > 0 }` after them. */
+  static def withLambda(args: java.util.List[AST.Expression]): String {
+    if args.isEmpty() || !(args[args.size() - 1] is AST.ClosureExpression) { return arguments(args) }
+    val lambda = args[args.size() - 1] as AST.ClosureExpression
+    val names = new java.util.ArrayList[String]()
+    foreach a in lambda.argsList() {
+      val typed: Object? = a.typeRef()
+      if typed != null { return arguments(args) }
+      names.add(a.name())
+    }
+    val before = args.subList(0, args.size() - 1)
+    return (if before.isEmpty() { "" } else { arguments(before) }) + " { " + String::join(", ", names) + " -> " + body(lambda.body()) + " }"
+  }
+
+  static def body(b: AST.BlockExpression): String {
+    if b.elementsList().size() != 1 { return "..." }
+    val only: Object = b.elementsList()[0]
+    return if only is AST.ReturnExpression { of((only as AST.ReturnExpression).result()) } else { last(b) }
+  }
 
   static def arguments(args: java.util.List[AST.Expression]): String {
     val out = new StringBuilder("(")

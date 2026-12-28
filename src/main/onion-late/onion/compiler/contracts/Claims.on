@@ -1,0 +1,123 @@
+module onion.compiler.contracts
+
+import {
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.LinkedHashMap
+}
+
+/** What a lambda gave for one element: whether it came back, and whether it then said yes. */
+record Tried(returned: Int, holds: Int)
+
+/**
+ * `(a..b).all { i -> p(i) }` for a range of any length. `holds` is a free yes or no, tied down by
+ * what must be so in every run:
+ *
+ *   when it is no, p is not so at `first`, a position in the range
+ *   when it is yes, p is so at every position in the range
+ *
+ * The second is written out one position at a time, where an example of the solver's goes against
+ * it, and only for positions the method speaks of and the ends of the range. So a proof is a proof, but a counterexample may
+ * only show that a position was not thought of.
+ */
+final class Claim(val holds: Int, val first: Word, val ends: List[Word], val inRange: (Word) -> Int, val body: (Word, Int) -> Tried) {
+public:
+  /** How far from its position the lambda reads: 0 and 1 for `xs[i] <= xs[i + 1]`. */
+  val offsets: LinkedHashMap[String, Word] = new LinkedHashMap[String, Word]()
+  /** Where the lambda reads when it looks at `first`. These positions count only when the claim is not so. */
+  val own: ArrayList[Word] = new ArrayList[Word]()
+  val done: HashSet[String] = new HashSet[String]()
+}
+
+/** The claims about every element that one run has met. */
+final class Claims(val words: Words) {
+  /** Positions tried in one method, over all its claims. */
+  static val MOST: Int = 600
+  val gates: Circuit = words.circuit()
+  val met: ArrayList[Claim] = new ArrayList[Claim]()
+  val places: LinkedHashMap[String, Word] = new LinkedHashMap[String, Word]()
+  var reading: ArrayList[Word]? = null
+  var tried: Int = 0
+
+public:
+  def isEmpty(): Boolean = met.isEmpty()
+
+  /** The method, or the lambda being followed, speaks of position `i`. */
+  def place(i: Word): void {
+    val now = reading
+    if now != null { now.add(i) } else { places[i.id()] = i }
+  }
+
+  /** Gives the claim, and whether finding the answer throws. */
+  def add(holds: Int, first: Word, ends: List[Word], inRange: (Word) -> Int, body: (Word, Int) -> Tried): Tried {
+    val claim = new Claim(holds, first, ends, inRange, body)
+    val outer = reading
+    val mine = new ArrayList[Word]()
+    reading = mine
+    val there = inRange(first)
+    val at = body(first, there)
+    reading = outer
+    claim.own.add(first)
+    foreach i in mine {
+      claim.own.add(i)
+      val away = words.sub(i, first)
+      if away.isConstant() { claim.offsets[away.id()] = away }
+    }
+    if claim.offsets.isEmpty() {
+      val none = words.constant(32, 0L)
+      claim.offsets[none.id()] = none
+    }
+    claim.done.add(first.id())
+    words.law(gates.disj(holds, gates.conj(there, -gates.conj(at.returned(), at.holds()))))
+    met.add(claim)
+    return new Tried(gates.disj(holds, at.returned()), holds)
+  }
+
+  /**
+   * Writes out what the claims say of positions where `model`, an example the solver found, may
+   * go against them. Gives false when there is nothing to add: then the example goes by every
+   * claim, at every position the method speaks of.
+   */
+  def refine(model: Boolean[]): Boolean = refined(model, false) || refined(model, true)
+
+private:
+  /** The ends of a range seldom matter: they are thought of last. */
+  def refined(model: Boolean[], ends: Boolean): Boolean {
+    var all = gates.upToDate(model)
+    var more = false
+    val spoken = new LinkedHashMap[String, Word](places)
+    foreach c in met {
+      if gates.wasAsked(c.holds) && !gates.isSo(c.holds, all) { foreach i in c.own { spoken[i.id()] = i } }
+    }
+    foreach c in new ArrayList[Claim](met) {
+      if !gates.wasAsked(c.holds) || !gates.isSo(c.holds, all) { continue }
+      // Two positions with one value in this example are one position.
+      val seen = new HashSet[Long]()
+      val candidates = new ArrayList[Word]()
+      if ends { candidates.addAll(c.ends) } else {
+        foreach p in spoken.values() { foreach away in c.offsets.values() { candidates.add(words.sub(p, away)) } }
+      }
+      foreach i in candidates {
+        if tried >= MOST || c.done.contains(i.id()) { continue }
+        val there = c.inRange.call(i)
+        val bits = words.bits(i)
+        all = gates.upToDate(all)
+        if gates.isSo(there, all) && seen.add(gates.valueOf(all, bits)) {
+          c.done.add(i.id())
+          say(c, i, there)
+          more = true
+        }
+      }
+    }
+    return more
+  }
+
+  def say(c: Claim, i: Word, there: Int): void {
+    val path = gates.conj(c.holds, there)
+    tried += 1
+    reading = new ArrayList[Word]()
+    val at = c.body.call(i, path)
+    reading = null
+    words.law(gates.disj(-path, gates.conj(at.returned(), at.holds())))
+  }
+}

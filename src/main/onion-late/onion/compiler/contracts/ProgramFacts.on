@@ -145,9 +145,9 @@ private:
       case c: TypedAST.Call => called(c.method(), c.target(), joined(c.target(), c.parameters()), out, left, seen)
       case c: TypedAST.SafeCall => called(c.method(), c.target(), joined(c.target(), c.parameters()), out, left, seen)
       case c: TypedAST.CallSuper => called(c.method(), c.target(), joined(c.target(), c.params()), out, left, seen)
-      case c: TypedAST.CallStatic => called(c.method(), null, Arrays::asList(c.parameters()), out, left, seen)
+      case c: TypedAST.CallStatic => if !ProgramFacts::onlyLooks(c) { called(c.method(), null, Arrays::asList(c.parameters()), out, left, seen) }
       case c: TypedAST.SafeStaticExtensionCall => out.everything = true
-      case c: TypedAST.NewObject => constructed(c.constructor(), Arrays::asList(c.parameters()), out, left, seen)
+      case c: TypedAST.NewObject => if !ProgramFacts::isRange(c) { constructed(c.constructor(), Arrays::asList(c.parameters()), out, left, seen) }
       case t: TypedAST.Try => if t.resources() != null && t.resources().length > 0 { out.everything = true }
       case _ => return
     }
@@ -158,7 +158,92 @@ private:
     else { out.add(libraryCall(ctor.affiliation(), "<init>", operands)) }
   }
 
+  def writesArrays(node: Object): Boolean {
+    val print = footprintOf([node])
+    return print.everything || print.kinds.contains(ARRAYS)
+  }
+
+  /** Adds `t` to `out` when it names one array all the time; false when it may not. `set` are the locals set on the way, true for a new array. */
+  def named(t: TypedAST.Term, set: HashMap[Int, Boolean], out: ArrayList[TypedAST.Term]): Boolean {
+    if t is TypedAST.RefLocal && (t as TypedAST.RefLocal).frame() == 0 {
+      val fresh = set[(t as TypedAST.RefLocal).index()]
+      if fresh == null { out.add(t) }
+      return fresh != false
+    }
+    if t is TypedAST.RefField && (t as TypedAST.RefField).target() is TypedAST.This && isFixedField(ProgramFacts::field((t as TypedAST.RefField).field())) {
+      out.add(t)
+      return true
+    }
+    return false
+  }
+
+  def throughCall(n: Object, set: HashMap[Int, Boolean], out: ArrayList[TypedAST.Term], depth: Int): Boolean {
+    if !writesArrays(n) { return true }
+    val m: TypedAST.Method = if n is TypedAST.Call { (n as TypedAST.Call).method() } else { (n as TypedAST.CallStatic).method() }
+    val args = if n is TypedAST.Call { (n as TypedAST.Call).parameters() } else { (n as TypedAST.CallStatic).parameters() }
+    if !(m is TypedAST.MethodDefinition) || !isFixed(m as TypedAST.MethodDefinition) { return false }
+    val inner = arraysWrittenBy(m as TypedAST.MethodDefinition, depth + 1)
+    if inner == null { return false }
+    foreach w in inner {
+      if w is TypedAST.RefLocal {
+        if !named(args[(w as TypedAST.RefLocal).index()], set, out) { return false }
+      } else if n is TypedAST.Call && (n as TypedAST.Call).target() is TypedAST.This { out.add(w) } else { return false }
+    }
+    return true
+  }
+
 public:
+  /** `a..b` or `a..<b`. */
+  static def isRange(n: TypedAST.Term): Boolean =
+    n is TypedAST.NewObject && nameOf((n as TypedAST.NewObject).`type`()) == "onion.Range" && (n as TypedAST.NewObject).parameters().length == 3
+
+  /** `xs.toList` for an array. */
+  static def isArrayAsList(n: TypedAST.Term): Boolean {
+    if !(n is TypedAST.CallStatic) { return false }
+    val c = n as TypedAST.CallStatic
+    return c.method().name() == "toList" && nameOf(c.method().affiliation()).startsWith("onion.prelude.Extension$") && c.parameters().length == 1 &&
+      bare(c.parameters()[0].`type`()) is TypedAST.ArrayType
+  }
+
+  /** The term under casts between objects, which give the same object. */
+  static def uncast(t: TypedAST.Term): TypedAST.Term {
+    var inner = t
+    while inner is TypedAST.AsInstanceOf && !((inner as TypedAST.AsInstanceOf).target().`type`() is TypedAST.BasicType) { inner = (inner as TypedAST.AsInstanceOf).target() }
+    return inner
+  }
+
+  static def isList(t: TypedAST.Type): Boolean = nameOf(bare(t)).startsWith("java.util.") && nameOf(bare(t)).endsWith("List")
+
+  /** `xs.all { x -> ... }`, `any` or `none` over a range, an array or a list, with the lambda written there. */
+  static def asksEvery(c: TypedAST.CallStatic): Boolean {
+    val owner = nameOf(c.method().affiliation())
+    if c.parameters().length != 2 || owner != "onion.Colls" && owner != "onion.prelude.Extension$Iterable_T" { return false }
+    if !["all", "forAll", "any", "exists", "none"].contains(c.method().name()) || !(c.parameters()[1] is TypedAST.NewClosure) { return false }
+    val source = uncast(c.parameters()[0])
+    return isRange(source) || isArrayAsList(source) || isList(source.`type`())
+  }
+
+  /** A library call that does nothing but run the lambda written there; what that does is looked at by itself. */
+  static def onlyLooks(c: TypedAST.CallStatic): Boolean = isArrayAsList(c) || asksEvery(c)
+
+  /** The same for a call of `m`: a local stands for the parameter with its number. */
+  def arraysWrittenBy(m: TypedAST.MethodDefinition, depth: Int = 0): List[TypedAST.Term]? {
+    val view = ProgramFacts::view(m)
+    val body: Object? = view.body()
+    if body == null || depth > 3 { return null }
+    val inner = writtenArrays([body as Object], depth)
+    if inner == null { return null }
+    val out = new ArrayList[TypedAST.Term]()
+    foreach w in inner {
+      if w is TypedAST.RefLocal {
+        val at = view.slots().indexOf((w as TypedAST.RefLocal).index())
+        if at < 0 { return null }
+        out.add(new TypedAST.RefLocal(0, at, w.`type`()))
+      } else { out.add(w) }
+    }
+    return out
+  }
+
   static def field(f: TypedAST.FieldRef): String = nameOf(f.affiliation()) + "." + f.name()
 
   def footprint(unit: Object): Footprint {
@@ -211,6 +296,35 @@ public:
     called(m, null, operands, out, left, seen)
     foreach unit in left { out.add(footprint(unit)) }
     foreach o in operands { if o is TypedAST.NewClosure { out.add(footprintOf([o])) } }
+    return out
+  }
+
+  /**
+   * The arrays that `nodes` write into, as locals and fixed fields that name the same array all the
+   * time; null when they may write into any other. Arrays they make themselves are left out.
+   */
+  def writtenArrays(nodes: List[Object], depth: Int = 0): List[TypedAST.Term]? {
+    val out = new ArrayList[TypedAST.Term]()
+    val set = new HashMap[Int, Boolean]()
+    foreach node in nodes {
+      scans.exists(node, false, true, (n: Object) -> {
+        if n is TypedAST.SetLocal {
+          val s = n as TypedAST.SetLocal
+          val fresh = s.value() is TypedAST.NewArray || s.value() is TypedAST.NewArrayWithValues
+          set[s.index()] = fresh && set[s.index()] != false
+        }
+        return false
+      })
+    }
+    foreach node in nodes {
+      val lost = scans.exists(node, false, true, (n: Object) -> {
+        if n is TypedAST.NewClosure { return writesArrays(n) }
+        if n is TypedAST.SetArray { return !named((n as TypedAST.SetArray).target(), set, out) }
+        if n is TypedAST.CallStatic || n is TypedAST.Call { return !throughCall(n, set, out, depth) }
+        return (n is TypedAST.CallSuper || n is TypedAST.SafeCall || n is TypedAST.NewObject || n is TypedAST.SafeStaticExtensionCall || n is TypedAST.Try) && writesArrays(n)
+      })
+      if lost { return null }
+    }
     return out
   }
 

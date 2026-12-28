@@ -25,6 +25,7 @@ final class Circuit {
   val xorGates: HashMap[String, Int] = new HashMap[String, Int]()
   var carryOut: Int = 0
   var work: Long = 0L
+  var asked_: java.util.BitSet = new java.util.BitSet()
   /** For the gate that gives variable `v`: its two inputs, and where its clauses start and end. */
   val gates: ArrayList[Int[]?] = new ArrayList[Int[]?]()
 
@@ -215,6 +216,7 @@ public:
   def ask(roots: List[Int], maxConflicts: Int, maxSteps: Long = JLong::MAX_VALUE): Answer {
     val needed = cone(roots)
     needed.set(tru)
+    asked_ = needed
     val names = new Int[nextVar]
     var count = 0
     for var v: Int = needed.nextSetBit(0); v >= 0; v = needed.nextSetBit(v + 1) {
@@ -236,23 +238,26 @@ public:
     if verdict == SatSolver::SATISFIABLE {
       val small = solver.model()
       val model = new Boolean[nextVar]
-      for var v: Int = 1; v < nextVar; v++ {
-        if needed.get(v) { model[v] = small[names[v]] }
-        else {
-          // Not asked about: any value for an input, and what its clauses say for a gate.
-          val gate = gates[v]
-          if gate != null {
-            model[v] = true
-            for var i: Int = gate[2]; i < gate[3]; i++ { if !met(clauses[i], model) { model[v] = false } }
-          }
-        }
-      }
+      for var v: Int = 1; v < nextVar; v++ { model[v] = if needed.get(v) { small[names[v]] } else { worked(v, model) } }
       return new Answer(verdict, model)
     }
     if verdict == SatSolver::UNSATISFIABLE && !RupCheck::check(count, asked, solver.proof()) {
       return new Answer(SatSolver::UNKNOWN, new Boolean[0])
     }
     return new Answer(verdict, new Boolean[0])
+  }
+
+  /** Whether the last question had to do with `lit`. */
+  def wasAsked(lit: Int): Boolean = asked_.get(Math::abs(lit))
+
+  def isSo(lit: Int, model: Boolean[]): Boolean = model[Math::abs(lit)] == (lit > 0)
+
+  /** `model` with a value for each gate made since. */
+  def upToDate(model: Boolean[]): Boolean[] {
+    if model.length >= nextVar { return model }
+    val all = java.util.Arrays::copyOf(model, nextVar)
+    for var v: Int = model.length; v < nextVar; v++ { all[v] = worked(v, all) }
+    return all
   }
 
   /** The unsigned value of `w` in `model`. */
@@ -267,6 +272,15 @@ public:
   }
 
 private:
+  /** A variable that was not asked about: any value for an input, and what its clauses say for a gate. */
+  def worked(v: Int, model: Boolean[]): Boolean {
+    val gate = gates[v]
+    if gate == null { return false }
+    model[v] = true
+    for var i: Int = gate[2]; i < gate[3]; i++ { if !met(clauses[i], model) { return false } }
+    return true
+  }
+
   def newVar(): Int {
     val v = nextVar
     nextVar = nextVar + 1

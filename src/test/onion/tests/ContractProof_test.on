@@ -128,6 +128,123 @@ public:
   for var i: Int = 0; i < xs.length; i++ invariant s == i { s += xs[i] }
   return s
 }""", "W0048 5", [])
+    proves("a binary search in a sorted array, and what it says when it finds nothing", """def find(xs: Int[], k: Int): Int
+  requires (0..<xs.length).all { i -> (i..<xs.length).all { j -> xs[i] <= xs[j] } }
+  ensures result < 0 || result < xs.length && xs[result] == k
+  ensures result >= 0 || xs.toList.none { x -> x == k }
+{
+  var lo = 0
+  var hi = xs.length - 1
+  while lo <= hi
+    invariant lo >= 0 && hi < xs.length && lo <= hi + 1
+    invariant (0..<lo).all { i -> xs[i] < k }
+    invariant (hi + 1..<xs.length).all { i -> xs[i] > k }
+  {
+    val m = lo + (hi - lo) / 2
+    if xs[m] == k { return m }
+    if xs[m] < k { lo = m + 1 } else { hi = m - 1 }
+  }
+  return -1
+}""")
+    proves("a selection sort", """def sort(xs: Int[]): void
+  ensures (0..<xs.length).all { i -> (i..<xs.length).all { j -> xs[i] <= xs[j] } }
+{
+  for var i: Int = 0; i < xs.length; i++
+    invariant i >= 0 && i <= xs.length
+    invariant (0..<i).all { a -> (a..<xs.length).all { b -> xs[a] <= xs[b] } }
+  {
+    var least = i
+    for var j: Int = i + 1; j < xs.length; j++
+      invariant i <= least && least < xs.length && j > i
+      invariant (i..<j).all { b -> xs[least] <= xs[b] }
+    { if xs[j] < xs[least] { least = j } }
+    val t = xs[i]
+    xs[i] = xs[least]
+    xs[least] = t
+  }
+}""")
+    proves("the largest element", """def max(xs: Int[]): Int
+  requires xs.length > 0
+  ensures (0..<xs.length).all { i -> xs[i] <= result }
+  ensures xs.toList.any { x -> x == result }
+{
+  var m = xs[0]
+  for var i: Int = 1; i < xs.length; i++
+    invariant i >= 1
+    invariant (0..<i).all { j -> xs[j] <= m }
+    invariant (0..<i).any { j -> xs[j] == m }
+  { if xs[i] > m { m = xs[i] } }
+  return m
+}""")
+    proves("a prime number by its definition", """def isPrime(n: Int): Boolean
+  requires n >= 2
+  ensures result == (2..<n).all { d -> n % d != 0 }
+{
+  for var d: Int = 2; d < n; d++ invariant d >= 2 && (2..<d).all { e -> n % e != 0 } { if n % d == 0 { return false } }
+  return true
+}""")
+    proves("a copy", """def copy(xs: Int[]): Int[]
+  ensures result.length == xs.length && (0..<xs.length).all { i -> result[i] == xs[i] }
+{
+  val ys = new Int[xs.length]
+  for var i: Int = 0; i < xs.length; i++ invariant (0..<i).all { j -> ys[j] == xs[j] } { ys[i] = xs[i] }
+  return ys
+}""")
+    proves("every element through a call", """def bump(xs: Int[]): void
+  requires (0..<xs.length).all { i -> xs[i] < 100 }
+  ensures (0..<xs.length).all { i -> xs[i] <= 100 }
+{ for var i: Int = 0; i < xs.length; i++
+    invariant i >= 0 && (0..<i).all { j -> xs[j] <= 100 }
+    invariant (i..<xs.length).all { j -> xs[j] < 100 }
+  { xs[i] = xs[i] + 1 } }
+def user(xs: Int[]): Int
+  requires xs.length == 3
+  ensures result <= 100
+{ xs[0] = 1; xs[1] = 2; xs[2] = 3; bump(xs); return xs[1] }""")
+    proves("a stack in an array", """class Stack {
+  val items: Int[]
+  var n: Int
+  invariant n >= 0 && n <= items.length
+public:
+  def this { items = new Int[10]; n = 0 }
+  def push(x: Int): void
+    requires n < items.length
+    ensures n == old(n) + 1 && items[n - 1] == x
+  { items[n] = x; n += 1 }
+  def clear(): void
+    ensures n == 0 && (0..<items.length).all { i -> items[i] == 0 }
+  { for var i: Int = 0; i < items.length; i++ invariant (0..<i).all { j -> items[j] == 0 } { items[i] = 0 }; n = 0 }
+  def has(x: Int): Boolean
+    ensures result == (0..<n).any { i -> items[i] == x }
+  { for var i: Int = 0; i < n; i++ invariant (0..<i).none { j -> items[j] == x } { if items[i] == x { return true } }; return false }
+}""")
+    proves("an array that a loop and a call leave alone", """def put(xs: Int[], v: Int): void requires xs.length > 0 ensures xs[0] == v { xs[0] = v }
+def keep(xs: Int[], ys: Int[]): Int
+  requires ys.length > 0 && xs.length > 0 && xs !== ys && ys[0] == 7
+  ensures result == 7
+{
+  put(xs, 3)
+  for var i: Int = 0; i < xs.length; i++ { xs[i] = 0 }
+  return ys[0]
+}""")
+    proves("every element of a list", """def second(xs: List[Int], k: Int): Int
+  requires xs.all { x -> x > k } && xs.size > 1 && k > 0
+  ensures result > 0 = xs[1]
+def empty(): Boolean ensures result = (5..<2).all { i -> i > 100 }""")
+    warns("an element that a loop leaves out", """def fillBad(xs: Int[], v: Int): void
+  ensures (0..<xs.length).all { i -> xs[i] == v }
+{
+  for var i: Int = 1; i < xs.length; i++
+    invariant (1..<i).all { j -> xs[j] == v }
+  { xs[i] = v }
+}""", "W0028 1", ["xs = [", "v = "])
+    warns("an array written through another name", """def put(xs: Int[], v: Int): void requires xs.length > 0 ensures xs[0] == v { xs[0] = v }
+def lie(xs: Int[], ys: Int[]): Int
+  requires ys.length > 0 && xs.length > 0 && ys[0] == 7
+  ensures result == 7
+{ put(xs, 3); return ys[0] }""", "W0028 2", ["ys = [7"])
+    warns("a call whose requires is about every element", """def low(xs: Int[]): Int requires xs.toList.all { x -> x < 9 } ensures result == 0 = 0
+def any(xs: Int[]): Int { return low(xs) }""", "W0028 2", ["requires `xs.toList.all { x -> x < 9 }`"])
     proves("a loop against a recursive definition", """def fib(n: Int): Int = if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
 def fast(n: Int): Int
   requires n >= 0 && n < 1000
@@ -263,6 +380,23 @@ public:
     refuses("@Verified: a broken contract is an error", "@Verified\nclass C {\npublic:\n  def twice(n: Int): Int ensures result == 2 * n = n + 1\n}", ["E0136"])
     refuses("@Verified: @Trusted is no way out", "@Verified\nclass C {\npublic:\n  @Trusted\n  def twice(n: Int): Int ensures result == 2 * n = n + 1\n}", ["E0137"])
     refuses("@Verified: a requires that nothing meets is no way out", "@Verified\nclass C {\npublic:\n  def twice(n: Int): Int requires n > 0 && n < 0 ensures result == 2 * n = n + 1\n}", ["E0137"])
+    refuses("@Verified: what an array holds is part of the result", """@Verified
+def copy(xs: Int[]): Int[]
+  ensures result.length == xs.length
+{
+  val ys = new Int[xs.length]
+  for var i: Int = 0; i < xs.length; i++ invariant (0..<i).all { j -> ys[j] == xs[j] } { ys[i] = xs[i] }
+  return ys
+}""", ["E0137"])
+    refuses("@Verified: a copy that says so", """@Verified
+def copy(xs: Int[]): Int[]
+  ensures result.length == xs.length && (0..<xs.length).all { i -> result[i] == xs[i] }
+{
+  val ys = new Int[xs.length]
+  for var i: Int = 0; i < xs.length; i++ invariant (0..<i).all { j -> ys[j] == xs[j] } { ys[i] = xs[i] }
+  return ys
+}""", [])
+    refuses("@Verified: writing into an array takes an ensures", "@Verified\ndef clear(xs: Int[]): void { for var i: Int = 0; i < xs.length; i++ { xs[i] = 0 } }", ["E0137"])
     refuses("@Verified on a function", "@Verified\ndef twice(n: Int): Int ensures true = n + n", ["E0137"])
 
     test("--contracts verify makes an open or a broken contract an error") {

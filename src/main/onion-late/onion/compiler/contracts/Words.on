@@ -23,6 +23,8 @@ public:
 final class Words {
   /** A sum longer than this becomes one unknown. */
   static val LONGEST: Int = 40
+  static val MOST_LEAVES: Int = 16
+  static val MOST_LAWS: Int = 20000
 
   val gates: Circuit = new Circuit()
   val unknowns: ArrayList[() -> Int[]] = new ArrayList[() -> Int[]]()
@@ -33,7 +35,15 @@ final class Words {
   val calls: HashMap[String, ArrayList[Applied]] = new HashMap[String, ArrayList[Applied]]()
   /** What an unknown is the wider form of, by its number. */
   val narrower: HashMap[String, Word] = new HashMap[String, Word]()
-  /** What holds in every run: that a function gives equal results for equal arguments. */
+  /** The words that are one of two others, by their id. */
+  val choices: HashMap[String, Choice] = new HashMap[String, Choice]()
+  val edges: HashMap[String, ArrayList[Edge]] = new HashMap[String, ArrayList[Edge]]()
+  val pairs: java.util.HashSet[String] = new java.util.HashSet[String]()
+  /** The remainder as the division gives it, by the id of `a - q * b`. */
+  val rests: HashMap[String, Word] = new HashMap[String, Word]()
+  val untied: ArrayList[Applied] = new ArrayList[Applied]()
+  val divisions: HashMap[Int, ArrayList[Applied]] = new HashMap[Int, ArrayList[Applied]]()
+  /** What holds in every run. */
   val laws: ArrayList[Int] = new ArrayList[Int]()
 
   static def cut(width: Int, value: Long): Long = if width == 64 { value } else { value & ((1L << width) - 1L) }
@@ -64,6 +74,18 @@ final class Words {
       gates.mul(product(name.substring(0, at)), product(name.substring(at + 1)))
     }
     products[name] = made
+    // Now that a product is worked out, that a remainder is `a - q * b` is worth saying.
+    if at >= 0 && !untied.isEmpty() {
+      val due = new ArrayList[Applied](untied)
+      untied.clear()
+      foreach u in due {
+        laws.add(gates.eq(bits(u.args()[0]), bits(u.results()[0])))
+        // For `a >= 0` and `b > 0`, `a / b * b` is no more than `a`.
+        val a = u.args()[1]
+        val none = constant(a.width, 0L)
+        laws.add(gates.disj(gates.disj(less(a, none), -less(none, u.args()[2])), -less(a, u.args()[3])))
+      }
+    }
     return made
   }
 
@@ -83,6 +105,7 @@ final class Words {
 public:
   def circuit(): Circuit = gates
   def always(): List[Int] = laws
+  def law(lit: Int): void { laws.add(lit) }
 
   def constant(width: Int, value: Long): Word {
     val sum = new TreeMap[String, Long]()
@@ -159,32 +182,98 @@ public:
   def packed(w: Word): Word =
     if w.sum.size() <= LONGEST { w } else { named(w.width, "sum " + w.id(), () -> bits(w)) }
 
+  /**
+   * A comparison with `if c { x } else { y }` is one with `x` and one with `y`: the same questions
+   * about `x` then come up everywhere as the same gates. Null when neither side is chosen.
+   */
+  def split(a: Word, b: Word, compare: (Word, Word) -> Int): Int? {
+    val x = choices[a.id()]
+    val y = choices[b.id()]
+    if x == null && y == null || leaves(a) * leaves(b) > MOST_LEAVES { return null }
+    if x != null { return gates.ite(x.condition(), compare(x.first(), b), compare(x.second(), b)) }
+    val z = y as Choice
+    return gates.ite(z.condition(), compare(a, z.first()), compare(a, z.second()))
+  }
+
+  def leaves(w: Word): Int {
+    val c = choices[w.id()]
+    return if c == null { 1 } else { c.leaves() }
+  }
+
   /** `a == b`. The difference decides, so `x + 1 == y + 1` and `x == y` are one question. */
   def eq(a: Word, b: Word): Int {
+    if a.isConstant() || b.isConstant() {
+      val x = rests[a.id()] ?: a
+      val y = rests[b.id()] ?: b
+      if x !== a || y !== b { return eq(x, y) }
+    }
     var difference = sub(a, b)
     if difference.isConstant() { return if difference.constant() == 0L { gates.tru } else { gates.fls } }
+    val parts = split(a, b, (x, y) -> eq(x, y))
+    if parts != null { return parts }
     // One sign for `a - b` and `b - a`.
     val first = difference.sum.lastEntry().getValue() as Long
     if a.width > 1 && cut(a.width, -first) < first { difference = neg(difference) }
     if a.width == 1 { return -gates.xor(lit(a), lit(b)) }
-    return lit(named(1, "zero " + difference.id(), () -> {
+    val answer = lit(named(1, "zero " + difference.id(), () -> {
       val out = new Int[1]
       out[0] = gates.eq(side(difference, true), side(difference, false))
       out
     }))
+    if a.width > 1 && Math::abs(answer) != gates.tru && pairs.add(a.id() + " = " + b.id()) && pairs.add(b.id() + " = " + a.id()) {
+      ordered(new Edge(a.id(), b.id(), answer, false), new Edge(b.id(), a.id(), answer, false))
+    }
+    return answer
   }
 
+  /**
+   * School order, said outright: `a <= b <= c` and `c < a` cannot be. The circuits say so too, but
+   * bit by bit. `one` and `other` are what a new comparison may say, each in one direction.
+   */
+  def ordered(one: Edge, other: Edge): void {
+    foreach e in [one, other] {
+      foreach back in edgesFrom(e.to()) {
+        if back.to() == e.from() {
+          if back.strict() || e.strict() { laws.add(-gates.conj(e.holds(), back.holds())) }
+        } else if laws.size() < MOST_LAWS {
+          foreach last in edgesFrom(back.to()) {
+            if last.to() == e.from() && (e.strict() || back.strict() || last.strict()) {
+              laws.add(-gates.conj(e.holds(), gates.conj(back.holds(), last.holds())))
+            }
+          }
+        }
+      }
+    }
+    foreach e in [one, other] { edgesFrom(e.from()).add(e) }
+  }
+
+  def edgesFrom(a: String): ArrayList[Edge] = edges.computeIfAbsent(a, (k) -> new ArrayList[Edge]())
+
   /** `a < b` as signed numbers. */
-  def less(a: Word, b: Word): Int {
+  def less(p: Word, q: Word): Int {
+    val a = rests[p.id()] ?: p
+    val b = rests[q.id()] ?: q
     if a.id() == b.id() { return gates.fls }
-    return gates.slt(bits(a), bits(b))
+    val parts = split(a, b, (x, y) -> less(x, y))
+    if parts != null { return parts }
+    val key = a.id() + " < " + b.id()
+    val known = made[key]
+    if known != null { return lit(known) }
+    val answer = gates.slt(bits(a), bits(b))
+    made[key] = flag(answer)
+    if Math::abs(answer) != gates.tru {
+      ordered(new Edge(a.id(), b.id(), answer, true), new Edge(b.id(), a.id(), -answer, false))
+    }
+    return answer
   }
 
   def choose(c: Int, a: Word, b: Word): Word {
     if c == gates.tru || a.id() == b.id() { return a }
     if c == gates.fls { return b }
     if a.width == 1 { return flag(gates.ite(c, lit(a), lit(b))) }
-    return named(a.width, "if " + c + " " + a.id() + " " + b.id(), () -> gates.mux(c, bits(a), bits(b)))
+    val w = named(a.width, "if " + c + " " + a.id() + " " + b.id(), () -> gates.mux(c, bits(a), bits(b)))
+    choices[w.id()] = new Choice(c, a, b, leaves(a) + leaves(b))
+    return w
   }
 
   /** The word as `width` bits: cut off, or filled with its sign (zeros for a Char). */
@@ -280,12 +369,27 @@ public:
     val name = a.id() + " " + b.id()
     val q = named(a.width, "/ " + name, () -> division(a, b)[0])
     val r = named(a.width, "% " + name, () -> division(a, b)[1])
+    // Said once, so that the solver need not find it out from the circuits.
+    if !made.containsKey("same " + name) {
+      made["same " + name] = q
+      val others = divisions.computeIfAbsent(a.width, (k) -> new ArrayList[Applied]())
+      val mine = new Applied([a, b], [q, r])
+      foreach other in others { laws.add(agree(mine, other)) }
+      others.add(mine)
+    }
     if whole { return q }
     // Written as `a - q * b`, so that it cancels out against a product; `r` says how small it is.
     val rest = sub(a, mul(q, b))
     if !made.containsKey("tied " + name) {
       made["tied " + name] = q
-      laws.add(eq(rest, r))
+      rests[rest.id()] = r
+      if b.isConstant() { laws.add(gates.eq(bits(rest), bits(r))) } else { untied.add(new Applied([rest, a, b, mul(q, b)], [r])) }
+      // What school says of a remainder, so that it need not be found out bit by bit.
+      val none = constant(a.width, 0L)
+      val divides = less(none, b)
+      val below = less(a, none)
+      laws.add(gates.disj(-divides, gates.conj(less(r, b), less(neg(b), r))))
+      laws.add(gates.disj(-divides, gates.ite(below, -less(none, r), gates.conj(-less(r, none), -less(a, r)))))
     }
     return rest
   }
@@ -318,6 +422,55 @@ public:
     return out
   }
 
+  def family(name: String): ArrayList[Applied] = calls.computeIfAbsent(name, (k) -> new ArrayList[Applied]())
+
+  /** The words that one function takes and gives, for each function asked more than once. */
+  def families(): List[List[Applied]] {
+    val out = new ArrayList[List[Applied]]()
+    foreach f in calls.values() { if f.size() > 1 { out.add(f) } }
+    return out
+  }
+
+  /**
+   * Equal arguments give equal results: written out for the calls that go against it in the example
+   * `model`. Gives false when none does. Said of every two calls it would be most of the question.
+   */
+  def refine(model: Boolean[]): Boolean {
+    var all = gates.upToDate(model)
+    var more = false
+    foreach f in families() {
+      val first = new HashMap[String, Applied]()
+      foreach call in f {
+        foreach w in call.args() { bits(w) }
+        foreach w in call.results() { bits(w) }
+        all = gates.upToDate(all)
+        val at = values(call.args(), all)
+        val other = first.putIfAbsent(at, call)
+        if other != null && values(call.results(), all) != values(other.results(), all) {
+          laws.add(agree(call, other))
+          more = true
+        }
+      }
+    }
+    return more
+  }
+
+  /** When the arguments are equal, so are the results. */
+  def agree(a: Applied, b: Applied): Int {
+    var same = gates.tru
+    for var i: Int = 0; i < a.args().size(); i++ { same = gates.conj(same, eq(a.args()[i], b.args()[i])) }
+    if same == gates.fls { return gates.tru }
+    var equal = gates.tru
+    for var i: Int = 0; i < a.results().size(); i++ { equal = gates.conj(equal, eq(a.results()[i], b.results()[i])) }
+    return gates.disj(-same, equal)
+  }
+
+  def values(ws: List[Word], model: Boolean[]): String {
+    val out = new StringBuilder()
+    foreach w in ws { out.append(gates.valueOf(model, bits(w))).append(" ") }
+    return out.toString()
+  }
+
   /** The word `apply` made for this very question; null when nobody asked it. */
   def madeFor(name: String, args: List[Word]): Word? {
     val key = new StringBuilder(name)
@@ -333,15 +486,15 @@ public:
     if known != null { return known }
     val result = make()
     made[key.toString()] = result
-    val family = calls.computeIfAbsent(name + "/" + args.size(), (k) -> new ArrayList[Applied]())
-    foreach other in family {
-      var same = gates.tru
-      for var i: Int = 0; i < args.size(); i++ { same = gates.conj(same, eq(args[i], other.args()[i])) }
-      if same != gates.fls { laws.add(gates.disj(-same, eq(result, other.result()))) }
-    }
-    family.add(new Applied(args, result))
+    family(name + "/" + args.size()).add(new Applied(args, [result]))
     return result
   }
 }
 
-record Applied(args: List[Word], result: Word)
+/** `from <= to` where `holds`, or `from < to`. */
+record Edge(from: String, to: String, holds: Int, strict: Boolean)
+
+/** `if condition { first } else { second }`, out of `leaves` words in all. */
+record Choice(condition: Int, first: Word, second: Word, leaves: Int)
+
+record Applied(args: List[Word], results: List[Word])

@@ -36,6 +36,18 @@ public:
 }""").contains("E0110"))
     }
 
+    test("accepts the length of an array that a val holds, and not that of a var") {
+      val stack = """class S {
+  invariant n <= xs.length
+public:
+  HOW xs: Int[]
+  var n: Int
+  def this { xs = new Int[3]; n = 0 }
+}"""
+      assert(!codes(stack.replace("HOW", "val")).contains("E0110"))
+      assert(codes(stack.replace("HOW", "var")).contains("E0110"))
+    }
+
     test("accepts a String field") {
       assert(!codes("""class A {
   invariant s != null

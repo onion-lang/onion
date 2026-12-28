@@ -149,6 +149,13 @@ def root(n: Int): Int
   { r++ }
   return r
 }
+def fill(xs: Int[], v: Int): void
+  ensures (0..<xs.length).all { i -> xs[i] == v }
+{
+  for var i: Int = 0; i < xs.length; i++
+    invariant (0..<i).all { j -> xs[j] == v }
+  { xs[i] = v }
+}
 ```
 
 - State what a caller sees, through public methods. Do not copy the body into the clause.

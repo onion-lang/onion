@@ -1,5 +1,6 @@
 import {
   onion.compiler.CompilerConfig
+  onion.compiler.WarningLevel
   onion.compiler.pipeline.CompilationResult
   regression.CompilerSuite
 }
@@ -244,6 +245,17 @@ eachLine!(l in 5) { println(l) }
       val lib = "module lib\nsyntax(two)[T] two!(a:Expr[T] \",\" b:Expr[T]) : T = b\n"
       val main = "import syntax { lib.* }\nval s: String = two!(null, \"x\")\nval n: Int = two!(null, 3) + 1\nval o = two!(null, null)\n"
       assertEquals(presentCodes(errorsIn(["lib.on": lib, "main.on": main])), [])
+    }
+    test("a null where another argument makes T an Int is W0012 at the null (#4265)") {
+      val lib = "module lib\nsyntax(fst)[T] fst!(a:Expr[T] \",\" b:Expr[T]) : T = a\n"
+      val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withWarningLevel(WarningLevel::On)
+      val warned = compileSources(config, ["lib.on": lib, "main.on": "import syntax { lib.* }\nval n: Int = fst!(null, 3)\n"])
+      assertEquals(presentCodes(warned.allErrors()), [])
+      val lines = warned.diagnostics().warnings().filter { w -> w.category().code() == "W0012" }.map { w -> w.location()!!.line() }
+      assertEquals(lines, [2])
+      assertEquals(warned.diagnostics().warnings().filter { w -> w.category().code() == "W0012" }.map { w -> w.sourceFile() }, ["main.on"])
+      val quiet = compileSources(config, ["lib.on": lib, "main.on": "import syntax { lib.* }\nval s: String? = fst!(null, \"x\")\nval o = fst!(null, null)\n"])
+      assertEquals(quiet.diagnostics().warnings().filter { w -> w.category().code() == "W0012" }.size, 0)
     }
     test("a pattern that cannot be read is E0126") {
       assertEquals(definitionCodes("syntax(a) n:Expr[Int] \"d\" : Int = n\n"), ["E0126"])

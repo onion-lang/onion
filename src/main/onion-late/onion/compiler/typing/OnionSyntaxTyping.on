@@ -5,6 +5,7 @@ import {
   java.util.HashMap
   java.util.HashSet
   java.util.IdentityHashMap
+  java.util.LinkedHashMap
   java.util.List
   java.util.Map
   onion.compiler.AST
@@ -429,15 +430,29 @@ public:
     val signature = signatureOf(d)
     val solved = new HashMap[String, TypedAST.Type]()
     val values = new ArrayList[TypedAST.Term]()
+    val nulls = new LinkedHashMap[AST.SyntaxPart, AST.Expression]()
     var failed = false
     var i = 0
     foreach part in d.partsList() {
       if !part.isWord() {
         if isExpr(part) {
-          val value = argument(body, d, signature, part, use.arguments.get(i), context, solved)
+          val e = use.arguments.get(i)
+          val value = argument(body, d, signature, part, e, context, solved)
           if value == null { failed = true } else { values.add(value) }
+          if e is AST.NullLiteral { nulls.put(part, e) }
         }
         i += 1
+      }
+    }
+    // W0012: a null where another argument made T an Int throws if the template returns it (#4265).
+    foreach entry in nulls.entrySet() {
+      val formal = signature.variables.get(entry.getKey().name() as String)
+      if formal is TypedAST.TypeVariableType {
+        val found = solved.get((formal as TypedAST.TypeVariableType).name())
+        if found != null && found is TypedAST.BasicType {
+          typing.warningReporter_().setSourceFile(typing.unit_().sourceFile())
+          typing.warningReporter_().nullToNonNullable(entry.getValue().location(), shownType(found))
+        }
       }
     }
     var typedBlock: TypedBlock? = null

@@ -231,7 +231,7 @@
 </thead>
 <tbody>
 <tr><td>クラスの <code>invariant</code> か <code>history</code> が <code>t</code> を使うときの <code>c.t = 5</code></td><td>E0110</td><td>そのクラスのメソッドかコンストラクタ</td></tr>
-<tr><td><code>ensures</code> か <code>history</code> のラムダの中の <code>old(n)</code></td><td>E0107</td><td><code>((o: Int) -&gt; n &gt;= o).call(old(n))</code></td></tr>
+<tr><td><code>history</code> のラムダの中の <code>old(n)</code></td><td>E0107</td><td><code>((o: Int) -&gt; n &gt;= o).call(old(n))</code></td></tr>
 <tr><td>呼び出すコードの効果が <code>requires</code> にない <code>tool</code></td><td>E0077</td><td>エラーが示す権限</td></tr>
 <tr><td>使われない権限を並べた <code>tool</code></td><td>E0078</td><td>その権限を除いた <code>requires</code></td></tr>
 </tbody></table></div>

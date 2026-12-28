@@ -170,10 +170,10 @@
 <li class="sub"><a href="#e0104-override-changes-a-primitive-return-type">E0104 — Penimpaan mengubah tipe hasil primitif</a></li>
 <li class="sub"><a href="#e0105-a-contract-clause-while-contracts-are-off">E0105 — Klausa kontrak saat kontrak dimatikan</a></li>
 <li class="sub"><a href="#e0106-a-contract-that-is-not-pure">E0106 — Kontrak yang tidak murni</a></li>
-<li class="sub"><a href="#e0107-old-out-of-place">E0107 — old(...) salah tempat</a></li>
+<li class="sub"><a href="#e0107-old-out-of-place">E0107 — old(...) out of place</a></li>
 <li class="sub"><a href="#e0108-a-history-that-is-not-a-preorder">E0108 — history yang bukan praurutan</a></li>
 <li class="sub"><a href="#e0109-a-write-that-can-break-a-history">E0109 — Penulisan yang dapat melanggar history</a></li>
-<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110 — invariant atau history pada objek yang dapat diubah, atau field-nya ditulis lewat objek lain</a></li>
+<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110 — an invariant or history on a mutable object, or its field written through another object</a></li>
 <li class="sub"><a href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass">E0111 — invariant atau history pada kelas dengan superkelas Java</a></li>
 <li class="sub"><a href="#e0112-a-history-that-breaks-when-the-code-runs">E0112 — History yang dilanggar saat kode dijalankan</a></li>
 <li class="sub"><a href="#e0113-a-closed-predicate-that-is-false">E0113 — Predikat tertutup yang salah</a></li>
@@ -948,18 +948,24 @@ what is supported.</p>
 }
 </code></pre></div>
 <p>Perbaikan: panggil metode murni (<code>xs.size</code>, <code>xs.get(0)</code>), atau pindahkan pekerjaannya ke luar kontrak.</p>
-<h3 id="e0107-old-out-of-place"><code>E0107</code> — <code>old(...)</code> salah tempat<a class="anchor" href="#e0107-old-out-of-place" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>old(e)</code> adalah nilai <code>e</code> saat metode dimasuki. Artinya demikian hanya di <code>ensures</code> atau <code>history</code>. Di <code>requires</code> atau <code>invariant</code> tidak ada keadaan sebelumnya untuk dilihat.</p>
+<div class="english" lang="en">
+<h3 id="e0107-old-out-of-place"><code>E0107</code> — <code>old(...)</code> out of place<a class="anchor" href="#e0107-old-out-of-place" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>old(e)</code> is the value of <code>e</code> on entry to a method. It means that only in an <code>ensures</code> or a
+<code>history</code>. In a <code>requires</code> or an <code>invariant</code> there is no earlier state to look at.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
   <span class="k">var</span> n: <span class="t">Int</span>
 <span class="k">public</span>:
   <span class="k">def</span> <span class="f">f</span>(): <span class="t">void</span> <span class="k">requires</span> <span class="f">old</span>(n) &gt; <span class="n">0</span> { }   <span class="c">// E0107</span>
 }
 </code></pre></div>
-<p>Perbaikan: pakai nilai biasa di <code>requires</code>, atau pindahkan kondisinya ke <code>ensures</code>.</p>
-<p>Di dalam lambda, <code>old(...)</code> adalah E0107 bahkan di <code>ensures</code> atau <code>history</code>: metode menyimpan nilai saat masuk di stack frame-nya sendiri, yang tidak dapat dibaca lambda (<code>result</code> dan parameter dapat ditangkap, <code>old(...)</code> tidak). Berikan nilainya sebagai argumen:</p>
-<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">f</span>(): <span class="t">void</span> <span class="f">ensures</span> ((o: <span class="t">Int</span>) -&gt; n &gt;= o).<span class="f">call</span>(<span class="f">old</span>(n)) { n = n + <span class="n">1</span> }
+<p>Fix: use the plain value in a <code>requires</code>, or move the condition to an <code>ensures</code>.</p>
+<p>Inside a lambda, <code>old(...)</code> is E0107 in a <code>history</code>, which also runs: the value on entry lives in the
+method's own frame, which a lambda cannot read. Pass the value in as an argument instead:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">history</span> n &gt;= <span class="n">0</span> &amp;&amp; ((o: <span class="t">Int</span>) -&gt; n &gt;= o).<span class="f">call</span>(<span class="f">old</span>(n))
 </code></pre></div>
+<p>An <code>ensures</code> takes it inside a lambda: <code>(0..&lt;xs.length).all { i -&gt; xs[i] == old(xs[i]) }</code>. The compiler
+proves such a clause. <code>--contracts runtime</code> does not check it (<code>W0026</code>).</p>
+</div>
 <h3 id="e0108-a-history-that-is-not-a-preorder"><code>E0108</code> — <code>history</code> yang bukan praurutan<a class="anchor" href="#e0108-a-history-that-is-not-a-preorder" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>history</code> menghubungkan dua keadaan dari satu objek. Ia harus refleksif (<code>h(a, a)</code> berlaku) dan transitif, agar memeriksa satu pemanggilan demi satu berarti memeriksa seluruh masa hidup objek. <code>n == old(n) + 1</code> bukan keduanya; <code>n &gt; old(n)</code> tidak refleksif.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
@@ -991,15 +997,18 @@ what is supported.</p>
 <li>Bila kompilator tidak dapat memastikan apakah suatu penulisan mematuhi history, ia memberi peringatan <code>W0024</code>.</li>
 <li>Penulisan lewat objek lain (<code>o.n = 0</code>) adalah <code>E0110</code>.</li>
 </ul>
-<h3 id="e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object"><code>E0110</code> — <code>invariant</code> atau <code>history</code> pada objek yang dapat diubah, atau field-nya ditulis lewat objek lain<a class="anchor" href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Klausa hanya boleh menyebut field bertipe primitif, <code>String</code>, enum, atau record. <code>List</code> atau objek lain dapat berubah tanpa diketahui kelas ini.</p>
+<div class="english" lang="en">
+<h3 id="e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object"><code>E0110</code> — an <code>invariant</code> or <code>history</code> on a mutable object, or its field written through another object<a class="anchor" href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A clause may name only fields of a primitive, <code>String</code>, enum or record type. A <code>List</code> or another object
+can change without this class noticing.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
   <span class="k">var</span> items: java.util.<span class="t">List</span>
   <span class="k">invariant</span> items != <span class="k">null</span>   <span class="c">// E0110</span>
 }
 </code></pre></div>
-<p>Perbaikan: sebut field bertipe seperti itu, atau panggil metode murni yang membaca objeknya.</p>
-<p>Field yang disebut klausa hanya boleh ditulis lewat <code>this</code> (<code>n</code> atau <code>this.n</code>):</p>
+<p>Fix: name a field of such a type, or call a pure method that reads the object.</p>
+<p>A clause may also name the length of an array that a <code>val</code> holds (<code>invariant n &lt;= items.length</code>): it never changes.</p>
+<p>A field that a clause names may be written only through <code>this</code> (<code>n</code> or <code>this.n</code>):</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
 <span class="k">protected</span>:
   <span class="k">var</span> n: <span class="t">Int</span>
@@ -1010,7 +1019,8 @@ what is supported.</p>
   <span class="k">static</span> <span class="k">def</span> <span class="f">at</span>(k: <span class="t">Int</span>): <span class="t">Counter</span> { <span class="k">val</span> c = <span class="k">new</span> <span class="t">Counter</span>(); c.n = k; <span class="k">return</span> c }   <span class="c">// E0110</span>
 }
 </code></pre></div>
-<p>Perbaikan: panggil metode milik objek lain itu, atau isi nilainya di konstruktor (<code>def this(k: Int) { n = k }</code>).</p>
+<p>Fix: call a method of the other object, or set the value in a constructor (<code>def this(k: Int) { n = k }</code>).</p>
+</div>
 <h3 id="e0111-an-invariant-or-history-on-a-class-with-a-java-superclass"><code>E0111</code> — <code>invariant</code> atau <code>history</code> pada kelas dengan superkelas Java<a class="anchor" href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Superkelas Java dapat punya metode yang mengubah keadaan, dan kompilator tidak dapat membuktikan maupun menjaganya. Perluas hanya <code>Object</code> atau kelas Onion.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> <span class="k">extends</span> java.util.<span class="t">ArrayList</span>[<span class="t">String</span>] {
@@ -1929,10 +1939,10 @@ up; see <a href="#warnings">Warnings</a> above for the <code>W</code> codes.</p>
 <li class="sub"><a href="#e0104-override-changes-a-primitive-return-type">E0104 — Penimpaan mengubah tipe hasil primitif</a></li>
 <li class="sub"><a href="#e0105-a-contract-clause-while-contracts-are-off">E0105 — Klausa kontrak saat kontrak dimatikan</a></li>
 <li class="sub"><a href="#e0106-a-contract-that-is-not-pure">E0106 — Kontrak yang tidak murni</a></li>
-<li class="sub"><a href="#e0107-old-out-of-place">E0107 — old(...) salah tempat</a></li>
+<li class="sub"><a href="#e0107-old-out-of-place">E0107 — old(...) out of place</a></li>
 <li class="sub"><a href="#e0108-a-history-that-is-not-a-preorder">E0108 — history yang bukan praurutan</a></li>
 <li class="sub"><a href="#e0109-a-write-that-can-break-a-history">E0109 — Penulisan yang dapat melanggar history</a></li>
-<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110 — invariant atau history pada objek yang dapat diubah, atau field-nya ditulis lewat objek lain</a></li>
+<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110 — an invariant or history on a mutable object, or its field written through another object</a></li>
 <li class="sub"><a href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass">E0111 — invariant atau history pada kelas dengan superkelas Java</a></li>
 <li class="sub"><a href="#e0112-a-history-that-breaks-when-the-code-runs">E0112 — History yang dilanggar saat kode dijalankan</a></li>
 <li class="sub"><a href="#e0113-a-closed-predicate-that-is-false">E0113 — Predikat tertutup yang salah</a></li>

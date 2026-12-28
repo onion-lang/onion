@@ -104,6 +104,7 @@
 <li class="sub"><a href="#onion-test-report-xml">onion test --report-xml</a></li>
 <li class="sub"><a href="#onion-test-coverage">onion test --coverage</a></li>
 <li class="sub"><a href="#onion-check">onion check</a></li>
+<li class="sub"><a href="#onion-audit">onion audit</a></li>
 <li class="sub"><a href="#onion-debug">onion debug</a></li>
 <li class="sub"><a href="#onion-explain">onion explain</a></li>
 <li class="sub"><a href="#onion-mcp">onion mcp</a></li>
@@ -188,6 +189,7 @@ onion build [--verbose]
 onion run [--verbose] [-- &lt;引数...&gt;]
 onion test [--verbose] [--coverage] [--update-snapshots] [--report-xml &lt;パス&gt;] [&lt;名前&gt;...]
 onion check [--format text|json|github] [--deny-warnings] [&lt;パス&gt;...]
+onion audit [--with &lt;エージェント&gt;] [--model &lt;名前&gt;] [--author &lt;エージェント&gt;] [--rounds &lt;n&gt;] [--answer &lt;ファイル&gt;] &lt;source.on&gt;
 onion debug [--at &lt;場所&gt;] [--trace &lt;関数&gt;] [...] &lt;source.on&gt; | run | test
 onion explain &lt;コード&gt;
 onion mcp [--read-only]
@@ -334,6 +336,9 @@ git で依存しているほかの Onion プロジェクトは、ビルドのと
 <tr><td><code>json</code></td><td>プログラム向け。<code>diagnostics</code> に、ファイル・位置・重大度・コード・メッセージが入ります</td></tr>
 <tr><td><code>github</code></td><td>GitHub Actions 向け。プルリクエストの該当行にメッセージが出ます</td></tr>
 </tbody></table></div>
+<h3 id="onion-audit"><code>onion audit</code><a class="anchor" href="#onion-audit" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>ファイルの契約を別のAIモデルに見せ、契約が許してしまう誤った実装を探させます。
+<a href="../../guide/contracts/#ai">別のAIに仕様の穴を探させる</a>を参照してください。</p>
 <h3 id="onion-debug"><code>onion debug</code><a class="anchor" href="#onion-debug" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>プロジェクト（<code>onion debug run</code>）、そのテスト（<code>onion debug test &lt;名前&gt;</code>）、またはスクリプトを実行し、例外・行・関数での変数を報告します。
 <a href="../../guide/debugging/#_5">デバッグ</a>を参照してください。</p>
@@ -856,6 +861,7 @@ Cleaned target
 <li class="sub"><a href="#onion-test-report-xml">onion test --report-xml</a></li>
 <li class="sub"><a href="#onion-test-coverage">onion test --coverage</a></li>
 <li class="sub"><a href="#onion-check">onion check</a></li>
+<li class="sub"><a href="#onion-audit">onion audit</a></li>
 <li class="sub"><a href="#onion-debug">onion debug</a></li>
 <li class="sub"><a href="#onion-explain">onion explain</a></li>
 <li class="sub"><a href="#onion-mcp">onion mcp</a></li>

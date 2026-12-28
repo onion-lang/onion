@@ -136,6 +136,7 @@ documentation of the version you have installed.</p>
 </thead>
 <tbody>
 <tr><td>Skill</td><td>Teaches the language on one page, only when the agent writes Onion</td><td>All three</td></tr>
+<tr><td>Skill <code>audit</code></td><td>Lets a model of another maker <a href="../../guide/contracts/#let-another-ai-look-for-holes">look for holes in the contracts</a></td><td>All three</td></tr>
 <tr><td>MCP server</td><td>The tools below</td><td>All three</td></tr>
 <tr><td>Check after each edit</td><td>Runs <code>onion check</code> on the project and hands the errors to the agent, which fixes them without asking</td><td>Claude Code, Codex</td></tr>
 <tr><td>Language server</td><td>Go to definition, find references</td><td>Claude Code</td></tr>
@@ -304,6 +305,7 @@ You write every clause; the message names the one that is missing, or values tha
 }
 <span class="k">def</span> <span class="f">root</span>(n: <span class="t">Int</span>): <span class="t">Int</span>
   <span class="k">requires</span> <span class="n">0</span> &lt;= n &amp;&amp; n &lt;= <span class="n">1000000</span>
+  <span class="k">ensures</span> <span class="n">0</span> &lt;= result &amp;&amp; result &lt;= <span class="n">1000</span>
   <span class="k">ensures</span> result * result &lt;= n &amp;&amp; n &lt; (result + <span class="n">1</span>) * (result + <span class="n">1</span>)
 {
   <span class="k">var</span> r = <span class="n">0</span>
@@ -312,8 +314,16 @@ You write every clause; the message names the one that is missing, or values tha
   { r++ }
   <span class="k">return</span> r
 }
+<span class="k">def</span> <span class="f">fill</span>(xs: <span class="t">Int</span>[], v: <span class="t">Int</span>): <span class="t">void</span>
+  <span class="f">ensures</span> (<span class="n">0</span>..&lt;xs.length).all { i -&gt; xs[i] == v }
+{
+  <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; xs.length; i++
+    <span class="f">invariant</span> (<span class="n">0</span>..&lt;i).all { j -&gt; xs[j] == v }
+  { xs[i] = v }
+}
 </code></pre></div>
 <ul>
+<li>A method that reorders an array promises to lose nothing: <code>ensures xs.toList.sorted() == old(xs.toList.sorted())</code>.</li>
 <li>State what a caller sees, through public methods. Do not copy the body into the clause.</li>
 <li><code>Int</code> overflow counts: bound the inputs in <code>requires</code>, and no more tightly than needed.</li>
 <li>Never weaken a clause, or add <code>@Loose</code> or <code>@Trusted</code>, only to make an error go away. Tell the user.</li>

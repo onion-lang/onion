@@ -104,7 +104,7 @@
 <li><a href="#types-that-are-found-more-exactly">Types that are found more exactly</a></li>
 <li><a href="#classes-records-and-enums">Classes, records and enums</a></li>
 <li><a href="#calls-that-fit-several-methods">Calls that fit several methods</a></li>
-<li><a href="#contracts-and-tools">Contratos e tools</a></li>
+<li><a href="#contracts-and-tools">Contracts and tools</a></li>
 <li><a href="#library">Biblioteca</a></li>
 <li><a href="#changes-without-an-error">Changes without an error</a></li>
 </ul></details>
@@ -231,17 +231,19 @@
 <tr><td><code>val n: List[String[]] = JList::of(sa)</code>, with <code>sa: String[]</code></td><td>E0000</td><td><code>JList::of[String[]](sa)</code></td></tr>
 </tbody></table></div>
 </div>
-<h2 id="contracts-and-tools">Contratos e tools<a class="anchor" href="#contracts-and-tools" aria-hidden="true" tabindex="-1">#</a></h2>
-<div class="table" role="region" aria-label="Antes / Agora / Escreva" tabindex="0"><table>
-<thead><tr><th>Antes</th><th>Agora</th><th>Escreva</th></tr>
+<div class="english" lang="en">
+<h2 id="contracts-and-tools">Contracts and tools<a class="anchor" href="#contracts-and-tools" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Before / Now / Write" tabindex="0"><table>
+<thead><tr><th>Before</th><th>Now</th><th>Write</th></tr>
 </thead>
 <tbody>
-<tr><td><code>c.t = 5</code>, quando um <code>invariant</code> ou <code>history</code> da classe menciona <code>t</code></td><td>E0110</td><td>um método ou construtor dessa classe</td></tr>
-<tr><td><code>old(n)</code> dentro de um lambda de um <code>ensures</code> ou <code>history</code></td><td>E0107</td><td><code>((o: Int) -&gt; n &gt;= o).call(old(n))</code></td></tr>
-<tr><td>uma <code>tool</code> cujo código chamado tem um efeito que <code>requires</code> não lista</td><td>E0077</td><td>a capacidade que o erro informa</td></tr>
-<tr><td>uma <code>tool</code> que lista uma capacidade que nada usa</td><td>E0078</td><td><code>requires</code> sem ela</td></tr>
+<tr><td><code>c.t = 5</code>, where an <code>invariant</code> or <code>history</code> of its class names <code>t</code></td><td>E0110</td><td>a method or constructor of that class</td></tr>
+<tr><td><code>old(n)</code> inside a lambda of a <code>history</code></td><td>E0107</td><td><code>((o: Int) -&gt; n &gt;= o).call(old(n))</code></td></tr>
+<tr><td>a <code>tool</code> whose called code has an effect that <code>requires</code> does not list</td><td>E0077</td><td>the capability the error names</td></tr>
+<tr><td>a <code>tool</code> that lists a capability nothing uses</td><td>E0078</td><td><code>requires</code> without it</td></tr>
 </tbody></table></div>
-<p>Uma <code>tool</code> agora também conta os métodos que sobrescrevem, os inicializadores estáticos e o <code>close()</code> de um <code>try (val r = ...)</code>.</p>
+<p>A <code>tool</code> now also counts overriding methods, static initializers and the <code>close()</code> of a <code>try (val r = ...)</code>.</p>
+</div>
 <h2 id="library">Biblioteca<a class="anchor" href="#library" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="table" role="region" aria-label="Antes / Agora" tabindex="0"><table>
 <thead><tr><th>Antes</th><th>Agora</th></tr>
@@ -321,7 +323,7 @@
 <li><a href="#types-that-are-found-more-exactly">Types that are found more exactly</a></li>
 <li><a href="#classes-records-and-enums">Classes, records and enums</a></li>
 <li><a href="#calls-that-fit-several-methods">Calls that fit several methods</a></li>
-<li><a href="#contracts-and-tools">Contratos e tools</a></li>
+<li><a href="#contracts-and-tools">Contracts and tools</a></li>
 <li><a href="#library">Biblioteca</a></li>
 <li><a href="#changes-without-an-error">Changes without an error</a></li>
 </ul></nav>

@@ -104,7 +104,7 @@
 <li><a href="#types-that-are-found-more-exactly">Types that are found more exactly</a></li>
 <li><a href="#classes-records-and-enums">Classes, records and enums</a></li>
 <li><a href="#calls-that-fit-several-methods">Calls that fit several methods</a></li>
-<li><a href="#contracts-and-tools">Contratti e tool</a></li>
+<li><a href="#contracts-and-tools">Contracts and tools</a></li>
 <li><a href="#library">Libreria</a></li>
 <li><a href="#changes-without-an-error">Changes without an error</a></li>
 </ul></details>
@@ -231,17 +231,19 @@
 <tr><td><code>val n: List[String[]] = JList::of(sa)</code>, with <code>sa: String[]</code></td><td>E0000</td><td><code>JList::of[String[]](sa)</code></td></tr>
 </tbody></table></div>
 </div>
-<h2 id="contracts-and-tools">Contratti e tool<a class="anchor" href="#contracts-and-tools" aria-hidden="true" tabindex="-1">#</a></h2>
-<div class="table" role="region" aria-label="Prima / Ora / Scrivi" tabindex="0"><table>
-<thead><tr><th>Prima</th><th>Ora</th><th>Scrivi</th></tr>
+<div class="english" lang="en">
+<h2 id="contracts-and-tools">Contracts and tools<a class="anchor" href="#contracts-and-tools" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Before / Now / Write" tabindex="0"><table>
+<thead><tr><th>Before</th><th>Now</th><th>Write</th></tr>
 </thead>
 <tbody>
-<tr><td><code>c.t = 5</code>, quando un <code>invariant</code> o un <code>history</code> della sua classe nomina <code>t</code></td><td>E0110</td><td>un metodo o un costruttore di quella classe</td></tr>
-<tr><td><code>old(n)</code> dentro una lambda di un <code>ensures</code> o di un <code>history</code></td><td>E0107</td><td><code>((o: Int) -&gt; n &gt;= o).call(old(n))</code></td></tr>
-<tr><td>un <code>tool</code> il cui codice chiamato ha un effetto che <code>requires</code> non elenca</td><td>E0077</td><td>la capacità indicata dall'errore</td></tr>
-<tr><td>un <code>tool</code> che elenca una capacità che nulla usa</td><td>E0078</td><td><code>requires</code> senza di essa</td></tr>
+<tr><td><code>c.t = 5</code>, where an <code>invariant</code> or <code>history</code> of its class names <code>t</code></td><td>E0110</td><td>a method or constructor of that class</td></tr>
+<tr><td><code>old(n)</code> inside a lambda of a <code>history</code></td><td>E0107</td><td><code>((o: Int) -&gt; n &gt;= o).call(old(n))</code></td></tr>
+<tr><td>a <code>tool</code> whose called code has an effect that <code>requires</code> does not list</td><td>E0077</td><td>the capability the error names</td></tr>
+<tr><td>a <code>tool</code> that lists a capability nothing uses</td><td>E0078</td><td><code>requires</code> without it</td></tr>
 </tbody></table></div>
-<p>Un <code>tool</code> ora conta anche i metodi che sovrascrivono, gli inizializzatori statici e il <code>close()</code> di un <code>try (val r = ...)</code>.</p>
+<p>A <code>tool</code> now also counts overriding methods, static initializers and the <code>close()</code> of a <code>try (val r = ...)</code>.</p>
+</div>
 <h2 id="library">Libreria<a class="anchor" href="#library" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="table" role="region" aria-label="Prima / Ora" tabindex="0"><table>
 <thead><tr><th>Prima</th><th>Ora</th></tr>
@@ -321,7 +323,7 @@
 <li><a href="#types-that-are-found-more-exactly">Types that are found more exactly</a></li>
 <li><a href="#classes-records-and-enums">Classes, records and enums</a></li>
 <li><a href="#calls-that-fit-several-methods">Calls that fit several methods</a></li>
-<li><a href="#contracts-and-tools">Contratti e tool</a></li>
+<li><a href="#contracts-and-tools">Contracts and tools</a></li>
 <li><a href="#library">Libreria</a></li>
 <li><a href="#changes-without-an-error">Changes without an error</a></li>
 </ul></nav>

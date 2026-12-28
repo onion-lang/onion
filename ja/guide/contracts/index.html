@@ -98,9 +98,11 @@
 <li><a href="#_2">節の種類</a></li>
 <li><a href="#_3">呼び出す側も検査される</a></li>
 <li><a href="#_4">ループ</a></li>
+<li><a href="#_5">すべての要素</a></li>
 <li><a href="#verified">@Verified: 抜けのない仕様</a></li>
-<li><a href="#_5">警告かエラーか</a></li>
-<li><a href="#_6">証明できること、できないこと</a></li>
+<li><a href="#ai">別のAIに仕様の穴を探させる</a></li>
+<li><a href="#_6">警告かエラーか</a></li>
+<li><a href="#_7">証明できること、できないこと</a></li>
 </ul></details>
 <p>契約は、メソッドが何を必要とし、何を返すかを書いたものです。コンパイラは、プログラムを動かす前に、<strong>すべての</strong>入力について契約を証明します。破れるときは、その値を示します。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">middle</span>(lo: <span class="t">Int</span>, hi: <span class="t">Int</span>): <span class="t">Int</span>
@@ -142,6 +144,7 @@ hi = 1619001342, result = -1069547520.
 <p>ループは何周するかわかりません。<code>invariant</code> は、どの周でも変わらず成り立つことを書きます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">root</span>(n: <span class="t">Int</span>): <span class="t">Int</span>
   <span class="k">requires</span> <span class="n">0</span> &lt;= n &amp;&amp; n &lt;= <span class="n">1000000</span>
+  <span class="k">ensures</span> <span class="n">0</span> &lt;= result &amp;&amp; result &lt;= <span class="n">1000</span>
   <span class="k">ensures</span> result * result &lt;= n &amp;&amp; n &lt; (result + <span class="n">1</span>) * (result + <span class="n">1</span>)
 {
   <span class="k">var</span> r = <span class="n">0</span>
@@ -154,10 +157,57 @@ hi = 1619001342, result = -1069547520.
 }
 </code></pre></div>
 <ul>
+<li><code>result &lt;= 1000</code> は必要です。これがないと、<code>n = 0</code> のとき524288も答えとして通ります。2乗が桁あふれで0になるためです。</li>
 <li><code>for</code> と <code>foreach</code> でも、同じ場所に <code>invariant</code> を書けます。1つのループに複数書けます。</li>
 <li>書かないと、メッセージがループの行を示して、書くように求めます（<code>W0048</code>）。</li>
 <li>1ずつ増減するカウンタの範囲には、<code>invariant</code> が要らないことがよくあります。</li>
 </ul>
+<h2 id="_5">すべての要素<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>all</code>、<code>any</code>、<code>none</code> で、要素のひとつひとつについての約束を書けます。ふつうのコードと同じ書き方です。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">fill</span>(xs: <span class="t">Int</span>[], v: <span class="t">Int</span>): <span class="t">void</span>
+  <span class="f">ensures</span> (<span class="n">0</span>..&lt;xs.length).all { i -&gt; xs[i] == v }
+{
+  <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; xs.length; i++
+    <span class="f">invariant</span> (<span class="n">0</span>..&lt;i).all { j -&gt; xs[j] == v }
+  {
+    xs[i] = v
+  }
+}
+</code></pre></div>
+<ul>
+<li><code>invariant</code> には、ループが済ませた部分について同じことを書きます。これが基本の形です。</li>
+<li><code>xs.toList.all { x -&gt; x &gt; 0 }</code> は、位置を使わずに配列の要素について述べます。</li>
+<li><code>List</code> なら <code>xs.all { x -&gt; x &gt; 0 }</code> と書けます。</li>
+<li>整列済みの配列は、すべての組を比べて表します。
+<code>(0..&lt;n).all { i -&gt; (i..&lt;n).all { j -&gt; xs[i] &lt;= xs[j] } }</code></li>
+</ul>
+<p>間違いがあると、それが起きる配列を示します。<code>xs[0]</code> をそのまま返す <code>max</code> の例です。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">warning W0028: 'max' can break its ensures: for example when xs = [2, 3, 0].
+</code></pre></div>
+<p><code>old(xs[i])</code> は、メソッドが呼ばれた時点での要素の値です。これで「ほかの要素は元のまま」と書けます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">swap</span>(xs: <span class="t">Int</span>[], a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">void</span>
+  <span class="k">requires</span> <span class="n">0</span> &lt;= a &amp;&amp; a &lt; xs.length &amp;&amp; <span class="n">0</span> &lt;= b &amp;&amp; b &lt; xs.length
+  <span class="k">ensures</span> xs[a] == <span class="f">old</span>(xs[b]) &amp;&amp; xs[b] == <span class="f">old</span>(xs[a])
+  <span class="f">ensures</span> (<span class="n">0</span>..&lt;xs.length).all { i -&gt; i == a || i == b || xs[i] == <span class="f">old</span>(xs[i]) }
+{
+  <span class="k">val</span> t = xs[a]
+  xs[a] = xs[b]
+  xs[b] = t
+}
+</code></pre></div>
+<p>整列は、数を並べ替えてもよいですが、なくしてはいけません。前と後の、整列したリストを比べます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">sort</span>(xs: <span class="t">Int</span>[]): <span class="t">void</span>
+  <span class="f">ensures</span> (<span class="n">0</span>..&lt;xs.length).all { i -&gt; (i..&lt;xs.length).all { j -&gt; xs[i] &lt;= xs[j] } }
+  <span class="k">ensures</span> xs.toList.<span class="f">sorted</span>() == <span class="f">old</span>(xs.toList.<span class="f">sorted</span>())
+{ ... }
+</code></pre></div>
+<ul>
+<li>要素を動かすループには、2つ目の節を <code>invariant</code> としても書きます。</li>
+<li>証明できるのは、整数と <code>Char</code> の配列で、要素を入れ替えるコードです。1つの数を別に取っておいてほかをずらすコードでは、途中でこの節が成り立ちません。</li>
+</ul>
+<p><code>--contracts runtime</code> を付けても、波かっこの中に <code>old(...)</code> がある節は、実行中には検査されません（<code>W0026</code>）。</p>
+<p><a href="https://github.com/onion-lang/onion/blob/main/run/VerifiedSearch.on"><code>run/VerifiedSearch.on</code></a>
+に、整列と二分探索の例があります。どちらも、あらゆる長さの配列について証明されます。</p>
 <h2 id="verified"><code>@Verified</code>: 抜けのない仕様<a class="anchor" href="#verified" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>ensures true</code> のような空の約束は、簡単に守れてしまいます。クラスに <code>@Verified</code> を付けると、これがエラーになります。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="a">@Verified</span>
@@ -194,8 +244,53 @@ For example when balance() = 9 or 8.
 </code></pre></div>
 <p>わざと1つに決めないメソッドには <code>@Loose</code> を書きます。後から検索で見つけられます。</p>
 <p><code>@Verified</code> は、メソッド1つやトップレベルの関数にも付けられます。</p>
-<p><strong>コンパイラにわからないこと:</strong> その仕様が本当に欲しかったものか、<code>requires</code> が厳しすぎないか、節がコードを写しただけではないか。これらは自分で読んで確かめてください。</p>
-<h2 id="_5">警告かエラーか<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong>コンパイラにわからないこと:</strong> その仕様が本当に欲しかったものか、<code>requires</code> が厳しすぎないか、節がコードを写しただけではないか。これらは自分で読んで確かめてください。別のモデルに穴を探させることもできます。</p>
+<h2 id="ai">別のAIに仕様の穴を探させる<a class="anchor" href="#ai" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>証明の価値は、節の中身で決まります。次の節は、配列をゼロで埋める <code>sort</code> でも守れてしまいます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">/** Puts the numbers in order, smallest first. */</span>
+<span class="k">def</span> <span class="f">sort</span>(xs: <span class="t">Int</span>[]): <span class="t">void</span>
+  <span class="f">ensures</span> (<span class="n">0</span>..&lt;xs.length).all { i -&gt; (i..&lt;xs.length).all { j -&gt; xs[i] &lt;= xs[j] } }
+{ ... }
+</code></pre></div>
+<p><code>onion audit</code> は、本体を抜いた仕様だけをAIモデルに見せます。モデルは「明らかにおかしいのに、証明は通る実装」を書かなければなりません。判定するのはコンパイラです。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion audit --with codex sort.on
+The specification has a hole: the compiler proves this implementation too.
+WRONG: sort([3, 1, 2]) leaves [0, 0, 0]; anyone would expect [1, 2, 3]
+
+def sort ... {
+  for var i: Int = 0; i &lt; xs.length; i++
+    invariant (0..&lt;i).all { a -&gt; xs[a] == 0 }
+  { xs[i] = 0 }
+}
+
+If this is not acceptable, add an `ensures` that rules it out, and audit again.
+
+Auditor: codex (OpenAI). Author: claude.
+</code></pre></div>
+<p>あなたが決めることは1つです。この実装で困りますか？ この例では困るので、
+<code>ensures xs.toList.sorted() == old(xs.toList.sorted())</code> を足して防ぎます。</p>
+<div class="table" role="region" aria-label="オプション / 意味" tabindex="0"><table>
+<thead><tr><th>オプション</th><th>意味</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--with codex</code>、<code>claude</code>、<code>agy</code></td><td>監査するエージェント。インストールとサインインが必要です</td></tr>
+<tr><td><code>--with "&lt;コマンド&gt;"</code></td><td>課題を標準入力で受け取り、答えを出力する任意のプログラム</td></tr>
+<tr><td><code>--model &lt;名前&gt;</code></td><td>エージェントが使うモデル。自分で指定したコマンドでは、記録されるだけです</td></tr>
+<tr><td><code>--author &lt;エージェント&gt;</code></td><td>コードを書いたエージェント</td></tr>
+<tr><td><code>--rounds &lt;n&gt;</code></td><td>監査役が試せる回数。省略すると3回です</td></tr>
+<tr><td><code>--answer &lt;ファイル&gt;</code></td><td>エージェントに頼まず、この実装を判定します</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>コードを書いたモデルとは別の会社のモデルを選んでください。</strong> モデルは同じ系統に甘くなりがちです。両方が同じ会社のものなら、結果に警告が出ます。</li>
+<li><strong><code>--with</code> を付けなければ、何も送信しません。</strong> 課題を表示するだけです。付けると、<code>ensures</code> のあるメソッドの本体を除いたファイルが、そのエージェントのサービスに送られます。</li>
+<li><strong>監査役に見せるのは仕様だけです。</strong> <code>codex</code> と <code>claude</code> は、あなたの設定・MCPサーバー・プラグイン・シェルなしで起動します。そのためCodexは既定のモデルを使います。変えるには <code>--model</code> を付けます。</li>
+<li><strong><code>agy</code> と自分で指定したコマンドでは、ツールを止められません。</strong> 手元のファイルを読んだり、接続済みのサービスを使ったりする可能性があります。実行時にも警告が出ます。</li>
+<li><strong>「穴が見つからない」は証明ではありません。</strong> そのモデルには見つけられなかった、という意味です。</li>
+<li><strong>戻らない実装や、必ず例外を投げる実装も、</strong> 証明は通ります。監査役には出さないよう伝えますが、コンパイラは拒否しません。</li>
+<li><strong>元の本体にない画面出力やファイルの読み書きを足した実装は、</strong> 穴に数えません。契約は値について述べるものです。</li>
+<li>終了コードは、穴がなければ0、穴があれば1、監査できなければ2です。</li>
+</ul>
+<h2 id="_6">警告かエラーか<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="table" role="region" aria-label="指定 / 破れる節や証明できない節は" tabindex="0"><table>
 <thead><tr><th>指定</th><th>破れる節や証明できない節は</th></tr>
 </thead>
@@ -205,21 +300,21 @@ For example when balance() = 9 or 8.
 <tr><td><code>--contracts verify</code></td><td>どこでもエラー</td></tr>
 <tr><td><code>--contracts runtime</code></td><td>警告。さらに実行中にも節を検査する（ループの <code>invariant</code> を除く）</td></tr>
 </tbody></table></div>
-<h2 id="_6">証明できること、できないこと<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_7">証明できること、できないこと<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>コンパイラは次のものを追います。</p>
 <ul>
 <li><code>Int</code>、<code>Long</code>、<code>Short</code>、<code>Byte</code>、<code>Char</code>、<code>Boolean</code>。桁あふれもJVMと同じに扱います</li>
 <li>フィールド、配列、レコード、enum、<code>null</code>、<code>String</code> の長さ</li>
 <li><code>if</code>、<code>match</code>、ループ、途中の <code>return</code>、<code>break</code>、<code>throw</code>、呼び出し、再帰</li>
 </ul>
-<p><code>Float</code> と <code>Double</code> の計算、<code>try</code> の後の状態、<code>List</code> や <code>Map</code> の要素、関数値の動作は追いません。これらに左右される節は「証明できない」と報告します。証明できたことにはしません。</p>
+<p><code>Float</code> と <code>Double</code> の計算、<code>try</code> の後の状態、<code>Map</code> の要素、<code>List</code> に追加した後の中身、関数値の動作は追いません。これらに左右される節は「証明できない」と報告します。証明できたことにはしません。</p>
 <p>証明の意味は「メソッドが戻る<strong>なら</strong>、節が成り立つ」です。次のことは対象外です。</p>
 <ul>
 <li>終わらないループと、投げられる例外</li>
 <li>同じオブジェクトを同時に変更する別のスレッド</li>
 <li>フィールドに書き込む <code>equals</code>、<code>hashCode</code>、<code>toString</code></li>
+<li>Javaのコードが <code>null</code> を入れた <code>List[Int]</code></li>
 </ul>
-<p>「すべての要素について」と書く節は、まだありません。そのため、配列の全要素についての約束は書けません。</p>
 <p>この例の全体は
 <a href="https://github.com/onion-lang/onion/blob/main/run/VerifiedAccount.on"><code>run/VerifiedAccount.on</code></a>
 にあります。</p>
@@ -235,9 +330,11 @@ For example when balance() = 9 or 8.
 <li><a href="#_2">節の種類</a></li>
 <li><a href="#_3">呼び出す側も検査される</a></li>
 <li><a href="#_4">ループ</a></li>
+<li><a href="#_5">すべての要素</a></li>
 <li><a href="#verified">@Verified: 抜けのない仕様</a></li>
-<li><a href="#_5">警告かエラーか</a></li>
-<li><a href="#_6">証明できること、できないこと</a></li>
+<li><a href="#ai">別のAIに仕様の穴を探させる</a></li>
+<li><a href="#_6">警告かエラーか</a></li>
+<li><a href="#_7">証明できること、できないこと</a></li>
 </ul></nav>
 </div>
 <dialog id="site-search" aria-label="検索">

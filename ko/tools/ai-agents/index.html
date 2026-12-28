@@ -106,7 +106,7 @@
 <main id="site-main" tabindex="-1">
 <h1 id="onion-with-an-ai-agent">AI 에이전트와 함께 쓰는 Onion<a class="anchor" href="#onion-with-an-ai-agent" aria-hidden="true" tabindex="-1">#</a></h1>
 <details class="contents-small"><summary>이 페이지의 내용</summary><ul>
-<li><a href="#set-it-up">설정하기</a></li>
+<li><a href="#set-it-up">Set it up</a></li>
 <li><a href="#what-the-agent-gets">에이전트가 얻는 것</a></li>
 <li><a href="#instructions-for-a-project">프로젝트용 지침</a></li>
 <li><a href="#looking-inside-a-program">프로그램 안을 들여다보기</a></li>
@@ -118,40 +118,44 @@
 </ul></details>
 <p class="partly">영어로 된 부분은 새로 생겼거나 번역한 뒤에 바뀐 내용입니다.</p>
 <p>Claude Code나 Codex 같은 AI 에이전트는 Java, Scala, Kotlin을 바탕으로 Onion을 짐작하고, 자주 틀립니다. <code>onion mcp</code>를 쓰면 짐작하는 대신 물어볼 수 있습니다. 코드를 검사하고, 메서드를 찾아보고, 설치된 버전의 문서를 읽습니다.</p>
-<h2 id="set-it-up">설정하기<a class="anchor" href="#set-it-up" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>0.170.0보다 새로운 Onion을 설치한 다음, 사용하는 에이전트의 플러그인을 설치하세요.</p>
-<div class="table" role="region" aria-label="에이전트 / 할 일" tabindex="0"><table>
-<thead><tr><th>에이전트</th><th>할 일</th></tr>
+<div class="english" lang="en">
+<h2 id="set-it-up">Set it up<a class="anchor" href="#set-it-up" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Install Onion, newer than 0.170.0, then the plugin for your agent:</p>
+<div class="table" role="region" aria-label="Agent / What to do" tabindex="0"><table>
+<thead><tr><th>Agent</th><th>What to do</th></tr>
 </thead>
 <tbody>
-<tr><td>Claude Code</td><td><code>claude plugin marketplace add onion-lang/onion</code>, 그다음 <code>claude plugin install onion@onion-lang</code></td></tr>
-<tr><td>Codex</td><td><code>codex plugin marketplace add onion-lang/onion</code>, 그다음 <code>codex plugin add onion@onion-lang</code></td></tr>
-<tr><td>Antigravity</td><td><code>git clone --depth 1 https://github.com/onion-lang/onion</code>, 그다음 <code>agy plugin install ./onion/plugins/onion</code></td></tr>
-<tr><td>그 밖의 에이전트</td><td><code>onion</code>을 인수 <code>mcp</code>와 함께 시작하고 표준 입력과 표준 출력으로 통신합니다</td></tr>
+<tr><td>Claude Code</td><td><code>claude plugin marketplace add onion-lang/onion</code>, then <code>claude plugin install onion@onion-lang</code></td></tr>
+<tr><td>Codex</td><td><code>codex plugin marketplace add onion-lang/onion</code>, then <code>codex plugin add onion@onion-lang</code></td></tr>
+<tr><td>Antigravity</td><td><code>git clone --depth 1 https://github.com/onion-lang/onion</code>, then <code>agy plugin install ./onion/plugins/onion</code></td></tr>
+<tr><td>Others</td><td>Start <code>onion</code> with the argument <code>mcp</code>, over standard input and output</td></tr>
 </tbody></table></div>
-<p>플러그인에는 다음이 들어 있습니다.</p>
-<div class="table" role="region" aria-label="구성 요소 / 하는 일 / 대상" tabindex="0"><table>
-<thead><tr><th>구성 요소</th><th>하는 일</th><th>대상</th></tr>
+<p>The plugin brings:</p>
+<div class="table" role="region" aria-label="Part / What it does / Where" tabindex="0"><table>
+<thead><tr><th>Part</th><th>What it does</th><th>Where</th></tr>
 </thead>
 <tbody>
-<tr><td>스킬</td><td>에이전트가 Onion을 작성할 때만, 언어를 한 페이지로 가르칩니다</td><td>셋 모두</td></tr>
-<tr><td>MCP 서버</td><td>아래의 도구</td><td>셋 모두</td></tr>
-<tr><td>편집할 때마다 검사</td><td>프로젝트에 <code>onion check</code>를 실행하고 오류를 에이전트에게 넘기면, 에이전트가 묻지 않고 고칩니다</td><td>Claude Code, Codex</td></tr>
-<tr><td>언어 서버</td><td>정의로 이동, 참조 찾기</td><td>Claude Code</td></tr>
+<tr><td>Skill</td><td>Teaches the language on one page, only when the agent writes Onion</td><td>All three</td></tr>
+<tr><td>Skill <code>audit</code></td><td>Lets a model of another maker <a href="../../../guide/contracts/#let-another-ai-look-for-holes">look for holes in the contracts</a></td><td>All three</td></tr>
+<tr><td>MCP server</td><td>The tools below</td><td>All three</td></tr>
+<tr><td>Check after each edit</td><td>Runs <code>onion check</code> on the project and hands the errors to the agent, which fixes them without asking</td><td>Claude Code, Codex</td></tr>
+<tr><td>Language server</td><td>Go to definition, find references</td><td>Claude Code</td></tr>
 </tbody></table></div>
 <ul>
-<li><strong>Codex는</strong> 이 검사를 신뢰할지 <strong>한 번 묻습니다</strong>. <code>/hooks</code>로 내용을 볼 수 있습니다.</li>
-<li>오류가 없으면 <strong>검사는 아무 말도 하지 않으며</strong>, <code>.on</code>이 아닌 파일에는 아무것도 시작하지 않습니다.</li>
-<li><strong>플러그인 없이</strong> <code>claude mcp add onion -- onion mcp</code> 또는 <code>codex mcp add onion -- onion mcp</code>를 쓰면 도구만 추가됩니다.</li>
+<li><strong>Codex asks once</strong> whether to trust the check. Look at it with <code>/hooks</code>.</li>
+<li><strong>The check says nothing</strong> when there are no errors, and starts nothing for files other than <code>.on</code>.</li>
+<li><strong>Without the plugin,</strong> <code>claude mcp add onion -- onion mcp</code> or <code>codex mcp add onion -- onion mcp</code> adds
+the tools alone.</li>
 </ul>
-<p>프로젝트에서 함께 일하는 모두와 도구를 공유하려면 프로젝트 맨 위에 <code>.mcp.json</code>을 커밋하세요.</p>
+<p>To share the tools with everyone who works on a project, commit a <code>.mcp.json</code> at its top:</p>
 <div class="code"><pre tabindex="0"><code class="language-json">{
   <span class="s">"mcpServers"</span>: {
     <span class="s">"onion"</span>: { <span class="s">"command"</span>: <span class="s">"onion"</span>, <span class="s">"args"</span>: [<span class="s">"mcp"</span>] }
   }
 }
 </code></pre></div>
-<p><code>onion</code>이 <code>PATH</code>에 있어야 합니다. 그렇지 않으면 전체 경로를 적으세요.</p>
+<p><code>onion</code> must be on the <code>PATH</code>. Otherwise write its full path.</p>
+</div>
 <h2 id="what-the-agent-gets">에이전트가 얻는 것<a class="anchor" href="#what-the-agent-gets" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="table" role="region" aria-label="도구 / 하는 일" tabindex="0"><table>
 <thead><tr><th>도구</th><th>하는 일</th></tr>
@@ -302,6 +306,7 @@ You write every clause; the message names the one that is missing, or values tha
 }
 <span class="k">def</span> <span class="f">root</span>(n: <span class="t">Int</span>): <span class="t">Int</span>
   <span class="k">requires</span> <span class="n">0</span> &lt;= n &amp;&amp; n &lt;= <span class="n">1000000</span>
+  <span class="k">ensures</span> <span class="n">0</span> &lt;= result &amp;&amp; result &lt;= <span class="n">1000</span>
   <span class="k">ensures</span> result * result &lt;= n &amp;&amp; n &lt; (result + <span class="n">1</span>) * (result + <span class="n">1</span>)
 {
   <span class="k">var</span> r = <span class="n">0</span>
@@ -310,8 +315,16 @@ You write every clause; the message names the one that is missing, or values tha
   { r++ }
   <span class="k">return</span> r
 }
+<span class="k">def</span> <span class="f">fill</span>(xs: <span class="t">Int</span>[], v: <span class="t">Int</span>): <span class="t">void</span>
+  <span class="f">ensures</span> (<span class="n">0</span>..&lt;xs.length).all { i -&gt; xs[i] == v }
+{
+  <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; xs.length; i++
+    <span class="f">invariant</span> (<span class="n">0</span>..&lt;i).all { j -&gt; xs[j] == v }
+  { xs[i] = v }
+}
 </code></pre></div>
 <ul>
+<li>A method that reorders an array promises to lose nothing: <code>ensures xs.toList.sorted() == old(xs.toList.sorted())</code>.</li>
 <li>State what a caller sees, through public methods. Do not copy the body into the clause.</li>
 <li><code>Int</code> overflow counts: bound the inputs in <code>requires</code>, and no more tightly than needed.</li>
 <li>Never weaken a clause, or add <code>@Loose</code> or <code>@Trusted</code>, only to make an error go away. Tell the user.</li>
@@ -355,7 +368,7 @@ You write every clause; the message names the one that is missing, or values tha
 </footer>
 </main>
 <nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
-<li><a href="#set-it-up">설정하기</a></li>
+<li><a href="#set-it-up">Set it up</a></li>
 <li><a href="#what-the-agent-gets">에이전트가 얻는 것</a></li>
 <li><a href="#instructions-for-a-project">프로젝트용 지침</a></li>
 <li><a href="#looking-inside-a-program">프로그램 안을 들여다보기</a></li>

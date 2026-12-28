@@ -950,9 +950,10 @@ multi-catch 節（<code>catch e: A | B</code>）の候補同士は互いにチ�
 }
 </code></pre></div>
 <p>直し方: <code>requires</code> では普通の値を使うか、条件を <code>ensures</code> に移します。</p>
-<p>ラムダ式の中の <code>old(...)</code> は、<code>ensures</code> や <code>history</code> の中でも E0107 です。入口の値はメソッド自身のフレームにあり、ラムダ式からは読めないためです(<code>result</code> や引数は捕捉できますが、<code>old(...)</code> はできません)。代わりに、値を引数として渡します。</p>
-<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">f</span>(): <span class="t">void</span> <span class="f">ensures</span> ((o: <span class="t">Int</span>) -&gt; n &gt;= o).<span class="f">call</span>(<span class="f">old</span>(n)) { n = n + <span class="n">1</span> }
+<p><code>history</code> では、ラムダ式の中の <code>old(...)</code> も E0107 です。<code>history</code> は実行もされますが、入口の値はメソッド自身のフレームにあり、ラムダ式からは読めないためです。代わりに、値を引数として渡します。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">history</span> n &gt;= <span class="n">0</span> &amp;&amp; ((o: <span class="t">Int</span>) -&gt; n &gt;= o).<span class="f">call</span>(<span class="f">old</span>(n))
 </code></pre></div>
+<p><code>ensures</code> では、ラムダ式の中にも書けます: <code>(0..&lt;xs.length).all { i -&gt; xs[i] == old(xs[i]) }</code>。この節はコンパイラが証明します。<code>--contracts runtime</code> での実行中の検査はありません(<code>W0026</code>)。</p>
 <h3 id="e0108-history"><code>E0108</code> — 前順序でない <code>history</code><a class="anchor" href="#e0108-history" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>history</code> は同じオブジェクトの二つの状態の関係です。反射的（<code>h(a, a)</code> が成り立つ）で推移的でなければ、一回の呼び出しごとの検査が履歴全体の検査になりません。
 <code>n == old(n) + 1</code> はどちらでもなく、<code>n &gt; old(n)</code> は反射的ではありません。</p>
@@ -993,6 +994,7 @@ multi-catch 節（<code>catch e: A | B</code>）の候補同士は互いにチ�
 }
 </code></pre></div>
 <p>対処: そうした型のフィールドを使うか、オブジェクトを読む純粋なメソッドを呼んでください。</p>
+<p><code>val</code> が持つ配列の長さも書けます（<code>invariant n &lt;= items.length</code>）。長さは変わらないためです。</p>
 <p>節が名指しするフィールドには、<code>this</code> を通してだけ書き込めます（<code>n</code> か <code>this.n</code>）。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
 <span class="k">protected</span>:

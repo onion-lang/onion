@@ -113,6 +113,13 @@ PRs write their entries as fragments in <code>changelog.d/</code> (see its READM
 exists (step 4), gather them under the new version and open that change as a PR:</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">./scripts/changelog/changelog.on cut 0.2.0
 </code></pre></div>
+<p>The release page takes its text from the repository, so nobody pastes it. Before the release,
+write what matters most in <code>docs/releases/0.2.0.md</code>, in a normal PR. The page shows that file,
+then the changelog entries, then the pull requests. Without the file it starts at the entries.
+See the text with <code>./scripts/changelog/changelog.on notes 0.2.0</code>.</p>
+<p>To correct a published page, change the file on <code>main</code> and write the page again:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">gh workflow run release-notes.yml -f version=v0.2.0 --ref main
+</code></pre></div>
 <p>GitHub shows a long Markdown file as plain text. When the command says that
 <code>CHANGELOG.md</code> is over 200 KB, move the oldest releases into a file in <code>changelog/</code>.</p></li>
 <li><p><strong>Start the release.</strong></p>
@@ -147,7 +154,7 @@ The <a href="https://github.com/onion-lang/onion/blob/main/.github/workflows/rel
 <li>verify the release tag points at the checked-out commit,</li>
 <li>smoke-test the fat jar,</li>
 <li>generate SHA-256 checksums,</li>
-<li>create a GitHub Release with the artifacts and auto-generated notes.</li>
+<li>create a GitHub Release with the artifacts, and write its notes (step 3).</li>
 <li>then, in a separate job, publish <code>org.onion-lang:onion</code> and <code>org.onion-lang:onion-llm</code>
 to Maven Central (see <a href="#publishing-to-maven-central">Publishing to Maven Central</a>;
 until its secrets exist this job only leaves a notice).</li>

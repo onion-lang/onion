@@ -170,10 +170,10 @@
 <li class="sub"><a href="#e0104-override-changes-a-primitive-return-type">E0104：覆寫改變了基本型別的回傳型別</a></li>
 <li class="sub"><a href="#e0105-a-contract-clause-while-contracts-are-off">E0105：關閉契約時出現了契約子句</a></li>
 <li class="sub"><a href="#e0106-a-contract-that-is-not-pure">E0106：契約不是純的</a></li>
-<li class="sub"><a href="#e0107-old-out-of-place">E0107：old(...) 的位置不對</a></li>
+<li class="sub"><a href="#e0107-old-out-of-place">E0107 — old(...) out of place</a></li>
 <li class="sub"><a href="#e0108-a-history-that-is-not-a-preorder">E0108：history 不是預序</a></li>
 <li class="sub"><a href="#e0109-a-write-that-can-break-a-history">E0109：可能破壞 history 的寫入</a></li>
-<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110：對可變物件使用 invariant 或 history，或者透過另一個物件寫入它的欄位</a></li>
+<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110 — an invariant or history on a mutable object, or its field written through another object</a></li>
 <li class="sub"><a href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass">E0111：在有 Java 父類別的類別上使用 invariant 或 history</a></li>
 <li class="sub"><a href="#e0112-a-history-that-breaks-when-the-code-runs">E0112：程式碼執行時破壞了 history</a></li>
 <li class="sub"><a href="#e0113-a-closed-predicate-that-is-false">E0113：封閉述詞為假</a></li>
@@ -948,18 +948,24 @@ what is supported.</p>
 }
 </code></pre></div>
 <p>修正：呼叫純方法（<code>xs.size</code>、<code>xs.get(0)</code>），或者把這些工作移出契約。</p>
-<h3 id="e0107-old-out-of-place"><code>E0107</code>：<code>old(...)</code> 的位置不對<a class="anchor" href="#e0107-old-out-of-place" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>old(e)</code> 是進入方法時 <code>e</code> 的值。它只在 <code>ensures</code> 或 <code>history</code> 中有這個含義。<code>requires</code> 或 <code>invariant</code> 沒有更早的狀態可看。</p>
+<div class="english" lang="en">
+<h3 id="e0107-old-out-of-place"><code>E0107</code> — <code>old(...)</code> out of place<a class="anchor" href="#e0107-old-out-of-place" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>old(e)</code> is the value of <code>e</code> on entry to a method. It means that only in an <code>ensures</code> or a
+<code>history</code>. In a <code>requires</code> or an <code>invariant</code> there is no earlier state to look at.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
   <span class="k">var</span> n: <span class="t">Int</span>
 <span class="k">public</span>:
   <span class="k">def</span> <span class="f">f</span>(): <span class="t">void</span> <span class="k">requires</span> <span class="f">old</span>(n) &gt; <span class="n">0</span> { }   <span class="c">// E0107</span>
 }
 </code></pre></div>
-<p>修正：在 <code>requires</code> 中直接使用這個值，或者把條件移到 <code>ensures</code>。</p>
-<p>在 lambda 裡，即使在 <code>ensures</code> 或 <code>history</code> 中，<code>old(...)</code> 也是 E0107：方法把進入時的值保存在自己的堆疊框裡，lambda 讀不到（<code>result</code> 和參數可以擷取，<code>old(...)</code> 不行）。請把這個值作為引數傳進去：</p>
-<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">f</span>(): <span class="t">void</span> <span class="f">ensures</span> ((o: <span class="t">Int</span>) -&gt; n &gt;= o).<span class="f">call</span>(<span class="f">old</span>(n)) { n = n + <span class="n">1</span> }
+<p>Fix: use the plain value in a <code>requires</code>, or move the condition to an <code>ensures</code>.</p>
+<p>Inside a lambda, <code>old(...)</code> is E0107 in a <code>history</code>, which also runs: the value on entry lives in the
+method's own frame, which a lambda cannot read. Pass the value in as an argument instead:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">history</span> n &gt;= <span class="n">0</span> &amp;&amp; ((o: <span class="t">Int</span>) -&gt; n &gt;= o).<span class="f">call</span>(<span class="f">old</span>(n))
 </code></pre></div>
+<p>An <code>ensures</code> takes it inside a lambda: <code>(0..&lt;xs.length).all { i -&gt; xs[i] == old(xs[i]) }</code>. The compiler
+proves such a clause. <code>--contracts runtime</code> does not check it (<code>W0026</code>).</p>
+</div>
 <h3 id="e0108-a-history-that-is-not-a-preorder"><code>E0108</code>：<code>history</code> 不是預序<a class="anchor" href="#e0108-a-history-that-is-not-a-preorder" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>history</code> 關聯同一個物件的兩個狀態。它必須是自反的（<code>h(a, a)</code> 成立）和傳遞的，這樣逐次檢查呼叫就等於檢查了物件的整個生命週期。<code>n == old(n) + 1</code> 兩者都不滿足；<code>n &gt; old(n)</code> 不是自反的。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
@@ -991,15 +997,18 @@ what is supported.</p>
 <li>編譯器無法判斷寫入是否保持 history 時，會給出警告 <code>W0024</code>。</li>
 <li>透過另一個物件的寫入（<code>o.n = 0</code>）是 <code>E0110</code>。</li>
 </ul>
-<h3 id="e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object"><code>E0110</code>：對可變物件使用 <code>invariant</code> 或 <code>history</code>，或者透過另一個物件寫入它的欄位<a class="anchor" href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>子句只能寫出基本型別、<code>String</code>、列舉或記錄型別的欄位。<code>List</code> 或其他物件可能在這個類別不知情時改變。</p>
+<div class="english" lang="en">
+<h3 id="e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object"><code>E0110</code> — an <code>invariant</code> or <code>history</code> on a mutable object, or its field written through another object<a class="anchor" href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A clause may name only fields of a primitive, <code>String</code>, enum or record type. A <code>List</code> or another object
+can change without this class noticing.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
   <span class="k">var</span> items: java.util.<span class="t">List</span>
   <span class="k">invariant</span> items != <span class="k">null</span>   <span class="c">// E0110</span>
 }
 </code></pre></div>
-<p>修正：使用這些型別的欄位，或者呼叫讀取該物件的純方法。</p>
-<p>子句寫出的欄位只能透過 <code>this</code> 寫入（<code>n</code> 或 <code>this.n</code>）：</p>
+<p>Fix: name a field of such a type, or call a pure method that reads the object.</p>
+<p>A clause may also name the length of an array that a <code>val</code> holds (<code>invariant n &lt;= items.length</code>): it never changes.</p>
+<p>A field that a clause names may be written only through <code>this</code> (<code>n</code> or <code>this.n</code>):</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
 <span class="k">protected</span>:
   <span class="k">var</span> n: <span class="t">Int</span>
@@ -1010,7 +1019,8 @@ what is supported.</p>
   <span class="k">static</span> <span class="k">def</span> <span class="f">at</span>(k: <span class="t">Int</span>): <span class="t">Counter</span> { <span class="k">val</span> c = <span class="k">new</span> <span class="t">Counter</span>(); c.n = k; <span class="k">return</span> c }   <span class="c">// E0110</span>
 }
 </code></pre></div>
-<p>修正：呼叫另一個物件的方法，或者在建構子中設定值（<code>def this(k: Int) { n = k }</code>）。</p>
+<p>Fix: call a method of the other object, or set the value in a constructor (<code>def this(k: Int) { n = k }</code>).</p>
+</div>
 <h3 id="e0111-an-invariant-or-history-on-a-class-with-a-java-superclass"><code>E0111</code>：在有 Java 父類別的類別上使用 <code>invariant</code> 或 <code>history</code><a class="anchor" href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Java 父類別可能有改變狀態的方法，編譯器既無法證明也無法守護它們。請只擴充 <code>Object</code> 或 Onion 的類別。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> <span class="k">extends</span> java.util.<span class="t">ArrayList</span>[<span class="t">String</span>] {
@@ -1929,10 +1939,10 @@ up; see <a href="#warnings">Warnings</a> above for the <code>W</code> codes.</p>
 <li class="sub"><a href="#e0104-override-changes-a-primitive-return-type">E0104：覆寫改變了基本型別的回傳型別</a></li>
 <li class="sub"><a href="#e0105-a-contract-clause-while-contracts-are-off">E0105：關閉契約時出現了契約子句</a></li>
 <li class="sub"><a href="#e0106-a-contract-that-is-not-pure">E0106：契約不是純的</a></li>
-<li class="sub"><a href="#e0107-old-out-of-place">E0107：old(...) 的位置不對</a></li>
+<li class="sub"><a href="#e0107-old-out-of-place">E0107 — old(...) out of place</a></li>
 <li class="sub"><a href="#e0108-a-history-that-is-not-a-preorder">E0108：history 不是預序</a></li>
 <li class="sub"><a href="#e0109-a-write-that-can-break-a-history">E0109：可能破壞 history 的寫入</a></li>
-<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110：對可變物件使用 invariant 或 history，或者透過另一個物件寫入它的欄位</a></li>
+<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110 — an invariant or history on a mutable object, or its field written through another object</a></li>
 <li class="sub"><a href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass">E0111：在有 Java 父類別的類別上使用 invariant 或 history</a></li>
 <li class="sub"><a href="#e0112-a-history-that-breaks-when-the-code-runs">E0112：程式碼執行時破壞了 history</a></li>
 <li class="sub"><a href="#e0113-a-closed-predicate-that-is-false">E0113：封閉述詞為假</a></li>

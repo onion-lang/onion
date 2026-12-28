@@ -135,6 +135,7 @@
 </thead>
 <tbody>
 <tr><td>スキル</td><td>言語を 1 ページで教えます。読み込むのは Onion を書くときだけです</td><td>3 つすべて</td></tr>
+<tr><td>スキル <code>audit</code></td><td>別の会社のモデルに<a href="../../guide/contracts/#ai">契約の穴を探させます</a></td><td>3 つすべて</td></tr>
 <tr><td>MCP サーバー</td><td>下の表のツール</td><td>3 つすべて</td></tr>
 <tr><td>編集のたびの検査</td><td>プロジェクトに <code>onion check</code> をかけ、エラーをエージェントに渡します。エージェントは聞き返さずに直せます</td><td>Claude Code、Codex</td></tr>
 <tr><td>言語サーバー</td><td>定義への移動、参照の検索</td><td>Claude Code</td></tr>
@@ -299,6 +300,7 @@ When a result is wrong, look at the variables with `onion debug` instead of addi
 }
 <span class="k">def</span> <span class="f">root</span>(n: <span class="t">Int</span>): <span class="t">Int</span>
   <span class="k">requires</span> <span class="n">0</span> &lt;= n &amp;&amp; n &lt;= <span class="n">1000000</span>
+  <span class="k">ensures</span> <span class="n">0</span> &lt;= result &amp;&amp; result &lt;= <span class="n">1000</span>
   <span class="k">ensures</span> result * result &lt;= n &amp;&amp; n &lt; (result + <span class="n">1</span>) * (result + <span class="n">1</span>)
 {
   <span class="k">var</span> r = <span class="n">0</span>
@@ -307,8 +309,16 @@ When a result is wrong, look at the variables with `onion debug` instead of addi
   { r++ }
   <span class="k">return</span> r
 }
+<span class="k">def</span> <span class="f">fill</span>(xs: <span class="t">Int</span>[], v: <span class="t">Int</span>): <span class="t">void</span>
+  <span class="f">ensures</span> (<span class="n">0</span>..&lt;xs.length).all { i -&gt; xs[i] == v }
+{
+  <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; xs.length; i++
+    <span class="f">invariant</span> (<span class="n">0</span>..&lt;i).all { j -&gt; xs[j] == v }
+  { xs[i] = v }
+}
 </code></pre></div>
 <ul>
+<li>配列を並べ替えるメソッドには、何もなくさない約束も書きます: <code>ensures xs.toList.sorted() == old(xs.toList.sorted())</code></li>
 <li>呼ぶ側から見えることを、公開メソッドの言葉で書きます。本体を節に写しません。</li>
 <li><code>Int</code> の桁あふれも数に入ります。入力の範囲は <code>requires</code> に書き、必要以上に狭くしません。</li>
 <li>エラーを消すためだけに、節を弱めたり、<code>@Loose</code> や <code>@Trusted</code> を付けたりしません。利用者に伝えます。</li>

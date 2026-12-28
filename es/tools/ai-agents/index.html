@@ -106,7 +106,7 @@
 <main id="site-main" tabindex="-1">
 <h1 id="onion-with-an-ai-agent">Onion con un agente de IA<a class="anchor" href="#onion-with-an-ai-agent" aria-hidden="true" tabindex="-1">#</a></h1>
 <details class="contents-small"><summary>En esta página</summary><ul>
-<li><a href="#set-it-up">Configuración</a></li>
+<li><a href="#set-it-up">Set it up</a></li>
 <li><a href="#what-the-agent-gets">Qué obtiene el agente</a></li>
 <li><a href="#instructions-for-a-project">Instrucciones para un proyecto</a></li>
 <li><a href="#looking-inside-a-program">Mirar dentro de un programa</a></li>
@@ -118,40 +118,44 @@
 </ul></details>
 <p class="partly">Las partes en inglés son nuevas o han cambiado desde que se tradujo esta página.</p>
 <p>Un agente de IA como Claude Code o Codex adivina cómo es Onion a partir de Java, Scala y Kotlin, y se equivoca. <code>onion mcp</code> le permite preguntar: comprueba código, consulta métodos y lee la documentación de la versión que tienes instalada.</p>
-<h2 id="set-it-up">Configuración<a class="anchor" href="#set-it-up" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>Instala Onion, en una versión posterior a la 0.170.0, y después el complemento para tu agente:</p>
-<div class="table" role="region" aria-label="Agente / Qué hacer" tabindex="0"><table>
-<thead><tr><th>Agente</th><th>Qué hacer</th></tr>
+<div class="english" lang="en">
+<h2 id="set-it-up">Set it up<a class="anchor" href="#set-it-up" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Install Onion, newer than 0.170.0, then the plugin for your agent:</p>
+<div class="table" role="region" aria-label="Agent / What to do" tabindex="0"><table>
+<thead><tr><th>Agent</th><th>What to do</th></tr>
 </thead>
 <tbody>
-<tr><td>Claude Code</td><td><code>claude plugin marketplace add onion-lang/onion</code> y después <code>claude plugin install onion@onion-lang</code></td></tr>
-<tr><td>Codex</td><td><code>codex plugin marketplace add onion-lang/onion</code> y después <code>codex plugin add onion@onion-lang</code></td></tr>
-<tr><td>Antigravity</td><td><code>git clone --depth 1 https://github.com/onion-lang/onion</code> y después <code>agy plugin install ./onion/plugins/onion</code></td></tr>
-<tr><td>Otros</td><td>Inicia <code>onion</code> con el argumento <code>mcp</code>, por la entrada y la salida estándar</td></tr>
+<tr><td>Claude Code</td><td><code>claude plugin marketplace add onion-lang/onion</code>, then <code>claude plugin install onion@onion-lang</code></td></tr>
+<tr><td>Codex</td><td><code>codex plugin marketplace add onion-lang/onion</code>, then <code>codex plugin add onion@onion-lang</code></td></tr>
+<tr><td>Antigravity</td><td><code>git clone --depth 1 https://github.com/onion-lang/onion</code>, then <code>agy plugin install ./onion/plugins/onion</code></td></tr>
+<tr><td>Others</td><td>Start <code>onion</code> with the argument <code>mcp</code>, over standard input and output</td></tr>
 </tbody></table></div>
-<p>El complemento aporta:</p>
-<div class="table" role="region" aria-label="Parte / Qué hace / Dónde" tabindex="0"><table>
-<thead><tr><th>Parte</th><th>Qué hace</th><th>Dónde</th></tr>
+<p>The plugin brings:</p>
+<div class="table" role="region" aria-label="Part / What it does / Where" tabindex="0"><table>
+<thead><tr><th>Part</th><th>What it does</th><th>Where</th></tr>
 </thead>
 <tbody>
-<tr><td>Skill</td><td>Enseña el lenguaje en una página, solo cuando el agente escribe Onion</td><td>Los tres</td></tr>
-<tr><td>Servidor MCP</td><td>Las herramientas de más abajo</td><td>Los tres</td></tr>
-<tr><td>Comprobación tras cada edición</td><td>Ejecuta <code>onion check</code> en el proyecto y entrega los errores al agente, que los corrige sin preguntar</td><td>Claude Code, Codex</td></tr>
-<tr><td>Servidor de lenguaje</td><td>Ir a la definición, buscar referencias</td><td>Claude Code</td></tr>
+<tr><td>Skill</td><td>Teaches the language on one page, only when the agent writes Onion</td><td>All three</td></tr>
+<tr><td>Skill <code>audit</code></td><td>Lets a model of another maker <a href="../../../guide/contracts/#let-another-ai-look-for-holes">look for holes in the contracts</a></td><td>All three</td></tr>
+<tr><td>MCP server</td><td>The tools below</td><td>All three</td></tr>
+<tr><td>Check after each edit</td><td>Runs <code>onion check</code> on the project and hands the errors to the agent, which fixes them without asking</td><td>Claude Code, Codex</td></tr>
+<tr><td>Language server</td><td>Go to definition, find references</td><td>Claude Code</td></tr>
 </tbody></table></div>
 <ul>
-<li><strong>Codex pregunta una vez</strong> si confías en la comprobación. Puedes verla con <code>/hooks</code>.</li>
-<li><strong>La comprobación no dice nada</strong> cuando no hay errores, y no inicia nada para archivos que no sean <code>.on</code>.</li>
-<li><strong>Sin el complemento,</strong> <code>claude mcp add onion -- onion mcp</code> o <code>codex mcp add onion -- onion mcp</code> añaden solo las herramientas.</li>
+<li><strong>Codex asks once</strong> whether to trust the check. Look at it with <code>/hooks</code>.</li>
+<li><strong>The check says nothing</strong> when there are no errors, and starts nothing for files other than <code>.on</code>.</li>
+<li><strong>Without the plugin,</strong> <code>claude mcp add onion -- onion mcp</code> or <code>codex mcp add onion -- onion mcp</code> adds
+the tools alone.</li>
 </ul>
-<p>Para compartir las herramientas con todas las personas que trabajan en un proyecto, incluye un <code>.mcp.json</code> en su raíz:</p>
+<p>To share the tools with everyone who works on a project, commit a <code>.mcp.json</code> at its top:</p>
 <div class="code"><pre tabindex="0"><code class="language-json">{
   <span class="s">"mcpServers"</span>: {
     <span class="s">"onion"</span>: { <span class="s">"command"</span>: <span class="s">"onion"</span>, <span class="s">"args"</span>: [<span class="s">"mcp"</span>] }
   }
 }
 </code></pre></div>
-<p><code>onion</code> debe estar en el <code>PATH</code>. Si no lo está, escribe su ruta completa.</p>
+<p><code>onion</code> must be on the <code>PATH</code>. Otherwise write its full path.</p>
+</div>
 <h2 id="what-the-agent-gets">Qué obtiene el agente<a class="anchor" href="#what-the-agent-gets" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="table" role="region" aria-label="Herramienta / Qué hace" tabindex="0"><table>
 <thead><tr><th>Herramienta</th><th>Qué hace</th></tr>
@@ -302,6 +306,7 @@ You write every clause; the message names the one that is missing, or values tha
 }
 <span class="k">def</span> <span class="f">root</span>(n: <span class="t">Int</span>): <span class="t">Int</span>
   <span class="k">requires</span> <span class="n">0</span> &lt;= n &amp;&amp; n &lt;= <span class="n">1000000</span>
+  <span class="k">ensures</span> <span class="n">0</span> &lt;= result &amp;&amp; result &lt;= <span class="n">1000</span>
   <span class="k">ensures</span> result * result &lt;= n &amp;&amp; n &lt; (result + <span class="n">1</span>) * (result + <span class="n">1</span>)
 {
   <span class="k">var</span> r = <span class="n">0</span>
@@ -310,8 +315,16 @@ You write every clause; the message names the one that is missing, or values tha
   { r++ }
   <span class="k">return</span> r
 }
+<span class="k">def</span> <span class="f">fill</span>(xs: <span class="t">Int</span>[], v: <span class="t">Int</span>): <span class="t">void</span>
+  <span class="f">ensures</span> (<span class="n">0</span>..&lt;xs.length).all { i -&gt; xs[i] == v }
+{
+  <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; xs.length; i++
+    <span class="f">invariant</span> (<span class="n">0</span>..&lt;i).all { j -&gt; xs[j] == v }
+  { xs[i] = v }
+}
 </code></pre></div>
 <ul>
+<li>A method that reorders an array promises to lose nothing: <code>ensures xs.toList.sorted() == old(xs.toList.sorted())</code>.</li>
 <li>State what a caller sees, through public methods. Do not copy the body into the clause.</li>
 <li><code>Int</code> overflow counts: bound the inputs in <code>requires</code>, and no more tightly than needed.</li>
 <li>Never weaken a clause, or add <code>@Loose</code> or <code>@Trusted</code>, only to make an error go away. Tell the user.</li>
@@ -355,7 +368,7 @@ You write every clause; the message names the one that is missing, or values tha
 </footer>
 </main>
 <nav class="contents" aria-label="En esta página"><p>En esta página</p><ul>
-<li><a href="#set-it-up">Configuración</a></li>
+<li><a href="#set-it-up">Set it up</a></li>
 <li><a href="#what-the-agent-gets">Qué obtiene el agente</a></li>
 <li><a href="#instructions-for-a-project">Instrucciones para un proyecto</a></li>
 <li><a href="#looking-inside-a-program">Mirar dentro de un programa</a></li>

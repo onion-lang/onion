@@ -230,7 +230,7 @@
 </thead>
 <tbody>
 <tr><td><code>c.t = 5</code>, where an <code>invariant</code> or <code>history</code> of its class names <code>t</code></td><td>E0110</td><td>a method or constructor of that class</td></tr>
-<tr><td><code>old(n)</code> inside a lambda of an <code>ensures</code> or <code>history</code></td><td>E0107</td><td><code>((o: Int) -&gt; n &gt;= o).call(old(n))</code></td></tr>
+<tr><td><code>old(n)</code> inside a lambda of a <code>history</code></td><td>E0107</td><td><code>((o: Int) -&gt; n &gt;= o).call(old(n))</code></td></tr>
 <tr><td>a <code>tool</code> whose called code has an effect that <code>requires</code> does not list</td><td>E0077</td><td>the capability the error names</td></tr>
 <tr><td>a <code>tool</code> that lists a capability nothing uses</td><td>E0078</td><td><code>requires</code> without it</td></tr>
 </tbody></table></div>

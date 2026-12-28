@@ -170,10 +170,10 @@
 <li class="sub"><a href="#e0104-override-changes-a-primitive-return-type">E0104 — Phương thức ghi đè đổi kiểu trả về nguyên thủy</a></li>
 <li class="sub"><a href="#e0105-a-contract-clause-while-contracts-are-off">E0105 — Có mệnh đề hợp đồng khi hợp đồng bị tắt</a></li>
 <li class="sub"><a href="#e0106-a-contract-that-is-not-pure">E0106 — Hợp đồng không thuần khiết</a></li>
-<li class="sub"><a href="#e0107-old-out-of-place">E0107 — old(...) đặt sai chỗ</a></li>
+<li class="sub"><a href="#e0107-old-out-of-place">E0107 — old(...) out of place</a></li>
 <li class="sub"><a href="#e0108-a-history-that-is-not-a-preorder">E0108 — Một history không phải tiền thứ tự</a></li>
 <li class="sub"><a href="#e0109-a-write-that-can-break-a-history">E0109 — Phép ghi có thể phá vỡ một history</a></li>
-<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110 — invariant hoặc history trên đối tượng thay đổi được, hoặc trường của nó bị ghi qua một đối tượng khác</a></li>
+<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110 — an invariant or history on a mutable object, or its field written through another object</a></li>
 <li class="sub"><a href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass">E0111 — invariant hoặc history trên lớp có lớp cha Java</a></li>
 <li class="sub"><a href="#e0112-a-history-that-breaks-when-the-code-runs">E0112 — History bị phá vỡ khi chạy mã</a></li>
 <li class="sub"><a href="#e0113-a-closed-predicate-that-is-false">E0113 — Vị từ đóng cho kết quả sai</a></li>
@@ -948,18 +948,24 @@ what is supported.</p>
 }
 </code></pre></div>
 <p>Cách sửa: gọi một phương thức thuần khiết (<code>xs.size</code>, <code>xs.get(0)</code>), hoặc đưa công việc đó ra khỏi hợp đồng.</p>
-<h3 id="e0107-old-out-of-place"><code>E0107</code> — <code>old(...)</code> đặt sai chỗ<a class="anchor" href="#e0107-old-out-of-place" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>old(e)</code> là giá trị của <code>e</code> khi bắt đầu vào phương thức. Nó chỉ có nghĩa đó trong <code>ensures</code> hoặc <code>history</code>. Trong <code>requires</code> hay <code>invariant</code> không có trạng thái trước đó để nhìn vào.</p>
+<div class="english" lang="en">
+<h3 id="e0107-old-out-of-place"><code>E0107</code> — <code>old(...)</code> out of place<a class="anchor" href="#e0107-old-out-of-place" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>old(e)</code> is the value of <code>e</code> on entry to a method. It means that only in an <code>ensures</code> or a
+<code>history</code>. In a <code>requires</code> or an <code>invariant</code> there is no earlier state to look at.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
   <span class="k">var</span> n: <span class="t">Int</span>
 <span class="k">public</span>:
   <span class="k">def</span> <span class="f">f</span>(): <span class="t">void</span> <span class="k">requires</span> <span class="f">old</span>(n) &gt; <span class="n">0</span> { }   <span class="c">// E0107</span>
 }
 </code></pre></div>
-<p>Cách sửa: dùng giá trị trơn trong <code>requires</code>, hoặc chuyển điều kiện sang <code>ensures</code>.</p>
-<p>Bên trong lambda, <code>old(...)</code> là E0107 ngay cả trong <code>ensures</code> hay <code>history</code>: phương thức giữ giá trị lúc vào trong khung ngăn xếp của chính nó, mà lambda không đọc được (<code>result</code> và các tham số thì bắt được, <code>old(...)</code> thì không). Hãy truyền giá trị đó làm đối số:</p>
-<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">f</span>(): <span class="t">void</span> <span class="f">ensures</span> ((o: <span class="t">Int</span>) -&gt; n &gt;= o).<span class="f">call</span>(<span class="f">old</span>(n)) { n = n + <span class="n">1</span> }
+<p>Fix: use the plain value in a <code>requires</code>, or move the condition to an <code>ensures</code>.</p>
+<p>Inside a lambda, <code>old(...)</code> is E0107 in a <code>history</code>, which also runs: the value on entry lives in the
+method's own frame, which a lambda cannot read. Pass the value in as an argument instead:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">history</span> n &gt;= <span class="n">0</span> &amp;&amp; ((o: <span class="t">Int</span>) -&gt; n &gt;= o).<span class="f">call</span>(<span class="f">old</span>(n))
 </code></pre></div>
+<p>An <code>ensures</code> takes it inside a lambda: <code>(0..&lt;xs.length).all { i -&gt; xs[i] == old(xs[i]) }</code>. The compiler
+proves such a clause. <code>--contracts runtime</code> does not check it (<code>W0026</code>).</p>
+</div>
 <h3 id="e0108-a-history-that-is-not-a-preorder"><code>E0108</code> — Một <code>history</code> không phải tiền thứ tự<a class="anchor" href="#e0108-a-history-that-is-not-a-preorder" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>history</code> liên hệ hai trạng thái của một đối tượng. Nó phải phản xạ (<code>h(a, a)</code> đúng) và bắc cầu, để việc kiểm tra từng lời gọi một cũng là kiểm tra cả vòng đời của đối tượng. <code>n == old(n) + 1</code> không thỏa cả hai; <code>n &gt; old(n)</code> không phản xạ.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
@@ -991,15 +997,18 @@ what is supported.</p>
 <li>Khi trình biên dịch không xác định được phép ghi có giữ đúng history hay không, nó đưa ra cảnh báo <code>W0024</code>.</li>
 <li>Phép ghi qua một đối tượng khác (<code>o.n = 0</code>) là <code>E0110</code>.</li>
 </ul>
-<h3 id="e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object"><code>E0110</code> — <code>invariant</code> hoặc <code>history</code> trên đối tượng thay đổi được, hoặc trường của nó bị ghi qua một đối tượng khác<a class="anchor" href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Mệnh đề chỉ được nêu tên các trường thuộc kiểu nguyên thủy, <code>String</code>, enum hoặc record. Một <code>List</code> hay đối tượng khác có thể thay đổi mà lớp này không hay biết.</p>
+<div class="english" lang="en">
+<h3 id="e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object"><code>E0110</code> — an <code>invariant</code> or <code>history</code> on a mutable object, or its field written through another object<a class="anchor" href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A clause may name only fields of a primitive, <code>String</code>, enum or record type. A <code>List</code> or another object
+can change without this class noticing.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
   <span class="k">var</span> items: java.util.<span class="t">List</span>
   <span class="k">invariant</span> items != <span class="k">null</span>   <span class="c">// E0110</span>
 }
 </code></pre></div>
-<p>Cách sửa: nêu tên một trường thuộc kiểu như vậy, hoặc gọi một phương thức thuần khiết đọc đối tượng đó.</p>
-<p>Trường mà mệnh đề nêu tên chỉ được ghi qua <code>this</code> (<code>n</code> hoặc <code>this.n</code>):</p>
+<p>Fix: name a field of such a type, or call a pure method that reads the object.</p>
+<p>A clause may also name the length of an array that a <code>val</code> holds (<code>invariant n &lt;= items.length</code>): it never changes.</p>
+<p>A field that a clause names may be written only through <code>this</code> (<code>n</code> or <code>this.n</code>):</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
 <span class="k">protected</span>:
   <span class="k">var</span> n: <span class="t">Int</span>
@@ -1010,7 +1019,8 @@ what is supported.</p>
   <span class="k">static</span> <span class="k">def</span> <span class="f">at</span>(k: <span class="t">Int</span>): <span class="t">Counter</span> { <span class="k">val</span> c = <span class="k">new</span> <span class="t">Counter</span>(); c.n = k; <span class="k">return</span> c }   <span class="c">// E0110</span>
 }
 </code></pre></div>
-<p>Cách sửa: gọi một phương thức của đối tượng kia, hoặc đặt giá trị trong hàm khởi tạo (<code>def this(k: Int) { n = k }</code>).</p>
+<p>Fix: call a method of the other object, or set the value in a constructor (<code>def this(k: Int) { n = k }</code>).</p>
+</div>
 <h3 id="e0111-an-invariant-or-history-on-a-class-with-a-java-superclass"><code>E0111</code> — <code>invariant</code> hoặc <code>history</code> trên lớp có lớp cha Java<a class="anchor" href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Lớp cha Java có thể có những phương thức thay đổi trạng thái, và trình biên dịch không thể chứng minh hay canh giữ chúng. Chỉ mở rộng <code>Object</code> hoặc một lớp Onion.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> <span class="k">extends</span> java.util.<span class="t">ArrayList</span>[<span class="t">String</span>] {
@@ -1929,10 +1939,10 @@ up; see <a href="#warnings">Warnings</a> above for the <code>W</code> codes.</p>
 <li class="sub"><a href="#e0104-override-changes-a-primitive-return-type">E0104 — Phương thức ghi đè đổi kiểu trả về nguyên thủy</a></li>
 <li class="sub"><a href="#e0105-a-contract-clause-while-contracts-are-off">E0105 — Có mệnh đề hợp đồng khi hợp đồng bị tắt</a></li>
 <li class="sub"><a href="#e0106-a-contract-that-is-not-pure">E0106 — Hợp đồng không thuần khiết</a></li>
-<li class="sub"><a href="#e0107-old-out-of-place">E0107 — old(...) đặt sai chỗ</a></li>
+<li class="sub"><a href="#e0107-old-out-of-place">E0107 — old(...) out of place</a></li>
 <li class="sub"><a href="#e0108-a-history-that-is-not-a-preorder">E0108 — Một history không phải tiền thứ tự</a></li>
 <li class="sub"><a href="#e0109-a-write-that-can-break-a-history">E0109 — Phép ghi có thể phá vỡ một history</a></li>
-<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110 — invariant hoặc history trên đối tượng thay đổi được, hoặc trường của nó bị ghi qua một đối tượng khác</a></li>
+<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110 — an invariant or history on a mutable object, or its field written through another object</a></li>
 <li class="sub"><a href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass">E0111 — invariant hoặc history trên lớp có lớp cha Java</a></li>
 <li class="sub"><a href="#e0112-a-history-that-breaks-when-the-code-runs">E0112 — History bị phá vỡ khi chạy mã</a></li>
 <li class="sub"><a href="#e0113-a-closed-predicate-that-is-false">E0113 — Vị từ đóng cho kết quả sai</a></li>

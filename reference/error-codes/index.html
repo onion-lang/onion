@@ -1033,11 +1033,12 @@ to a method of the program is allowed when that method is pure.</p>
 }
 </code></pre></div>
 <p>Fix: use the plain value in a <code>requires</code>, or move the condition to an <code>ensures</code>.</p>
-<p>Inside a lambda, <code>old(...)</code> is E0107 even in an <code>ensures</code> or a <code>history</code>: the method keeps the
-value on entry lives in its own frame, which a lambda cannot read (<code>result</code> and the
-parameters can be captured; <code>old(...)</code> cannot). Pass the value in as an argument instead:</p>
-<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">f</span>(): <span class="t">void</span> <span class="f">ensures</span> ((o: <span class="t">Int</span>) -&gt; n &gt;= o).<span class="f">call</span>(<span class="f">old</span>(n)) { n = n + <span class="n">1</span> }
+<p>Inside a lambda, <code>old(...)</code> is E0107 in a <code>history</code>, which also runs: the value on entry lives in the
+method's own frame, which a lambda cannot read. Pass the value in as an argument instead:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">history</span> n &gt;= <span class="n">0</span> &amp;&amp; ((o: <span class="t">Int</span>) -&gt; n &gt;= o).<span class="f">call</span>(<span class="f">old</span>(n))
 </code></pre></div>
+<p>An <code>ensures</code> takes it inside a lambda: <code>(0..&lt;xs.length).all { i -&gt; xs[i] == old(xs[i]) }</code>. The compiler
+proves such a clause. <code>--contracts runtime</code> does not check it (<code>W0026</code>).</p>
 <h3 id="e0108-a-history-that-is-not-a-preorder"><code>E0108</code> — a <code>history</code> that is not a preorder<a class="anchor" href="#e0108-a-history-that-is-not-a-preorder" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>A <code>history</code> relates two states of one object. It must be reflexive (<code>h(a, a)</code> holds) and
 transitive, so that checking one call at a time checks the whole life of the object.
@@ -1082,6 +1083,7 @@ can change without this class noticing.</p>
 }
 </code></pre></div>
 <p>Fix: name a field of such a type, or call a pure method that reads the object.</p>
+<p>A clause may also name the length of an array that a <code>val</code> holds (<code>invariant n &lt;= items.length</code>): it never changes.</p>
 <p>A field that a clause names may be written only through <code>this</code> (<code>n</code> or <code>this.n</code>):</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
 <span class="k">protected</span>:

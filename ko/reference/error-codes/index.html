@@ -170,10 +170,10 @@
 <li class="sub"><a href="#e0104-override-changes-a-primitive-return-type">E0104: 오버라이드가 원시 반환 타입을 바꿈</a></li>
 <li class="sub"><a href="#e0105-a-contract-clause-while-contracts-are-off">E0105: 계약을 끈 상태의 계약 절</a></li>
 <li class="sub"><a href="#e0106-a-contract-that-is-not-pure">E0106: 순수하지 않은 계약</a></li>
-<li class="sub"><a href="#e0107-old-out-of-place">E0107: 잘못된 위치의 old(...)</a></li>
+<li class="sub"><a href="#e0107-old-out-of-place">E0107 — old(...) out of place</a></li>
 <li class="sub"><a href="#e0108-a-history-that-is-not-a-preorder">E0108: 원순서(preorder)가 아닌 history</a></li>
 <li class="sub"><a href="#e0109-a-write-that-can-break-a-history">E0109: history를 깨뜨릴 수 있는 쓰기</a></li>
-<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110: 가변 객체에 대한 invariant나 history, 또는 다른 객체를 통해 쓴 그 필드</a></li>
+<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110 — an invariant or history on a mutable object, or its field written through another object</a></li>
 <li class="sub"><a href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass">E0111: 상위 클래스가 Java인 클래스의 invariant나 history</a></li>
 <li class="sub"><a href="#e0112-a-history-that-breaks-when-the-code-runs">E0112: 코드를 실행하면 깨지는 history</a></li>
 <li class="sub"><a href="#e0113-a-closed-predicate-that-is-false">E0113: 거짓인 닫힌 술어</a></li>
@@ -948,18 +948,24 @@ what is supported.</p>
 }
 </code></pre></div>
 <p>해결: 순수한 메서드를 호출하거나(<code>xs.size</code>, <code>xs.get(0)</code>), 그 작업을 계약 밖으로 옮기세요.</p>
-<h3 id="e0107-old-out-of-place"><code>E0107</code>: 잘못된 위치의 <code>old(...)</code><a class="anchor" href="#e0107-old-out-of-place" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>old(e)</code>는 메서드에 들어올 때의 <code>e</code> 값입니다. 이 뜻은 <code>ensures</code>나 <code>history</code>에서만 성립합니다. <code>requires</code>나 <code>invariant</code>에는 돌아볼 이전 상태가 없습니다.</p>
+<div class="english" lang="en">
+<h3 id="e0107-old-out-of-place"><code>E0107</code> — <code>old(...)</code> out of place<a class="anchor" href="#e0107-old-out-of-place" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>old(e)</code> is the value of <code>e</code> on entry to a method. It means that only in an <code>ensures</code> or a
+<code>history</code>. In a <code>requires</code> or an <code>invariant</code> there is no earlier state to look at.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
   <span class="k">var</span> n: <span class="t">Int</span>
 <span class="k">public</span>:
   <span class="k">def</span> <span class="f">f</span>(): <span class="t">void</span> <span class="k">requires</span> <span class="f">old</span>(n) &gt; <span class="n">0</span> { }   <span class="c">// E0107</span>
 }
 </code></pre></div>
-<p>해결: <code>requires</code>에서는 값을 그대로 쓰거나, 조건을 <code>ensures</code>로 옮기세요.</p>
-<p>람다 안에서는 <code>ensures</code>나 <code>history</code>에서도 <code>old(...)</code>가 E0107입니다. 들어올 때의 값은 메서드의 프레임에 저장되는데 람다는 그것을 읽을 수 없습니다(<code>result</code>와 매개변수는 캡처할 수 있지만 <code>old(...)</code>는 안 됩니다). 값을 인자로 넘기세요:</p>
-<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">f</span>(): <span class="t">void</span> <span class="f">ensures</span> ((o: <span class="t">Int</span>) -&gt; n &gt;= o).<span class="f">call</span>(<span class="f">old</span>(n)) { n = n + <span class="n">1</span> }
+<p>Fix: use the plain value in a <code>requires</code>, or move the condition to an <code>ensures</code>.</p>
+<p>Inside a lambda, <code>old(...)</code> is E0107 in a <code>history</code>, which also runs: the value on entry lives in the
+method's own frame, which a lambda cannot read. Pass the value in as an argument instead:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">history</span> n &gt;= <span class="n">0</span> &amp;&amp; ((o: <span class="t">Int</span>) -&gt; n &gt;= o).<span class="f">call</span>(<span class="f">old</span>(n))
 </code></pre></div>
+<p>An <code>ensures</code> takes it inside a lambda: <code>(0..&lt;xs.length).all { i -&gt; xs[i] == old(xs[i]) }</code>. The compiler
+proves such a clause. <code>--contracts runtime</code> does not check it (<code>W0026</code>).</p>
+</div>
 <h3 id="e0108-a-history-that-is-not-a-preorder"><code>E0108</code>: 원순서(preorder)가 아닌 <code>history</code><a class="anchor" href="#e0108-a-history-that-is-not-a-preorder" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>history</code>는 한 객체의 두 상태를 연결합니다. 반사적(<code>h(a, a)</code>가 성립)이고 추이적이어야 합니다. 그래야 호출을 하나씩 검사하는 것으로 객체의 일생 전체를 검사할 수 있습니다. <code>n == old(n) + 1</code>은 둘 다 아니고, <code>n &gt; old(n)</code>은 반사적이지 않습니다.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
@@ -991,15 +997,18 @@ what is supported.</p>
 <li>쓰기가 history를 지키는지 컴파일러가 판단할 수 없으면 경고 <code>W0024</code>를 냅니다.</li>
 <li>다른 객체를 통한 쓰기(<code>o.n = 0</code>)는 <code>E0110</code>입니다.</li>
 </ul>
-<h3 id="e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object"><code>E0110</code>: 가변 객체에 대한 <code>invariant</code>나 <code>history</code>, 또는 다른 객체를 통해 쓴 그 필드<a class="anchor" href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>절에는 원시 타입, <code>String</code>, enum, 레코드 타입의 필드만 쓸 수 있습니다. <code>List</code>나 다른 객체는 이 클래스가 모르는 사이에 바뀔 수 있습니다.</p>
+<div class="english" lang="en">
+<h3 id="e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object"><code>E0110</code> — an <code>invariant</code> or <code>history</code> on a mutable object, or its field written through another object<a class="anchor" href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A clause may name only fields of a primitive, <code>String</code>, enum or record type. A <code>List</code> or another object
+can change without this class noticing.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
   <span class="k">var</span> items: java.util.<span class="t">List</span>
   <span class="k">invariant</span> items != <span class="k">null</span>   <span class="c">// E0110</span>
 }
 </code></pre></div>
-<p>해결: 그런 타입의 필드를 쓰거나, 객체를 읽는 순수한 메서드를 호출하세요.</p>
-<p>절에 나온 필드는 <code>this</code>를 통해서만 쓸 수 있습니다(<code>n</code> 또는 <code>this.n</code>):</p>
+<p>Fix: name a field of such a type, or call a pure method that reads the object.</p>
+<p>A clause may also name the length of an array that a <code>val</code> holds (<code>invariant n &lt;= items.length</code>): it never changes.</p>
+<p>A field that a clause names may be written only through <code>this</code> (<code>n</code> or <code>this.n</code>):</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
 <span class="k">protected</span>:
   <span class="k">var</span> n: <span class="t">Int</span>
@@ -1010,7 +1019,8 @@ what is supported.</p>
   <span class="k">static</span> <span class="k">def</span> <span class="f">at</span>(k: <span class="t">Int</span>): <span class="t">Counter</span> { <span class="k">val</span> c = <span class="k">new</span> <span class="t">Counter</span>(); c.n = k; <span class="k">return</span> c }   <span class="c">// E0110</span>
 }
 </code></pre></div>
-<p>해결: 다른 객체의 메서드를 호출하거나, 생성자에서 값을 정하세요(<code>def this(k: Int) { n = k }</code>).</p>
+<p>Fix: call a method of the other object, or set the value in a constructor (<code>def this(k: Int) { n = k }</code>).</p>
+</div>
 <h3 id="e0111-an-invariant-or-history-on-a-class-with-a-java-superclass"><code>E0111</code>: 상위 클래스가 Java인 클래스의 <code>invariant</code>나 <code>history</code><a class="anchor" href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Java 상위 클래스에는 상태를 바꾸는 메서드가 있을 수 있고, 컴파일러는 그것을 증명하지도 감시하지도 못합니다. <code>Object</code>나 Onion 클래스만 확장하세요.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> <span class="k">extends</span> java.util.<span class="t">ArrayList</span>[<span class="t">String</span>] {
@@ -1929,10 +1939,10 @@ up; see <a href="#warnings">Warnings</a> above for the <code>W</code> codes.</p>
 <li class="sub"><a href="#e0104-override-changes-a-primitive-return-type">E0104: 오버라이드가 원시 반환 타입을 바꿈</a></li>
 <li class="sub"><a href="#e0105-a-contract-clause-while-contracts-are-off">E0105: 계약을 끈 상태의 계약 절</a></li>
 <li class="sub"><a href="#e0106-a-contract-that-is-not-pure">E0106: 순수하지 않은 계약</a></li>
-<li class="sub"><a href="#e0107-old-out-of-place">E0107: 잘못된 위치의 old(...)</a></li>
+<li class="sub"><a href="#e0107-old-out-of-place">E0107 — old(...) out of place</a></li>
 <li class="sub"><a href="#e0108-a-history-that-is-not-a-preorder">E0108: 원순서(preorder)가 아닌 history</a></li>
 <li class="sub"><a href="#e0109-a-write-that-can-break-a-history">E0109: history를 깨뜨릴 수 있는 쓰기</a></li>
-<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110: 가변 객체에 대한 invariant나 history, 또는 다른 객체를 통해 쓴 그 필드</a></li>
+<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110 — an invariant or history on a mutable object, or its field written through another object</a></li>
 <li class="sub"><a href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass">E0111: 상위 클래스가 Java인 클래스의 invariant나 history</a></li>
 <li class="sub"><a href="#e0112-a-history-that-breaks-when-the-code-runs">E0112: 코드를 실행하면 깨지는 history</a></li>
 <li class="sub"><a href="#e0113-a-closed-predicate-that-is-false">E0113: 거짓인 닫힌 술어</a></li>

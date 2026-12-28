@@ -940,9 +940,17 @@ compiler-written constructor. The warning W0026 names each one.</li>
 <ul>
 <li>the contract of a method in a separately compiled module, which only the older checks read;</li>
 <li><code>history</code>, which the older <code>ProofRun</code> still proves, for <code>Int</code> alone;</li>
-<li>clauses about every element of an array or a list;</li>
-<li><code>Float</code> and <code>Double</code>, what a <code>try</code> leaves behind, and the elements of a <code>List</code> or <code>Map</code>.</li>
+<li><code>Float</code> and <code>Double</code>, what a <code>try</code> leaves behind, the elements of a <code>Map</code>, and those of a <code>List</code> after a change.</li>
 </ul>
+<p><strong>Clauses about every element.</strong> <code>xs.all { x -&gt; p }</code> is a free yes or no, tied down by facts. When it is
+no, <code>p</code> fails at one unknown position in the range. When it is yes, <code>p</code> holds at a position each time an
+example of the solver's goes against it there. Only positions that the method speaks of are tried, so a
+proof is a proof, and an example that rests on such a clause is not reported as a mistake. The second run
+looks at the first few elements one by one, and what it finds is real (<code>Claims.on</code>).</p>
+<p><strong>The same numbers in another order.</strong> <code>xs.toList.sorted() == ys.toList.sorted()</code> means that both arrays hold each
+number equally often. When it is yes or no, that is said of one unknown number for each such clause. A write takes one
+number away and puts one in its place, so no element needs to be looked at. Counting is dear: only a
+question about such a clause is asked with it.</p>
 <p><strong>Not built, a separate piece of work:</strong> the framing rule 2 (a write through another instance); a
 <code>ContractTable</code> read from a library jar (the built-in <code>Shape</code> entry is built); the effective contract of
 an override against a superclass built earlier, a built class's <code>history</code> inherited, and a class's

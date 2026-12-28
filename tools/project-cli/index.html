@@ -103,6 +103,7 @@
 <li class="sub"><a href="#onion-test-report-xml">onion test --report-xml</a></li>
 <li class="sub"><a href="#onion-test-coverage">onion test --coverage</a></li>
 <li class="sub"><a href="#onion-check">onion check</a></li>
+<li class="sub"><a href="#onion-audit">onion audit</a></li>
 <li class="sub"><a href="#onion-debug">onion debug</a></li>
 <li class="sub"><a href="#onion-explain">onion explain</a></li>
 <li class="sub"><a href="#onion-mcp">onion mcp</a></li>
@@ -187,6 +188,7 @@ onion build [--verbose]
 onion run [--verbose] [-- &lt;arguments...&gt;]
 onion test [--verbose] [--coverage] [--update-snapshots] [--report-xml &lt;path&gt;] [&lt;name&gt;...]
 onion check [--format text|json|github] [--deny-warnings] [&lt;path&gt;...]
+onion audit [--with &lt;agent&gt;] [--model &lt;name&gt;] [--author &lt;agent&gt;] [--rounds &lt;n&gt;] [--answer &lt;file&gt;] &lt;source.on&gt;
 onion debug [--at &lt;place&gt;] [--trace &lt;function&gt;] [...] &lt;source.on&gt; | run | test
 onion explain &lt;code&gt;
 onion mcp [--read-only]
@@ -341,6 +343,9 @@ projects it depends on by path or git are the exception: they are built first, a
 <tr><td><code>json</code></td><td>Programs: <code>diagnostics</code> holds the file, position, severity, code and message of each</td></tr>
 <tr><td><code>github</code></td><td>GitHub Actions, which shows each message on its line of the pull request</td></tr>
 </tbody></table></div>
+<h3 id="onion-audit"><code>onion audit</code><a class="anchor" href="#onion-audit" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Shows the contracts of a file to another AI model, which looks for a wrong implementation that they allow.
+See <a href="../../guide/contracts/#let-another-ai-look-for-holes">Let another AI look for holes</a>.</p>
 <h3 id="onion-debug"><code>onion debug</code><a class="anchor" href="#onion-debug" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Runs the project (<code>onion debug run</code>), its tests (<code>onion debug test &lt;name&gt;</code>) or a script, and reports
 the variables at exceptions, lines and functions.
@@ -922,6 +927,7 @@ Cleaned target
 <li class="sub"><a href="#onion-test-report-xml">onion test --report-xml</a></li>
 <li class="sub"><a href="#onion-test-coverage">onion test --coverage</a></li>
 <li class="sub"><a href="#onion-check">onion check</a></li>
+<li class="sub"><a href="#onion-audit">onion audit</a></li>
 <li class="sub"><a href="#onion-debug">onion debug</a></li>
 <li class="sub"><a href="#onion-explain">onion explain</a></li>
 <li class="sub"><a href="#onion-mcp">onion mcp</a></li>

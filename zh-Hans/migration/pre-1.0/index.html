@@ -104,7 +104,7 @@
 <li><a href="#types-that-are-found-more-exactly">Types that are found more exactly</a></li>
 <li><a href="#classes-records-and-enums">Classes, records and enums</a></li>
 <li><a href="#calls-that-fit-several-methods">Calls that fit several methods</a></li>
-<li><a href="#contracts-and-tools">契约和工具</a></li>
+<li><a href="#contracts-and-tools">Contracts and tools</a></li>
 <li><a href="#library">标准库</a></li>
 <li><a href="#changes-without-an-error">Changes without an error</a></li>
 </ul></details>
@@ -231,17 +231,19 @@
 <tr><td><code>val n: List[String[]] = JList::of(sa)</code>, with <code>sa: String[]</code></td><td>E0000</td><td><code>JList::of[String[]](sa)</code></td></tr>
 </tbody></table></div>
 </div>
-<h2 id="contracts-and-tools">契约和工具<a class="anchor" href="#contracts-and-tools" aria-hidden="true" tabindex="-1">#</a></h2>
-<div class="table" role="region" aria-label="以前 / 现在 / 新写法" tabindex="0"><table>
-<thead><tr><th>以前</th><th>现在</th><th>新写法</th></tr>
+<div class="english" lang="en">
+<h2 id="contracts-and-tools">Contracts and tools<a class="anchor" href="#contracts-and-tools" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Before / Now / Write" tabindex="0"><table>
+<thead><tr><th>Before</th><th>Now</th><th>Write</th></tr>
 </thead>
 <tbody>
-<tr><td><code>c.t = 5</code>，而该类的 <code>invariant</code> 或 <code>history</code> 提到了 <code>t</code></td><td>E0110</td><td>该类的方法或构造函数</td></tr>
-<tr><td><code>ensures</code> 或 <code>history</code> 的 lambda 中的 <code>old(n)</code></td><td>E0107</td><td><code>((o: Int) -&gt; n &gt;= o).call(old(n))</code></td></tr>
-<tr><td><code>tool</code> 调用的代码具有 <code>requires</code> 未列出的效果</td><td>E0077</td><td>错误信息指出的能力</td></tr>
-<tr><td><code>tool</code> 列出了没有用到的能力</td><td>E0078</td><td>去掉该能力的 <code>requires</code></td></tr>
+<tr><td><code>c.t = 5</code>, where an <code>invariant</code> or <code>history</code> of its class names <code>t</code></td><td>E0110</td><td>a method or constructor of that class</td></tr>
+<tr><td><code>old(n)</code> inside a lambda of a <code>history</code></td><td>E0107</td><td><code>((o: Int) -&gt; n &gt;= o).call(old(n))</code></td></tr>
+<tr><td>a <code>tool</code> whose called code has an effect that <code>requires</code> does not list</td><td>E0077</td><td>the capability the error names</td></tr>
+<tr><td>a <code>tool</code> that lists a capability nothing uses</td><td>E0078</td><td><code>requires</code> without it</td></tr>
 </tbody></table></div>
-<p><code>tool</code> 现在还会计入重写的方法、静态初始化，以及 <code>try (val r = ...)</code> 的 <code>close()</code>。</p>
+<p>A <code>tool</code> now also counts overriding methods, static initializers and the <code>close()</code> of a <code>try (val r = ...)</code>.</p>
+</div>
 <h2 id="library">标准库<a class="anchor" href="#library" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="table" role="region" aria-label="以前 / 现在" tabindex="0"><table>
 <thead><tr><th>以前</th><th>现在</th></tr>
@@ -321,7 +323,7 @@
 <li><a href="#types-that-are-found-more-exactly">Types that are found more exactly</a></li>
 <li><a href="#classes-records-and-enums">Classes, records and enums</a></li>
 <li><a href="#calls-that-fit-several-methods">Calls that fit several methods</a></li>
-<li><a href="#contracts-and-tools">契约和工具</a></li>
+<li><a href="#contracts-and-tools">Contracts and tools</a></li>
 <li><a href="#library">标准库</a></li>
 <li><a href="#changes-without-an-error">Changes without an error</a></li>
 </ul></nav>

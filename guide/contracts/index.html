@@ -97,7 +97,9 @@
 <li><a href="#the-clauses">The clauses</a></li>
 <li><a href="#callers-are-checked-too">Callers are checked too</a></li>
 <li><a href="#loops">Loops</a></li>
+<li><a href="#every-element">Every element</a></li>
 <li><a href="#verified-a-specification-with-no-gaps">@Verified: a specification with no gaps</a></li>
+<li><a href="#let-another-ai-look-for-holes">Let another AI look for holes</a></li>
 <li><a href="#warnings-or-errors">Warnings or errors</a></li>
 <li><a href="#what-is-proved-and-what-is-not">What is proved, and what is not</a></li>
 </ul></details>
@@ -143,6 +145,7 @@ gives <code>k = 0</code> as an example. A caller relies on the <code>ensures</co
 <p>A loop may run any number of times. An <code>invariant</code> says what stays true in every round:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">root</span>(n: <span class="t">Int</span>): <span class="t">Int</span>
   <span class="k">requires</span> <span class="n">0</span> &lt;= n &amp;&amp; n &lt;= <span class="n">1000000</span>
+  <span class="k">ensures</span> <span class="n">0</span> &lt;= result &amp;&amp; result &lt;= <span class="n">1000</span>
   <span class="k">ensures</span> result * result &lt;= n &amp;&amp; n &lt; (result + <span class="n">1</span>) * (result + <span class="n">1</span>)
 {
   <span class="k">var</span> r = <span class="n">0</span>
@@ -155,10 +158,60 @@ gives <code>k = 0</code> as an example. A caller relies on the <code>ensures</co
 }
 </code></pre></div>
 <ul>
+<li><code>result &lt;= 1000</code> matters. Without it, 524288 would do for <code>n = 0</code>: its square overflows to 0.</li>
 <li><code>for</code> and <code>foreach</code> take <code>invariant</code> in the same place. A loop may have several.</li>
 <li>Without it, the message names the loop's line and asks for one (<code>W0048</code>).</li>
 <li>A counter that goes up or down by one often needs no <code>invariant</code> for its bounds.</li>
 </ul>
+<h2 id="every-element">Every element<a class="anchor" href="#every-element" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>all</code>, <code>any</code> and <code>none</code> say something about each element, as they do in any other code:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">fill</span>(xs: <span class="t">Int</span>[], v: <span class="t">Int</span>): <span class="t">void</span>
+  <span class="f">ensures</span> (<span class="n">0</span>..&lt;xs.length).all { i -&gt; xs[i] == v }
+{
+  <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; xs.length; i++
+    <span class="f">invariant</span> (<span class="n">0</span>..&lt;i).all { j -&gt; xs[j] == v }
+  {
+    xs[i] = v
+  }
+}
+</code></pre></div>
+<ul>
+<li>The <code>invariant</code> says the same of the part that the loop has done so far. That is the usual shape.</li>
+<li><code>xs.toList.all { x -&gt; x &gt; 0 }</code> speaks of the elements of an array without their positions.</li>
+<li><code>xs.all { x -&gt; x &gt; 0 }</code> does so for a <code>List</code>.</li>
+<li>For a sorted array, compare every pair:
+<code>(0..&lt;n).all { i -&gt; (i..&lt;n).all { j -&gt; xs[i] &lt;= xs[j] } }</code>.</li>
+</ul>
+<p>A mistake comes with an array that shows it. A <code>max</code> that returns <code>xs[0]</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">warning W0028: 'max' can break its ensures: for example when xs = [2, 3, 0].
+</code></pre></div>
+<p><code>old(xs[i])</code> is what the element was when the method was called. So you can say that the others stay as
+they were:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">swap</span>(xs: <span class="t">Int</span>[], a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">void</span>
+  <span class="k">requires</span> <span class="n">0</span> &lt;= a &amp;&amp; a &lt; xs.length &amp;&amp; <span class="n">0</span> &lt;= b &amp;&amp; b &lt; xs.length
+  <span class="k">ensures</span> xs[a] == <span class="f">old</span>(xs[b]) &amp;&amp; xs[b] == <span class="f">old</span>(xs[a])
+  <span class="f">ensures</span> (<span class="n">0</span>..&lt;xs.length).all { i -&gt; i == a || i == b || xs[i] == <span class="f">old</span>(xs[i]) }
+{
+  <span class="k">val</span> t = xs[a]
+  xs[a] = xs[b]
+  xs[b] = t
+}
+</code></pre></div>
+<p>A sort may move the numbers, but not lose one. Compare the sorted lists before and after:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">sort</span>(xs: <span class="t">Int</span>[]): <span class="t">void</span>
+  <span class="f">ensures</span> (<span class="n">0</span>..&lt;xs.length).all { i -&gt; (i..&lt;xs.length).all { j -&gt; xs[i] &lt;= xs[j] } }
+  <span class="k">ensures</span> xs.toList.<span class="f">sorted</span>() == <span class="f">old</span>(xs.toList.<span class="f">sorted</span>())
+{ ... }
+</code></pre></div>
+<ul>
+<li>Each loop that moves elements needs the second clause as an <code>invariant</code> too.</li>
+<li>It is proved for arrays of whole numbers and of <code>Char</code>, when the code swaps elements. Code that holds one
+number aside while it moves the others breaks the clause in between.</li>
+</ul>
+<p>With <code>--contracts runtime</code>, a clause that has <code>old(...)</code> inside the braces is not checked while the
+program runs (<code>W0026</code>).</p>
+<p><a href="https://github.com/onion-lang/onion/blob/main/run/VerifiedSearch.on"><code>run/VerifiedSearch.on</code></a>
+has a sort and a binary search, both proved for arrays of every length.</p>
 <h2 id="verified-a-specification-with-no-gaps"><code>@Verified</code>: a specification with no gaps<a class="anchor" href="#verified-a-specification-with-no-gaps" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>An empty promise such as <code>ensures true</code> is easy to keep. <code>@Verified</code> on a class refuses it:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="a">@Verified</span>
@@ -186,7 +239,7 @@ gives <code>k = 0</code> as an example. A caller relies on the <code>ensures</co
 <li>a clause that is broken (<code>E0136</code>) or not proved (<code>E0137</code>)</li>
 <li>a public method that returns or changes something, and has no <code>ensures</code></li>
 <li>an <code>ensures</code> that two different outcomes satisfy. The outcomes are the result, and what the
-public methods without arguments answer afterwards</li>
+public methods without arguments answer afterwards. For an array it is the length and what it holds</li>
 <li>a <code>requires</code> that no call can meet</li>
 <li><code>@Trusted</code>, which skips a proof, on a method or on one it relies on</li>
 </ul>
@@ -197,7 +250,59 @@ For example when balance() = 9 or 8.
 <p>Write <code>@Loose</code> on a method whose answer is meant to stay open. It is easy to search for.</p>
 <p><code>@Verified</code> may also stand on one method or on a top-level function.</p>
 <p><strong>What it cannot see:</strong> whether the specification is what you wanted, whether a <code>requires</code> is
-stricter than it should be, and whether a clause only repeats the code. Read those yourself.</p>
+stricter than it should be, and whether a clause only repeats the code. Read those yourself, and let
+another model look for holes.</p>
+<h2 id="let-another-ai-look-for-holes">Let another AI look for holes<a class="anchor" href="#let-another-ai-look-for-holes" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A proof is only as good as the clause. This one is kept by a <code>sort</code> that fills the array with zeros:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">/** Puts the numbers in order, smallest first. */</span>
+<span class="k">def</span> <span class="f">sort</span>(xs: <span class="t">Int</span>[]): <span class="t">void</span>
+  <span class="f">ensures</span> (<span class="n">0</span>..&lt;xs.length).all { i -&gt; (i..&lt;xs.length).all { j -&gt; xs[i] &lt;= xs[j] } }
+{ ... }
+</code></pre></div>
+<p><code>onion audit</code> shows the specification, without the bodies, to an AI model. The model must write an
+implementation that is plainly wrong and still proved. The compiler judges it:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion audit --with codex sort.on
+The specification has a hole: the compiler proves this implementation too.
+WRONG: sort([3, 1, 2]) leaves [0, 0, 0]; anyone would expect [1, 2, 3]
+
+def sort ... {
+  for var i: Int = 0; i &lt; xs.length; i++
+    invariant (0..&lt;i).all { a -&gt; xs[a] == 0 }
+  { xs[i] = 0 }
+}
+
+If this is not acceptable, add an `ensures` that rules it out, and audit again.
+
+Auditor: codex (OpenAI). Author: claude.
+</code></pre></div>
+<p>You decide one thing: is this implementation acceptable? Here it is not, and
+<code>ensures xs.toList.sorted() == old(xs.toList.sorted())</code> rules it out.</p>
+<div class="table" role="region" aria-label="Option / Meaning" tabindex="0"><table>
+<thead><tr><th>Option</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>--with codex</code>, <code>claude</code> or <code>agy</code></td><td>who audits. The agent must be installed and signed in</td></tr>
+<tr><td><code>--with "&lt;command&gt;"</code></td><td>any program that reads the task from its input and prints the answer</td></tr>
+<tr><td><code>--model &lt;name&gt;</code></td><td>the model the agent uses. For a command of your own it is only recorded</td></tr>
+<tr><td><code>--author &lt;agent&gt;</code></td><td>who wrote the code</td></tr>
+<tr><td><code>--rounds &lt;n&gt;</code></td><td>how often the auditor may try, 3 unless given</td></tr>
+<tr><td><code>--answer &lt;file&gt;</code></td><td>judge this implementation, and ask no agent</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Choose a model of another maker</strong> than the one that wrote the code. A model tends to be lenient with
+its own kind, so the result warns when both come from one maker.</li>
+<li><strong>Nothing is sent without <code>--with</code>.</strong> The command then only prints the task. With it, the file goes to
+that agent's service, without the bodies of the methods that have an <code>ensures</code>.</li>
+<li><strong>The auditor should see only the specification.</strong> <code>codex</code> and <code>claude</code> start without
+your configuration, MCP servers, plugins and shell. Codex then uses its own default model; choose another with <code>--model</code>.</li>
+<li><strong><code>agy</code> and a command of your own keep their tools.</strong> They may read your files and use the services connected
+to them. The command warns about it.</li>
+<li><strong>"No hole found" is not a proof.</strong> It says that this model found none.</li>
+<li><strong>An implementation that never returns, or always throws,</strong> is proved too. The auditor is told not to
+hand one in, but the compiler does not refuse it.</li>
+<li><strong>A body that prints, or reads or writes a file, where yours does not,</strong> is no hole. A contract speaks of values.</li>
+<li>The exit code is 0 for no hole, 1 for a hole, and 2 when nothing was audited.</li>
+</ul>
 <h2 id="warnings-or-errors">Warnings or errors<a class="anchor" href="#warnings-or-errors" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="table" role="region" aria-label="How / A broken or unproved clause is" tabindex="0"><table>
 <thead><tr><th>How</th><th>A broken or unproved clause is</th></tr>
@@ -215,17 +320,16 @@ stricter than it should be, and whether a clause only repeats the code. Read tho
 <li>fields, arrays, records, enums, <code>null</code>, the length of a <code>String</code></li>
 <li><code>if</code>, <code>match</code>, loops, early <code>return</code>, <code>break</code>, <code>throw</code>, calls and recursion</li>
 </ul>
-<p>It does not follow <code>Float</code> and <code>Double</code> arithmetic, what a <code>try</code> leaves behind, the elements of
-a <code>List</code> or <code>Map</code>, or what a function value does. A clause that depends on one of these is
+<p>It does not follow <code>Float</code> and <code>Double</code> arithmetic, what a <code>try</code> leaves behind, the elements
+of a <code>Map</code>, what adding to a <code>List</code> leaves in it, or what a function value does. A clause that depends on one of these is
 reported as not proved, never as proved.</p>
 <p>A proof says: <strong>if</strong> the method returns, the clause holds. So these are not covered:</p>
 <ul>
 <li>a loop that never ends, and an exception that is thrown</li>
 <li>another thread that changes the same object at the same time</li>
 <li>an <code>equals</code>, <code>hashCode</code> or <code>toString</code> that writes a field</li>
+<li>a <code>List[Int]</code> in which Java code put a <code>null</code></li>
 </ul>
-<p>There is no "for all elements" clause yet, so a promise about every element of an array cannot
-be written.</p>
 <p>The whole example is in
 <a href="https://github.com/onion-lang/onion/blob/main/run/VerifiedAccount.on"><code>run/VerifiedAccount.on</code></a>.</p>
 <footer class="page-end">
@@ -240,7 +344,9 @@ be written.</p>
 <li><a href="#the-clauses">The clauses</a></li>
 <li><a href="#callers-are-checked-too">Callers are checked too</a></li>
 <li><a href="#loops">Loops</a></li>
+<li><a href="#every-element">Every element</a></li>
 <li><a href="#verified-a-specification-with-no-gaps">@Verified: a specification with no gaps</a></li>
+<li><a href="#let-another-ai-look-for-holes">Let another AI look for holes</a></li>
 <li><a href="#warnings-or-errors">Warnings or errors</a></li>
 <li><a href="#what-is-proved-and-what-is-not">What is proved, and what is not</a></li>
 </ul></nav>

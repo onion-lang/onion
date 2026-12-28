@@ -104,7 +104,7 @@
 <li><a href="#types-that-are-found-more-exactly">Types that are found more exactly</a></li>
 <li><a href="#classes-records-and-enums">Classes, records and enums</a></li>
 <li><a href="#calls-that-fit-several-methods">Calls that fit several methods</a></li>
-<li><a href="#contracts-and-tools">Sözleşmeler ve tool'lar</a></li>
+<li><a href="#contracts-and-tools">Contracts and tools</a></li>
 <li><a href="#library">Kütüphane</a></li>
 <li><a href="#changes-without-an-error">Changes without an error</a></li>
 </ul></details>
@@ -231,17 +231,19 @@
 <tr><td><code>val n: List[String[]] = JList::of(sa)</code>, with <code>sa: String[]</code></td><td>E0000</td><td><code>JList::of[String[]](sa)</code></td></tr>
 </tbody></table></div>
 </div>
-<h2 id="contracts-and-tools">Sözleşmeler ve tool'lar<a class="anchor" href="#contracts-and-tools" aria-hidden="true" tabindex="-1">#</a></h2>
-<div class="table" role="region" aria-label="Önce / Şimdi / Yazılacak" tabindex="0"><table>
-<thead><tr><th>Önce</th><th>Şimdi</th><th>Yazılacak</th></tr>
+<div class="english" lang="en">
+<h2 id="contracts-and-tools">Contracts and tools<a class="anchor" href="#contracts-and-tools" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Before / Now / Write" tabindex="0"><table>
+<thead><tr><th>Before</th><th>Now</th><th>Write</th></tr>
 </thead>
 <tbody>
-<tr><td>sınıfın bir <code>invariant</code> veya <code>history</code> koşulu <code>t</code> alanını anıyorsa <code>c.t = 5</code></td><td>E0110</td><td>o sınıfın bir metodu veya kurucusu</td></tr>
-<tr><td>bir <code>ensures</code> veya <code>history</code> lambdasının içindeki <code>old(n)</code></td><td>E0107</td><td><code>((o: Int) -&gt; n &gt;= o).call(old(n))</code></td></tr>
-<tr><td>çağırdığı kodun, <code>requires</code> içinde listelenmeyen bir etkisi olan <code>tool</code></td><td>E0077</td><td>hatanın adını verdiği yetenek</td></tr>
-<tr><td>hiçbir şeyin kullanmadığı bir yeteneği listeleyen <code>tool</code></td><td>E0078</td><td>o yetenek olmadan <code>requires</code></td></tr>
+<tr><td><code>c.t = 5</code>, where an <code>invariant</code> or <code>history</code> of its class names <code>t</code></td><td>E0110</td><td>a method or constructor of that class</td></tr>
+<tr><td><code>old(n)</code> inside a lambda of a <code>history</code></td><td>E0107</td><td><code>((o: Int) -&gt; n &gt;= o).call(old(n))</code></td></tr>
+<tr><td>a <code>tool</code> whose called code has an effect that <code>requires</code> does not list</td><td>E0077</td><td>the capability the error names</td></tr>
+<tr><td>a <code>tool</code> that lists a capability nothing uses</td><td>E0078</td><td><code>requires</code> without it</td></tr>
 </tbody></table></div>
-<p>Bir <code>tool</code> artık geçersiz kılan metotları, statik başlatıcıları ve <code>try (val r = ...)</code> içindeki <code>close()</code> çağrısını da sayar.</p>
+<p>A <code>tool</code> now also counts overriding methods, static initializers and the <code>close()</code> of a <code>try (val r = ...)</code>.</p>
+</div>
 <h2 id="library">Kütüphane<a class="anchor" href="#library" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="table" role="region" aria-label="Önce / Şimdi" tabindex="0"><table>
 <thead><tr><th>Önce</th><th>Şimdi</th></tr>
@@ -321,7 +323,7 @@
 <li><a href="#types-that-are-found-more-exactly">Types that are found more exactly</a></li>
 <li><a href="#classes-records-and-enums">Classes, records and enums</a></li>
 <li><a href="#calls-that-fit-several-methods">Calls that fit several methods</a></li>
-<li><a href="#contracts-and-tools">Sözleşmeler ve tool'lar</a></li>
+<li><a href="#contracts-and-tools">Contracts and tools</a></li>
 <li><a href="#library">Kütüphane</a></li>
 <li><a href="#changes-without-an-error">Changes without an error</a></li>
 </ul></nav>

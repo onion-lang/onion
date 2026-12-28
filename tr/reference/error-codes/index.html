@@ -170,10 +170,10 @@
 <li class="sub"><a href="#e0104-override-changes-a-primitive-return-type">E0104 — Geçersiz kılma, ilkel bir dönüş tipini değiştiriyor</a></li>
 <li class="sub"><a href="#e0105-a-contract-clause-while-contracts-are-off">E0105 — Sözleşmeler kapalıyken bir sözleşme yan tümcesi</a></li>
 <li class="sub"><a href="#e0106-a-contract-that-is-not-pure">E0106 — Saf olmayan bir sözleşme</a></li>
-<li class="sub"><a href="#e0107-old-out-of-place">E0107 — Yersiz old(...)</a></li>
+<li class="sub"><a href="#e0107-old-out-of-place">E0107 — old(...) out of place</a></li>
 <li class="sub"><a href="#e0108-a-history-that-is-not-a-preorder">E0108 — Ön sıralama olmayan bir history</a></li>
 <li class="sub"><a href="#e0109-a-write-that-can-break-a-history">E0109 — Bir history yan tümcesini bozabilecek bir yazma</a></li>
-<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110 — Değişebilir bir nesne üzerinde invariant veya history ya da alanının başka bir nesne üzerinden yazılması</a></li>
+<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110 — an invariant or history on a mutable object, or its field written through another object</a></li>
 <li class="sub"><a href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass">E0111 — Üst sınıfı Java sınıfı olan bir sınıfta invariant veya history</a></li>
 <li class="sub"><a href="#e0112-a-history-that-breaks-when-the-code-runs">E0112 — Kod çalıştığında bozulan bir history</a></li>
 <li class="sub"><a href="#e0113-a-closed-predicate-that-is-false">E0113 — Yanlış çıkan kapalı bir yüklem</a></li>
@@ -948,18 +948,24 @@ what is supported.</p>
 }
 </code></pre></div>
 <p>Düzeltme: saf bir metot çağırın (<code>xs.size</code>, <code>xs.get(0)</code>) veya işi sözleşmenin dışına taşıyın.</p>
-<h3 id="e0107-old-out-of-place"><code>E0107</code> — Yersiz <code>old(...)</code><a class="anchor" href="#e0107-old-out-of-place" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>old(e)</code>, <code>e</code> ifadesinin metoda girişteki değeridir. Bu anlamı yalnızca bir <code>ensures</code> veya <code>history</code> içinde taşır. Bir <code>requires</code> veya <code>invariant</code> içinde bakılacak daha önceki bir durum yoktur.</p>
+<div class="english" lang="en">
+<h3 id="e0107-old-out-of-place"><code>E0107</code> — <code>old(...)</code> out of place<a class="anchor" href="#e0107-old-out-of-place" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>old(e)</code> is the value of <code>e</code> on entry to a method. It means that only in an <code>ensures</code> or a
+<code>history</code>. In a <code>requires</code> or an <code>invariant</code> there is no earlier state to look at.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
   <span class="k">var</span> n: <span class="t">Int</span>
 <span class="k">public</span>:
   <span class="k">def</span> <span class="f">f</span>(): <span class="t">void</span> <span class="k">requires</span> <span class="f">old</span>(n) &gt; <span class="n">0</span> { }   <span class="c">// E0107</span>
 }
 </code></pre></div>
-<p>Düzeltme: <code>requires</code> içinde değeri yalın olarak kullanın veya koşulu bir <code>ensures</code> içine taşıyın.</p>
-<p>Bir lambda içinde <code>old(...)</code>, <code>ensures</code> veya <code>history</code> içinde bile E0107 olur: metot girişteki değeri kendi yığın çerçevesinde tutar ve lambda onu okuyamaz (<code>result</code> ve parametreler yakalanabilir, <code>old(...)</code> yakalanamaz). Bunun yerine değeri argüman olarak verin:</p>
-<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">f</span>(): <span class="t">void</span> <span class="f">ensures</span> ((o: <span class="t">Int</span>) -&gt; n &gt;= o).<span class="f">call</span>(<span class="f">old</span>(n)) { n = n + <span class="n">1</span> }
+<p>Fix: use the plain value in a <code>requires</code>, or move the condition to an <code>ensures</code>.</p>
+<p>Inside a lambda, <code>old(...)</code> is E0107 in a <code>history</code>, which also runs: the value on entry lives in the
+method's own frame, which a lambda cannot read. Pass the value in as an argument instead:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">history</span> n &gt;= <span class="n">0</span> &amp;&amp; ((o: <span class="t">Int</span>) -&gt; n &gt;= o).<span class="f">call</span>(<span class="f">old</span>(n))
 </code></pre></div>
+<p>An <code>ensures</code> takes it inside a lambda: <code>(0..&lt;xs.length).all { i -&gt; xs[i] == old(xs[i]) }</code>. The compiler
+proves such a clause. <code>--contracts runtime</code> does not check it (<code>W0026</code>).</p>
+</div>
 <h3 id="e0108-a-history-that-is-not-a-preorder"><code>E0108</code> — Ön sıralama olmayan bir <code>history</code><a class="anchor" href="#e0108-a-history-that-is-not-a-preorder" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Bir <code>history</code>, bir nesnenin iki durumunu ilişkilendirir. Yansımalı (<code>h(a, a)</code> geçerli) ve geçişli olmalıdır; böylece çağrıları tek tek denetlemek nesnenin bütün ömrünü denetler. <code>n == old(n) + 1</code> ikisi de değildir; <code>n &gt; old(n)</code> yansımalı değildir.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
@@ -991,15 +997,18 @@ what is supported.</p>
 <li>Derleyici bir yazmanın history yan tümcesini koruyup korumadığını anlayamazsa <code>W0024</code> uyarısını verir.</li>
 <li>Başka bir nesne üzerinden yazma (<code>o.n = 0</code>) <code>E0110</code> olur.</li>
 </ul>
-<h3 id="e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object"><code>E0110</code> — Değişebilir bir nesne üzerinde <code>invariant</code> veya <code>history</code> ya da alanının başka bir nesne üzerinden yazılması<a class="anchor" href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Bir yan tümce yalnızca ilkel, <code>String</code>, enum veya record tipindeki alanları adlandırabilir. Bir <code>List</code> veya başka bir nesne, bu sınıf fark etmeden değişebilir.</p>
+<div class="english" lang="en">
+<h3 id="e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object"><code>E0110</code> — an <code>invariant</code> or <code>history</code> on a mutable object, or its field written through another object<a class="anchor" href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A clause may name only fields of a primitive, <code>String</code>, enum or record type. A <code>List</code> or another object
+can change without this class noticing.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
   <span class="k">var</span> items: java.util.<span class="t">List</span>
   <span class="k">invariant</span> items != <span class="k">null</span>   <span class="c">// E0110</span>
 }
 </code></pre></div>
-<p>Düzeltme: böyle bir tipte bir alan adlandırın veya nesneyi okuyan saf bir metot çağırın.</p>
-<p>Bir yan tümcenin adlandırdığı alan yalnızca <code>this</code> üzerinden yazılabilir (<code>n</code> veya <code>this.n</code>):</p>
+<p>Fix: name a field of such a type, or call a pure method that reads the object.</p>
+<p>A clause may also name the length of an array that a <code>val</code> holds (<code>invariant n &lt;= items.length</code>): it never changes.</p>
+<p>A field that a clause names may be written only through <code>this</code> (<code>n</code> or <code>this.n</code>):</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
 <span class="k">protected</span>:
   <span class="k">var</span> n: <span class="t">Int</span>
@@ -1010,7 +1019,8 @@ what is supported.</p>
   <span class="k">static</span> <span class="k">def</span> <span class="f">at</span>(k: <span class="t">Int</span>): <span class="t">Counter</span> { <span class="k">val</span> c = <span class="k">new</span> <span class="t">Counter</span>(); c.n = k; <span class="k">return</span> c }   <span class="c">// E0110</span>
 }
 </code></pre></div>
-<p>Düzeltme: öteki nesnenin bir metodunu çağırın veya değeri bir kurucuda ayarlayın (<code>def this(k: Int) { n = k }</code>).</p>
+<p>Fix: call a method of the other object, or set the value in a constructor (<code>def this(k: Int) { n = k }</code>).</p>
+</div>
 <h3 id="e0111-an-invariant-or-history-on-a-class-with-a-java-superclass"><code>E0111</code> — Üst sınıfı Java sınıfı olan bir sınıfta <code>invariant</code> veya <code>history</code><a class="anchor" href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Bir Java üst sınıfının durumu değiştiren metotları olabilir ve derleyici bunları ne kanıtlayabilir ne de koruyabilir. Yalnızca <code>Object</code> sınıfını veya bir Onion sınıfını genişletin.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> <span class="k">extends</span> java.util.<span class="t">ArrayList</span>[<span class="t">String</span>] {
@@ -1929,10 +1939,10 @@ up; see <a href="#warnings">Warnings</a> above for the <code>W</code> codes.</p>
 <li class="sub"><a href="#e0104-override-changes-a-primitive-return-type">E0104 — Geçersiz kılma, ilkel bir dönüş tipini değiştiriyor</a></li>
 <li class="sub"><a href="#e0105-a-contract-clause-while-contracts-are-off">E0105 — Sözleşmeler kapalıyken bir sözleşme yan tümcesi</a></li>
 <li class="sub"><a href="#e0106-a-contract-that-is-not-pure">E0106 — Saf olmayan bir sözleşme</a></li>
-<li class="sub"><a href="#e0107-old-out-of-place">E0107 — Yersiz old(...)</a></li>
+<li class="sub"><a href="#e0107-old-out-of-place">E0107 — old(...) out of place</a></li>
 <li class="sub"><a href="#e0108-a-history-that-is-not-a-preorder">E0108 — Ön sıralama olmayan bir history</a></li>
 <li class="sub"><a href="#e0109-a-write-that-can-break-a-history">E0109 — Bir history yan tümcesini bozabilecek bir yazma</a></li>
-<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110 — Değişebilir bir nesne üzerinde invariant veya history ya da alanının başka bir nesne üzerinden yazılması</a></li>
+<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110 — an invariant or history on a mutable object, or its field written through another object</a></li>
 <li class="sub"><a href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass">E0111 — Üst sınıfı Java sınıfı olan bir sınıfta invariant veya history</a></li>
 <li class="sub"><a href="#e0112-a-history-that-breaks-when-the-code-runs">E0112 — Kod çalıştığında bozulan bir history</a></li>
 <li class="sub"><a href="#e0113-a-closed-predicate-that-is-false">E0113 — Yanlış çıkan kapalı bir yüklem</a></li>

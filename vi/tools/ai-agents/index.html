@@ -106,7 +106,7 @@
 <main id="site-main" tabindex="-1">
 <h1 id="onion-with-an-ai-agent">Onion với tác tử AI<a class="anchor" href="#onion-with-an-ai-agent" aria-hidden="true" tabindex="-1">#</a></h1>
 <details class="contents-small"><summary>Trên trang này</summary><ul>
-<li><a href="#set-it-up">Thiết lập</a></li>
+<li><a href="#set-it-up">Set it up</a></li>
 <li><a href="#what-the-agent-gets">Tác tử nhận được gì</a></li>
 <li><a href="#instructions-for-a-project">Chỉ dẫn cho dự án</a></li>
 <li><a href="#looking-inside-a-program">Nhìn vào bên trong chương trình</a></li>
@@ -118,40 +118,44 @@
 </ul></details>
 <p class="partly">Các phần tiếng Anh là phần mới, hoặc đã thay đổi sau khi trang này được dịch.</p>
 <p>Một tác tử AI như Claude Code hay Codex đoán Onion dựa vào Java, Scala và Kotlin, và đoán sai. <code>onion mcp</code> cho phép nó hỏi thay vì đoán: kiểm tra mã, tra cứu phương thức và đọc tài liệu của phiên bản bạn đã cài.</p>
-<h2 id="set-it-up">Thiết lập<a class="anchor" href="#set-it-up" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>Cài Onion mới hơn 0.170.0, rồi cài plugin cho tác tử của bạn:</p>
-<div class="table" role="region" aria-label="Tác tử / Cần làm gì" tabindex="0"><table>
-<thead><tr><th>Tác tử</th><th>Cần làm gì</th></tr>
+<div class="english" lang="en">
+<h2 id="set-it-up">Set it up<a class="anchor" href="#set-it-up" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Install Onion, newer than 0.170.0, then the plugin for your agent:</p>
+<div class="table" role="region" aria-label="Agent / What to do" tabindex="0"><table>
+<thead><tr><th>Agent</th><th>What to do</th></tr>
 </thead>
 <tbody>
-<tr><td>Claude Code</td><td><code>claude plugin marketplace add onion-lang/onion</code>, rồi <code>claude plugin install onion@onion-lang</code></td></tr>
-<tr><td>Codex</td><td><code>codex plugin marketplace add onion-lang/onion</code>, rồi <code>codex plugin add onion@onion-lang</code></td></tr>
-<tr><td>Antigravity</td><td><code>git clone --depth 1 https://github.com/onion-lang/onion</code>, rồi <code>agy plugin install ./onion/plugins/onion</code></td></tr>
-<tr><td>Khác</td><td>Khởi động <code>onion</code> với đối số <code>mcp</code>, qua đầu vào và đầu ra chuẩn</td></tr>
+<tr><td>Claude Code</td><td><code>claude plugin marketplace add onion-lang/onion</code>, then <code>claude plugin install onion@onion-lang</code></td></tr>
+<tr><td>Codex</td><td><code>codex plugin marketplace add onion-lang/onion</code>, then <code>codex plugin add onion@onion-lang</code></td></tr>
+<tr><td>Antigravity</td><td><code>git clone --depth 1 https://github.com/onion-lang/onion</code>, then <code>agy plugin install ./onion/plugins/onion</code></td></tr>
+<tr><td>Others</td><td>Start <code>onion</code> with the argument <code>mcp</code>, over standard input and output</td></tr>
 </tbody></table></div>
-<p>Plugin mang lại:</p>
-<div class="table" role="region" aria-label="Phần / Tác dụng / Ở đâu" tabindex="0"><table>
-<thead><tr><th>Phần</th><th>Tác dụng</th><th>Ở đâu</th></tr>
+<p>The plugin brings:</p>
+<div class="table" role="region" aria-label="Part / What it does / Where" tabindex="0"><table>
+<thead><tr><th>Part</th><th>What it does</th><th>Where</th></tr>
 </thead>
 <tbody>
-<tr><td>Skill</td><td>Dạy ngôn ngữ trong một trang, chỉ khi tác tử viết Onion</td><td>Cả ba</td></tr>
-<tr><td>Máy chủ MCP</td><td>Các công cụ bên dưới</td><td>Cả ba</td></tr>
-<tr><td>Kiểm tra sau mỗi lần sửa</td><td>Chạy <code>onion check</code> trên dự án và đưa lỗi cho tác tử, để nó tự sửa mà không hỏi</td><td>Claude Code, Codex</td></tr>
-<tr><td>Máy chủ ngôn ngữ</td><td>Đi tới định nghĩa, tìm tham chiếu</td><td>Claude Code</td></tr>
+<tr><td>Skill</td><td>Teaches the language on one page, only when the agent writes Onion</td><td>All three</td></tr>
+<tr><td>Skill <code>audit</code></td><td>Lets a model of another maker <a href="../../../guide/contracts/#let-another-ai-look-for-holes">look for holes in the contracts</a></td><td>All three</td></tr>
+<tr><td>MCP server</td><td>The tools below</td><td>All three</td></tr>
+<tr><td>Check after each edit</td><td>Runs <code>onion check</code> on the project and hands the errors to the agent, which fixes them without asking</td><td>Claude Code, Codex</td></tr>
+<tr><td>Language server</td><td>Go to definition, find references</td><td>Claude Code</td></tr>
 </tbody></table></div>
 <ul>
-<li><strong>Codex hỏi một lần</strong> xem có tin cậy phép kiểm tra không. Hãy xem nó bằng <code>/hooks</code>.</li>
-<li><strong>Phép kiểm tra không nói gì</strong> khi không có lỗi, và không khởi động gì với các tệp không phải <code>.on</code>.</li>
-<li><strong>Không dùng plugin,</strong> <code>claude mcp add onion -- onion mcp</code> hoặc <code>codex mcp add onion -- onion mcp</code> chỉ thêm các công cụ.</li>
+<li><strong>Codex asks once</strong> whether to trust the check. Look at it with <code>/hooks</code>.</li>
+<li><strong>The check says nothing</strong> when there are no errors, and starts nothing for files other than <code>.on</code>.</li>
+<li><strong>Without the plugin,</strong> <code>claude mcp add onion -- onion mcp</code> or <code>codex mcp add onion -- onion mcp</code> adds
+the tools alone.</li>
 </ul>
-<p>Để chia sẻ các công cụ với mọi người cùng làm dự án, hãy commit một tệp <code>.mcp.json</code> ở thư mục gốc của dự án:</p>
+<p>To share the tools with everyone who works on a project, commit a <code>.mcp.json</code> at its top:</p>
 <div class="code"><pre tabindex="0"><code class="language-json">{
   <span class="s">"mcpServers"</span>: {
     <span class="s">"onion"</span>: { <span class="s">"command"</span>: <span class="s">"onion"</span>, <span class="s">"args"</span>: [<span class="s">"mcp"</span>] }
   }
 }
 </code></pre></div>
-<p><code>onion</code> phải nằm trong <code>PATH</code>. Nếu không, hãy viết đường dẫn đầy đủ.</p>
+<p><code>onion</code> must be on the <code>PATH</code>. Otherwise write its full path.</p>
+</div>
 <h2 id="what-the-agent-gets">Tác tử nhận được gì<a class="anchor" href="#what-the-agent-gets" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="table" role="region" aria-label="Công cụ / Tác dụng" tabindex="0"><table>
 <thead><tr><th>Công cụ</th><th>Tác dụng</th></tr>
@@ -302,6 +306,7 @@ You write every clause; the message names the one that is missing, or values tha
 }
 <span class="k">def</span> <span class="f">root</span>(n: <span class="t">Int</span>): <span class="t">Int</span>
   <span class="k">requires</span> <span class="n">0</span> &lt;= n &amp;&amp; n &lt;= <span class="n">1000000</span>
+  <span class="k">ensures</span> <span class="n">0</span> &lt;= result &amp;&amp; result &lt;= <span class="n">1000</span>
   <span class="k">ensures</span> result * result &lt;= n &amp;&amp; n &lt; (result + <span class="n">1</span>) * (result + <span class="n">1</span>)
 {
   <span class="k">var</span> r = <span class="n">0</span>
@@ -310,8 +315,16 @@ You write every clause; the message names the one that is missing, or values tha
   { r++ }
   <span class="k">return</span> r
 }
+<span class="k">def</span> <span class="f">fill</span>(xs: <span class="t">Int</span>[], v: <span class="t">Int</span>): <span class="t">void</span>
+  <span class="f">ensures</span> (<span class="n">0</span>..&lt;xs.length).all { i -&gt; xs[i] == v }
+{
+  <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; xs.length; i++
+    <span class="f">invariant</span> (<span class="n">0</span>..&lt;i).all { j -&gt; xs[j] == v }
+  { xs[i] = v }
+}
 </code></pre></div>
 <ul>
+<li>A method that reorders an array promises to lose nothing: <code>ensures xs.toList.sorted() == old(xs.toList.sorted())</code>.</li>
 <li>State what a caller sees, through public methods. Do not copy the body into the clause.</li>
 <li><code>Int</code> overflow counts: bound the inputs in <code>requires</code>, and no more tightly than needed.</li>
 <li>Never weaken a clause, or add <code>@Loose</code> or <code>@Trusted</code>, only to make an error go away. Tell the user.</li>
@@ -355,7 +368,7 @@ You write every clause; the message names the one that is missing, or values tha
 </footer>
 </main>
 <nav class="contents" aria-label="Trên trang này"><p>Trên trang này</p><ul>
-<li><a href="#set-it-up">Thiết lập</a></li>
+<li><a href="#set-it-up">Set it up</a></li>
 <li><a href="#what-the-agent-gets">Tác tử nhận được gì</a></li>
 <li><a href="#instructions-for-a-project">Chỉ dẫn cho dự án</a></li>
 <li><a href="#looking-inside-a-program">Nhìn vào bên trong chương trình</a></li>

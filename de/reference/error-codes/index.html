@@ -170,10 +170,10 @@
 <li class="sub"><a href="#e0104-override-changes-a-primitive-return-type">E0104: Überschreiben ändert einen primitiven Rückgabetyp</a></li>
 <li class="sub"><a href="#e0105-a-contract-clause-while-contracts-are-off">E0105: Vertragsklausel bei ausgeschalteten Verträgen</a></li>
 <li class="sub"><a href="#e0106-a-contract-that-is-not-pure">E0106: Ein Vertrag, der nicht rein ist</a></li>
-<li class="sub"><a href="#e0107-old-out-of-place">E0107: old(...) an der falschen Stelle</a></li>
+<li class="sub"><a href="#e0107-old-out-of-place">E0107 — old(...) out of place</a></li>
 <li class="sub"><a href="#e0108-a-history-that-is-not-a-preorder">E0108: Ein history, das keine Quasiordnung ist</a></li>
 <li class="sub"><a href="#e0109-a-write-that-can-break-a-history">E0109: Ein Schreibzugriff, der ein history verletzen kann</a></li>
-<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110: invariant oder history über ein veränderliches Objekt, oder sein Feld über ein anderes Objekt geschrieben</a></li>
+<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110 — an invariant or history on a mutable object, or its field written through another object</a></li>
 <li class="sub"><a href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass">E0111: invariant oder history in einer Klasse mit Java-Oberklasse</a></li>
 <li class="sub"><a href="#e0112-a-history-that-breaks-when-the-code-runs">E0112: Ein history, das beim Ausführen des Codes verletzt wird</a></li>
 <li class="sub"><a href="#e0113-a-closed-predicate-that-is-false">E0113: Ein geschlossenes Prädikat, das falsch ist</a></li>
@@ -948,18 +948,24 @@ what is supported.</p>
 }
 </code></pre></div>
 <p>Lösung: Rufen Sie eine reine Methode auf (<code>xs.size</code>, <code>xs.get(0)</code>), oder nehmen Sie diese Arbeit aus dem Vertrag heraus.</p>
-<h3 id="e0107-old-out-of-place"><code>E0107</code>: <code>old(...)</code> an der falschen Stelle<a class="anchor" href="#e0107-old-out-of-place" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>old(e)</code> ist der Wert von <code>e</code> beim Eintritt in eine Methode. Diese Bedeutung hat es nur in einem <code>ensures</code> oder <code>history</code>. In einem <code>requires</code> oder <code>invariant</code> gibt es keinen früheren Zustand, auf den man blicken könnte.</p>
+<div class="english" lang="en">
+<h3 id="e0107-old-out-of-place"><code>E0107</code> — <code>old(...)</code> out of place<a class="anchor" href="#e0107-old-out-of-place" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>old(e)</code> is the value of <code>e</code> on entry to a method. It means that only in an <code>ensures</code> or a
+<code>history</code>. In a <code>requires</code> or an <code>invariant</code> there is no earlier state to look at.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
   <span class="k">var</span> n: <span class="t">Int</span>
 <span class="k">public</span>:
   <span class="k">def</span> <span class="f">f</span>(): <span class="t">void</span> <span class="k">requires</span> <span class="f">old</span>(n) &gt; <span class="n">0</span> { }   <span class="c">// E0107</span>
 }
 </code></pre></div>
-<p>Lösung: Verwenden Sie den Wert in einem <code>requires</code> direkt, oder verschieben Sie die Bedingung in ein <code>ensures</code>.</p>
-<p>In einem Lambda ist <code>old(...)</code> auch in einem <code>ensures</code> oder <code>history</code> E0107: Der Eintrittswert liegt im Frame der Methode, und ein Lambda kann ihn nicht lesen (es kann <code>result</code> und die Parameter erfassen, aber nicht <code>old(...)</code>). Übergeben Sie den Wert als Argument:</p>
-<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">f</span>(): <span class="t">void</span> <span class="f">ensures</span> ((o: <span class="t">Int</span>) -&gt; n &gt;= o).<span class="f">call</span>(<span class="f">old</span>(n)) { n = n + <span class="n">1</span> }
+<p>Fix: use the plain value in a <code>requires</code>, or move the condition to an <code>ensures</code>.</p>
+<p>Inside a lambda, <code>old(...)</code> is E0107 in a <code>history</code>, which also runs: the value on entry lives in the
+method's own frame, which a lambda cannot read. Pass the value in as an argument instead:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">history</span> n &gt;= <span class="n">0</span> &amp;&amp; ((o: <span class="t">Int</span>) -&gt; n &gt;= o).<span class="f">call</span>(<span class="f">old</span>(n))
 </code></pre></div>
+<p>An <code>ensures</code> takes it inside a lambda: <code>(0..&lt;xs.length).all { i -&gt; xs[i] == old(xs[i]) }</code>. The compiler
+proves such a clause. <code>--contracts runtime</code> does not check it (<code>W0026</code>).</p>
+</div>
 <h3 id="e0108-a-history-that-is-not-a-preorder"><code>E0108</code>: Ein <code>history</code>, das keine Quasiordnung ist<a class="anchor" href="#e0108-a-history-that-is-not-a-preorder" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Ein <code>history</code> verbindet zwei Zustände eines Objekts. Es muss reflexiv (<code>h(a, a)</code> gilt) und transitiv sein, damit das Prüfen jedes einzelnen Aufrufs das ganze Leben des Objekts prüft. <code>n == old(n) + 1</code> ist keines von beiden; <code>n &gt; old(n)</code> ist nicht reflexiv.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
@@ -991,15 +997,18 @@ what is supported.</p>
 <li>Kann der Compiler nicht entscheiden, ob ein Schreibzugriff das history einhält, gibt er die Warnung <code>W0024</code> aus.</li>
 <li>Ein Schreibzugriff über ein anderes Objekt (<code>o.n = 0</code>) ist <code>E0110</code>.</li>
 </ul>
-<h3 id="e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object"><code>E0110</code>: <code>invariant</code> oder <code>history</code> über ein veränderliches Objekt, oder sein Feld über ein anderes Objekt geschrieben<a class="anchor" href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Eine Klausel darf nur Felder nennen, deren Typ primitiv, <code>String</code>, ein Enum oder ein Record ist. Eine <code>List</code> oder ein anderes Objekt kann sich ändern, ohne dass diese Klasse davon erfährt.</p>
+<div class="english" lang="en">
+<h3 id="e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object"><code>E0110</code> — an <code>invariant</code> or <code>history</code> on a mutable object, or its field written through another object<a class="anchor" href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A clause may name only fields of a primitive, <code>String</code>, enum or record type. A <code>List</code> or another object
+can change without this class noticing.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
   <span class="k">var</span> items: java.util.<span class="t">List</span>
   <span class="k">invariant</span> items != <span class="k">null</span>   <span class="c">// E0110</span>
 }
 </code></pre></div>
-<p>Lösung: Nennen Sie ein Feld eines dieser Typen, oder rufen Sie eine reine Methode auf, die das Objekt liest.</p>
-<p>Ein Feld, das eine Klausel nennt, darf nur über <code>this</code> geschrieben werden (<code>n</code> oder <code>this.n</code>):</p>
+<p>Fix: name a field of such a type, or call a pure method that reads the object.</p>
+<p>A clause may also name the length of an array that a <code>val</code> holds (<code>invariant n &lt;= items.length</code>): it never changes.</p>
+<p>A field that a clause names may be written only through <code>this</code> (<code>n</code> or <code>this.n</code>):</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
 <span class="k">protected</span>:
   <span class="k">var</span> n: <span class="t">Int</span>
@@ -1010,7 +1019,8 @@ what is supported.</p>
   <span class="k">static</span> <span class="k">def</span> <span class="f">at</span>(k: <span class="t">Int</span>): <span class="t">Counter</span> { <span class="k">val</span> c = <span class="k">new</span> <span class="t">Counter</span>(); c.n = k; <span class="k">return</span> c }   <span class="c">// E0110</span>
 }
 </code></pre></div>
-<p>Lösung: Rufen Sie eine Methode des anderen Objekts auf, oder setzen Sie den Wert in einem Konstruktor (<code>def this(k: Int) { n = k }</code>).</p>
+<p>Fix: call a method of the other object, or set the value in a constructor (<code>def this(k: Int) { n = k }</code>).</p>
+</div>
 <h3 id="e0111-an-invariant-or-history-on-a-class-with-a-java-superclass"><code>E0111</code>: <code>invariant</code> oder <code>history</code> in einer Klasse mit Java-Oberklasse<a class="anchor" href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Eine Java-Oberklasse kann Methoden haben, die den Zustand ändern, und der Compiler kann sie weder beweisen noch überwachen. Erweitern Sie nur <code>Object</code> oder eine Onion-Klasse.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> <span class="k">extends</span> java.util.<span class="t">ArrayList</span>[<span class="t">String</span>] {
@@ -1929,10 +1939,10 @@ up; see <a href="#warnings">Warnings</a> above for the <code>W</code> codes.</p>
 <li class="sub"><a href="#e0104-override-changes-a-primitive-return-type">E0104: Überschreiben ändert einen primitiven Rückgabetyp</a></li>
 <li class="sub"><a href="#e0105-a-contract-clause-while-contracts-are-off">E0105: Vertragsklausel bei ausgeschalteten Verträgen</a></li>
 <li class="sub"><a href="#e0106-a-contract-that-is-not-pure">E0106: Ein Vertrag, der nicht rein ist</a></li>
-<li class="sub"><a href="#e0107-old-out-of-place">E0107: old(...) an der falschen Stelle</a></li>
+<li class="sub"><a href="#e0107-old-out-of-place">E0107 — old(...) out of place</a></li>
 <li class="sub"><a href="#e0108-a-history-that-is-not-a-preorder">E0108: Ein history, das keine Quasiordnung ist</a></li>
 <li class="sub"><a href="#e0109-a-write-that-can-break-a-history">E0109: Ein Schreibzugriff, der ein history verletzen kann</a></li>
-<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110: invariant oder history über ein veränderliches Objekt, oder sein Feld über ein anderes Objekt geschrieben</a></li>
+<li class="sub"><a href="#e0110-an-invariant-or-history-on-a-mutable-object-or-its-field-written-through-another-object">E0110 — an invariant or history on a mutable object, or its field written through another object</a></li>
 <li class="sub"><a href="#e0111-an-invariant-or-history-on-a-class-with-a-java-superclass">E0111: invariant oder history in einer Klasse mit Java-Oberklasse</a></li>
 <li class="sub"><a href="#e0112-a-history-that-breaks-when-the-code-runs">E0112: Ein history, das beim Ausführen des Codes verletzt wird</a></li>
 <li class="sub"><a href="#e0113-a-closed-predicate-that-is-false">E0113: Ein geschlossenes Prädikat, das falsch ist</a></li>

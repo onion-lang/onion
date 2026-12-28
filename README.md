@@ -2,9 +2,91 @@
 
 ## Onion — Scripts that grow into programs. [![Build Status](https://github.com/onion-lang/onion/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/onion-lang/onion/actions)
 
-Onion is a statically typed language that runs on the JVM and calls Java directly.
-Start with a few lines and one command. Keep the same file as it becomes a tool, a web
-service and a jar.
+Onion is a statically typed language that runs on the JVM and calls Java directly. You run a
+file with one command, and the compiler checks what your functions promise.
+
+## The bug your test does not find
+
+`middle` gives the number halfway between two others. `requires` says what it needs, and
+`ensures` says what it gives back. Both are ordinary `Boolean` expressions.
+
+```scala onion
+// middle.on
+def middle(lo: Int, hi: Int): Int
+  requires 0 <= lo && lo <= hi
+  ensures lo <= result && result <= hi
+  = (lo + hi) / 2
+
+println(middle(10, 20))
+```
+
+```console
+$ onion middle.on
+[W0028] middle.on:2:1: warning: 'middle' can break its ensures: for example when
+lo = 536870914, hi = 1619001342, result = -1069547520. Strengthen its requires or an
+invariant, weaken the ensures, or fix the body
+1 warning(s)
+15
+```
+
+The answer, 15, is right, and a test with these numbers would pass. The compiler looked at
+**every** `Int` instead: `lo + hi` can pass the largest one and turn negative. Write
+`lo + (hi - lo) / 2`, and the warning is gone. That is a proof, not a longer test.
+
+**Let an AI write the code, and read the promise.** `@Verified` makes a broken promise an
+error. It also refuses a promise with a gap:
+
+```scala onion
+@Verified
+class Account {
+  var held: Int = 0
+  invariant held >= 0
+public:
+  def balance(): Int
+    ensures result == held
+    = held
+
+  def withdraw(amount: Int): Boolean
+    requires amount > 0
+    ensures result == (amount <= old(balance()))
+  {
+    if amount > held { return false }
+    held -= amount
+    return true
+  }
+}
+```
+
+```console
+$ onionc account.on
+account.on:10:7: [E0137] the ensures of 'withdraw' leaves `balance()` open: more than one
+value is allowed. Say which it is, or write `@Loose` on the method when that is meant.
+For example when balance() = 9 or 8.
+  10 |   def withdraw(amount: Int): Boolean
+     |       ~~~~~~~~
+1 error to fix.
+```
+
+`withdraw` says when it succeeds, but not what happens to the money. One more line closes the gap:
+
+```txt
+    ensures balance() == (if result { old(balance()) - amount } else { old(balance()) })
+```
+
+You write no proofs. A loop may need an `invariant`: one line that stays true in every round.
+
+**What it does not do.** What it cannot follow is reported as not proved, never as proved.
+
+- It does not follow `Float` and `Double` arithmetic, or the elements of a `List` or `Map`.
+- It has no "for all elements" clause yet.
+- A proof covers a method that returns, not an endless loop or a thrown exception.
+- Whether the promise is the one you wanted is still yours to read.
+
+Contracts are a preview feature. [The guide](docs/guide/contracts.md) has the rest.
+
+## From a script to a program
+
+Start with a few lines. Keep the same file as it becomes a tool, a web service and a jar.
 
 **1. A script.** No class, no project, no build step. It is type-checked before it runs.
 

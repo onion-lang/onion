@@ -30,6 +30,12 @@ Onion は 1.0 の前に、構文とライブラリを整理しています。影
 - `yield` は予約語になりました。Java のメソッドは ``Thread::`yield`()`` と呼びます。
 - 手で直すもの: `--law-seed` と `--law-samples` は `--contract-seed` と `--contract-samples` に、`--no-check-laws` は `--contracts off` に変わりました。
 
+次の変更には書き換えの規則がありません。直し方を選べるのはあなただけだからです。
+
+- **`var` は最初に決まった型を保ちます**（後の代入で E0000）。`var r: Result[Object, String]` のように、広い型を宣言してください。どの型が正しいかは、後で何を代入するかで決まります。
+- **`null` に対する `match` は例外を投げます**（`NullPointerException`。コンパイルエラーは出ません）。`case null => ...` を足してください。値がないときに何を返すかは、あなたが決めることです。`null` は実行時にしか現れないので、コンパイラには見えません。
+- **絞り込み（narrowing、条件で型を狭めること）と `is` は、使う場所で効きます**（絞り込んだ値を広い型のリストや変数に入れると E0000）。表「[より正確に決まるようになった型](#types-that-are-found-more-exactly)」のとおり、広い型を宣言してください。
+
 ## 数値
 
 | 以前 | 現在 | 書き方 |
@@ -57,7 +63,7 @@ Onion は 1.0 の前に、構文とライブラリを整理しています。影
 - リストの `first`・`last`・`head`・`maxBy`・`minBy` も null になることがあります。値が必ずあるときは `xs[0]` と書くか、`!!` を付けます。
 - `db.queryValue` は `Object?` です。ほかの呼び出しは [null 安全のガイド](../guide/null-safety.md#library-calls-that-can-return-null)にあります。
 
-## より正確に決まるようになった型
+## より正確に決まるようになった型 {#types-that-are-found-more-exactly}
 
 | 以前 | 現在 | 書き方 |
 |---|---|---|

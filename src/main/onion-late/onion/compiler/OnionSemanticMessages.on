@@ -874,6 +874,22 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   static def privateAccessHintKey(owner: Object): String =
     if (if isApplied(owner) { asApplied(owner).raw() as Object } else { owner }) is TypedAST.ClassDefinition { "suggestion.privateAccessHint" } else { "suggestion.privateAccessHintExternal" }
 
+  /**
+   * The module of a library class whose every method of this name is package-private:
+   * `internal` in Onion source, no access modifier in Java (#4297). Null otherwise.
+   */
+  static def internalLibraryModule(owner: Object, name: String): String? {
+    val raw: Object = if isApplied(owner) { asApplied(owner).raw() as Object } else { owner }
+    if raw is TypedAST.ClassDefinition || !(raw is TypedAST.ClassType) { return null }
+    val methods = (raw as TypedAST.ClassType).methods(name)
+    if methods.length == 0 { return null }
+    val access = Modifier::PUBLIC | Modifier::PROTECTED | Modifier::PRIVATE
+    foreach m: TypedAST.Method in methods { if (m.modifier() & access) != 0 { return null } }
+    val shown = rawName(raw as TypedAST.ClassType)
+    val dot = shown.lastIndexOf(".")
+    return if dot < 0 { null } else { shown.substring(0, dot) }
+  }
+
   static def missingReturn(items: Object[]): String {
     val returnType = items[1]
     if (returnType as TypedAST.Type).isBottomType() { return message("error.semantic.nothingReturns") }
@@ -2895,7 +2911,10 @@ public:
         val baseMessage = format(message("error.semantic.methodNotAccessible"),
           [objectTypeName(items[0]), str(items[1]), typeNames(typeArray(items[2])), classTypeName(items[3])])
         val factory = if str(items[1]) == "new" { factoryHint(items[0], typeArray(items[2])) } else { null }
-        return appendSuggestion(baseMessage, if factory != null { factory } else { message(privateAccessHintKey(items[0])) })
+        if factory != null { return appendSuggestion(baseMessage, factory) }
+        val owning = internalLibraryModule(items[0], str(items[1]))
+        if owning != null { return appendSuggestion(baseMessage, format(message("suggestion.internalAccessHint"), [str(items[1]), owning])) }
+        return appendSuggestion(baseMessage, message(privateAccessHintKey(items[0])))
       case "FIELD_NOT_ACCESSIBLE" =>
         val baseMessage = format(message("error.semantic.fieldNotAccessible"), [classTypeName(items[0]), str(items[1]), classTypeName(items[2])])
         if componentsOf(items[0]).contains(str(items[1])) {

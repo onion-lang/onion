@@ -94,6 +94,13 @@ println(note())
       assertEquals(["E0005", "E0002"], found)
     }
 
+    test("E0013 on a library's internal function names `internal` and its module (#4297)") {
+      val found = compileInto(newDirectory(), [lib()], ["app.on": "import { geo.* }\nprintln(geoMain::hidden())"]).allErrors()
+      assertEquals(["E0013"], presentCodes(found))
+      assert(found[0].text.contains("`internal`"))
+      assert(found[0].text.contains("geo"))
+    }
+
     test("a class of the library whose name ends in Main is not a file's top level") {
       val library = compiled([], ["geo.on": "module geo\nclass DoMain { public: static def go(): Int = 1 }"])
       val found = compileInto(newDirectory(), [library], ["app.on": "import { geo.* }\nprintln(go())"]).allErrors()

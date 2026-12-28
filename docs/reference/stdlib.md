@@ -2539,6 +2539,8 @@ A range is written as npm and Cargo do:
 | `1.2`, `1.2.x` | Any 1.2 |
 | `>=1.2 <3` | Both. A comma does as well as a space |
 | `1.x \|\| >=3` | Either |
+| `1.2.0 - 1.4` | `>=1.2.0 <=1.4`, so any 1.4. Spaces around the hyphen |
+| `1.2.3` | Exactly 1.2.3, as in npm (Cargo reads `^1.2.3`) |
 
 A pre-release is taken only where the range names one of the same version: `>=2.0.0-rc.1` takes `2.0.0-rc.2`, but not
 `2.1.0-beta`. The build takes no part in `==` and `<`.

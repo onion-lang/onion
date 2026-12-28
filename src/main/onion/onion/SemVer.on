@@ -23,6 +23,7 @@ final class SemVer conforms Comparable[SemVer] {
   static val FORM: Pattern = Pattern::compile("[vV]?" + NUMBER + "\\." + NUMBER + "\\." + NUMBER +
     "(?:-([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?(?:\\+([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?")
   static val TERM: Pattern = Pattern::compile("(\\^|~|>=|<=|>|<|=)?[vV]?([0-9]+|[xX*])(?:\\.([0-9]+|[xX*]))?(?:\\.([0-9]+|[xX*]))?(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?")
+  static val HYPHEN: Pattern = Pattern::compile("([vV]?[0-9xX*]\\S*)\\s+-\\s+([vV]?[0-9xX*]\\S*)")
   static val DIGITS: Pattern = Pattern::compile("[0-9]+")
 
   val numbers: Long[]
@@ -132,8 +133,11 @@ final class SemVer conforms Comparable[SemVer] {
   }
 
   def meetsAll(terms: String, range: String): Boolean {
+    // npm's hyphen range: `1.2.0 - 1.4` is `>=1.2.0 <=1.4`, spaces around the hyphen required.
+    val hyphen = HYPHEN.matcher(terms.trim())
+    val written = if hyphen.matches() { ">=" + hyphen.group(1) + " <=" + hyphen.group(2) } else { terms }
     // `>= 1.2` is `>=1.2`.
-    val text = terms.trim().replaceAll("([\\^~<>=])\\s+", "$1")
+    val text = written.trim().replaceAll("([\\^~<>=])\\s+", "$1")
     if text.isEmpty() { throw badRange(range) }
     val named = new ArrayList[SemVer]()
     var all: Boolean = true
@@ -210,6 +214,8 @@ public:
    *   1.2, 1.2.x    any 1.2
    *   >=1.2 <3      both; a comma does as well as a space
    *   1.x || >=3    either
+   *   1.2.0 - 1.4   >=1.2.0 <=1.4, so any 1.4 (spaces around the hyphen)
+   *   1.2.3         exactly 1.2.3, as in npm (Cargo would read ^1.2.3)
    *
    * A pre-release is taken only where the range names one of the same version: `>=2.0.0-rc.1`
    * takes `2.0.0-rc.2` and not `2.1.0-beta`. Throws for a text that is no range.

@@ -242,7 +242,12 @@ private:
   }
 
   static def bytesIn(part: String): Byte[]? {
-    try { return Codec::base64UrlDecodeBytes(part) } catch e: IllegalArgumentException { return null }
+    var bytes: Byte[]? = null
+    try { bytes = Codec::base64UrlDecodeBytes(part) } catch e: IllegalArgumentException { return null }
+    // Padding, or changed bits in the last character that decoding drops, would be another
+    // spelling of the same token: a denylist of token texts could then be passed by.
+    if Codec::base64UrlEncodeBytes(bytes as Byte[]) != part { return null }
+    return bytes
   }
 
   static def objectIn(part: String): Map[String, Object?]? {

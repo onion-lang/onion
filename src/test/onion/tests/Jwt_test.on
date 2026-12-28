@@ -30,6 +30,22 @@ public:
       """, "SIGNATURE\nSIGNATURE\nMALFORMED\nMALFORMED\nMALFORMED\n")
     }
 
+    test("only the exact text of a token verifies, not another spelling of it") {
+      check("""
+        val tokens = Jwt::secret(KEY)
+        val text = tokens.sign(["sub": "42"], 60L)
+        val sig = text.split("\\.")[2]
+        val last = sig.substring(sig.length() - 1)
+        // The last of 43 characters carries 2 bits that decoding drops: flip one of them.
+        val alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+        val i = alphabet.indexOf(last)
+        val sibling = alphabet.substring(i ^ 1, (i ^ 1) + 1)
+        println(tokens.verify(text.substring(0, text.length() - 1) + sibling).getError())
+        println(tokens.verify(text + "=").getError())
+        println(tokens.verify(text).isOk())
+      """, "MALFORMED\nMALFORMED\ntrue\n")
+    }
+
     test("a token cannot choose its algorithm") {
       check("""
         val body = Codec::base64UrlEncode("{\"sub\":\"1\",\"exp\":99999999999}")

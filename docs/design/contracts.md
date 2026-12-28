@@ -911,7 +911,6 @@ warning keeps old programs building.
 
 - the contract of a method in a separately compiled module, which only the older checks read;
 - `history`, which the older `ProofRun` still proves, for `Int` alone;
-- `old(xs[i])` in a clause about every element, for what stays as it was;
 - `Float` and `Double`, what a `try` leaves behind, the elements of a `Map`, and those of a `List` after a change.
 
 **Clauses about every element.** `xs.all { x -> p }` is a free yes or no, tied down by facts. When it is
@@ -919,6 +918,11 @@ no, `p` fails at one unknown position in the range. When it is yes, `p` holds at
 example of the solver's goes against it there. Only positions that the method speaks of are tried, so a
 proof is a proof, and an example that rests on such a clause is not reported as a mistake. The second run
 looks at the first few elements one by one, and what it finds is real (`Claims.on`).
+
+**The same numbers in another order.** `xs.toList.sorted() == ys.toList.sorted()` means that both arrays hold each
+number equally often. When it is yes or no, that is said of one unknown number for each such clause. A write takes one
+number away and puts one in its place, so no element needs to be looked at. Counting is dear: only a
+question about such a clause is asked with it.
 
 **Not built, a separate piece of work:** the framing rule 2 (a write through another instance); a
 `ContractTable` read from a library jar (the built-in `Shape` entry is built); the effective contract of

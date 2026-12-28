@@ -137,15 +137,28 @@ class ContractProofFuzzSpec extends ShellSuite {
     return out
   }
 
+  /** The same numbers as before, in any order. */
+  static val SAME: String = "xs.toList.sorted() == old(xs.toList.sorted())"
+
   /** A write into an array of any length, or a loop over it with a guess at what the loop keeps. */
   def write(r: Random, depth: Int): String {
     val at = ["a", "b", "0", "xs.length - 1", "xs.length - 1 - a"][r.nextInt(5)]
     val v = ["a", "b", "xs[#{at}] + 1", "xs[xs.length - 1 - (#{at})]", "2"][r.nextInt(5)]
     val inside = "#{at} >= 0 && #{at} < xs.length"
-    return r.nextInt(if depth == 0 { 3 } else { 5 }) match {
-      case 0 | 1 => "if #{inside} { xs[#{at}] = #{v} }"
+    return r.nextInt(if depth == 0 { 4 } else { 7 }) match {
+      case 0 => "if #{inside} { xs[#{at}] = #{v} }"
       case 2 => "if a < b { return }"
-      case 3 => "if a == b { #{write(r, depth - 1)} } else { #{write(r, depth - 1)} }"
+      case 1 | 3 => {
+        val other = ["a", "b", "0", "xs.length - 1"][r.nextInt(4)]
+        "if #{inside} && #{other} >= 0 && #{other} < xs.length { val t = xs[#{at}]; xs[#{at}] = xs[#{other}]; xs[#{other}] = #{["t", "t", "t", "a"][r.nextInt(4)]} }"
+      }
+      case 4 => {
+        count += 1
+        val k = "k" + count
+        val end = ["xs.length - 1 - #{k}", "0", "#{k}"][r.nextInt(3)]
+        "for var #{k}: Int = 0; #{k} < xs.length; #{k}++ invariant #{k} >= 0 invariant #{SAME} { val t = xs[#{k}]; xs[#{k}] = xs[#{end}]; xs[#{end}] = t }"
+      }
+      case 5 => "if a == b { #{write(r, depth - 1)} } else { #{write(r, depth - 1)} }"
       case _ => {
         count += 1
         val k = "k" + count
@@ -159,6 +172,7 @@ class ContractProofFuzzSpec extends ShellSuite {
 
   /** What each element is, compared with what was there: `old(xs[...])` inside the braces. */
   def frame(r: Random): String {
+    if r.nextInt(2) == 0 { return SAME.replace("==", ["==", "==", "!="][r.nextInt(3)]) }
     val was = ["old(xs[q])", "old(xs[q]) + 1", "old(xs[xs.length - 1 - q])", "old(xs[q] + a)", "a"][r.nextInt(5)]
     val but = ["", "", "q == a || ", "q == b || a < b || ", "q == 0 || "][r.nextInt(5)]
     return "(0..<xs.length).all { q -> #{but}xs[q] #{["==", "==", ">=", "!="][r.nextInt(4)]} #{was} }"
@@ -174,9 +188,9 @@ class ContractProofFuzzSpec extends ShellSuite {
       val body = "#{write(r, 1)}\n#{write(r, 1)}"
       claims << frame(r)
       val head = "(xs: Int[], a: Int, b: Int): void "
-      plain.append("def w#{i}#{head}{\n#{body.replaceAll("invariant .* \\} \\{ xs", "{ xs")}\n}\n")
+      plain.append("def w#{i}#{head}{\n#{body.replaceAll("invariant .* \\} \\{ xs", "{ xs").replaceAll("invariant \\w+ >= 0 invariant xs.toList.*? \\{ val", "{ val")}\n}\n")
       // Outside a contract, a copy stands for what was there.
-      val checked = claims[i].replaceAll("old\\(xs\\[(.*?)\\]( \\+ a)?\\)", "(was[$1]$2)")
+      val checked = claims[i].replaceAll("old\\(xs\\[(.*?)\\]( \\+ a)?\\)", "(was[$1]$2)").replace("old(xs.", "(was.")
       plain.append("def c#{i}(xs: Int[], a: Int, b: Int): Boolean { val was = new Int[xs.length]; foreach i in 0..<xs.length { was[i] = xs[i] }\n w#{i}(xs, a, b); return #{checked} }\n")
       stated.append("def w#{i}#{head}\n requires xs.length <= 2 && a >= 0 && a <= 1 && b >= 0 && b <= 1 && xs.toList.all { x -> x >= 0 && x <= 1 }\n ensures #{claims[i]}\n{\n#{body}\n}\n")
     }

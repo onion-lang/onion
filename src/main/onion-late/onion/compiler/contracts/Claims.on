@@ -29,18 +29,52 @@ public:
   val done: HashSet[String] = new HashSet[String]()
 }
 
+/**
+ * Two arrays hold the same numbers, in any order. `holds` is a free yes or no, and `at(v)` says whether both hold
+ * the number v equally often:
+ *
+ *   when it is no, they do not hold `number` equally often
+ *   when it is yes, they hold every number equally often: written out for the `number` of each claim that is not so
+ */
+final class SameNumbers(val holds: Int, val number: Word, val at: (Word) -> Int) {
+public:
+  val done: HashSet[String] = new HashSet[String]()
+}
+
 /** The claims about every element that one run has met. */
 final class Claims(val words: Words) {
   /** Positions tried in one method, over all its claims. */
   static val MOST: Int = 600
   val gates: Circuit = words.circuit()
   val met: ArrayList[Claim] = new ArrayList[Claim]()
+  val same: ArrayList[SameNumbers] = new ArrayList[SameNumbers]()
+  /** What is so of `met`. */
+  val every: ArrayList[Int] = new ArrayList[Int]()
+  /** What is so of `same`. Counting is dear, so only a question about such a claim is asked with it. */
+  val counting: ArrayList[Int] = new ArrayList[Int]()
   val places: LinkedHashMap[String, Word] = new LinkedHashMap[String, Word]()
   var reading: ArrayList[Word]? = null
   var tried: Int = 0
 
 public:
-  def isEmpty(): Boolean = met.isEmpty()
+  def isEmpty(): Boolean = met.isEmpty() && same.isEmpty()
+
+  /** Whether one of the variables `asked` is a claim that two arrays hold the same numbers. */
+  def asksToCount(asked: java.util.BitSet): Boolean {
+    foreach c in same { if asked.get(Math::abs(c.holds)) { return true } }
+    return false
+  }
+
+  def everyLaws(): List[Int] = every
+  def countingLaws(): List[Int] = counting
+
+  /** The claim that two arrays hold the same numbers. */
+  def addSame(holds: Int, number: Word, at: (Word) -> Int): void {
+    val claim = new SameNumbers(holds, number, at)
+    claim.done.add(number.id())
+    counting.add(gates.disj(holds, -at(number)))
+    same.add(claim)
+  }
 
   /** The method, or the lambda being followed, speaks of position `i`. */
   def place(i: Word): void {
@@ -68,7 +102,7 @@ public:
       claim.offsets[none.id()] = none
     }
     claim.done.add(first.id())
-    words.law(gates.disj(holds, gates.conj(there, -gates.conj(at.returned(), at.holds()))))
+    every.add(gates.disj(holds, gates.conj(there, -gates.conj(at.returned(), at.holds()))))
     met.add(claim)
     return new Tried(gates.disj(holds, at.returned()), holds)
   }
@@ -78,9 +112,27 @@ public:
    * go against them. Gives false when there is nothing to add: then the example goes by every
    * claim, at every position the method speaks of.
    */
-  def refine(model: Boolean[]): Boolean = refined(model, false) || refined(model, true)
+  def refine(model: Boolean[], counted: Boolean): Boolean =
+    if counted { refinedSame(model) } else { refined(model, false) || refined(model, true) }
 
 private:
+  def refinedSame(model: Boolean[]): Boolean {
+    val all = gates.upToDate(model)
+    var more = false
+    foreach c in same {
+      if !gates.wasAsked(c.holds) || !gates.isSo(c.holds, all) { continue }
+      foreach other in same {
+        if other.number.width != c.number.width || !gates.wasAsked(other.holds) || gates.isSo(other.holds, all) { continue }
+        if tried < MOST && c.done.add(other.number.id()) {
+          tried += 1
+          counting.add(gates.disj(-c.holds, c.at.call(other.number)))
+          more = true
+        }
+      }
+    }
+    return more
+  }
+
   /** The ends of a range seldom matter: they are thought of last. */
   def refined(model: Boolean[], ends: Boolean): Boolean {
     var all = gates.upToDate(model)
@@ -118,6 +170,6 @@ private:
     reading = new ArrayList[Word]()
     val at = c.body.call(i, path)
     reading = null
-    words.law(gates.disj(-path, gates.conj(at.returned(), at.holds())))
+    every.add(gates.disj(-path, gates.conj(at.returned(), at.holds())))
   }
 }

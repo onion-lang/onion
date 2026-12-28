@@ -39,7 +39,7 @@ record Answered(finding: Finding, example: String, why: Doubt?, always: Boolean 
 
 /** What is left of the work one method may cost, so that no method holds up a build. */
 final class Purse {
-  static val WHOLE: Long = 100000000L
+  static val WHOLE: Long = 150000000L
   var left: Long = WHOLE
 public:
   /** One question gets at most half of what is left. */
@@ -70,16 +70,18 @@ final class Judge(val run: SymbolicRun, val names: Map[Int, String], val types: 
   }
 
   /** The facts and laws that share something with `roots`: the others cannot matter. */
-  def withFacts(roots: List[Int], known: Int): List[Int] {
+  def withFacts(roots: List[Int], known: Int, arithmetic: Boolean = true, elements: Boolean = true): List[Int] {
     val all = new ArrayList[Int](roots)
     val near = new BitSet()
     foreach r in roots { near.`or`(coneOf(r)) }
     val left = new ArrayList[Int]()
     val facts = run.facts()
     for var i: Int = 0; i < known; i++ { left.add(facts[i]) }
-    left.addAll(words.always())
+    if arithmetic { left.addAll(words.always()) }
+    if elements { left.addAll(run.everyLaws()) }
+    if run.asksToCount(near) { left.addAll(run.countingLaws()) }
     val together = new ArrayList[BitSet]()
-    foreach f in words.families() {
+    foreach f in words.families(run.asksToCount(near)) {
       val cone = new BitSet()
       foreach call in f {
         foreach w in call.args() { cone.`or`(coneOf(w)) }
@@ -149,16 +151,25 @@ final class Judge(val run: SymbolicRun, val names: Map[Int, String], val types: 
   def settle(roots: List[Int], q: Question, conflicts: Int): Answer {
     val most = purse.share()
     var spent = 0L
+    val asked = new BitSet()
+    foreach r in roots { asked.`or`(coneOf(r)) }
+    val counted = run.asksToCount(asked)
+    // How often an array holds a number does not depend on what is known of its elements, and seldom on arithmetic.
+    var arithmetic = !counted
     while spent < most {
       val gates = words.circuit()
       val before = gates.effort()
-      val facts = withFacts(roots, q.known())
+      val facts = withFacts(roots, q.known(), arithmetic, !counted)
       val answer = gates.ask(facts, conflicts, most - spent)
       // Gathering the facts is work too: a look at 64 variables costs a twentieth of a step.
       val cost = gates.effort() - before + (facts.size() as Long) * gates.numVars() / 1280L
       spent += cost
       purse.pay(cost)
-      if answer.verdict() != SatSolver::SATISFIABLE || !run.refine(answer.model()) { return answer }
+      if answer.verdict() != SatSolver::SATISFIABLE { return answer }
+      if !run.refine(answer.model(), counted, arithmetic) {
+        if arithmetic { return answer }
+        arithmetic = true
+      }
     }
     return new Answer(SatSolver::UNKNOWN, new Boolean[0])
   }

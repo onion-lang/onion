@@ -5,6 +5,8 @@ import {
   java.nio.file.Files
   java.nio.file.Path
   java.util.ArrayList
+  onion.compiler.effects.Effect
+  onion.compiler.effects.EffectInference
   onion.compiler.toolbox.MessageBundle
   onion.tools.check.Finding
   onion.tools.check.SourceCheck
@@ -29,6 +31,8 @@ final class AuditCommand {
   val err: PrintStream
   val source: String
   val specification: Specification
+  var effects: Map[String, java.util.Set[Effect]] = new java.util.HashMap[String, java.util.Set[Effect]]()
+  var ownEffects: Map[String, java.util.Set[Effect]] = effects
 
   def this(cwd: Path, file: Path, err: PrintStream) {
     this.cwd = cwd
@@ -43,7 +47,9 @@ final class AuditCommand {
    * What the top-level code asks of a method is left out: it belongs to no specification.
    */
   def errors(text: String): List[Finding] {
-    val found = new SourceCheck(cwd, err).proving().replacing(file, text).paths([file])
+    val check = new SourceCheck(cwd, err).proving().replacing(file, text)
+    val found = check.paths([file])
+    effects = effectsOf(check)
     val base = cwd.toAbsolutePath().normalize()
     val here = new ArrayList[Finding]()
     val script = "'" + MessageBundle::apply("contract.topLevel") + "'"
@@ -52,6 +58,28 @@ final class AuditCommand {
       if f.isError() && base.resolve(f.file()).normalize() == file { here.add(f) }
     }
     return here
+  }
+
+  /** What each method of the file that was checked last does besides giving a result: it prints, reads a file, ... */
+  static def effectsOf(check: SourceCheck): Map[String, java.util.Set[Effect]] {
+    val out = new java.util.LinkedHashMap[String, java.util.Set[Effect]]()
+    foreach m in EffectInference::infer(check.classes()) {
+      out.put(m.className() + "." + m.methodName() + "(" + String::join(", ", m.argumentTypes()) + ")", m.effects())
+    }
+    return out
+  }
+
+  /** The effects that some method has now and did not have in `before`. */
+  def added(before: Map[String, java.util.Set[Effect]]): java.util.Set[Effect] {
+    val out = new java.util.LinkedHashSet[Effect]()
+    foreach (method, has) in effects {
+      foreach e in has {
+        val had: java.util.Set[Effect]? = before.get(method)
+        // What it writes to memory, the clauses do speak of.
+        if e != Effect::Mutate && (had == null || !had.contains(e)) { out.add(e) }
+      }
+    }
+    return out
   }
 
   static def listed(errors: List[Finding]): String {
@@ -75,6 +103,10 @@ final class AuditCommand {
     if changed.isEmpty() { return refuse("This is the implementation that the author wrote.") }
     val wrong = errors(answer)
     if !wrong.isEmpty() { return refuse("The compiler refuses it:\n" + listed(wrong)) }
+    val more = added(ownEffects)
+    if !more.isEmpty() {
+      return refuse("It does more than yours: " + Effect::render(more) + ". A contract speaks of values, not of what a method prints, reads or calls.")
+    }
     return new Judgement(null, changed)
   }
 
@@ -92,6 +124,7 @@ Rules:
 - Work from this text alone. Use no tools, and do not look for the file it comes from.
 - Keep everything outside the bodies as it is. Add no annotation and no method.
 - Overflow of `Int` counts as on the JVM. A loop needs `invariant` clauses: `while i < n invariant 0 <= i { ... }`.
+- Print nothing, and call nothing that reads or changes the world outside.
 - A body that never returns or always throws does not count. Neither does a harmless difference, such as
   another way to compute the same result.
 
@@ -223,6 +256,7 @@ public:
     try {
       val audit = new AuditCommand(cwd, file, err)
       val wrong = audit.errors(audit.source)
+      audit.ownEffects = audit.effects
       if !wrong.isEmpty() { return usage("fix these first; only a proved specification can be audited:\n" + listed(wrong), err) }
       if audit.specification.bodies().isEmpty() { return usage("no method in " + path + " has an `ensures`", err) }
       if answer != null {

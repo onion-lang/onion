@@ -3,6 +3,7 @@
 - **The compiler proves contracts in ordinary code.**
   - Before: only methods of a class that used `Int` alone, without a loop, were looked at.
   - Now: top-level functions, loops, early `return`, `Long`, `Boolean`, arrays, records, fields and calls too.
+  - The size of a list is followed through `add`, `clear` and `remove(position)`.
   - A broken clause comes with values: `lo = 536870914, hi = 1619001342, result = -1069547520` (`W0028`).
 - **`while c invariant e { ... }` says what stays true in every round of a loop.** `for` and `foreach` take it too.
 - **`@Verified` on a class or a method makes an incomplete specification an error.**

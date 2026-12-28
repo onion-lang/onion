@@ -289,12 +289,25 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
   }
 
   /** How long an array or a text is: never less than nothing. */
-  def sized(kind: String, of: Word): Word = words.apply(kind, [of], 32, () -> {
-    val w = unknown(TypedAST.BasicType::INT, null)
+  def sized(kind: String, of: Word, why: Doubt?): Word = words.apply(kind, [of], 32, () -> {
+    val w = unknown(TypedAST.BasicType::INT, why)
     known.add(-words.less(w, zero(32)))
     traced(w, [of])
   })
-  def length(w: Word): Word = sized("length", w)
+  def length(w: Word): Word = sized("length", w, null)
+
+  /** The size of a collection. Once something may have changed collections it is only a guess, unless what it did is `known`. */
+  def sizeOf(collection: Word, known: Boolean = false): Word {
+    val memory = now.heap().memory(ProgramFacts::LIBRARY)
+    return sized("size " + memory.id(), collection, if known { null } else { SymbolicRun::guessed(memory) })
+  }
+
+  static def guessed(memory: Memory): Doubt? = memory match {
+    case m: Untouched => m.doubt()
+    case m: Changed => guessed(m.below())
+    case m: Zeroed => guessed(m.below())
+    case m: Either => guessed(m.first()) ?: guessed(m.second())
+  }
 
   def function(name: String, args: List[Word], tp: TypedAST.Type, why: Doubt?): Word =
     words.apply(name, args, widthOf(tp), () -> traced(unknown(tp, why), args))
@@ -609,7 +622,9 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
     val known = libraryValue(n, m, object, values, operands)
     if known != null { return known }
     val why = doubt(if nameOf(m.affiliation()).startsWith("onion.Function") { "function" } else if ProgramFacts::bare(m.affiliation()) is TypedAST.ClassDefinition { "call" } else { "library" }, m.name(), n.location())
+    val size = if object == null { null } else { sizeAfter(m, object, values.size()) }
     forget(facts.callFootprint(m, operands), why)
+    if size != null { fact(words.eq(sizeOf(object as Word, true), size)) }
     if facts.isQuery(m) {
       val asked = new ArrayList[Word](values)
       if object != null { asked.add(0, object) }
@@ -618,6 +633,20 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
       return function(nameOf(m.affiliation()) + "." + m.name() + state, asked, n.`type`(), why)
     }
     return unknown(n.`type`(), why)
+  }
+
+  /** How many elements a list of the library has after `m`; null when that is not known. */
+  def sizeAfter(m: TypedAST.Method, list: Word, args: Int): Word? {
+    val owner = nameOf(m.affiliation())
+    if !owner.startsWith("java.util.") || !owner.endsWith("List") { return null }
+    return m.name() match {
+      case "add" => words.add(sizeOf(list), whole(1))
+      case "clear" => zero(32)
+      case "remove" =>
+        // By position; by value it may find nothing.
+        if args == 1 && m.arguments()[0] === TypedAST.BasicType::INT { words.sub(sizeOf(list), whole(1)) } else { null }
+      case _ => null
+    }
   }
 
   def isSubject(object: Word?): Boolean = subject != null && object != null && object.id() == (subject as Word).id()
@@ -658,10 +687,10 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
       return words.flag(equalValues(a, b, operands[0], operands[1], n))
     }
     if facts.isSize(m) && object != null {
-      return sized("size " + now.heap().memory(ProgramFacts::LIBRARY).id(), object)
+      return sizeOf(object)
     }
     if facts.isSizeZero(m) && object != null {
-      return words.flag(words.eq(sized("size " + now.heap().memory(ProgramFacts::LIBRARY).id(), object), zero(32)))
+      return words.flag(words.eq(sizeOf(object), zero(32)))
     }
     return null
   }

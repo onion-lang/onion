@@ -398,7 +398,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   static def conversionHint(expected: Object?, actual: Object?): String? {
     if expected == null || actual == null { return null }
     if givesPair(expected) && !givesPair(actual) { return message("suggestion.pairForMap") }
-    if givesArrayForList(expected, actual) { return format1(message("suggestion.writeInstead"), "xs.toList` in the function: `s -> s.split(\" \").toList") }
+    if givesArrayForList(expected, actual) { return message("suggestion.arrayForList") }
     val wanted = conversionName(strip(expected))
     if isClassNamed(actual, "java.lang.String") {
       if wanted == "Int" || wanted == "Long" || wanted == "Double" { return format1(message("suggestion.textToNumber"), wanted as String) }

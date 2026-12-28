@@ -349,6 +349,19 @@ public:
     bodyContext.contractMode() == ContractMode::valueOf("Runtime")
   def untypedRefusal(): String =
     MessageBundle::apply("warning.W0026.untyped")
+  def oldInLambdaRefusal(): String =
+    MessageBundle::apply("warning.W0026.oldInLambda")
+  /** The clauses that can be checked while the program runs: not one with `old(...)` in a lambda. There is one term for each. */
+  def guardable(method: TypedAST.MethodDefinition, ensures: AST.Expression[]): AST.Expression[] {
+    val scans = new OnionTermScans()
+    val kept = new ArrayList[AST.Expression]()
+    for var i: Int = 0; i < ensures.length; i++ {
+      val asks = scans.exists(method.postconditions()[i], true, true, (n) -> n is TypedAST.NewClosure &&
+        scans.exists(n, true, true, (inside) -> inside is TypedAST.OldValue))
+      if !asks { kept.add(ensures[i]) }
+    }
+    return kept.toArray(new AST.Expression[0])
+  }
   def warnNotGuarded(method: TypedAST.MethodDefinition, at: AST.Node, why: String): void =
     pass.contractClauses().warnNotGuarded(method, at, why)
   def withRequiresGuards(method: TypedAST.MethodDefinition, requires: AST.Expression[], body: TypedAST.ActionStatement, args: AST.Argument[],

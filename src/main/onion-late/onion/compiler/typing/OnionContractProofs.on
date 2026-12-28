@@ -319,7 +319,9 @@ public:
   var proved: Boolean = true
   var keepsInvariant: Boolean = true
   val purse: Purse = new Purse()
-  def name(): String = if method != null { method.name() } else { owner.name() }
+  def name(): String = if isTopLevelCode() { MessageBundle::apply("contract.topLevel") } else if method != null { method.name() } else { owner.name() }
+  /** The statements of a script, which the compiler puts in methods of its own. */
+  def isTopLevelCode(): Boolean = method != null && OnionContractProofs::TOP_LEVEL.contains(method.name()) && owner.name().endsWith("Main") && method.postconditions().isEmpty()
   def at(): Location = if method != null { method.location() } else { (constructor as TypedAST.ConstructorDefinition).location() }
 }
 
@@ -331,6 +333,7 @@ public:
 final class OnionContractProofs(val typing: Typing, val classes: List[TypedAST.ClassDefinition]) {
   /** How often a loop is run when an example is looked for. */
   static val ROUNDS: Int = 3
+  internal static val TOP_LEVEL: List[String] = ["start", "onion$fieldinit"]
   val facts: ProgramFacts = new ProgramFacts(classes, typing.effectTable())
   val scans: OnionTermScans = new OnionTermScans()
   val units: ArrayList[Checked] = new ArrayList[Checked]()

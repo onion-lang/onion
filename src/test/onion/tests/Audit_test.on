@@ -105,6 +105,11 @@ public:
       assert(unknown.contains("is not known"), unknown)
     }
 
+    test("a call in top-level code that may break a requires does not stop the audit") {
+      val calling = "def f(n: Int): Int requires n > 0 ensures result > 0 = n\nprintln(f(Integer::parseInt(\"3\")))\n"
+      assertEquals(attacked(calling, block(calling.replace("= n\n", "= 1\n"))).exitCode(), 1)
+    }
+
     test("only a proved specification is audited") {
       val broken = audit("def f(n: Int): Int ensures result > n = n\n")
       assertEquals(broken.exitCode(), 2)

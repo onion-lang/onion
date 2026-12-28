@@ -170,7 +170,9 @@ public:
     if !splitGuards { guarded = host.withRequiresGuards(method, requires, translated, args, context) }
     val translatedBlock = host.addReturnNode(host.withPrologue(context, guarded), method.returnType())
     if splitGuards {
-      host.splitIntoBodyAndGuard(method, args, block, requires, ensures, translatedBlock, context)
+      val checked = host.guardable(method, ensures)
+      if checked.length < ensures.length { host.warnNotGuarded(method, block, host.oldInLambdaRefusal()) }
+      host.splitIntoBodyAndGuard(method, args, block, requires, checked, translatedBlock, context)
     } else {
       method.setBlock(translatedBlock)
       method.setFrame(context.getContextFrame())

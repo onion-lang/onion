@@ -54,6 +54,28 @@ public:
       assert(w26(counter("n == old(n) + 1")).isEmpty())
     }
 
+    test("names an ensures with old(...) in a lambda, and guards the others") {
+      val src = """class Pen {
+public:
+  static def put(xs: Int[], at: Int): Int
+    ensures (0..<xs.length).all { i -> i == at || xs[i] == old(xs[i]) }
+    ensures result == at * at * at * at
+  { xs[at] = 1; return 7 }
+}"""
+      val ws = w26(src)
+      assert(ws.size == 1 && ws[0].contains(onion.compiler.toolbox.MessageBundle::apply("warning.W0026.oldInLambda")), ws.toString())
+      val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withContracts(ContractMode::Runtime)
+      val pen = new onion.compiler.OnionClassLoader(getClass().getClassLoader(), [], compileWith(config, src, "W.on").classes()).loadClass("Pen")
+      val put = pen.getMethod("put", (new Int[0]).getClass(), JInteger::TYPE)
+      val args = new Object[2]
+      args[0] = new Int[3]
+      args[1] = 1
+      try {
+        put.invoke(null, args)
+        fail("the second ensures was not checked")
+      } catch e: java.lang.reflect.InvocationTargetException { assert(e.getCause() is onion.ContractViolation, "" + e.getCause()) }
+    }
+
     test("is silent when the ensures can be guarded") {
       assert(w26(counter("n >= 0")).isEmpty())
     }

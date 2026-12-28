@@ -57,6 +57,7 @@ A loop may run any number of times. An `invariant` says what stays true in every
 ```onion
 def root(n: Int): Int
   requires 0 <= n && n <= 1000000
+  ensures 0 <= result && result <= 1000
   ensures result * result <= n && n < (result + 1) * (result + 1)
 {
   var r = 0
@@ -69,6 +70,7 @@ def root(n: Int): Int
 }
 ```
 
+- `result <= 1000` matters. Without it, 524288 would do for `n = 0`: its square overflows to 0.
 - `for` and `foreach` take `invariant` in the same place. A loop may have several.
 - Without it, the message names the loop's line and asks for one (`W0048`).
 - A counter that goes up or down by one often needs no `invariant` for its bounds.
@@ -101,8 +103,23 @@ A mistake comes with an array that shows it. A `max` that returns `xs[0]`:
 warning W0028: 'max' can break its ensures: for example when xs = [2, 3, 0].
 ```
 
-`old(...)` cannot stand inside the braces (`E0107`), so "the other elements stay as they were"
-cannot be written yet.
+`old(xs[i])` is what the element was when the method was called. So you can say that the others stay as
+they were:
+
+```onion
+def swap(xs: Int[], a: Int, b: Int): void
+  requires 0 <= a && a < xs.length && 0 <= b && b < xs.length
+  ensures xs[a] == old(xs[b]) && xs[b] == old(xs[a])
+  ensures (0..<xs.length).all { i -> i == a || i == b || xs[i] == old(xs[i]) }
+{
+  val t = xs[a]
+  xs[a] = xs[b]
+  xs[b] = t
+}
+```
+
+With `--contracts runtime`, a clause that has `old(...)` inside the braces is not checked while the
+program runs (`W0026`).
 
 [`run/VerifiedSearch.on`](https://github.com/onion-lang/onion/blob/main/run/VerifiedSearch.on)
 has a sort and a binary search, both proved for arrays of every length.
@@ -202,6 +219,8 @@ You decide one thing: is this implementation acceptable?
   its own kind, so the result warns when both come from one maker.
 - **Nothing is sent without `--with`.** The command then only prints the task. With it, the file goes to
   that agent's service, without the bodies of the methods that have an `ensures`.
+- **The auditor should see only the specification.** `claude` gets no tools, and `codex` no shell. `agy` keeps its
+  tools and could read your files, as could an MCP server that you gave to Codex.
 - **"No hole found" is not a proof.** It says that this model found none.
 - **An implementation that never returns, or always throws,** is proved too. The auditor is told not to
   hand one in, but the compiler does not refuse it.

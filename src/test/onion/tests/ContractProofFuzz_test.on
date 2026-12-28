@@ -137,6 +137,81 @@ class ContractProofFuzzSpec extends ShellSuite {
     return out
   }
 
+  /** A write into an array of any length, or a loop over it with a guess at what the loop keeps. */
+  def write(r: Random, depth: Int): String {
+    val at = ["a", "b", "0", "xs.length - 1", "xs.length - 1 - a"][r.nextInt(5)]
+    val v = ["a", "b", "xs[#{at}] + 1", "xs[xs.length - 1 - (#{at})]", "2"][r.nextInt(5)]
+    val inside = "#{at} >= 0 && #{at} < xs.length"
+    return r.nextInt(if depth == 0 { 3 } else { 5 }) match {
+      case 0 | 1 => "if #{inside} { xs[#{at}] = #{v} }"
+      case 2 => "if a < b { return }"
+      case 3 => "if a == b { #{write(r, depth - 1)} } else { #{write(r, depth - 1)} }"
+      case _ => {
+        count += 1
+        val k = "k" + count
+        val put = ["xs[#{k}] + 1", "a", "xs[#{k}]", "#{k}"][r.nextInt(4)]
+        val kept = put.replace("xs[#{k}]", "old(xs[j])").replace(k, "j")
+        "for var #{k}: Int = #{["0", "1", "a"][r.nextInt(3)]}; #{k} < xs.length; #{k}++ invariant #{k} >= 0 invariant (0..<#{k}).all { j -> j >= xs.length || xs[j] == #{kept} } " +
+          "invariant (#{k}..<xs.length).all { j -> xs[j] == old(xs[j]) } { xs[#{k}] = #{put} }"
+      }
+    }
+  }
+
+  /** What each element is, compared with what was there: `old(xs[...])` inside the braces. */
+  def frame(r: Random): String {
+    val was = ["old(xs[q])", "old(xs[q]) + 1", "old(xs[xs.length - 1 - q])", "old(xs[q] + a)", "a"][r.nextInt(5)]
+    val but = ["", "", "q == a || ", "q == b || a < b || ", "q == 0 || "][r.nextInt(5)]
+    return "(0..<xs.length).all { q -> #{but}xs[q] #{["==", "==", ">=", "!="][r.nextInt(4)]} #{was} }"
+  }
+
+  /** Methods that write into the array they are given, run for every small array. */
+  def arrays(seed: Long, count: Int): void {
+    val r = new Random(seed)
+    val plain = new StringBuilder()
+    val stated = new StringBuilder()
+    val claims: List[String] = []
+    for var i: Int = 0; i < count; i++ {
+      val body = "#{write(r, 1)}\n#{write(r, 1)}"
+      claims << frame(r)
+      val head = "(xs: Int[], a: Int, b: Int): void "
+      plain.append("def w#{i}#{head}{\n#{body.replaceAll("invariant .* \\} \\{ xs", "{ xs")}\n}\n")
+      // Outside a contract, a copy stands for what was there.
+      val checked = claims[i].replaceAll("old\\(xs\\[(.*?)\\]( \\+ a)?\\)", "(was[$1]$2)")
+      plain.append("def c#{i}(xs: Int[], a: Int, b: Int): Boolean { val was = new Int[xs.length]; foreach i in 0..<xs.length { was[i] = xs[i] }\n w#{i}(xs, a, b); return #{checked} }\n")
+      stated.append("def w#{i}#{head}\n requires xs.length <= 2 && a >= 0 && a <= 1 && b >= 0 && b <= 1 && xs.toList.all { x -> x >= 0 && x <= 1 }\n ensures #{claims[i]}\n{\n#{body}\n}\n")
+    }
+    val loader = new OnionClassLoader(getClass().getClassLoader(), [], compiled(plain.toString(), false).classes())
+    val main = loader.loadClass("FuzzMain")
+    val run = captureOutput { compiled(stated.toString(), true) }
+    val warnings = (run.value() as CompilationResult).diagnostics().warnings()
+    for var i: Int = 0; i < count; i++ {
+      var holds = true
+      val asks = main.getMethod("c#{i}", (new Int[0]).getClass(), JInteger::TYPE, JInteger::TYPE)
+      foreach given in [[], [0], [1], [0, 0], [0, 1], [1, 0], [1, 1]] {
+        foreach a in 0..1 {
+          foreach b in 0..1 {
+            val xs = new Int[given.size]
+            foreach k in 0..<given.size { xs[k] = given[k] }
+            val args = new Object[3]
+            args[0] = xs
+            args[1] = a
+            args[2] = b
+            try { if !(asks.invoke(null, args) as Boolean) { holds = false } } catch e: java.lang.reflect.InvocationTargetException { }
+          }
+        }
+      }
+      val isProved = run.text().contains("proved: FuzzMain.w#{i}:")
+      if holds {
+        framed += 1
+        if isProved { framesProved += 1 }
+      }
+      assert(holds || !isProved, "seed #{seed}: a false claim of w#{i} was proved\n#{stated}")
+      foreach w in warnings {
+        assert(!holds || w.category().code() != "W0028" || !w.message().startsWith("'w#{i}' can break its ensures"), "seed #{seed}: w#{i} keeps its promise, but: #{w.message()}\n#{stated}")
+      }
+    }
+  }
+
   def given(message: String, name: String): Int {
     val m = java.util.regex.Pattern::compile("\\b" + name + " = (-?\\d+)").matcher(message)
     return if m.find() { Integer::parseInt(m.group(1)) } else { 0 }
@@ -145,6 +220,8 @@ class ContractProofFuzzSpec extends ShellSuite {
 public:
   var stated: Int = 0
   var proved: Int = 0
+  var framed: Int = 0
+  var framesProved: Int = 0
 
   def round(seed: Long, count: Int): void {
     val r = new Random(seed)
@@ -195,6 +272,13 @@ public:
   }
 
   def this {
+    test("the same for what an array holds, compared with what it held") {
+      val rounds = Integer::parseInt(System::getProperty("onion.fuzz.rounds", "3"))
+      val from = Long::parseLong(System::getProperty("onion.fuzz.seed", "1"))
+      for var i: Int = 0; i < rounds; i++ { arrays(from + i, 12) }
+      println("proved #{framesProved} of #{framed} true claims about arrays")
+      assert(framed == 0 || framesProved > 0, "proved none of #{framed} true claims about arrays")
+    }
     test("what is proved is true, and what breaks a claim breaks it") {
       val rounds = Integer::parseInt(System::getProperty("onion.fuzz.rounds", "3"))
       val from = Long::parseLong(System::getProperty("onion.fuzz.seed", "1"))

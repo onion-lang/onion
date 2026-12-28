@@ -57,6 +57,7 @@ def careful(k: Int): Int {
 ```onion
 def root(n: Int): Int
   requires 0 <= n && n <= 1000000
+  ensures 0 <= result && result <= 1000
   ensures result * result <= n && n < (result + 1) * (result + 1)
 {
   var r = 0
@@ -69,6 +70,7 @@ def root(n: Int): Int
 }
 ```
 
+- `result <= 1000` は必要です。これがないと、`n = 0` のとき524288も答えとして通ります。2乗が桁あふれで0になるためです。
 - `for` と `foreach` でも、同じ場所に `invariant` を書けます。1つのループに複数書けます。
 - 書かないと、メッセージがループの行を示して、書くように求めます（`W0048`）。
 - 1ずつ増減するカウンタの範囲には、`invariant` が要らないことがよくあります。
@@ -101,7 +103,21 @@ def fill(xs: Int[], v: Int): void
 warning W0028: 'max' can break its ensures: for example when xs = [2, 3, 0].
 ```
 
-波かっこの中に `old(...)` は書けません（`E0107`）。そのため「ほかの要素は元のまま」という約束は、まだ書けません。
+`old(xs[i])` は、メソッドが呼ばれた時点での要素の値です。これで「ほかの要素は元のまま」と書けます。
+
+```onion
+def swap(xs: Int[], a: Int, b: Int): void
+  requires 0 <= a && a < xs.length && 0 <= b && b < xs.length
+  ensures xs[a] == old(xs[b]) && xs[b] == old(xs[a])
+  ensures (0..<xs.length).all { i -> i == a || i == b || xs[i] == old(xs[i]) }
+{
+  val t = xs[a]
+  xs[a] = xs[b]
+  xs[b] = t
+}
+```
+
+`--contracts runtime` を付けても、波かっこの中に `old(...)` がある節は、実行中には検査されません（`W0026`）。
 
 [`run/VerifiedSearch.on`](https://github.com/onion-lang/onion/blob/main/run/VerifiedSearch.on)
 に、整列と二分探索の例があります。どちらも、あらゆる長さの配列について証明されます。
@@ -200,6 +216,8 @@ Auditor: codex (OpenAI). Author: claude.
   両方が同じ会社のものなら、結果に警告が出ます。
 - **`--with` を付けなければ、何も送信しません。** 課題を表示するだけです。付けると、`ensures` のある
   メソッドの本体を除いたファイルが、そのエージェントのサービスに送られます。
+- **監査役に見せるのは仕様だけです。** `claude` にはツールを渡さず、`codex` ではシェルを止めます。`agy` のツールは
+  止められないため、手元のファイルを読む可能性があります。Codexに追加したMCPサーバーも同じです。
 - **「穴が見つからない」は証明ではありません。** そのモデルには見つけられなかった、という意味です。
 - **戻らない実装や、必ず例外を投げる実装も、** 証明は通ります。監査役には出さないよう伝えますが、
   コンパイラは拒否しません。

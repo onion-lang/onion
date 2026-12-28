@@ -488,8 +488,16 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
 
   def onEntry(n: TypedAST.OldValue): Word {
     val here = now
-    now = new Point(here.path(), entry.locals(), entry.heap())
+    val seen = around
+    if seen.isEmpty() { now = new Point(here.path(), entry.locals(), entry.heap()) } else {
+      // In a lambda: the element is the same, and what the method's own names stood for is as on entry.
+      val before = new ArrayList[Around](seen)
+      before[0] = new Around(entry.locals(), seen[0].shared())
+      around = before
+      now = new Point(here.path(), here.locals(), entry.heap())
+    }
     val v = value(n.term())
+    around = seen
     now = new Point(now.path(), here.locals(), here.heap())
     return v
   }
@@ -750,6 +758,7 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
     val savedExits = exits
     val savedJumps = jumps
     val savedGuarded = guarded
+    val savedNear = near
     val facts = known.size()
     now = new Point(path, new LinkedHashMap[Int, Word](), heap)
     around = seen
@@ -785,6 +794,7 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
     exits = savedExits
     jumps = savedJumps
     guarded = savedGuarded
+    near = savedNear
     return new Tried(gates.disj(returned, -path), holds)
   }
 
@@ -1038,7 +1048,7 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
           }
         }
         quiet -= 1
-        ask(Asked::Requires, holds, clause, n.location(), m.name(), here.locals())
+        ask(Asked::Requires, holds, clause, if n.location() == null { near } else { n.location() }, m.name(), here.locals())
         quiet += 1
       })
       now = here

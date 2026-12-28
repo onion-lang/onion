@@ -26,8 +26,9 @@ final class Auditor {
 
   /** The command, which reads the task from its input, except `agy`, which takes it as an argument. */
   def command(task: String): List[String] {
-    // Each runs without the project: in an empty directory, and with no tools where it can be told so.
-    if agent == "codex" { return withModel(["codex", "exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only"], ["-"]) }
+    // Each runs without the project, in an empty directory. A sandbox can still read the disk, so the tools that do are off.
+    if agent == "codex" { return withModel(["codex", "exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only",
+      "-c", "features.shell_tool=false", "-c", "features.view_image=false", "-c", "web_search=disabled"], ["-"]) }
     if agent == "claude" { return withModel(["claude", "--print", "--no-session-persistence", "--strict-mcp-config", "--tools", ""], []) }
     if agent == "agy" { return withModel(["agy", "--sandbox"], ["--print", task]) }
     return java.util.Arrays::asList(agent.trim().split("\\s+"))

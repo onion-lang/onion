@@ -86,6 +86,7 @@
 <li><a href="../lambda-expressions/">람다 표현식</a></li>
 <li><a href="../collections/">컬렉션</a></li>
 <li><a href="../type-classes/">타입 클래스</a></li>
+<li><a href="../../../guide/contracts/">Contracts&nbsp;<small class="en" title="English">EN</small></a></li>
 <li><a href="../shapes/">Shape</a></li>
 <li><a href="../tools/">tool과 권한</a></li>
 <li><a href="../macros/">매크로</a></li>
@@ -111,7 +112,7 @@
 <li class="sub"><a href="#method-overriding">Method Overriding</a></li>
 <li><a href="#implementing-interfaces">인터페이스 구현하기</a></li>
 <li class="sub"><a href="#single-interface">인터페이스 하나</a></li>
-<li class="sub"><a href="#default-methods">기본 메서드</a></li>
+<li class="sub"><a href="#default-methods">Default Methods</a></li>
 <li class="sub"><a href="#multiple-interfaces">인터페이스 여러 개</a></li>
 <li class="sub"><a href="#implementing-on-the-spot">Implementing on the Spot</a></li>
 <li><a href="#combining-inheritance-and-interfaces">상속과 인터페이스 함께 쓰기</a></li>
@@ -225,8 +226,11 @@ type of the method above it, whatever its body gives:</p>
     }
 }
 </code></pre></div>
-<h3 id="default-methods">기본 메서드<a class="anchor" href="#default-methods" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>본문이 있는 인터페이스 메서드는 JVM의 기본 메서드로 컴파일됩니다. 구현하는 클래스는 이를 상속하고 재정의할 수도 있으며, 인터페이스 타입을 통한 호출도 가상 호출입니다. 식 본문도 쓸 수 있습니다.</p>
+<div class="english" lang="en">
+<h3 id="default-methods">Default Methods<a class="anchor" href="#default-methods" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>An interface method with a body compiles to a JVM default method:
+implementing classes inherit it, may override it, and dispatch stays
+virtual through the interface type. Expression bodies work too.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Greeter</span> {
   <span class="k">def</span> <span class="f">name</span>(): <span class="t">String</span>
   <span class="k">def</span> <span class="f">greet</span>(): <span class="t">String</span> { <span class="k">return</span> <span class="s">"Hello, "</span> + <span class="k">this</span>.<span class="f">name</span>() }
@@ -241,7 +245,9 @@ type of the method above it, whatever its body gives:</p>
 
 <span class="f">println</span>(<span class="k">new</span> <span class="t">K</span>().<span class="f">greet</span>())   <span class="c">// Hello, kota — no override needed</span>
 </code></pre></div>
-<p>재정의한 메서드는 자신이 대체한 기본 메서드를 <code>super.m()</code>으로 호출할 수 있습니다(Java에서는 <code>Greeter.super.greet()</code>). 슈퍼클래스에 같은 이름의 메서드가 있으면 그쪽이 우선합니다. 두 인터페이스의 기본 메서드가 서로 다르면 <code>super.m()</code>은 모호합니다(E0006).</p>
+<p>An override can call the default it replaces with <code>super.m()</code>. A superclass method with the same name wins. If two
+interfaces give different defaults, <code>super.m()</code> is ambiguous (E0006): name one,
+as in <code>Greeter.super.greet()</code>.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Loud</span> <span class="k">conforms</span> <span class="t">Greeter</span> {
 <span class="k">public</span>:
   <span class="k">def</span> <span class="k">this</span> {}
@@ -251,6 +257,18 @@ type of the method above it, whatever its body gives:</p>
 
 <span class="f">println</span>(<span class="k">new</span> <span class="t">Loud</span>().<span class="f">greet</span>())   <span class="c">// HELLO, KOTA</span>
 </code></pre></div>
+<p><code>private def</code> keeps a method to the interface's own methods. It needs a body.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Report</span> {
+  <span class="k">def</span> <span class="f">daily</span>(): <span class="t">String</span> = <span class="f">line</span>(<span class="s">"daily"</span>)
+  <span class="k">def</span> <span class="f">weekly</span>(): <span class="t">String</span> = <span class="f">line</span>(<span class="s">"weekly"</span>)
+  <span class="k">private</span> <span class="k">def</span> <span class="f">line</span>(kind: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"["</span> + kind + <span class="s">"]"</span>
+}
+
+<span class="k">class</span> <span class="t">Sales</span> <span class="k">conforms</span> <span class="t">Report</span> {}
+
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Sales</span>().<span class="f">weekly</span>())   <span class="c">// [weekly]</span>
+</code></pre></div>
+</div>
 <h3 id="multiple-interfaces">인터페이스 여러 개<a class="anchor" href="#multiple-interfaces" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>쉼표로 구분해 여러 인터페이스를 구현합니다.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
@@ -576,7 +594,7 @@ Vehicle
 <li class="sub"><a href="#method-overriding">Method Overriding</a></li>
 <li><a href="#implementing-interfaces">인터페이스 구현하기</a></li>
 <li class="sub"><a href="#single-interface">인터페이스 하나</a></li>
-<li class="sub"><a href="#default-methods">기본 메서드</a></li>
+<li class="sub"><a href="#default-methods">Default Methods</a></li>
 <li class="sub"><a href="#multiple-interfaces">인터페이스 여러 개</a></li>
 <li class="sub"><a href="#implementing-on-the-spot">Implementing on the Spot</a></li>
 <li><a href="#combining-inheritance-and-interfaces">상속과 인터페이스 함께 쓰기</a></li>

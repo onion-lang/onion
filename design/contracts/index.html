@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Contracts (proposal) - Onion Programming Language</title>
-<meta name="description" content="Status: proposed. Nothing here is implemented. RFC: #2557. Onion is in consolidation mode and has one known user, so the removal of law/example needs no…">
+<meta name="description" content="Status: built, as a preview. RFC: #2557. This is the design as it was decided; the appendix says what exists and where it differs. For users: Contracts.">
 <meta name="author" content="Onion Language Team">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Onion Programming Language">
 <meta property="og:title" content="Contracts (proposal) - Onion Programming Language">
-<meta property="og:description" content="Status: proposed. Nothing here is implemented. RFC: #2557. Onion is in consolidation mode and has one known user, so the removal of law/example needs no…">
+<meta property="og:description" content="Status: built, as a preview. RFC: #2557. This is the design as it was decided; the appendix says what exists and where it differs. For users: Contracts.">
 <link rel="canonical" href="https://onion-lang.org/design/contracts/">
 <link rel="icon" href="../../assets/favicon.svg">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
@@ -133,9 +133,9 @@
 <li><a href="#14-what-this-buys-concretely">14. What this buys, concretely</a></li>
 <li><a href="#appendix-what-is-built-and-what-is-not">Appendix: what is built, and what is not</a></li>
 </ul></details>
-<p>Status: <strong>proposed.</strong> Nothing here is implemented. RFC: <a href="https://github.com/onion-lang/onion/issues/2557">#2557</a>.
-Onion is in <code>consolidation</code> mode and has one known user, so the removal of <code>law</code>/<code>example</code>
-needs no transition period. It still lands <strong>after</strong> its replacement works (§11).</p>
+<p>Status: <strong>built, as a preview.</strong> RFC: <a href="https://github.com/onion-lang/onion/issues/2557">#2557</a>.
+This is the design as it was decided; the <a href="#appendix-what-is-built-and-what-is-not">appendix</a>
+says what exists and where it differs. For users: <a href="../../guide/contracts/">Contracts</a>.</p>
 <p>Code blocks show <strong>proposed</strong> syntax. <code>docs/design/</code> is outside the scope of
 <code>DocExamplesCompileSpec</code>, so nothing here is compile-checked.</p>
 <hr>
@@ -873,9 +873,9 @@ implements it, and the false rule (L2) is never asserted.</li>
 </ul>
 <hr>
 <h2 id="appendix-what-is-built-and-what-is-not">Appendix: what is built, and what is not<a class="anchor" href="#appendix-what-is-built-and-what-is-not" aria-hidden="true" tabindex="-1">#</a></h2>
-<p><strong>Built.</strong> The default mode is <code>check</code>: the clauses are typed and checked, and what is found is a
-warning or an error as listed. (Section 6 records the decision that a contract that is not proved
-becomes an error by default; that flip is not built yet, see below.)</p>
+<p><strong>Built.</strong> The default mode is <code>check</code>: what the prover finds is a warning. <code>@Verified</code> on a class
+or a method, and <code>--contracts verify</code>, make it an error. Section 6 wanted that by default; a
+warning keeps old programs building.</p>
 <div class="table" role="region" aria-label="Check / Code / How" tabindex="0"><table>
 <thead><tr><th>Check</th><th>Code</th><th>How</th></tr>
 </thead>
@@ -892,12 +892,34 @@ becomes an error by default; that flip is not built yet, see below.)</p>
 <tr><td>A method that writes a field a history names, and no check settled it</td><td>W0024</td><td>reported</td></tr>
 <tr><td>An override whose body can break the effective contract</td><td>W0025</td><td>the solver, against <code>pre_eff</code> / <code>post_eff</code></td></tr>
 <tr><td>A clause <code>--contracts runtime</code> cannot guard</td><td>W0026</td><td>reported with the reason, never silent</td></tr>
+<tr><td>A method that can break its <code>ensures</code>, a callee's <code>requires</code>, or an <code>invariant</code></td><td>W0028, E0136</td><td>the solver, with values</td></tr>
+<tr><td>A clause that could not be proved</td><td>W0048, E0137</td><td>the solver, with what is missing</td></tr>
+<tr><td>A <code>@Verified</code> method whose clauses leave its outcome open</td><td>E0137</td><td>the solver: can two ends of one call differ?</td></tr>
 <tr><td>A contract relied on without being verified (<code>@Trusted</code>)</td><td>W0027</td><td>each use is listed</td></tr>
 </tbody></table></div>
 <ul>
-<li><strong>The prover</strong> models <code>Int</code> fields, parameters and locals, assignment, <code>if</code>, a trailing <code>return</code>, and a
-call to a pure <code>Int</code> method that states its contract (its <code>requires</code> is an obligation, its <code>ensures</code>
-constrains the result). <code>--verbose</code> lists each history it proved. Anything else is not modelled.</li>
+<li><strong>The prover</strong> (<code>contracts/SymbolicRun.on</code>) follows a method's typed tree forward, one state per
+program point, and turns each clause into a question for the SAT solver. Every "cannot happen" is
+checked again by <code>RupCheck</code>.
+<ul>
+<li><strong>Words</strong> are sums of products modulo 2^width, so <code>lo + (hi - lo)</code> is <code>hi</code> before the solver sees it.</li>
+<li><strong>Memory</strong> is one map for each field and each kind of array. A call forgets only what its
+footprint says it may write.</li>
+<li><strong>Loops</strong> forget what the loop writes, then take its <code>invariant</code> as true. Counters that go up or
+down by one keep their bound by themselves.</li>
+<li><strong>Calls</strong> in code stand for the callee's contract. Calls in a clause stand for the callee's body,
+followed two steps deep.</li>
+<li><strong>Doubts.</strong> A value that is not understood is a fresh unknown with a note of why. A
+counterexample that rests on one is not reported as one: the note becomes the advice of <code>W0048</code>.</li>
+<li><strong>A second run</strong> then looks for a real mistake: loops are run three times, calls are followed, and
+the object is taken to be of the class itself.</li>
+<li><strong>The work is bounded</strong> per method (<code>Purse</code>), counted in steps, so the answer is the same on
+every machine.</li>
+</ul></li>
+<li><strong>What a proof assumes:</strong> the method returns; no other thread changes the same objects meanwhile;
+<code>equals</code>, <code>hashCode</code> and <code>toString</code> write no fields.</li>
+<li><code>ContractProofFuzz_test.on</code> compares the prover with the JVM on random methods. Run it with a new
+<code>-Donion.fuzz.seed</code> after a change to the prover.</li>
 <li><strong>Across modules.</strong> A method's <code>requires</code> and <code>ensures</code> are written into its class file
 (<code>@onion.Contract</code>: the parameter names and the clauses as text), so a module built later can use
 them. A clause that would not read back as the same clause is not written.</li>
@@ -909,24 +931,18 @@ proof into a pass.</li>
 </ul>
 <p><strong>Not built, by design:</strong></p>
 <ul>
-<li><code>--contracts verify</code> as a separate mode. It is reserved and refused; the decision in section 6 is that
-verification is the default instead.</li>
 <li>A guard dropped for a proved <code>invariant</code> or <code>requires</code>. A proved <code>history</code> and a proved <code>ensures</code> are
-dropped; the other two need the proofs of the work that follows from section 6 below.</li>
+dropped; the other two are always guarded.</li>
 <li>The <code>invariant</code> check after a constructor with a <code>return</code> of its own, and after a record's
 compiler-written constructor. The warning W0026 names each one.</li>
 </ul>
-<p><strong>Not built, the work that follows from section 6:</strong></p>
+<p><strong>Not built, the next steps for the prover:</strong></p>
 <ul>
-<li>the default flip itself: an unproved contract, and a counterexample, as a compile error, with
-<code>--contracts check</code> to lower them to warnings and <code>@Trusted</code> to skip a body;</li>
-<li>a proof of <code>ensures</code> as a contract of every method (the prover can check one, for an override), of the
-<code>invariant</code> (established by a constructor, kept by each method), and of a caller meeting a callee's
-<code>requires</code>.</li>
+<li>the contract of a method in a separately compiled module, which only the older checks read;</li>
+<li><code>history</code>, which the older <code>ProofRun</code> still proves, for <code>Int</code> alone;</li>
+<li>clauses about every element of an array or a list;</li>
+<li><code>Float</code> and <code>Double</code>, what a <code>try</code> leaves behind, and the elements of a <code>List</code> or <code>Map</code>.</li>
 </ul>
-<p><strong>Not built, because the prover is narrow:</strong> a call to a method that writes a field, a loop, and any type
-other than <code>Int</code>. A body with one of these reports nothing today, and is a compile error once the default
-flips unless it is <code>@Trusted</code>.</p>
 <p><strong>Not built, a separate piece of work:</strong> the framing rule 2 (a write through another instance); a
 <code>ContractTable</code> read from a library jar (the built-in <code>Shape</code> entry is built); the effective contract of
 an override against a superclass built earlier, a built class's <code>history</code> inherited, and a class's

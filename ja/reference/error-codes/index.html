@@ -238,6 +238,8 @@
 <li class="sub"><a href="#e0133-t-xs">E0133 — T... の引数がない xs...</a></li>
 <li class="sub"><a href="#e0134">E0134 — 不正なアノテーション</a></li>
 <li class="sub"><a href="#e0135">E0135 — フィールドの型が必要</a></li>
+<li class="sub"><a href="#e0136">E0136 — 契約が破れる</a></li>
+<li class="sub"><a href="#e0137">E0137 — 契約を証明できない、または結果が決まらない</a></li>
 <li class="sub"><a href="#e0060">E0060 — 正規表現のキャプチャグループ数とバインディング数の不一致</a></li>
 <li><a href="#_9">パーサーエラー</a></li>
 <li><a href="#_10">警告</a></li>
@@ -1572,6 +1574,28 @@ shape <span class="k">match</span> {
 }
 </code></pre></div>
 <p>直し方: 型を書きます。<code>val step: Int = Math::abs(-3)</code></p>
+<h3 id="e0136"><code>E0136</code> — 契約が破れる<a class="anchor" href="#e0136" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>@Verified</code> を付けた所と <code>--contracts verify</code> では、ある入力で破れる節はエラーです。メッセージがその値を示します。ほかの場所では警告 <code>W0028</code> です。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">middle</span>(lo: <span class="t">Int</span>, hi: <span class="t">Int</span>): <span class="t">Int</span>
+  <span class="k">requires</span> <span class="n">0</span> &lt;= lo &amp;&amp; lo &lt;= hi
+  <span class="k">ensures</span> lo &lt;= result &amp;&amp; result &lt;= hi
+  = (lo + hi) / <span class="n">2</span>   <span class="c">// --contracts verify で E0136: lo = 536870914, hi = 1619001342 で結果が負になる</span>
+</code></pre></div>
+<p>直し方: 本体を直すか、許す入力を <code>requires</code> に書きます（<a href="../../guide/contracts/">契約</a>）。</p>
+<h3 id="e0137"><code>E0137</code> — 契約を証明できない、または結果が決まらない<a class="anchor" href="#e0137" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>@Verified</code> を付けた所と <code>--contracts verify</code> では、どの節も証明できる必要があります。足りないものはメッセージが示します。多いのは、ループの <code>invariant</code> と、呼び出すメソッドの
+<code>ensures</code> です。ほかの場所では警告 <code>W0048</code> です。</p>
+<p><code>@Verified</code> は、節によって結果が1つに決まることも求めます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="a">@Verified</span>
+<span class="k">class</span> <span class="t">Counter</span> {
+  <span class="k">var</span> n: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">value</span>(): <span class="t">Int</span> <span class="k">ensures</span> result == n = n
+  <span class="k">def</span> <span class="f">add</span>(): <span class="t">void</span> <span class="k">ensures</span> <span class="k">true</span> { n = n + <span class="n">1</span> }   <span class="c">// E0137: `value()` が決まらない</span>
+}
+</code></pre></div>
+<p>直し方: メソッドが何をするかを書きます。<code>ensures value() == old(value()) + 1</code>
+わざと複数の結果を許すときは、メソッドに <code>@Loose</code> を書きます。</p>
 <h3 id="e0060"><code>E0060</code> — 正規表現のキャプチャグループ数とバインディング数の不一致<a class="anchor" href="#e0060" aria-hidden="true" tabindex="-1">#</a></h3>
 <p><code>case re"..." (b1, b2, ...)</code> パターン（または <code>record ... from re"..."</code> 句）が、パターンのキャプチャグループ数とは異なる数のバインディング／成分を指定しています。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="s">"x"</span> <span class="k">match</span> {
@@ -1619,7 +1643,7 @@ shape <span class="k">match</span> {
 <tr><td><code>W0025</code></td><td>オーバーライドが継承した契約を壊しうる。ソルバーが反例を見つけた（整数の桁あふれなど、プログラムが到達しないことがあるので警告）</td></tr>
 <tr><td><code>W0026</code></td><td><code>--contracts runtime</code> が実行時に守らない契約の節がある。理由を示す（守られない節が黙って残ることはない）</td></tr>
 <tr><td><code>W0027</code></td><td>メソッドの契約は <code>@Trusted</code> により、検証されず信じられている。本体は検査されず、呼び出し側はそれを前提にする。使うたびに一覧される</td></tr>
-<tr><td><code>W0028</code></td><td>メソッドが <code>ensures</code> を破りうる。本体が節を偽にして終わる値をソルバーが見つけた</td></tr>
+<tr><td><code>W0028</code></td><td>契約が破れうる。<code>ensures</code>、呼び出しでの <code>requires</code>、クラスやループの <code>invariant</code> を偽にする値をソルバーが見つけた</td></tr>
 <tr><td><code>W0030</code></td><td><code>override</code> のないメソッドが、継承した具象メソッドと <code>?</code> かボックス化だけ違う（<code>Base.dec(k: Int)</code> に対する <code>dec(k: Int?)</code>、またはその逆）。これは別のオーバーロードで、基底型を通した呼び出しは基底のメソッドを実行する。オーバーライドは基底のパラメータ型をそのまま使うので、その型で <code>override</code> を付ける（<code>override def dec(k: Int)</code>）か、別のメソッドとして残すなら名前を変える</td></tr>
 <tr><td><code>W0031</code></td><td>ワイルドカード import（<code>import { totally.nonexistent.pkg.* }</code>）の package に、JDK・クラスパス・ソースのどこにもクラスがありません。綴りを確認するか、jar をクラスパスに追加してください。</td></tr>
 <tr><td><code>W0032</code></td><td>現在は報告されません。トップレベルの <code>val</code> を読むクラスは、どのファイルから始まっても、設定済みの値を読みます。</td></tr>
@@ -1638,6 +1662,7 @@ shape <span class="k">match</span> {
 <tr><td><code>W0045</code></td><td><code>tool</code> を宣言したスクリプトで、トップレベルの文が代わりに実行されます。文をツールの中に移すか、<code>main</code> を書きます</td></tr>
 <tr><td><code>W0046</code></td><td>サーバーを起動した直後に、プログラムが終わります。最後にサーバーの <code>await()</code> を呼びます</td></tr>
 <tr><td><code>W0047</code></td><td><code>names + name</code> は、文字列を足すと文字列になり、リストは長くなりません。<code>names + [name]</code> と書きます</td></tr>
+<tr><td><code>W0048</code></td><td>契約の節を証明できない。ループの <code>invariant</code> など、何が足りないかをメッセージが示す（<a href="../../guide/contracts/">契約</a>）</td></tr>
 </tbody></table></div>
 <h2 id="_11">診断コード一覧<a class="anchor" href="#_11" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>上の各節は遭遇しやすいコードを例つきで説明しています。この表は <code>E</code> と <code>I</code> の全コードの一覧なので、ビルドログで見たコードは必ずここで引けます。<code>W</code> コードは上の<a href="#_10">警告</a>を参照してください。</p>
@@ -1774,6 +1799,8 @@ shape <span class="k">match</span> {
 <tr><td><code>E0133</code></td><td><code>xs...</code> を受け取る <code>T...</code> の引数がありません</td></tr>
 <tr><td><code>E0134</code></td><td>アノテーションが存在しない、そこには付けられない、または値が正しくありません</td></tr>
 <tr><td><code>E0135</code></td><td>フィールド … には型が必要です</td></tr>
+<tr><td><code>E0136</code></td><td>… の契約が破れる（<code>@Verified</code>、<code>--contracts verify</code>）</td></tr>
+<tr><td><code>E0137</code></td><td>契約を証明できない、または結果が1つに決まらない（<code>@Verified</code>、<code>--contracts verify</code>）</td></tr>
 </tbody></table></div>
 <h2 id="_12">関連項目<a class="anchor" href="#_12" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
@@ -1929,6 +1956,8 @@ shape <span class="k">match</span> {
 <li class="sub"><a href="#e0133-t-xs">E0133 — T... の引数がない xs...</a></li>
 <li class="sub"><a href="#e0134">E0134 — 不正なアノテーション</a></li>
 <li class="sub"><a href="#e0135">E0135 — フィールドの型が必要</a></li>
+<li class="sub"><a href="#e0136">E0136 — 契約が破れる</a></li>
+<li class="sub"><a href="#e0137">E0137 — 契約を証明できない、または結果が決まらない</a></li>
 <li class="sub"><a href="#e0060">E0060 — 正規表現のキャプチャグループ数とバインディング数の不一致</a></li>
 <li><a href="#_9">パーサーエラー</a></li>
 <li><a href="#_10">警告</a></li>

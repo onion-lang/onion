@@ -87,6 +87,7 @@
 <li><a href="../inheritance/">継承</a></li>
 <li><a href="../collections/">コレクション</a></li>
 <li><a href="../type-classes/">型クラス</a></li>
+<li><a href="../contracts/">契約</a></li>
 <li><a href="../java-interop/">Javaとの相互運用</a></li>
 <li><a href="../shapes/">Shape</a></li>
 <li><a href="../tools/">tool と capability</a></li>
@@ -304,6 +305,15 @@ Java のコードはこの名前で呼び出します。</p>
   <span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>): <span class="t">String</span> = greeting + <span class="s">", "</span> + name
   <span class="k">def</span> <span class="f">all</span>(names: <span class="t">List</span>[<span class="t">String</span>]): <span class="t">List</span>[<span class="t">String</span>] = names.<span class="f">map</span>(<span class="k">this</span>::greet)
 }
+</code></pre></div>
+<p><code>Type::new</code> はオブジェクトを、<code>Type[]::new</code> は配列を作ります。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.*; java.util.stream.<span class="t">Collectors</span> }
+
+<span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>)
+
+<span class="k">val</span> users = [<span class="s">"ann"</span>, <span class="s">"bob"</span>].<span class="f">map</span>(<span class="t">User</span>::<span class="k">new</span>)                      <span class="c">// s -&gt; new User(s)</span>
+<span class="k">val</span> sorted = [<span class="s">"b"</span>, <span class="s">"a"</span>].<span class="f">stream</span>().<span class="f">collect</span>(<span class="t">Collectors</span>::<span class="f">toCollection</span>(<span class="t">TreeSet</span>::<span class="k">new</span>))
+<span class="k">val</span> array: <span class="t">String</span>[] = [<span class="s">"b"</span>, <span class="s">"a"</span>].<span class="f">stream</span>().<span class="f">toArray</span>(<span class="t">String</span>[]::<span class="k">new</span>)
 </code></pre></div>
 <ul>
 <li>static メソッドは、関数の引数をそのまま受け取ります。インスタンスメソッドと拡張メソッドは、最初の引数をレシーバ(呼び出す対象)にします。</li>

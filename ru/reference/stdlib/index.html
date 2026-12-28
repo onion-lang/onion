@@ -2203,6 +2203,8 @@ page.<span class="f">resolve</span>(<span class="s">"../groups"</span>)        <
 <tr><td><code>1.2</code>, <code>1.2.x</code></td><td>Any 1.2</td></tr>
 <tr><td><code>&gt;=1.2 &lt;3</code></td><td>Both. A comma does as well as a space</td></tr>
 <tr><td><code>1.x || &gt;=3</code></td><td>Either</td></tr>
+<tr><td><code>1.2.0 - 1.4</code></td><td><code>&gt;=1.2.0 &lt;=1.4</code>, so any 1.4. Spaces around the hyphen</td></tr>
+<tr><td><code>1.2.3</code></td><td>Exactly 1.2.3, as in npm (Cargo reads <code>^1.2.3</code>)</td></tr>
 </tbody></table></div>
 <p>A pre-release is taken only where the range names one of the same version: <code>&gt;=2.0.0-rc.1</code> takes <code>2.0.0-rc.2</code>, but not
 <code>2.1.0-beta</code>. The build takes no part in <code>==</code> and <code>&lt;</code>.</p>

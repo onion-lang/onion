@@ -86,6 +86,7 @@
 <main id="site-main" tabindex="-1">
 <img class="mark" src="../assets/onion-logo.svg" alt="" width="112" height="112">
 <h1 id="onion-programming-language">Ngôn ngữ lập trình Onion<a class="anchor" href="#onion-programming-language" aria-hidden="true" tabindex="-1">#</a></h1>
+<p class="partly">Các phần tiếng Anh là phần mới, hoặc đã thay đổi sau khi trang này được dịch.</p>
 <p><strong>Những script lớn lên thành chương trình.</strong> Onion là ngôn ngữ kiểu tĩnh, chạy trên JVM và gọi trực tiếp Java.</p>
 <div class="start">
 <a href="getting-started/installation/">Cài đặt</a>
@@ -172,23 +173,26 @@ future.map { data -&gt; <span class="f">processData</span>(data) }
 <li><a href="getting-started/quick-start/">Bắt đầu nhanh</a> - Các tính năng thiết yếu của ngôn ngữ</li>
 <li>Dành cho người đã biết <a href="guide/from-java/">Java</a>, <a href="guide/from-kotlin/">Kotlin</a> hoặc <a href="guide/from-python/">Python</a> - Những gì được viết khác đi</li>
 </ul>
-<h2 id="language-guide">Hướng dẫn ngôn ngữ<a class="anchor" href="#language-guide" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="english" lang="en">
+<h2 id="language-guide">Language Guide<a class="anchor" href="#language-guide" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
-<li><a href="guide/overview/">Tổng quan</a> - Triết lý và thiết kế của ngôn ngữ</li>
-<li><a href="guide/basic-syntax/">Cú pháp cơ bản</a> - Biến, toán tử và biểu thức</li>
-<li><a href="guide/variables-and-types/">Biến và kiểu</a> - Hệ thống kiểu và chú thích kiểu</li>
-<li><a href="guide/null-safety/">An toàn với null</a> - Kiểu có thể null (<code>T?</code>) và toán tử gọi an toàn (<code>?.</code>)</li>
-<li><a href="guide/control-flow/">Luồng điều khiển</a> - if, while, for, foreach, match và ký pháp do</li>
-<li><a href="guide/functions/">Hàm</a> - Định nghĩa hàm và biểu thức lambda</li>
-<li><a href="guide/lambda-expressions/">Biểu thức lambda</a> - Closure và cú pháp lambda đặt cuối</li>
-<li><a href="guide/classes-and-objects/">Lớp và đối tượng</a> - Lập trình hướng đối tượng</li>
-<li><a href="guide/inheritance/">Kế thừa</a> - Tạo lớp con và hiện thực interface</li>
-<li><a href="guide/collections/">Collection</a> - List, map và các pipeline có sẵn</li>
-<li><a href="guide/type-classes/">Lớp kiểu</a> - <code>trait</code>, <code>instance</code> và generic có ràng buộc</li>
-<li><a href="guide/java-interop/">Tương tác với Java</a> - Dùng thư viện Java</li>
-<li><a href="guide/shapes/">Shape</a> - Ranh giới có tên: phân tích, in ra, và mọi lý do khiến việc đọc thất bại</li>
-<li><a href="guide/scripting/">Viết script</a> - literal re""/file"", derive!, kiểm tra khi build, pipeline, dòng lệnh tự động</li>
+<li><a href="guide/overview/">Overview</a> - Language philosophy and design</li>
+<li><a href="guide/basic-syntax/">Basic Syntax</a> - Variables, operators, and expressions</li>
+<li><a href="guide/variables-and-types/">Variables and Types</a> - Type system and type annotations</li>
+<li><a href="guide/null-safety/">Null Safety</a> - Nullable types (<code>T?</code>) and safe call operator (<code>?.</code>)</li>
+<li><a href="guide/control-flow/">Control Flow</a> - if, while, for, foreach, match, and do notation</li>
+<li><a href="guide/functions/">Functions</a> - Function definitions and lambda expressions</li>
+<li><a href="guide/lambda-expressions/">Lambda Expressions</a> - Closures and trailing lambda syntax</li>
+<li><a href="guide/classes-and-objects/">Classes and Objects</a> - Object-oriented programming</li>
+<li><a href="guide/inheritance/">Inheritance</a> - Subclassing and interface implementation</li>
+<li><a href="guide/collections/">Collections</a> - Lists, maps, and built-in pipelines</li>
+<li><a href="guide/type-classes/">Type Classes</a> - <code>trait</code>, <code>instance</code>, and constrained generics</li>
+<li><a href="../guide/contracts/">Contracts</a> - What a method promises, proved by the compiler</li>
+<li><a href="guide/java-interop/">Java Interoperability</a> - Using Java libraries</li>
+<li><a href="guide/shapes/">Shapes</a> - Named boundaries: parse, print, and every reason a read failed</li>
+<li><a href="guide/scripting/">Scripting</a> - re""/file"" literals, derive!, build-time checks, pipelines, auto-CLI</li>
 </ul>
+</div>
 <h2 id="working-in-onion">Làm việc với Onion<a class="anchor" href="#working-in-onion" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="guide/testing/">Kiểm thử</a> - Kiểm thử, đối tượng giả, máy chủ và các quy tắc được kiểm tra khi build</li>

@@ -86,6 +86,7 @@
 <li><a href="../lambda-expressions/">Lambda Expressions</a></li>
 <li><a href="../collections/">Collections</a></li>
 <li><a href="../type-classes/">Type Classes</a></li>
+<li><a href="../contracts/">Contracts</a></li>
 <li><a href="../shapes/">Shapes</a></li>
 <li><a href="../tools/">Tools and Capabilities</a></li>
 <li><a href="../macros/">Macros</a></li>
@@ -240,9 +241,9 @@ virtual through the interface type. Expression bodies work too.</p>
 
 <span class="f">println</span>(<span class="k">new</span> <span class="t">K</span>().<span class="f">greet</span>())   <span class="c">// Hello, kota — no override needed</span>
 </code></pre></div>
-<p>An override can call the default it replaces with <code>super.m()</code> (Java writes
-<code>Greeter.super.greet()</code>). A superclass method with the same name wins. If two
-interfaces give different defaults, <code>super.m()</code> is ambiguous (E0006).</p>
+<p>An override can call the default it replaces with <code>super.m()</code>. A superclass method with the same name wins. If two
+interfaces give different defaults, <code>super.m()</code> is ambiguous (E0006): name one,
+as in <code>Greeter.super.greet()</code>.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Loud</span> <span class="k">conforms</span> <span class="t">Greeter</span> {
 <span class="k">public</span>:
   <span class="k">def</span> <span class="k">this</span> {}
@@ -251,6 +252,17 @@ interfaces give different defaults, <code>super.m()</code> is ambiguous (E0006).
 }
 
 <span class="f">println</span>(<span class="k">new</span> <span class="t">Loud</span>().<span class="f">greet</span>())   <span class="c">// HELLO, KOTA</span>
+</code></pre></div>
+<p><code>private def</code> keeps a method to the interface's own methods. It needs a body.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Report</span> {
+  <span class="k">def</span> <span class="f">daily</span>(): <span class="t">String</span> = <span class="f">line</span>(<span class="s">"daily"</span>)
+  <span class="k">def</span> <span class="f">weekly</span>(): <span class="t">String</span> = <span class="f">line</span>(<span class="s">"weekly"</span>)
+  <span class="k">private</span> <span class="k">def</span> <span class="f">line</span>(kind: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"["</span> + kind + <span class="s">"]"</span>
+}
+
+<span class="k">class</span> <span class="t">Sales</span> <span class="k">conforms</span> <span class="t">Report</span> {}
+
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Sales</span>().<span class="f">weekly</span>())   <span class="c">// [weekly]</span>
 </code></pre></div>
 <h3 id="multiple-interfaces">Multiple Interfaces<a class="anchor" href="#multiple-interfaces" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Implement multiple interfaces with a comma-separated list:</p>

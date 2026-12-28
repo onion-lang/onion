@@ -86,6 +86,7 @@
 <li><a href="../../guide/lambda-expressions/">Expressões lambda</a></li>
 <li><a href="../../guide/collections/">Coleções</a></li>
 <li><a href="../../guide/type-classes/">Classes de tipos</a></li>
+<li><a href="../../../guide/contracts/">Contracts&nbsp;<small class="en" title="English">EN</small></a></li>
 <li><a href="../../guide/shapes/">Shapes</a></li>
 <li><a href="../../guide/tools/">Tools e capacidades</a></li>
 <li><a href="../../guide/macros/">Macros</a></li>
@@ -110,6 +111,7 @@
 <li><a href="#instructions-for-a-project">Instruções para um projeto</a></li>
 <li><a href="#looking-inside-a-program">Olhar dentro de um programa</a></li>
 <li><a href="#the-language-on-one-page">The language on one page</a></li>
+<li class="sub"><a href="#contracts-let-the-compiler-prove-it">Contracts: let the compiler prove it</a></li>
 <li class="sub"><a href="#common-mistakes">Erros comuns</a></li>
 <li><a href="#checking-from-another-agent">Verificar a partir de outro agente</a></li>
 <li><a href="#without-mcp">Sem MCP</a></li>
@@ -283,6 +285,38 @@ When a result is wrong, look at the variables with `onion debug` instead of addi
 <span class="k">if</span> <span class="t">Files</span>::<span class="f">exists</span>(<span class="s">"data.csv"</span>) { <span class="f">println</span>(<span class="f">file</span><span class="s">"data.csv"</span>.<span class="f">csvRows</span>()) }
 </code></pre></div>
 </div>
+<div class="english" lang="en">
+<h3 id="contracts-let-the-compiler-prove-it">Contracts: let the compiler prove it<a class="anchor" href="#contracts-let-the-compiler-prove-it" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>For logic that must be right, state it and compile with <code>onionc --contracts verify file.on</code>.
+You write every clause; the message names the one that is missing, or values that break one.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="a">@Verified</span>                                   <span class="c">// each public method must settle its outcome</span>
+<span class="k">class</span> <span class="t">Account</span> {
+  <span class="k">var</span> held: <span class="t">Int</span> = <span class="n">0</span>
+  <span class="k">invariant</span> held &gt;= <span class="n">0</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">balance</span>(): <span class="t">Int</span> <span class="k">ensures</span> result == held = held
+  <span class="k">def</span> <span class="f">add</span>(n: <span class="t">Int</span>): <span class="t">void</span>
+    <span class="k">requires</span> <span class="n">0</span> &lt; n &amp;&amp; n &lt;= <span class="n">1000000</span> - <span class="f">balance</span>()
+    <span class="k">ensures</span> <span class="f">balance</span>() == <span class="f">old</span>(<span class="f">balance</span>()) + n
+  { held += n }
+}
+<span class="k">def</span> <span class="f">root</span>(n: <span class="t">Int</span>): <span class="t">Int</span>
+  <span class="k">requires</span> <span class="n">0</span> &lt;= n &amp;&amp; n &lt;= <span class="n">1000000</span>
+  <span class="k">ensures</span> result * result &lt;= n &amp;&amp; n &lt; (result + <span class="n">1</span>) * (result + <span class="n">1</span>)
+{
+  <span class="k">var</span> r = <span class="n">0</span>
+  <span class="k">while</span> (r + <span class="n">1</span>) * (r + <span class="n">1</span>) &lt;= n
+    <span class="k">invariant</span> <span class="n">0</span> &lt;= r &amp;&amp; r &lt;= <span class="n">1000</span> &amp;&amp; r * r &lt;= n
+  { r++ }
+  <span class="k">return</span> r
+}
+</code></pre></div>
+<ul>
+<li>State what a caller sees, through public methods. Do not copy the body into the clause.</li>
+<li><code>Int</code> overflow counts: bound the inputs in <code>requires</code>, and no more tightly than needed.</li>
+<li>Never weaken a clause, or add <code>@Loose</code> or <code>@Trusted</code>, only to make an error go away. Tell the user.</li>
+</ul>
+</div>
 <h3 id="common-mistakes">Erros comuns<a class="anchor" href="#common-mistakes" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="table" role="region" aria-label="Errado / Onion" tabindex="0"><table>
 <thead><tr><th>Errado</th><th>Onion</th></tr>
@@ -326,6 +360,7 @@ When a result is wrong, look at the variables with `onion debug` instead of addi
 <li><a href="#instructions-for-a-project">Instruções para um projeto</a></li>
 <li><a href="#looking-inside-a-program">Olhar dentro de um programa</a></li>
 <li><a href="#the-language-on-one-page">The language on one page</a></li>
+<li class="sub"><a href="#contracts-let-the-compiler-prove-it">Contracts: let the compiler prove it</a></li>
 <li class="sub"><a href="#common-mistakes">Erros comuns</a></li>
 <li><a href="#checking-from-another-agent">Verificar a partir de outro agente</a></li>
 <li><a href="#without-mcp">Sem MCP</a></li>

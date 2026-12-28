@@ -132,7 +132,7 @@
 <li class="sub"><a href="#scheme-prefixed-literals">Scheme-Prefixed Literals</a></li>
 <li class="sub"><a href="#pipeline-operator">Pipeline Operator</a></li>
 <li class="sub"><a href="#operators">Operators</a></li>
-<li><a href="#imports-and-modules">匯入與模組</a></li>
+<li><a href="#imports-and-modules">Imports and Modules</a></li>
 <li><a href="#entry-points">進入點</a></li>
 <li class="sub"><a href="#auto-cli">自動 CLI</a></li>
 <li><a href="#class-files">類別檔</a></li>
@@ -867,7 +867,8 @@ Beside a <code>BigDecimal</code> or <code>BigInteger</code>, an <code>Int</code>
 <code>x in xs</code> means <code>xs.contains(x)</code>, and <code>x !in xs</code> means <code>!xs.contains(x)</code>; on a map, <code>contains</code> asks for a key.
 <code>+</code> performs string concatenation when either operand is a <code>String</code>.</p>
 </div>
-<h2 id="imports-and-modules">匯入與模組<a class="anchor" href="#imports-and-modules" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="english" lang="en">
+<h2 id="imports-and-modules">Imports and Modules<a class="anchor" href="#imports-and-modules" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> my.pkg
 
 <span class="k">import</span> {
@@ -875,15 +876,19 @@ Beside a <code>BigDecimal</code> or <code>BigInteger</code>, an <code>Int</code>
   java.lang.<span class="t">Long</span> <span class="k">as</span> <span class="t">JLong</span>;
 }
 </code></pre></div>
-<p><code>onion.*</code>、<code>java.lang.*</code>、<code>java.io.*</code>、<code>java.util.*</code> 預設會匯入。以單一類別匯入未知的類別是編譯錯誤。</p>
-<p>多個匯入提供同一個簡單名稱時，以下列最先符合者為準：</p>
+<p><code>onion.*</code>, <code>java.lang.*</code>, <code>java.io.*</code>, <code>java.util.*</code> are imported by
+default. Single-class imports of unknown classes are compile errors.</p>
+<p>When several imports offer one simple name, the first of these is meant:</p>
 <ol>
-<li>單一類別匯入的類別（<code>import { geo.Server }</code>）</li>
-<li>檔案自己模組的 Onion 類別，或以萬用字元匯入的模組的 Onion 類別（<code>import { geo.* }</code>）</li>
-<li>預設匯入，<code>onion.*</code> 優先</li>
-<li>其他任何萬用字元匯入</li>
+<li>a class of a single-class import (<code>import { geo.Server }</code>)</li>
+<li>an Onion class of the file's own module, or of a module imported with a wildcard (<code>import { geo.* }</code>)</li>
+<li>a default import, <code>onion.*</code> first</li>
+<li>any other wildcard import</li>
 </ol>
-<p>所以在 <code>import { geo.* }</code> 之後，<code>Server</code> 是 <code>geo.Server</code>。Java 套件不會遮蔽預設匯入：在 <code>import { java.nio.file.* }</code> 之後，<code>Files</code> 仍是 <code>onion.Files</code>。要使用另一個，請匯入 <code>java.nio.file.Files as JFiles</code>。</p>
+<p>So <code>Server</code> is <code>geo.Server</code> after <code>import { geo.* }</code>. A Java package does not hide a default import:
+after <code>import { java.nio.file.* }</code>, <code>Files</code> is still <code>onion.Files</code>. Import <code>java.nio.file.Files as JFiles</code>
+to use the other one. The error for a method that only the other class has says so.</p>
+</div>
 <h2 id="entry-points">進入點<a class="anchor" href="#entry-points" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>對於 <code>onion</code>/<code>runScript</code>，進入點依序是：具有 <code>main</code> 方法的明確類別；最上面的類別的 <code>main</code> 方法；否則是第一個頂層陳述式。頂層陳述式、<code>def</code> 函式和 <code>val</code>/<code>var</code> 宣告會形成隱含的腳本；可以使用 <code>args: String[]</code>。</p>
 <h3 id="auto-cli">自動 CLI<a class="anchor" href="#auto-cli" aria-hidden="true" tabindex="-1">#</a></h3>
@@ -1055,7 +1060,7 @@ or a miscompilation, please file a minimal reproducer.</p>
 <li class="sub"><a href="#scheme-prefixed-literals">Scheme-Prefixed Literals</a></li>
 <li class="sub"><a href="#pipeline-operator">Pipeline Operator</a></li>
 <li class="sub"><a href="#operators">Operators</a></li>
-<li><a href="#imports-and-modules">匯入與模組</a></li>
+<li><a href="#imports-and-modules">Imports and Modules</a></li>
 <li><a href="#entry-points">進入點</a></li>
 <li class="sub"><a href="#auto-cli">自動 CLI</a></li>
 <li><a href="#class-files">類別檔</a></li>

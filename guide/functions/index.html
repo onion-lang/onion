@@ -86,6 +86,7 @@
 <li><a href="../lambda-expressions/">Lambda Expressions</a></li>
 <li><a href="../collections/">Collections</a></li>
 <li><a href="../type-classes/">Type Classes</a></li>
+<li><a href="../contracts/">Contracts</a></li>
 <li><a href="../shapes/">Shapes</a></li>
 <li><a href="../tools/">Tools and Capabilities</a></li>
 <li><a href="../macros/">Macros</a></li>
@@ -564,6 +565,34 @@ a <code>val</code>, ends the group: a function above it does not see one below i
 <span class="f">println</span>(calc.<span class="f">add</span>(<span class="n">5</span>, <span class="n">3</span>))           <span class="c">// 8</span>
 <span class="f">println</span>(calc.<span class="f">add</span>(<span class="n">2.5</span>, <span class="n">3.7</span>))       <span class="c">// 6.2</span>
 <span class="f">println</span>(calc.<span class="f">add</span>(<span class="s">"Hello"</span>, <span class="s">"!"</span>))   <span class="c">// "Hello!"</span>
+</code></pre></div>
+<p>Of several that fit, the most specific one is called, as in Java. <code>of(xs: List[E])</code> comes before a <code>of(x: T)</code> that takes anything:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Sizes</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> of[<span class="t">T</span>](x: <span class="t">T</span>): <span class="t">String</span> = <span class="s">"one value"</span>
+    <span class="k">static</span> <span class="k">def</span> of[<span class="t">E</span>](xs: <span class="t">List</span>[<span class="t">E</span>]): <span class="t">String</span> = <span class="s">"a list of </span><span class="i">#{</span>xs.size<span class="i">}</span><span class="s">"</span>
+}
+
+<span class="f">println</span>(<span class="t">Sizes</span>::<span class="f">of</span>([<span class="n">1</span>, <span class="n">2</span>]))   <span class="c">// a list of 2</span>
+<span class="f">println</span>(<span class="t">Sizes</span>::<span class="f">of</span>(<span class="s">"a"</span>))      <span class="c">// one value</span>
+</code></pre></div>
+<p>One that takes just the given arguments comes before one that fills in a default:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">pick</span>(a: <span class="t">Int</span>): <span class="t">String</span> = <span class="s">"one"</span>
+<span class="k">def</span> <span class="f">pick</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span> = <span class="n">2</span>): <span class="t">String</span> = <span class="s">"two"</span>
+
+<span class="f">println</span>(<span class="f">pick</span>(<span class="n">1</span>))      <span class="c">// one</span>
+<span class="f">println</span>(<span class="f">pick</span>(<span class="n">1</span>, <span class="n">3</span>))   <span class="c">// two</span>
+</code></pre></div>
+<p>A lambda goes to a parameter that is a function or a Java interface before one that is an <code>Object</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.function.<span class="t">Supplier</span> }
+
+<span class="k">class</span> <span class="t">Cache</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">add</span>(x: <span class="t">Object</span>): <span class="t">String</span> = <span class="s">"kept"</span>
+    <span class="k">static</span> <span class="k">def</span> <span class="f">add</span>(x: <span class="t">Supplier</span>[<span class="t">String</span>]): <span class="t">String</span> = <span class="s">"asked: "</span> + x.<span class="f">get</span>()
+}
+
+<span class="f">println</span>(<span class="t">Cache</span>::<span class="f">add</span>(() -&gt; <span class="s">"a"</span>))   <span class="c">// asked: a</span>
 </code></pre></div>
 <h2 id="static-methods">Static Methods<a class="anchor" href="#static-methods" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Methods can be static (class-level) rather than instance-level:</p>

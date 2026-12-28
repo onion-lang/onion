@@ -87,6 +87,7 @@
 <li><a href="../inheritance/">継承</a></li>
 <li><a href="../collections/">コレクション</a></li>
 <li><a href="../type-classes/">型クラス</a></li>
+<li><a href="../contracts/">契約</a></li>
 <li><a href="./" aria-current="page">Javaとの相互運用</a></li>
 <li><a href="../shapes/">Shape</a></li>
 <li><a href="../tools/">tool と capability</a></li>
@@ -121,7 +122,10 @@
 <li class="sub"><a href="#_4">数値ユーティリティ</a></li>
 <li class="sub"><a href="#math">Math</a></li>
 <li><a href="#io">ファイルI/O</a></li>
-<li><a href="#_5">次のステップ</a></li>
+<li><a href="#_5">メソッドハンドル</a></li>
+<li><a href="#java-onion">Java から Onion を呼び出す</a></li>
+<li class="sub"><a href="#1-java-onion">1つのプロジェクトで Java と Onion を使う</a></li>
+<li><a href="#_6">次のステップ</a></li>
 </ul></details>
 <p>OnionはJavaとシームレスに連携できます。あらゆるJavaライブラリをOnionから直接使用できます。</p>
 <h2 id="java_1">Javaクラスのインポート<a class="anchor" href="#java_1" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -183,6 +187,8 @@
 </code></pre></div>
 <ul>
 <li>型は <code>Class[T]</code> です。ジェネリッククラスは raw クラス（型引数のないクラス）になります。<code>List::class</code> は Java の <code>List.class</code> と同じです。</li>
+<li>配列にも書けます。<code>Int[]::class</code> は Java の <code>int[].class</code>、<code>String[]::class</code> は <code>String[].class</code> です。</li>
+<li>ジェネリックなクラスの配列は、型引数なしで作れます。<code>new Class[0]</code> の型は <code>Class[?][]</code> です。</li>
 <li>基本型は、そのボックス化クラスを指します。<code>Int::class</code> は <code>java.lang.Integer</code> です。プリミティブのクラス（<code>int.class</code>）には <code>JInteger::TYPE</code> を使います。</li>
 <li>値は定数です（<code>ldc</code> 命令ひとつ）。実行時にクラス名で検索することはありません。</li>
 </ul>
@@ -380,7 +386,51 @@ list.<span class="f">add</span>(<span class="s">"Item"</span>)
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> text: <span class="t">String</span> = <span class="f">file</span><span class="s">"data.txt"</span>.<span class="f">text</span>()
 <span class="k">val</span> lines: <span class="t">List</span>[<span class="t">String</span>] = <span class="f">file</span><span class="s">"data.txt"</span>.<span class="f">lines</span>()
 </code></pre></div>
-<h2 id="_5">次のステップ<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_5">メソッドハンドル<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>MethodHandle</code> と <code>VarHandle</code> の呼び出しには、Java と同じく、その場に書いた型が使われます。結果の型は <code>as</code> で書きます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.invoke.* }
+
+<span class="k">val</span> length = <span class="t">MethodHandles</span>::<span class="f">lookup</span>().<span class="f">findVirtual</span>(
+  <span class="t">String</span>::<span class="k">class</span>, <span class="s">"length"</span>, <span class="t">MethodType</span>::<span class="f">methodType</span>(<span class="t">JInteger</span>::<span class="t">TYPE</span>))
+<span class="f">println</span>(length.<span class="f">invokeExact</span>(<span class="s">"abcd"</span>) <span class="k">as</span> <span class="t">Int</span>)   <span class="c">// 4</span>
+</code></pre></div>
+<h2 id="java-onion">Java から Onion を呼び出す<a class="anchor" href="#java-onion" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onionc</code> は通常のクラスファイルを作ります。<code>onion.jar</code> と一緒に、Java のクラスパスに置いてください。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> shop
+
+<span class="k">record</span> <span class="t">Item</span>(name: <span class="t">String</span>, price: <span class="t">Int</span> = <span class="n">0</span>)
+
+<span class="k">class</span> <span class="t">Till</span>(<span class="k">val</span> rate: <span class="t">Double</span> = <span class="n">0.1</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">tax</span>(item: <span class="t">Item</span>, count: <span class="t">Int</span> = <span class="n">1</span>): <span class="t">Double</span> = item.<span class="f">price</span>() * count * rate
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-java"><span class="k">import</span> shop.Item;
+<span class="k">import</span> shop.Till;
+
+Till till = <span class="k">new</span> Till();                      <span class="c">// rate は 0.1</span>
+till.tax(<span class="k">new</span> Item(<span class="s">"tea"</span>, 300));              <span class="c">// count は 1</span>
+till.tax(<span class="k">new</span> Item(<span class="s">"tea"</span>, 300), 2);
+</code></pre></div>
+<ul>
+<li><code>module shop</code> は、Java のパッケージになります。</li>
+<li><strong>デフォルト引数:</strong> 末尾の既定値ごとに、引数を省いたオーバーロードがクラスファイルに入ります。同じ引数のメソッドがあるときと、継承したメソッドを上書きしてしまうときは作りません。</li>
+<li>レコードは <code>java.lang.Record</code>、enum は <code>java.lang.Enum</code> になります。sealed 型は Java からも sealed です。</li>
+<li><code>prices.on</code> のトップレベル関数は、クラス <code>pricesMain</code> の static メソッドになります。</li>
+</ul>
+<h3 id="1-java-onion">1つのプロジェクトで Java と Onion を使う<a class="anchor" href="#1-java-onion" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>src/</code> の <code>.on</code> ファイルの隣に <code>.java</code> ファイルを置けます。<code>onion build</code>、<code>run</code>、<code>test</code>、<code>check</code>、<code>package</code> が両方をコンパイルします。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">src/
+  main.on
+  till.on             shop.Price を使う
+  shop/Price.java
+  shop/Report.java    till.on のクラス Till を使う
+</code></pre></div>
+<ul>
+<li>どちらの言語からも、もう一方のクラスを使えます。互いに相手を必要とする Java のクラスと Onion のクラスだけは、コンパイルできません。間にインターフェースを置いてください。</li>
+<li>JDK が必要です。JRE には Java のコンパイラがありません。</li>
+</ul>
+<h2 id="_6">次のステップ<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../inheritance/">継承</a> - Javaクラスの拡張方法</li>
 <li><a href="../classes-and-objects/">クラスとオブジェクト</a> - Onionのクラス設計</li>
@@ -389,7 +439,7 @@ list.<span class="f">add</span>(<span class="s">"Item"</span>)
 <footer class="page-end">
 <p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ja/guide/java-interop.md">このページを編集</a></p>
 <nav class="turn" aria-label="前へ / 次へ">
-<a class="previous" rel="prev" href="../type-classes/"><span>前へ</span>型クラス</a>
+<a class="previous" rel="prev" href="../contracts/"><span>前へ</span>契約</a>
 <a class="next" rel="next" href="../shapes/"><span>次へ</span>Shape</a>
 </nav>
 </footer>
@@ -410,7 +460,10 @@ list.<span class="f">add</span>(<span class="s">"Item"</span>)
 <li class="sub"><a href="#_4">数値ユーティリティ</a></li>
 <li class="sub"><a href="#math">Math</a></li>
 <li><a href="#io">ファイルI/O</a></li>
-<li><a href="#_5">次のステップ</a></li>
+<li><a href="#_5">メソッドハンドル</a></li>
+<li><a href="#java-onion">Java から Onion を呼び出す</a></li>
+<li class="sub"><a href="#1-java-onion">1つのプロジェクトで Java と Onion を使う</a></li>
+<li><a href="#_6">次のステップ</a></li>
 </ul></nav>
 </div>
 <dialog id="site-search" aria-label="検索">

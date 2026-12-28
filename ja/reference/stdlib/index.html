@@ -1891,6 +1891,8 @@ page.<span class="f">resolve</span>(<span class="s">"../groups"</span>)        <
 <tr><td><code>1.2</code>、<code>1.2.x</code></td><td>1.2 のすべて</td></tr>
 <tr><td><code>&gt;=1.2 &lt;3</code></td><td>両方を満たすもの。空白の代わりにカンマも使える</td></tr>
 <tr><td><code>1.x || &gt;=3</code></td><td>どちらかを満たすもの</td></tr>
+<tr><td><code>1.2.0 - 1.4</code></td><td><code>&gt;=1.2.0 &lt;=1.4</code>。1.4 のすべてを含む。ハイフンの前後に空白が必要</td></tr>
+<tr><td><code>1.2.3</code></td><td>1.2.3 だけ。npm と同じ（Cargo では <code>^1.2.3</code>）</td></tr>
 </tbody></table></div>
 <p>プレリリースは、範囲が同じバージョンのプレリリースを挙げているときだけ入ります。<code>&gt;=2.0.0-rc.1</code> には <code>2.0.0-rc.2</code> が入り、<code>2.1.0-beta</code> は入りません。ビルド名は <code>==</code> と <code>&lt;</code> では無視します。</p>
 <h2 id="crypt">Crypt モジュール<a class="anchor" href="#crypt" aria-hidden="true" tabindex="-1">#</a></h2>

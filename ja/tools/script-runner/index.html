@@ -109,7 +109,7 @@
 <li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
 <li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
 <li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
-<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntimeverify">--contracts &lt;off|check|runtime|verify&gt;</a></li>
 <li class="sub"><a href="#-effects">--effects</a></li>
 <li class="sub"><a href="#-stacktrace">--stacktrace</a></li>
 <li class="sub"><a href="#-watch">--watch</a></li>
@@ -197,11 +197,19 @@
 <p>引数を持つ述語（<code>ensures result</code> の <code>static def</code>）のサンプリングを制御します。偽になったサンプルは、反例を作った設定を報告するので、同じ実行を再現できます。サンプル数を増やすと、探索が広がります。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion --contract-samples 500 MyScript.on
 </code></pre></div>
-<h3 id="-contracts-offcheckruntime"><code>--contracts &lt;off|check|runtime&gt;</code><a class="anchor" href="#-contracts-offcheckruntime" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>契約の節（メソッドの <code>requires</code> と <code>ensures</code>、クラスの <code>invariant</code> と <code>history</code>）を受け付けて、静的に検査します。これはプレビュー機能です（RFC #2557）。既定は <code>check</code> で、<code>off</code> のとき節はこのフラグを示すエラーになります。契約が黙って無視されることはありません。</p>
-<p><code>check</code> は節を型付けして、静的検査を行います。<strong>プログラムの実行時には何も強制されません。</strong>
-<code>runtime</code> は同じ検査に加えて、各 <code>requires</code> 節を実行時に守ります。偽のとき、メソッドは本体を実行する前に <code>onion.ContractViolation</code>（<code>AssertionError</code>）を投げ、メッセージに節とメソッドを示します。<code>ensures</code>、<code>invariant</code>、<code>history</code> のガードはまだ作られていません。<code>verify</code>（証明）は予約された名前で、何かを検査するようになるまで、コマンドラインは受け付けません。</p>
-<div class="code"><pre tabindex="0"><code class="language-bash">onion --contracts check MyScript.on
+<h3 id="-contracts-offcheckruntimeverify"><code>--contracts &lt;off|check|runtime|verify&gt;</code><a class="anchor" href="#-contracts-offcheckruntimeverify" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><a href="../../guide/contracts/">契約</a>（メソッドの <code>requires</code> と <code>ensures</code>、クラスの <code>invariant</code> と
+<code>history</code>）の扱いを決めます。これはプレビュー機能です（RFC #2557）。</p>
+<div class="table" role="region" aria-label="モード / 破れる節や証明できない節は" tabindex="0"><table>
+<thead><tr><th>モード</th><th>破れる節や証明できない節は</th></tr>
+</thead>
+<tbody>
+<tr><td><code>check</code>（既定）</td><td>警告になります。実行中は何も検査しません</td></tr>
+<tr><td><code>verify</code></td><td>エラーになります</td></tr>
+<tr><td><code>runtime</code></td><td>警告になり、実行中にも検査されます。偽のときは <code>onion.ContractViolation</code>（<code>AssertionError</code>）を投げます。ループの <code>invariant</code> は証明だけです</td></tr>
+<tr><td><code>off</code></td><td>使えません。どの節もこのフラグを示すエラーになるので、黙って無視されることはありません</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --contracts verify MyScript.on
 </code></pre></div>
 <h3 id="-effects"><code>--effects</code><a class="anchor" href="#-effects" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>コンパイルされた各メソッドの推論済みエフェクト集合（<code>read write net exec env clock rand console unknown</code>。空はpureを意味する）を標準エラー出力に表示します。</p>
@@ -245,6 +253,7 @@
 <li>解決された jar（推移的依存を含む）はコンパイル時と実行時の両方で classpath に載ります。
 <code>--effects</code>、ツールの <code>--plan</code>/<code>--help</code>、<code>--watch</code>、<code>ONION_DAEMON=1</code>（デーモンも同じ
 jar でコンパイルします）でも同様です。</li>
+<li>Onion のツールも内部で使うライブラリ（slf4j、gson など）でも、指定した版が使われます。</li>
 <li>ディレクティブは<strong>先頭のコメントブロック</strong>、つまり任意の <code>#!</code> 行に続く空行とコメントだけから、コードより前でのみ読み取られます。そこにある <code>//&gt;</code> 行は正しい形式のディレクティブでなければならず、コードの後ろの <code>//&gt; using</code> 行は無視されるコメントではなくエラーになります。不正なディレクティブはスクリプト名・行・列を示し、コンパイル前に実行を止めます。</li>
 <li>バージョンは厳密指定が必要です。範囲（<code>[1.0,2.0)</code>）、<code>latest.*</code>、<code>LATEST</code>、<code>RELEASE</code>、
 <code>1.+</code> は拒否され、同じモジュールを2つのバージョンで宣言することもできません。これは
@@ -539,7 +548,7 @@ main[1] next
 <li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
 <li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
 <li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
-<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntimeverify">--contracts &lt;off|check|runtime|verify&gt;</a></li>
 <li class="sub"><a href="#-effects">--effects</a></li>
 <li class="sub"><a href="#-stacktrace">--stacktrace</a></li>
 <li class="sub"><a href="#-watch">--watch</a></li>

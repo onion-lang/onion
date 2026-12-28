@@ -102,8 +102,8 @@
 <li><a href="#numbers">數字</a></li>
 <li><a href="#null">空值</a></li>
 <li><a href="#types-that-are-found-more-exactly">Types that are found more exactly</a></li>
-<li><a href="#classes-records-and-enums">類別、記錄與 enum</a></li>
-<li><a href="#calls-that-fit-several-methods">適用於多個方法的呼叫</a></li>
+<li><a href="#classes-records-and-enums">Classes, records and enums</a></li>
+<li><a href="#calls-that-fit-several-methods">Calls that fit several methods</a></li>
 <li><a href="#contracts-and-tools">契約與工具</a></li>
 <li><a href="#library">標準函式庫</a></li>
 <li><a href="#changes-without-an-error">Changes without an error</a></li>
@@ -199,34 +199,38 @@
 <tr><td><code>val l = [s]</code> after <code>if s == "a"</code> or <code>if s?.isEmpty() ?: true { return }</code>, used as a <code>List[String?]</code></td><td>E0000: a <code>List[String]</code></td><td><code>val l: List[String?] = ...</code></td></tr>
 </tbody></table></div>
 </div>
-<h2 id="classes-records-and-enums">類別、記錄與 enum<a class="anchor" href="#classes-records-and-enums" aria-hidden="true" tabindex="-1">#</a></h2>
-<div class="table" role="region" aria-label="以前 / 現在 / 新寫法" tabindex="0"><table>
-<thead><tr><th>以前</th><th>現在</th><th>新寫法</th></tr>
+<div class="english" lang="en">
+<h2 id="classes-records-and-enums">Classes, records and enums<a class="anchor" href="#classes-records-and-enums" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Before / Now / Write" tabindex="0"><table>
+<thead><tr><th>Before</th><th>Now</th><th>Write</th></tr>
 </thead>
 <tbody>
-<tr><td>對 <code>dec(k: Int)</code> 的 <code>override def dec(k: Int?)</code></td><td>E0068</td><td>與基底類別相同的參數型別</td></tr>
-<tr><td>為抽象方法 <code>n(x: JInteger)</code> 撰寫的 <code>def n(x: Int)</code></td><td>E0037</td><td><code>def n(x: JInteger)</code></td></tr>
-<tr><td><code>abstract def f(n: Int = "x")</code></td><td>E0000：預設值也會檢查</td><td>型別正確的預設值</td></tr>
-<tr><td>對 <code>protected</code> 成員的 <code>new A(9)</code> 或 <code>a.f(b = 3, a = 7)</code></td><td>E0013，與傳入全部引數時相同</td><td>把成員移到 <code>public:</code> 下</td></tr>
-<tr><td><code>record R(hashCode: Long)</code>，<code>toString</code> 與 <code>getClass</code> 也一樣</td><td>E0010</td><td>換一個名稱</td></tr>
-<tr><td>記錄中的 <code>def toString(): String?</code></td><td>E0000；如果是 <code>Int</code> 則為 E0104</td><td><code>def toString(): String</code></td></tr>
-<tr><td>帶有 <code>case</code> 的 enum 中的 <code>val unit: Int = 1</code></td><td>E0121；以前會被忽略</td><td><code>static def unit(): Int = 1</code></td></tr>
-<tr><td>一個程式中有兩個 <code>instance Show[Int]</code>，不論在哪個模組</td><td>E0097</td><td>只保留一個</td></tr>
-<tr><td>從其他模組呼叫頂層的 <code>internal def helper()</code></td><td>E0005 或 E0013</td><td>拿掉 <code>internal</code></td></tr>
+<tr><td><code>override def dec(k: Int?)</code> over <code>dec(k: Int)</code></td><td>E0068</td><td>the same parameter types as the base</td></tr>
+<tr><td><code>def n(x: Int)</code> for an abstract <code>n(x: JInteger)</code></td><td>E0037</td><td><code>def n(x: JInteger)</code></td></tr>
+<tr><td><code>abstract def f(n: Int = "x")</code></td><td>E0000: the default is checked</td><td>a default of the right type</td></tr>
+<tr><td><code>new A(9)</code> or <code>a.f(b = 3, a = 7)</code> on a <code>protected</code> member</td><td>E0013, as with every argument given</td><td>the member under <code>public:</code></td></tr>
+<tr><td><code>record R(hashCode: Long)</code>, also <code>toString</code> and <code>getClass</code></td><td>E0010</td><td>another name</td></tr>
+<tr><td><code>def toString(): String?</code> in a record</td><td>E0000, or E0104 for an <code>Int</code></td><td><code>def toString(): String</code></td></tr>
+<tr><td><code>val unit: Int = 1</code> in an enum with <code>case</code> cases</td><td>E0121; it was dropped</td><td><code>static def unit(): Int = 1</code></td></tr>
+<tr><td>two <code>instance Show[Int]</code> in one program, in any modules</td><td>E0097</td><td>one of them</td></tr>
+<tr><td><code>internal def helper()</code> at the top level, called from another module</td><td>E0005 or E0013</td><td>no <code>internal</code></td></tr>
+<tr><td><code>val b: B = () -&gt; 1</code>, where <code>B</code> has two methods to write and one of them is inherited</td><td>E0005</td><td><code>new B { def f() = 1; def g() = 2 }</code></td></tr>
 </tbody></table></div>
-<h2 id="calls-that-fit-several-methods">適用於多個方法的呼叫<a class="anchor" href="#calls-that-fit-several-methods" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>與 Java 一樣，現在會考慮更多多載，因此呼叫可能變成 E0006。請寫明您要的是哪一個。</p>
-<div class="table" role="region" aria-label="以前 / 現在 / 新寫法" tabindex="0"><table>
-<thead><tr><th>以前</th><th>現在</th><th>新寫法</th></tr>
+</div>
+<div class="english" lang="en">
+<h2 id="calls-that-fit-several-methods">Calls that fit several methods<a class="anchor" href="#calls-that-fit-several-methods" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A call may now be E0006, because more overloads are considered, as in Java. Say which one you mean.</p>
+<div class="table" role="region" aria-label="Before / Now / Write" tabindex="0"><table>
+<thead><tr><th>Before</th><th>Now</th><th>Write</th></tr>
 </thead>
 <tbody>
-<tr><td><code>g("a")</code>，存在 <code>g(c: CharSequence)</code> 與 <code>g[T](c: Comparable[T])</code></td><td>E0006</td><td><code>g("a" as CharSequence)</code></td></tr>
-<tr><td><code>f(1)</code>，存在 <code>f(n: Long)</code> 與兩個帶預設值的 <code>f(n: Int, ...)</code></td><td>E0006</td><td><code>f(1L)</code></td></tr>
-<tr><td><code>f(x = 1)</code>，存在 <code>f(x: Int)</code> 與 <code>f(x: Int, y: Int = 2)</code></td><td>E0006</td><td><code>f(x = 1, y = 2)</code></td></tr>
-<tr><td><code>"a".k { "v" }</code>，存在 <code>Supplier</code> 與 <code>Callable</code> 兩個多載</td><td>E0006</td><td>帶型別的值：<code>val s: Supplier[String] = ...</code></td></tr>
-<tr><td><code>b(arg0 = 1, arg1 = 2)</code></td><td>E0043</td><td>參數自己的名稱</td></tr>
-<tr><td><code>val n: List[String[]] = JList::of(sa)</code>，其中 <code>sa: String[]</code></td><td>E0000</td><td><code>JList::of[String[]](sa)</code></td></tr>
+<tr><td><code>g("a")</code>, with <code>g(c: CharSequence)</code> and <code>g[T](c: Comparable[T])</code></td><td>E0006</td><td><code>g("a" as CharSequence)</code></td></tr>
+<tr><td><code>f(1)</code>, with <code>f(n: Long)</code> and two <code>f(n: Int, ...)</code> with defaults</td><td>E0006</td><td><code>f(1L)</code></td></tr>
+<tr><td><code>"a".k { "v" }</code>, with a <code>Supplier</code> and a <code>Callable</code> overload</td><td>E0006</td><td>a typed value: <code>val s: Supplier[String] = ...</code></td></tr>
+<tr><td><code>b(arg0 = 1, arg1 = 2)</code></td><td>E0043</td><td>the parameters' own names</td></tr>
+<tr><td><code>val n: List[String[]] = JList::of(sa)</code>, with <code>sa: String[]</code></td><td>E0000</td><td><code>JList::of[String[]](sa)</code></td></tr>
 </tbody></table></div>
+</div>
 <h2 id="contracts-and-tools">契約與工具<a class="anchor" href="#contracts-and-tools" aria-hidden="true" tabindex="-1">#</a></h2>
 <div class="table" role="region" aria-label="以前 / 現在 / 新寫法" tabindex="0"><table>
 <thead><tr><th>以前</th><th>現在</th><th>新寫法</th></tr>
@@ -277,7 +281,6 @@
 <tr><td><code>xs.take(2)</code>, <code>xs.map(f)</code> and the like</td><td>some unmodifiable, or <code>xs</code> itself</td><td>always a new list you can change</td><td><code>java.util.Collections::unmodifiableList(...)</code></td></tr>
 <tr><td><code>foreach p: Object in xs.zip(ys)</code>, then <code>p as List</code></td><td>a list</td><td><code>ClassCastException</code></td><td><code>p as Pair</code></td></tr>
 <tr><td><code>f("a")</code>, with <code>f(o: Object)</code> and <code>f[T](c: Comparable[T])</code></td><td>the first</td><td>the second</td><td><code>f("a" as Object)</code></td></tr>
-<tr><td><code>pick()</code> above <code>pick()</code> and <code>pick(n: Int = 1)</code></td><td>the first</td><td>the second, as below them</td><td>another name for one</td></tr>
 <tr><td><code>JList::of(sa).size()</code>, with three strings in <code>sa: String[]</code></td><td>1</td><td>3</td><td><code>JList::of[String[]](sa)</code></td></tr>
 <tr><td><code>def dec(k: Int?)</code> beside an inherited <code>dec(k: Int)</code></td><td>an override</td><td>an overload (W0030)</td><td><code>override def dec(k: Int)</code></td></tr>
 <tr><td><code>val m: Int = n</code> in <code>class C(n: Int) extends P(n + 1)</code>, where <code>P</code> has a field <code>n</code></td><td>the field</td><td>the parameter</td><td><code>this.n</code></td></tr>
@@ -297,6 +300,9 @@
 <tr><td><code>shapes[name] match { case Circle(r) =&gt; r; case Square(s) =&gt; s }</code> for an absent key</td><td>0, or <code>null</code></td><td><code>NullPointerException</code></td><td><code>case null =&gt; 0</code></td></tr>
 <tr><td><code>f()</code> in <code>def run(f: () -&gt; Int)</code>, beside a <code>def f(): Int</code> of the file or class</td><td>the <code>def</code></td><td>the parameter</td><td>another name, or <code>this.f()</code></td></tr>
 <tr><td><code>new BigDecimal("1.0") == new BigDecimal("1.00")</code></td><td>false</td><td>true: <code>==</code> compares the value</td><td><code>a.equals(b)</code></td></tr>
+<tr><td><code>show([1, 2])</code>, with <code>show[T](x: T)</code> and <code>show[E](xs: List[? extends E])</code></td><td>the first</td><td>the more specific one, with <code>List</code></td><td><code>show([1, 2] as Object)</code></td></tr>
+<tr><td><code>f(() -&gt; "a")</code>, with <code>f(x: Object)</code> and <code>f(x: Supplier[String])</code>; also for extension methods</td><td>the first</td><td>the second</td><td><code>f((() -&gt; "a") as Object)</code></td></tr>
+<tr><td><code>pick(1)</code>, with <code>pick(a: Int)</code> and <code>pick(a: Int, b: Int = 2)</code>; also when the first is inherited</td><td>the second, for a method or a function</td><td>the first, which needs no default</td><td><code>pick(1, 2)</code></td></tr>
 </tbody></table></div>
 </div>
 <footer class="page-end">
@@ -313,8 +319,8 @@
 <li><a href="#numbers">數字</a></li>
 <li><a href="#null">空值</a></li>
 <li><a href="#types-that-are-found-more-exactly">Types that are found more exactly</a></li>
-<li><a href="#classes-records-and-enums">類別、記錄與 enum</a></li>
-<li><a href="#calls-that-fit-several-methods">適用於多個方法的呼叫</a></li>
+<li><a href="#classes-records-and-enums">Classes, records and enums</a></li>
+<li><a href="#calls-that-fit-several-methods">Calls that fit several methods</a></li>
 <li><a href="#contracts-and-tools">契約與工具</a></li>
 <li><a href="#library">標準函式庫</a></li>
 <li><a href="#changes-without-an-error">Changes without an error</a></li>

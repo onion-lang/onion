@@ -211,6 +211,7 @@
 <tr><td><code>case</code> を持つ enum の <code>val unit: Int = 1</code></td><td>E0121。以前は無視されていました</td><td><code>static def unit(): Int = 1</code></td></tr>
 <tr><td>1つのプログラムに2つの <code>instance Show[Int]</code>（モジュールが違っても同じ）</td><td>E0097</td><td>どちらか1つ</td></tr>
 <tr><td>トップレベルの <code>internal def helper()</code> を別のモジュールから呼ぶ</td><td>E0005 または E0013</td><td><code>internal</code> を外す</td></tr>
+<tr><td><code>val b: B = () -&gt; 1</code>（<code>B</code> に実装すべきメソッドが2つあり、片方は継承したもの）</td><td>E0005</td><td><code>new B { def f() = 1; def g() = 2 }</code></td></tr>
 </tbody></table></div>
 <h2 id="_4">複数のメソッドに当てはまる呼び出し<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Java と同じように、より多くのオーバーロードが候補になりました。そのため、呼び出しが E0006 になることがあります。どれを呼ぶのかを書いてください。</p>
@@ -220,7 +221,6 @@
 <tbody>
 <tr><td><code>g(c: CharSequence)</code> と <code>g[T](c: Comparable[T])</code> への <code>g("a")</code></td><td>E0006</td><td><code>g("a" as CharSequence)</code></td></tr>
 <tr><td><code>f(n: Long)</code> と、デフォルト値のある2つの <code>f(n: Int, ...)</code> への <code>f(1)</code></td><td>E0006</td><td><code>f(1L)</code></td></tr>
-<tr><td><code>f(x: Int)</code> と <code>f(x: Int, y: Int = 2)</code> への <code>f(x = 1)</code></td><td>E0006</td><td><code>f(x = 1, y = 2)</code></td></tr>
 <tr><td><code>Supplier</code> を取るものと <code>Callable</code> を取るものへの <code>"a".k { "v" }</code></td><td>E0006</td><td>型を付けた値: <code>val s: Supplier[String] = ...</code></td></tr>
 <tr><td><code>b(arg0 = 1, arg1 = 2)</code></td><td>E0043</td><td>引数の本当の名前</td></tr>
 <tr><td><code>sa: String[]</code> に対する <code>val n: List[String[]] = JList::of(sa)</code></td><td>E0000</td><td><code>JList::of[String[]](sa)</code></td></tr>
@@ -274,7 +274,6 @@
 <tr><td><code>xs.take(2)</code>、<code>xs.map(f)</code> など</td><td>変更できないものや、<code>xs</code> 自身のことがありました</td><td>いつも、変更できる新しいリスト</td><td><code>java.util.Collections::unmodifiableList(...)</code></td></tr>
 <tr><td><code>foreach p: Object in xs.zip(ys)</code> のあとの <code>p as List</code></td><td>リスト</td><td><code>ClassCastException</code></td><td><code>p as Pair</code></td></tr>
 <tr><td><code>f(o: Object)</code> と <code>f[T](c: Comparable[T])</code> への <code>f("a")</code></td><td>1つ目</td><td>2つ目</td><td><code>f("a" as Object)</code></td></tr>
-<tr><td><code>pick()</code> と <code>pick(n: Int = 1)</code> より上に書いた <code>pick()</code></td><td>1つ目</td><td>2つ目。下に書いたときと同じです</td><td>片方を別の名前にする</td></tr>
 <tr><td><code>sa: String[]</code> に文字列が3つあるときの <code>JList::of(sa).size()</code></td><td>1</td><td>3</td><td><code>JList::of[String[]](sa)</code></td></tr>
 <tr><td>継承した <code>dec(k: Int)</code> と並ぶ <code>def dec(k: Int?)</code></td><td>オーバーライド</td><td>オーバーロード（W0030）</td><td><code>override def dec(k: Int)</code></td></tr>
 <tr><td><code>P</code> にフィールド <code>n</code> があるときの、<code>class C(n: Int) extends P(n + 1)</code> の <code>val m: Int = n</code></td><td>フィールド</td><td>引数</td><td><code>this.n</code></td></tr>
@@ -294,6 +293,9 @@
 <tr><td>キーがないときの <code>shapes[name] match { case Circle(r) =&gt; r; case Square(s) =&gt; s }</code></td><td>0 か <code>null</code></td><td><code>NullPointerException</code></td><td><code>case null =&gt; 0</code></td></tr>
 <tr><td>ファイルかクラスに <code>def f(): Int</code> があるときの、<code>def run(f: () -&gt; Int)</code> の中の <code>f()</code></td><td><code>def</code> の関数</td><td>引数</td><td>別の名前にするか、<code>this.f()</code></td></tr>
 <tr><td><code>new BigDecimal("1.0") == new BigDecimal("1.00")</code></td><td>false</td><td>true。<code>==</code> は値を比べます</td><td><code>a.equals(b)</code></td></tr>
+<tr><td><code>show[T](x: T)</code> と <code>show[E](xs: List[? extends E])</code> があるときの <code>show([1, 2])</code></td><td>前者を呼ぶ</td><td>より具体的な、<code>List</code> の方を呼ぶ</td><td><code>show([1, 2] as Object)</code></td></tr>
+<tr><td><code>f(x: Object)</code> と <code>f(x: Supplier[String])</code> があるときの <code>f(() -&gt; "a")</code>。拡張メソッドでも同じです</td><td>前者を呼ぶ</td><td>後者を呼ぶ</td><td><code>f((() -&gt; "a") as Object)</code></td></tr>
+<tr><td><code>pick(a: Int)</code> と <code>pick(a: Int, b: Int = 2)</code> があるときの <code>pick(1)</code>。前者が継承したものでも同じです</td><td>メソッドと関数では後者を呼ぶ</td><td>デフォルト値の要らない前者を呼ぶ</td><td><code>pick(1, 2)</code></td></tr>
 </tbody></table></div>
 <footer class="page-end">
 <p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ja/migration/pre-1.0.md">このページを編集</a></p>

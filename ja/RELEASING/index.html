@@ -112,7 +112,8 @@ Onion は <a href="https://semver.org/">Semantic Versioning</a> に従い、必�
 <li><p><strong><code>CHANGELOG.md</code> を更新する。</strong>
 各 PR は変更内容を <code>changelog.d/</code> のフラグメント（PR ごとの小さなファイル）に書きます（同ディレクトリの README を参照）。タグが存在した後（手順 4）に、それらを新しいバージョンの下に集め、その変更を PR として出します。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">./scripts/changelog/changelog.on cut 0.2.0
-</code></pre></div></li>
+</code></pre></div>
+<p>GitHub は、長い Markdown をただの文字として表示します。<code>CHANGELOG.md</code> が 200 KB を超えたとコマンドが知らせたら、古い版を <code>changelog/</code> のファイルに移します。</p></li>
 <li><p><strong>リリースを開始する。</strong></p>
 <p>推奨: リリースワークフローの <code>workflow_dispatch</code> イベントを起動し、タグはワークフロー自身に作らせる。クライアントから <code>v*</code> タグをプッシュすると、リポジトリのタグ保護によって HTTP 403 で拒否され、これが何ヶ月もリリースを止めていた原因でした（issue #334）。そのためクライアント側のプッシュに頼らず、ワークフロー自身が Actions トークンでタグを作成します:</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">gh workflow run release.yml -f version=v0.2.0 --ref main

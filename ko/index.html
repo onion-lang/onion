@@ -86,6 +86,7 @@
 <main id="site-main" tabindex="-1">
 <img class="mark" src="../assets/onion-logo.svg" alt="" width="112" height="112">
 <h1 id="onion-programming-language">Onion 프로그래밍 언어<a class="anchor" href="#onion-programming-language" aria-hidden="true" tabindex="-1">#</a></h1>
+<p class="partly">영어로 된 부분은 새로 생겼거나 번역한 뒤에 바뀐 내용입니다.</p>
 <p><strong>스크립트로 시작해 프로그램으로 자랍니다.</strong> Onion은 JVM에서 실행되고 Java를 직접 호출하는 정적 타입 언어입니다.</p>
 <div class="start">
 <a href="getting-started/installation/">설치</a>
@@ -172,23 +173,26 @@ future.map { data -&gt; <span class="f">processData</span>(data) }
 <li><a href="getting-started/quick-start/">빠른 시작</a> - 언어의 핵심 기능</li>
 <li><a href="guide/from-java/">Java</a>, <a href="guide/from-kotlin/">Kotlin</a>, <a href="guide/from-python/">Python</a>에서 오셨다면 - 무엇을 다르게 쓰는지</li>
 </ul>
-<h2 id="language-guide">언어 가이드<a class="anchor" href="#language-guide" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="english" lang="en">
+<h2 id="language-guide">Language Guide<a class="anchor" href="#language-guide" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
-<li><a href="guide/overview/">개요</a> - 언어의 철학과 설계</li>
-<li><a href="guide/basic-syntax/">기본 문법</a> - 변수, 연산자, 표현식</li>
-<li><a href="guide/variables-and-types/">변수와 타입</a> - 타입 시스템과 타입 표기</li>
-<li><a href="guide/null-safety/">널 안전성</a> - 널 허용 타입(<code>T?</code>)과 안전 호출 연산자(<code>?.</code>)</li>
-<li><a href="guide/control-flow/">제어 흐름</a> - if, while, for, foreach, match, do 표기법</li>
-<li><a href="guide/functions/">함수</a> - 함수 정의와 람다 표현식</li>
-<li><a href="guide/lambda-expressions/">람다 표현식</a> - 클로저와 후행 람다 문법</li>
-<li><a href="guide/classes-and-objects/">클래스와 객체</a> - 객체 지향 프로그래밍</li>
-<li><a href="guide/inheritance/">상속</a> - 하위 클래스와 인터페이스 구현</li>
-<li><a href="guide/collections/">컬렉션</a> - 리스트, 맵, 내장 파이프라인</li>
-<li><a href="guide/type-classes/">타입 클래스</a> - <code>trait</code>, <code>instance</code>, 제약이 있는 제네릭</li>
-<li><a href="guide/java-interop/">Java 상호 운용</a> - Java 라이브러리 사용하기</li>
-<li><a href="guide/shapes/">Shape</a> - 이름 있는 경계: 읽기, 쓰기, 그리고 읽기에 실패한 모든 이유</li>
-<li><a href="guide/scripting/">스크립팅</a> - re""/file"" 리터럴, derive!, 빌드 시점 검사, 파이프라인, 자동 CLI</li>
+<li><a href="guide/overview/">Overview</a> - Language philosophy and design</li>
+<li><a href="guide/basic-syntax/">Basic Syntax</a> - Variables, operators, and expressions</li>
+<li><a href="guide/variables-and-types/">Variables and Types</a> - Type system and type annotations</li>
+<li><a href="guide/null-safety/">Null Safety</a> - Nullable types (<code>T?</code>) and safe call operator (<code>?.</code>)</li>
+<li><a href="guide/control-flow/">Control Flow</a> - if, while, for, foreach, match, and do notation</li>
+<li><a href="guide/functions/">Functions</a> - Function definitions and lambda expressions</li>
+<li><a href="guide/lambda-expressions/">Lambda Expressions</a> - Closures and trailing lambda syntax</li>
+<li><a href="guide/classes-and-objects/">Classes and Objects</a> - Object-oriented programming</li>
+<li><a href="guide/inheritance/">Inheritance</a> - Subclassing and interface implementation</li>
+<li><a href="guide/collections/">Collections</a> - Lists, maps, and built-in pipelines</li>
+<li><a href="guide/type-classes/">Type Classes</a> - <code>trait</code>, <code>instance</code>, and constrained generics</li>
+<li><a href="../guide/contracts/">Contracts</a> - What a method promises, proved by the compiler</li>
+<li><a href="guide/java-interop/">Java Interoperability</a> - Using Java libraries</li>
+<li><a href="guide/shapes/">Shapes</a> - Named boundaries: parse, print, and every reason a read failed</li>
+<li><a href="guide/scripting/">Scripting</a> - re""/file"" literals, derive!, build-time checks, pipelines, auto-CLI</li>
 </ul>
+</div>
 <h2 id="working-in-onion">실무에서 쓰기<a class="anchor" href="#working-in-onion" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="guide/testing/">테스트</a> - 테스트, 대역, 서버, 빌드할 때 검사하는 규칙</li>

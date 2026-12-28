@@ -86,6 +86,7 @@
 <main id="site-main" tabindex="-1">
 <img class="mark" src="../assets/onion-logo.svg" alt="" width="112" height="112">
 <h1 id="onion-programming-language">Onion 程式語言<a class="anchor" href="#onion-programming-language" aria-hidden="true" tabindex="-1">#</a></h1>
+<p class="partly">英文部分是新增的內容，或在本頁翻譯之後有所變更。</p>
 <p><strong>從腳本長成真正的程式。</strong> Onion 是靜態型別語言，在 JVM 上執行，可以直接呼叫 Java。</p>
 <div class="start">
 <a href="getting-started/installation/">安裝</a>
@@ -172,23 +173,26 @@ future.map { data -&gt; <span class="f">processData</span>(data) }
 <li><a href="getting-started/quick-start/">快速入門</a> - 基本的語言功能</li>
 <li>來自 <a href="guide/from-java/">Java</a>、<a href="guide/from-kotlin/">Kotlin</a> 或 <a href="guide/from-python/">Python</a> - 哪些寫法不同</li>
 </ul>
-<h2 id="language-guide">語言指南<a class="anchor" href="#language-guide" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="english" lang="en">
+<h2 id="language-guide">Language Guide<a class="anchor" href="#language-guide" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
-<li><a href="guide/overview/">總覽</a> - 語言的理念與設計</li>
-<li><a href="guide/basic-syntax/">基本語法</a> - 變數、運算子與運算式</li>
-<li><a href="guide/variables-and-types/">變數與型別</a> - 型別系統與型別標註</li>
-<li><a href="guide/null-safety/">Null 安全</a> - 可為 null 的型別（<code>T?</code>）與安全呼叫運算子（<code>?.</code>）</li>
-<li><a href="guide/control-flow/">流程控制</a> - if、while、for、foreach、match 與 do 記法</li>
-<li><a href="guide/functions/">函式</a> - 函式定義與 lambda 運算式</li>
-<li><a href="guide/lambda-expressions/">Lambda 運算式</a> - 閉包與尾隨 lambda 語法</li>
-<li><a href="guide/classes-and-objects/">類別與物件</a> - 物件導向程式設計</li>
-<li><a href="guide/inheritance/">繼承</a> - 建立子類別與實作介面</li>
-<li><a href="guide/collections/">集合</a> - List、Map 與內建的管線</li>
-<li><a href="guide/type-classes/">型別類別</a> - <code>trait</code>、<code>instance</code> 與受限泛型</li>
-<li><a href="guide/java-interop/">Java 互通</a> - 使用 Java 函式庫</li>
-<li><a href="guide/shapes/">Shape</a> - 有名稱的邊界：剖析、輸出，以及讀取失敗的每個原因</li>
-<li><a href="guide/scripting/">腳本撰寫</a> - re""/file"" 字面值、derive!、建置時檢查、管線、自動命令列</li>
+<li><a href="guide/overview/">Overview</a> - Language philosophy and design</li>
+<li><a href="guide/basic-syntax/">Basic Syntax</a> - Variables, operators, and expressions</li>
+<li><a href="guide/variables-and-types/">Variables and Types</a> - Type system and type annotations</li>
+<li><a href="guide/null-safety/">Null Safety</a> - Nullable types (<code>T?</code>) and safe call operator (<code>?.</code>)</li>
+<li><a href="guide/control-flow/">Control Flow</a> - if, while, for, foreach, match, and do notation</li>
+<li><a href="guide/functions/">Functions</a> - Function definitions and lambda expressions</li>
+<li><a href="guide/lambda-expressions/">Lambda Expressions</a> - Closures and trailing lambda syntax</li>
+<li><a href="guide/classes-and-objects/">Classes and Objects</a> - Object-oriented programming</li>
+<li><a href="guide/inheritance/">Inheritance</a> - Subclassing and interface implementation</li>
+<li><a href="guide/collections/">Collections</a> - Lists, maps, and built-in pipelines</li>
+<li><a href="guide/type-classes/">Type Classes</a> - <code>trait</code>, <code>instance</code>, and constrained generics</li>
+<li><a href="../guide/contracts/">Contracts</a> - What a method promises, proved by the compiler</li>
+<li><a href="guide/java-interop/">Java Interoperability</a> - Using Java libraries</li>
+<li><a href="guide/shapes/">Shapes</a> - Named boundaries: parse, print, and every reason a read failed</li>
+<li><a href="guide/scripting/">Scripting</a> - re""/file"" literals, derive!, build-time checks, pipelines, auto-CLI</li>
 </ul>
+</div>
 <h2 id="working-in-onion">用 Onion 工作<a class="anchor" href="#working-in-onion" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="guide/testing/">測試</a> - 測試、替身、伺服器，以及建置時檢查的規則</li>

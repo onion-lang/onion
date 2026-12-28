@@ -109,7 +109,7 @@
 <li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
 <li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
 <li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
-<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntimeverify">--contracts &lt;off|check|runtime|verify&gt;</a></li>
 <li class="sub"><a href="#-effects">--effects</a></li>
 <li class="sub"><a href="#-gnone">-g:none</a></li>
 <li class="sub"><a href="#-print-classpath">--print-classpath</a></li>
@@ -232,7 +232,8 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 <tr><td><code>W0024</code></td><td><code>history-not-checked</code></td><td>A method writes a field that a history names, and no check settled whether the history still holds</td></tr>
 <tr><td><code>W0025</code></td><td><code>override-breaks-contract</code></td><td>An override can break the contract it inherits; the solver found a counterexample</td></tr>
 <tr><td><code>W0026</code></td><td><code>contract-not-enforced</code></td><td>A contract clause is not enforced at run time by <code>--contracts runtime</code></td></tr>
-<tr><td><code>W0028</code></td><td><code>ensures-not-proved</code></td><td>A method can break its <code>ensures</code>; the solver found a counterexample</td></tr>
+<tr><td><code>W0028</code></td><td><code>ensures-not-proved</code></td><td>A contract can be broken: an <code>ensures</code>, a <code>requires</code> at a call, or an <code>invariant</code>; the solver found a counterexample</td></tr>
+<tr><td><code>W0048</code></td><td><code>contract-not-proved</code></td><td>A contract clause could not be proved; the message says what is missing</td></tr>
 <tr><td><code>W0030</code></td><td><code>unmarked-nullable-overload</code></td><td>A method without <code>override</code> differs from an inherited one only by <code>?</code> or boxing, so it is an overload, not an override</td></tr>
 <tr><td><code>W0031</code></td><td><code>unknown-import-package</code></td><td>A wildcard import names a package that holds no class</td></tr>
 <tr><td><code>W0032</code></td><td><code>top-level-val-other-entry</code></td><td>No longer reported: a class that reads a top-level <code>val</code> finds it set</td></tr>
@@ -259,11 +260,22 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 <div class="code"><pre tabindex="0"><code class="language-bash">onionc --contract-samples 500 MyProgram.on
 onionc --contract-seed 7 MyProgram.on
 </code></pre></div>
-<h3 id="-contracts-offcheckruntime"><code>--contracts &lt;off|check|runtime&gt;</code><a class="anchor" href="#-contracts-offcheckruntime" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>接受契约子句（方法上的 <code>requires</code> 和 <code>ensures</code>，类中的 <code>invariant</code> 和 <code>history</code>）并进行静态检查。这是预览功能（RFC #2557）。默认是 <code>check</code>。使用 <code>--contracts off</code> 时，契约子句是指出该标志的错误，因此契约绝不会被悄悄忽略。</p>
-<p><code>check</code> 检查子句的类型并运行静态检查。<strong>程序运行时不强制执行任何内容。</strong> <code>runtime</code> 除此之外还为每个 <code>requires</code> 子句保留守卫：子句为假时，方法在执行方法体之前抛出 <code>onion.ContractViolation</code>（一种 <code>AssertionError</code>），消息中包含该子句和方法。<code>ensures</code>、<code>invariant</code> 和 <code>history</code> 的守卫尚未实现。<code>verify</code>（证明）是保留名称：在它真正能检查之前，命令行会拒绝它。</p>
-<div class="code"><pre tabindex="0"><code class="language-bash">onionc --contracts check MyProgram.on
+<div class="english" lang="en">
+<h3 id="-contracts-offcheckruntimeverify"><code>--contracts &lt;off|check|runtime|verify&gt;</code><a class="anchor" href="#-contracts-offcheckruntimeverify" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>What to do with <a href="../../../guide/contracts/">contracts</a>: <code>requires</code> and <code>ensures</code> on a method,
+<code>invariant</code> and <code>history</code> in a class. This is a preview feature (RFC #2557).</p>
+<div class="table" role="region" aria-label="Mode / A clause that is broken or not proved" tabindex="0"><table>
+<thead><tr><th>Mode</th><th>A clause that is broken or not proved</th></tr>
+</thead>
+<tbody>
+<tr><td><code>check</code> (default)</td><td>is a warning; nothing is checked while the program runs</td></tr>
+<tr><td><code>verify</code></td><td>is an error</td></tr>
+<tr><td><code>runtime</code></td><td>is a warning, and the clause is also checked while the program runs: a false one throws <code>onion.ContractViolation</code> (an <code>AssertionError</code>). A loop's <code>invariant</code> is only proved</td></tr>
+<tr><td><code>off</code></td><td>is not accepted: every clause is an error that names this flag, so none is silently ignored</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc --contracts verify MyProgram.on
 </code></pre></div>
+</div>
 <h3 id="-effects"><code>--effects</code><a class="anchor" href="#-effects" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>把推断出的每个已编译方法的效果集合（<code>read write net exec env clock rand console unknown</code>；为空表示纯）打印到 stderr。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onionc --effects MyProgram.on
@@ -490,7 +502,7 @@ onionc -d out/app -classpath out/lib App.on   <span class="c"># new Container[St
 <li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
 <li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
 <li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
-<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntimeverify">--contracts &lt;off|check|runtime|verify&gt;</a></li>
 <li class="sub"><a href="#-effects">--effects</a></li>
 <li class="sub"><a href="#-gnone">-g:none</a></li>
 <li class="sub"><a href="#-print-classpath">--print-classpath</a></li>

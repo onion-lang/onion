@@ -86,6 +86,7 @@
 <li><a href="../lambda-expressions/">Lambda Expressions</a></li>
 <li><a href="../collections/">Collections</a></li>
 <li><a href="../type-classes/">Type Classes</a></li>
+<li><a href="../contracts/">Contracts</a></li>
 <li><a href="../shapes/">Shapes</a></li>
 <li><a href="../tools/">Tools and Capabilities</a></li>
 <li><a href="../macros/">Macros</a></li>
@@ -143,6 +144,9 @@
 <li class="sub"><a href="#string-operations">String Operations</a></li>
 <li class="sub"><a href="#integer-and-long">Integer and Long</a></li>
 <li class="sub"><a href="#math-operations">Math Operations</a></li>
+<li><a href="#method-handles">Method Handles</a></li>
+<li><a href="#calling-onion-from-java">Calling Onion from Java</a></li>
+<li class="sub"><a href="#java-and-onion-in-one-project">Java and Onion in one project</a></li>
 <li><a href="#next-steps">Next Steps</a></li>
 </ul></details>
 <p>One of Onion's key strengths is seamless interoperability with Java. You can use any Java library directly in your Onion code.</p>
@@ -273,6 +277,8 @@ list.<span class="f">add</span>(<span class="s">"Third"</span>)
 </code></pre></div>
 <ul>
 <li>The type is <code>Class[T]</code>. A generic class gives its raw class: <code>List::class</code> is <code>List.class</code> in Java.</li>
+<li>An array has a class, too: <code>Int[]::class</code> is <code>int[].class</code>, and <code>String[]::class</code> is <code>String[].class</code>.</li>
+<li>A new array of a generic class needs no type arguments: <code>new Class[0]</code> is a <code>Class[?][]</code>.</li>
 <li>A basic type names its boxed class: <code>Int::class</code> is <code>java.lang.Integer</code>.
 For the primitive class (<code>int.class</code>), use <code>JInteger::TYPE</code>.</li>
 <li>The value is a constant (one <code>ldc</code> instruction), so no class is looked up by name at run time.</li>
@@ -624,6 +630,53 @@ list.<span class="f">add</span>(<span class="s">"Item"</span>)
 <span class="k">val</span> round: <span class="t">Long</span> = <span class="t">Math</span>::<span class="f">round</span>(<span class="n">3.14</span>)   <span class="c">// 3</span>
 <span class="k">val</span> pow: <span class="t">Double</span> = <span class="t">Math</span>::<span class="f">pow</span>(<span class="n">2.0</span>, <span class="n">3.0</span>) <span class="c">// 8.0</span>
 </code></pre></div>
+<h2 id="method-handles">Method Handles<a class="anchor" href="#method-handles" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>MethodHandle</code> and <code>VarHandle</code> calls use the types written at the call, as in Java.
+Write the result's type with <code>as</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.invoke.* }
+
+<span class="k">val</span> length = <span class="t">MethodHandles</span>::<span class="f">lookup</span>().<span class="f">findVirtual</span>(
+  <span class="t">String</span>::<span class="k">class</span>, <span class="s">"length"</span>, <span class="t">MethodType</span>::<span class="f">methodType</span>(<span class="t">JInteger</span>::<span class="t">TYPE</span>))
+<span class="f">println</span>(length.<span class="f">invokeExact</span>(<span class="s">"abcd"</span>) <span class="k">as</span> <span class="t">Int</span>)   <span class="c">// 4</span>
+</code></pre></div>
+<h2 id="calling-onion-from-java">Calling Onion from Java<a class="anchor" href="#calling-onion-from-java" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onionc</code> writes ordinary class files. Put them, and <code>onion.jar</code>, on the Java class path:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> shop
+
+<span class="k">record</span> <span class="t">Item</span>(name: <span class="t">String</span>, price: <span class="t">Int</span> = <span class="n">0</span>)
+
+<span class="k">class</span> <span class="t">Till</span>(<span class="k">val</span> rate: <span class="t">Double</span> = <span class="n">0.1</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">tax</span>(item: <span class="t">Item</span>, count: <span class="t">Int</span> = <span class="n">1</span>): <span class="t">Double</span> = item.<span class="f">price</span>() * count * rate
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-java"><span class="k">import</span> shop.Item;
+<span class="k">import</span> shop.Till;
+
+Till till = <span class="k">new</span> Till();                      <span class="c">// rate is 0.1</span>
+till.tax(<span class="k">new</span> Item(<span class="s">"tea"</span>, 300));              <span class="c">// count is 1</span>
+till.tax(<span class="k">new</span> Item(<span class="s">"tea"</span>, 300), 2);
+</code></pre></div>
+<ul>
+<li><code>module shop</code> is the Java package.</li>
+<li><strong>Default arguments:</strong> the class file has an overload for each trailing default. The compiler leaves one out where a
+method with the same parameters exists, or where it would override an inherited method.</li>
+<li>A record is a <code>java.lang.Record</code>, an enum is a <code>java.lang.Enum</code>, and a sealed type is sealed for Java, too.</li>
+<li>A top-level function of <code>prices.on</code> is a static method of the class <code>pricesMain</code>.</li>
+</ul>
+<h3 id="java-and-onion-in-one-project">Java and Onion in one project<a class="anchor" href="#java-and-onion-in-one-project" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Put <code>.java</code> files beside the <code>.on</code> files under <code>src/</code>. <code>onion build</code>, <code>run</code>, <code>test</code>, <code>check</code> and <code>package</code> compile both:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">src/
+  main.on
+  till.on             uses shop.Price
+  shop/Price.java
+  shop/Report.java    uses the class Till of till.on
+</code></pre></div>
+<ul>
+<li>Each language may use the other's classes. Only a Java class and an Onion class that need each other do not compile:
+put an interface between them.</li>
+<li>It takes a JDK. A JRE has no Java compiler.</li>
+</ul>
 <h2 id="next-steps">Next Steps<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../classes-and-objects/">Classes and Objects</a> - OOP in Onion</li>
@@ -677,6 +730,9 @@ list.<span class="f">add</span>(<span class="s">"Item"</span>)
 <li class="sub"><a href="#string-operations">String Operations</a></li>
 <li class="sub"><a href="#integer-and-long">Integer and Long</a></li>
 <li class="sub"><a href="#math-operations">Math Operations</a></li>
+<li><a href="#method-handles">Method Handles</a></li>
+<li><a href="#calling-onion-from-java">Calling Onion from Java</a></li>
+<li class="sub"><a href="#java-and-onion-in-one-project">Java and Onion in one project</a></li>
 <li><a href="#next-steps">Next Steps</a></li>
 </ul></nav>
 </div>

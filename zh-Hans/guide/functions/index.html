@@ -86,6 +86,7 @@
 <li><a href="../lambda-expressions/">Lambda 表达式</a></li>
 <li><a href="../collections/">集合</a></li>
 <li><a href="../type-classes/">类型类</a></li>
+<li><a href="../../../guide/contracts/">Contracts&nbsp;<small class="en" title="English">EN</small></a></li>
 <li><a href="../shapes/">Shape</a></li>
 <li><a href="../tools/">tool 与能力</a></li>
 <li><a href="../macros/">宏</a></li>
@@ -131,7 +132,7 @@
 <li><a href="#recursive-functions">递归函数</a></li>
 <li class="sub"><a href="#tail-recursion">尾递归</a></li>
 <li class="sub"><a href="#mutual-recursion">互递归</a></li>
-<li><a href="#method-overloading">方法重载</a></li>
+<li><a href="#method-overloading">Method Overloading</a></li>
 <li><a href="#static-methods">静态方法</a></li>
 <li><a href="#function-examples">函数示例</a></li>
 <li class="sub"><a href="#filter-function">过滤函数</a></li>
@@ -547,8 +548,9 @@ a number on the left:</p>
 <span class="f">println</span>(<span class="k">new</span> <span class="t">Parity</span>().<span class="f">check</span>(<span class="n">100000</span>))  <span class="c">// true, no stack overflow</span>
 </code></pre></div>
 <p>只有当每个成员都是 <code>private</code>、返回类型和参数类型都相同，并且组内的每个尾调用都指向组内的另一个成员时，这一组才会被优化。加了注解但不满足这些要求并不是错误，只是注解不起作用；编译器会在编译时发出警告 <code>W0016</code> 提醒你，而不是等到最终出现 <code>StackOverflowError</code>。完整要求见<a href="../../../compiler/tail-call-optimization/#mutual-recursion-with-tailrecursive">尾调用优化</a>。</p>
-<h2 id="method-overloading">方法重载<a class="anchor" href="#method-overloading" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>类中可以有多个同名但参数类型不同的方法：</p>
+<div class="english" lang="en">
+<h2 id="method-overloading">Method Overloading<a class="anchor" href="#method-overloading" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Classes can have multiple methods with the same name but different parameter types:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Calculator</span> {
   <span class="k">public</span>:
     <span class="k">def</span> <span class="f">add</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> = a + b
@@ -563,6 +565,35 @@ a number on the left:</p>
 <span class="f">println</span>(calc.<span class="f">add</span>(<span class="n">2.5</span>, <span class="n">3.7</span>))       <span class="c">// 6.2</span>
 <span class="f">println</span>(calc.<span class="f">add</span>(<span class="s">"Hello"</span>, <span class="s">"!"</span>))   <span class="c">// "Hello!"</span>
 </code></pre></div>
+<p>Of several that fit, the most specific one is called, as in Java. <code>of(xs: List[E])</code> comes before a <code>of(x: T)</code> that takes anything:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Sizes</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> of[<span class="t">T</span>](x: <span class="t">T</span>): <span class="t">String</span> = <span class="s">"one value"</span>
+    <span class="k">static</span> <span class="k">def</span> of[<span class="t">E</span>](xs: <span class="t">List</span>[<span class="t">E</span>]): <span class="t">String</span> = <span class="s">"a list of </span><span class="i">#{</span>xs.size<span class="i">}</span><span class="s">"</span>
+}
+
+<span class="f">println</span>(<span class="t">Sizes</span>::<span class="f">of</span>([<span class="n">1</span>, <span class="n">2</span>]))   <span class="c">// a list of 2</span>
+<span class="f">println</span>(<span class="t">Sizes</span>::<span class="f">of</span>(<span class="s">"a"</span>))      <span class="c">// one value</span>
+</code></pre></div>
+<p>One that takes just the given arguments comes before one that fills in a default:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">pick</span>(a: <span class="t">Int</span>): <span class="t">String</span> = <span class="s">"one"</span>
+<span class="k">def</span> <span class="f">pick</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span> = <span class="n">2</span>): <span class="t">String</span> = <span class="s">"two"</span>
+
+<span class="f">println</span>(<span class="f">pick</span>(<span class="n">1</span>))      <span class="c">// one</span>
+<span class="f">println</span>(<span class="f">pick</span>(<span class="n">1</span>, <span class="n">3</span>))   <span class="c">// two</span>
+</code></pre></div>
+<p>A lambda goes to a parameter that is a function or a Java interface before one that is an <code>Object</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.function.<span class="t">Supplier</span> }
+
+<span class="k">class</span> <span class="t">Cache</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">add</span>(x: <span class="t">Object</span>): <span class="t">String</span> = <span class="s">"kept"</span>
+    <span class="k">static</span> <span class="k">def</span> <span class="f">add</span>(x: <span class="t">Supplier</span>[<span class="t">String</span>]): <span class="t">String</span> = <span class="s">"asked: "</span> + x.<span class="f">get</span>()
+}
+
+<span class="f">println</span>(<span class="t">Cache</span>::<span class="f">add</span>(() -&gt; <span class="s">"a"</span>))   <span class="c">// asked: a</span>
+</code></pre></div>
+</div>
 <h2 id="static-methods">静态方法<a class="anchor" href="#static-methods" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>方法可以是静态的（属于类），而不属于实例：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MathUtils</span> {
@@ -704,7 +735,7 @@ a number on the left:</p>
 <li><a href="#recursive-functions">递归函数</a></li>
 <li class="sub"><a href="#tail-recursion">尾递归</a></li>
 <li class="sub"><a href="#mutual-recursion">互递归</a></li>
-<li><a href="#method-overloading">方法重载</a></li>
+<li><a href="#method-overloading">Method Overloading</a></li>
 <li><a href="#static-methods">静态方法</a></li>
 <li><a href="#function-examples">函数示例</a></li>
 <li class="sub"><a href="#filter-function">过滤函数</a></li>

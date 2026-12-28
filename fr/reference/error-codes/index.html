@@ -237,6 +237,8 @@
 <li class="sub"><a href="#e0133-xs-without-a-t-parameter">E0133 — xs... without a T... parameter</a></li>
 <li class="sub"><a href="#e0134-illegal-annotation">E0134 — Illegal annotation</a></li>
 <li class="sub"><a href="#e0135-field-type-required">E0135 — Field type required</a></li>
+<li class="sub"><a href="#e0136-a-contract-is-broken">E0136 — A contract is broken</a></li>
+<li class="sub"><a href="#e0137-a-contract-is-not-proved-or-leaves-something-open">E0137 — A contract is not proved, or leaves something open</a></li>
 <li class="sub"><a href="#e0060-regex-capture-group-binding-count-mismatch">E0060 : les groupes de capture ne correspondent pas aux noms</a></li>
 <li><a href="#parser-errors">Erreurs de l'analyseur syntaxique</a></li>
 <li><a href="#warnings">Warnings</a></li>
@@ -1598,6 +1600,34 @@ list of these (<a href="../specification/#using-annotations">Using Annotations</
 </code></pre></div>
 <p>Fix: write the type, <code>val step: Int = Math::abs(-3)</code>.</p>
 </div>
+<div class="english" lang="en">
+<h3 id="e0136-a-contract-is-broken"><code>E0136</code> — A contract is broken<a class="anchor" href="#e0136-a-contract-is-broken" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Under <code>@Verified</code> or <code>--contracts verify</code>, a clause that some input breaks is an error. The
+message gives the values. Elsewhere it is the warning <code>W0028</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">middle</span>(lo: <span class="t">Int</span>, hi: <span class="t">Int</span>): <span class="t">Int</span>
+  <span class="k">requires</span> <span class="n">0</span> &lt;= lo &amp;&amp; lo &lt;= hi
+  <span class="k">ensures</span> lo &lt;= result &amp;&amp; result &lt;= hi
+  = (lo + hi) / <span class="n">2</span>   <span class="c">// E0136 with --contracts verify: lo = 536870914, hi = 1619001342 gives a negative result</span>
+</code></pre></div>
+<p>Fix the body, or say in <code>requires</code> which inputs are allowed (<a href="../../../guide/contracts/">Contracts</a>).</p>
+</div>
+<div class="english" lang="en">
+<h3 id="e0137-a-contract-is-not-proved-or-leaves-something-open"><code>E0137</code> — A contract is not proved, or leaves something open<a class="anchor" href="#e0137-a-contract-is-not-proved-or-leaves-something-open" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Under <code>@Verified</code> or <code>--contracts verify</code>, the compiler must be able to prove each clause. The
+message says what is missing: often an <code>invariant</code> on a loop, or an <code>ensures</code> on a method that is
+called. Elsewhere it is the warning <code>W0048</code>.</p>
+<p><code>@Verified</code> also asks that the clauses settle the outcome:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="a">@Verified</span>
+<span class="k">class</span> <span class="t">Counter</span> {
+  <span class="k">var</span> n: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">value</span>(): <span class="t">Int</span> <span class="k">ensures</span> result == n = n
+  <span class="k">def</span> <span class="f">add</span>(): <span class="t">void</span> <span class="k">ensures</span> <span class="k">true</span> { n = n + <span class="n">1</span> }   <span class="c">// E0137: `value()` is left open</span>
+}
+</code></pre></div>
+<p>Fix: say what the method does, <code>ensures value() == old(value()) + 1</code>. Write <code>@Loose</code> on the
+method when more than one outcome is meant.</p>
+</div>
 <h3 id="e0060-regex-capture-group-binding-count-mismatch"><code>E0060</code> : les groupes de capture ne correspondent pas aux noms<a class="anchor" href="#e0060-regex-capture-group-binding-count-mismatch" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Un motif <code>case re"..." (b1, b2, ...)</code> (ou une clause <code>record ... from re"..."</code>) a un nombre de noms ou de composants différent du nombre de groupes de capture.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="s">"x"</span> <span class="k">match</span> {
@@ -1648,7 +1678,7 @@ pass reports it yet -- it can never actually appear in a build log.</p>
 <tr><td><code>W0025</code></td><td>an override can break the contract it inherits: the solver found a counterexample (a warning, since it may rest on an integer wrap-around the program never reaches)</td></tr>
 <tr><td><code>W0026</code></td><td>a contract clause is not enforced at run time by <code>--contracts runtime</code>, with the reason (a warning, so a clause that is not guarded is never silent)</td></tr>
 <tr><td><code>W0027</code></td><td>the contract of a method is trusted, not verified (<code>@Trusted</code>): its body is not checked and callers rely on it; each use is listed</td></tr>
-<tr><td><code>W0028</code></td><td>a method can break its <code>ensures</code>: the solver found values for which the body ends with the clause false</td></tr>
+<tr><td><code>W0028</code></td><td>a contract can be broken, and the solver found values for it: an <code>ensures</code>, a <code>requires</code> at a call, or an <code>invariant</code> of a class or a loop</td></tr>
 <tr><td><code>W0030</code></td><td>a method without <code>override</code> differs from an inherited concrete method only by <code>?</code> or boxing (<code>dec(k: Int?)</code> beside <code>Base.dec(k: Int)</code>, or the reverse), so it is a separate overload and a call through the base type runs the base method. An override takes the base's parameter types exactly: add <code>override</code> with them (<code>override def dec(k: Int)</code>), or rename the method to keep a separate one</td></tr>
 <tr><td><code>W0031</code></td><td>a wildcard import (<code>import { totally.nonexistent.pkg.* }</code>) names a package that holds no class in the JDK, on the classpath or in the sources. Check the spelling, or add the jar to the classpath.</td></tr>
 <tr><td><code>W0032</code></td><td>no longer reported. A class that reads a top-level <code>val</code> now finds it set, whichever file the program starts in.</td></tr>
@@ -1667,6 +1697,7 @@ pass reports it yet -- it can never actually appear in a build log.</p>
 <tr><td><code>W0045</code></td><td>A script declares a <code>tool</code>, but a statement at its top level runs instead; move the statement into a tool, or write a <code>main</code></td></tr>
 <tr><td><code>W0046</code></td><td>A program starts a server and ends at once, because nothing waits; call <code>await()</code> on the server last</td></tr>
 <tr><td><code>W0047</code></td><td><code>names + name</code> with a text gives a text, not a longer list; write <code>names + [name]</code></td></tr>
+<tr><td><code>W0048</code></td><td>a contract clause could not be proved. The message says what is missing, such as an <code>invariant</code> on a loop (<a href="../../../guide/contracts/">Contracts</a>)</td></tr>
 </tbody></table></div>
 </div>
 <div class="english" lang="en">
@@ -1807,6 +1838,8 @@ up; see <a href="#warnings">Warnings</a> above for the <code>W</code> codes.</p>
 <tr><td><code>E0133</code></td><td><code>xs...</code> fills a parameter declared <code>T...</code>, and there is none here</td></tr>
 <tr><td><code>E0134</code></td><td>an annotation that does not exist, may not stand there, or has a wrong value</td></tr>
 <tr><td><code>E0135</code></td><td>the field … needs its type</td></tr>
+<tr><td><code>E0136</code></td><td>… can break its contract (<code>@Verified</code>, <code>--contracts verify</code>)</td></tr>
+<tr><td><code>E0137</code></td><td>a contract is not proved, or leaves the outcome open (<code>@Verified</code>, <code>--contracts verify</code>)</td></tr>
 </tbody></table></div>
 </div>
 <h2 id="see-also">Voir aussi<a class="anchor" href="#see-also" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -1963,6 +1996,8 @@ up; see <a href="#warnings">Warnings</a> above for the <code>W</code> codes.</p>
 <li class="sub"><a href="#e0133-xs-without-a-t-parameter">E0133 — xs... without a T... parameter</a></li>
 <li class="sub"><a href="#e0134-illegal-annotation">E0134 — Illegal annotation</a></li>
 <li class="sub"><a href="#e0135-field-type-required">E0135 — Field type required</a></li>
+<li class="sub"><a href="#e0136-a-contract-is-broken">E0136 — A contract is broken</a></li>
+<li class="sub"><a href="#e0137-a-contract-is-not-proved-or-leaves-something-open">E0137 — A contract is not proved, or leaves something open</a></li>
 <li class="sub"><a href="#e0060-regex-capture-group-binding-count-mismatch">E0060 : les groupes de capture ne correspondent pas aux noms</a></li>
 <li><a href="#parser-errors">Erreurs de l'analyseur syntaxique</a></li>
 <li><a href="#warnings">Warnings</a></li>

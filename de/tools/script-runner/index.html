@@ -108,11 +108,11 @@
 <li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
 <li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
 <li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
-<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntimeverify">--contracts &lt;off|check|runtime|verify&gt;</a></li>
 <li class="sub"><a href="#-effects">--effects</a></li>
 <li class="sub"><a href="#-stacktrace">--stacktrace</a></li>
 <li class="sub"><a href="#-watch">--watch</a></li>
-<li><a href="#dependencies-using-dep">Abhängigkeiten (//&gt; using dep)</a></li>
+<li><a href="#dependencies-using-dep">Dependencies (//&gt; using dep)</a></li>
 <li><a href="#program-arguments">Programmargumente</a></li>
 <li><a href="#entry-point">Einstiegspunkt</a></li>
 <li class="sub"><a href="#1-explicit-main-method">1. Explizite main-Methode</a></li>
@@ -197,11 +197,22 @@
 <p>Steuert, wie für ein Prädikat mit Parametern (ein <code>static def</code>, das <code>ensures result</code> angibt) Stichproben erzeugt werden. Eine fehlgeschlagene Stichprobe nennt die Einstellungen, die sie erzeugt haben, der Lauf lässt sich also genau wiederholen; mehr Stichproben erweitern die Suche.</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion --contract-samples 500 MyScript.on
 </code></pre></div>
-<h3 id="-contracts-offcheckruntime"><code>--contracts &lt;off|check|runtime&gt;</code><a class="anchor" href="#-contracts-offcheckruntime" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Nimmt Vertragsklauseln an (<code>requires</code> und <code>ensures</code> an einer Methode, <code>invariant</code> und <code>history</code> in einer Klasse) und prüft sie statisch. Das ist eine Vorschaufunktion (RFC #2557). Standard ist <code>check</code>. Mit <code>--contracts off</code> ist eine Klausel ein Fehler, der diese Option nennt, ein Vertrag wird also nie stillschweigend ignoriert.</p>
-<p><code>check</code> prüft die Typen der Klauseln und führt die statischen Prüfungen aus. <strong>Beim Lauf des Programms wird nichts durchgesetzt.</strong> <code>runtime</code> tut dasselbe und behält zusätzlich für jede <code>requires</code>-Klausel eine Wache: Ist eine falsch, wirft die Methode vor ihrem Rumpf <code>onion.ContractViolation</code> (ein <code>AssertionError</code>) mit Klausel und Methode in der Meldung. Wachen für <code>ensures</code>, <code>invariant</code> und <code>history</code> gibt es noch nicht. <code>verify</code> (Beweise) ist ein reservierter Name: Die Befehlszeile lehnt ihn ab, bis er etwas prüft.</p>
-<div class="code"><pre tabindex="0"><code class="language-bash">onion --contracts check MyScript.on
+<div class="english" lang="en">
+<h3 id="-contracts-offcheckruntimeverify"><code>--contracts &lt;off|check|runtime|verify&gt;</code><a class="anchor" href="#-contracts-offcheckruntimeverify" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>What to do with <a href="../../../guide/contracts/">contracts</a>: <code>requires</code> and <code>ensures</code> on a method,
+<code>invariant</code> and <code>history</code> in a class. This is a preview feature (RFC #2557).</p>
+<div class="table" role="region" aria-label="Mode / A clause that is broken or not proved" tabindex="0"><table>
+<thead><tr><th>Mode</th><th>A clause that is broken or not proved</th></tr>
+</thead>
+<tbody>
+<tr><td><code>check</code> (default)</td><td>is a warning; nothing is checked while the program runs</td></tr>
+<tr><td><code>verify</code></td><td>is an error</td></tr>
+<tr><td><code>runtime</code></td><td>is a warning, and the clause is also checked while the program runs: a false one throws <code>onion.ContractViolation</code> (an <code>AssertionError</code>). A loop's <code>invariant</code> is only proved</td></tr>
+<tr><td><code>off</code></td><td>is not accepted: every clause is an error that names this flag, so none is silently ignored</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --contracts verify MyScript.on
 </code></pre></div>
+</div>
 <h3 id="-effects"><code>--effects</code><a class="anchor" href="#-effects" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Schreibt für jede übersetzte Methode die abgeleitete Effektmenge nach stderr (<code>read write net exec env clock rand console unknown</code>; leer heißt rein).</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion --effects MyScript.on
@@ -214,8 +225,10 @@
 <p>Führt das Skript aus und danach automatisch erneut, sobald sich seine Datei ändert. Übersetzungsfehler und Ausnahmen werden ausgegeben, ohne die Beobachtung zu beenden; Ctrl-C beendet sie.</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion --watch MyScript.on
 </code></pre></div>
-<h2 id="dependencies-using-dep">Abhängigkeiten (<code>//&gt; using dep</code>)<a class="anchor" href="#dependencies-using-dep" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>Ein Skript deklariert die benötigten Maven-Bibliotheken in seinem eigenen Kopf, in der Syntax von scala-cli, statt sie über <code>-classpath</code> zu bekommen:</p>
+<div class="english" lang="en">
+<h2 id="dependencies-using-dep">Dependencies (<code>//&gt; using dep</code>)<a class="anchor" href="#dependencies-using-dep" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A script declares the Maven libraries it needs in its own header, in scala-cli's
+syntax, instead of taking them from <code>-classpath</code>:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.apache.poi:poi-ooxml:5.5.1"</span>
 
 <span class="k">import</span> { org.apache.poi.xssf.usermodel.<span class="t">XSSFWorkbook</span> }
@@ -232,22 +245,48 @@
 </code></pre></div>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion book.on report.xlsx --plan
 </code></pre></div>
-<p>Eine Bibliothek, die nicht auf Maven Central liegt, braucht auch ihr Repository:</p>
+<p>A library that is not on Maven Central needs its repository too:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using repository "https://nexus.example.com/repository/maven-public"   // optional</span>
 <span class="c">//&gt; using dep "com.example.internal:ledger:2.3.0"</span>
 </code></pre></div>
 <ul>
-<li><code>using dep</code> nimmt eine oder mehrere Koordinaten <code>"group:artifact:version"</code>, <code>using repository</code> eine oder mehrere absolute URLs mit <code>http</code>, <code>https</code> oder <code>file</code>. Werte dürfen mit oder ohne Anführungszeichen stehen, ein <code>// comment</code> am Ende ist erlaubt. Auch die Pluralformen <code>deps</code> und <code>repositories</code> werden angenommen.</li>
-<li>Repositorys werden <strong>vor</strong> Maven Central befragt, in der geschriebenen Reihenfolge, genau wie die <code>[[repositories]]</code> eines Projekts. Die Auflösung verwendet dasselbe Apache Ivy wie ein Projekt.</li>
-<li>Die aufgelösten Jars samt transitiven stehen beim Übersetzen und beim Ausführen im Klassenpfad, auch mit <code>--effects</code>, <code>--plan</code>/<code>--help</code> eines tool, <code>--watch</code> und <code>ONION_DAEMON=1</code> (der Hintergrundprozess übersetzt mit denselben Jars).</li>
-<li>Direktiven werden nur aus dem <strong>einleitenden Kommentarblock</strong> gelesen: einer optionalen <code>#!</code>-Zeile, danach Leerzeilen und Kommentaren, vor jeglichem Code. Eine <code>//&gt;</code>-Zeile dort muss eine wohlgeformte Direktive sein, und eine <code>//&gt; using</code>-Zeile nach Code ist ein Fehler und kein ignorierter Kommentar. Eine fehlerhafte Direktive nennt Skript, Zeile und Spalte und stoppt den Lauf vor dem Übersetzen.</li>
-<li>Versionen müssen exakt sein: Ein Bereich (<code>[1.0,2.0)</code>), <code>latest.*</code>, <code>LATEST</code>, <code>RELEASE</code> oder <code>1.+</code> wird abgelehnt, ebenso dasselbe Modul in zwei Versionen. Das ist die Regel, die <code>[dependencies]</code> in <code>onion.toml</code> durchsetzt, mit demselben Code, ein Skript nimmt also die Koordinaten an, die ein Projekt annimmt. Scalas Form <code>group::artifact</code> wird nicht unterstützt; schreiben Sie den vollen Artefaktnamen.</li>
-<li>Der Downloadfortschritt wird nach stderr geschrieben.</li>
-<li><code>onionc</code> liest dieselben Direktiven aus den Dateien, die es übersetzt, mit demselben Parser und demselben Cache (siehe <a href="../compiler/">den Compiler</a>), und <code>onionc --print-classpath</code> gibt den resultierenden Klassenpfad aus.</li>
-<li>Der Language Server liest sie ebenfalls: Ein eigenständiges Skript wird gegen die Jars geprüft, zu denen seine Direktiven aufgelöst werden (siehe <a href="../language-server/">den Language Server</a>).</li>
+<li><code>using dep</code> takes one or more <code>"group:artifact:version"</code> coordinates, and
+<code>using repository</code> one or more absolute <code>http</code>, <code>https</code> or <code>file</code> URLs. Values may be
+quoted or bare, and a trailing <code>// comment</code> is allowed. <code>deps</code> and <code>repositories</code> are
+accepted as the plural spellings.</li>
+<li>Repositories are searched <strong>before</strong> Maven Central, in the order written, exactly as a
+project's <code>[[repositories]]</code>. Resolution is the same Apache Ivy resolver a project uses.</li>
+<li>The resolved jars, transitives included, are on the classpath for compiling and for
+running, including with <code>--effects</code>, a tool's <code>--plan</code>/<code>--help</code>, <code>--watch</code>, and
+<code>ONION_DAEMON=1</code> (the daemon compiles with the same jars).</li>
+<li>A library that Onion's own tools also use (slf4j, gson) is the version you ask for, not theirs.</li>
+<li>Directives are read only from the <strong>leading comment block</strong>: an optional <code>#!</code> line, then
+blank lines and comments, before any code. A <code>//&gt;</code> line there must be a well-formed
+directive, and a <code>//&gt; using</code> line after code is an error, not an ignored comment. A
+malformed directive names the script, line and column and stops the run before
+compiling.</li>
+<li>Versions must be exact: a range (<code>[1.0,2.0)</code>), <code>latest.*</code>, <code>LATEST</code>, <code>RELEASE</code> or <code>1.+</code>
+is rejected, as is the same module at two versions. This is the rule <code>onion.toml</code>'s
+<code>[dependencies]</code> applies, from the same code, so a coordinate a project accepts a script
+accepts too. Scala's <code>group::artifact</code> form is not supported; name the full artifact.</li>
+<li>Download progress is printed to stderr.</li>
+<li><code>onionc</code> reads the same directives from the files it compiles, through the same parser
+and cache (see <a href="../compiler/">the compiler</a>), and <code>onionc --print-classpath</code> prints the
+classpath they resolve to.</li>
+<li>The language server reads them too: a standalone script is validated against the jars
+its directives resolve to (see <a href="../language-server/">the language server</a>).</li>
 </ul>
-<p><strong>Ein Skript hat keine Lock-Datei.</strong> Die Direktiven legen jede direkte Abhängigkeit fest, die transitiven Versionen wählt aber die Auflösung im jeweiligen Moment, zwei Rechner können dasselbe Skript also mit verschiedenen transitiven Jars ausführen. Wenn das eine Rolle spielt, machen Sie ein <a href="../project-cli/">Projekt</a> daraus: <code>[dependencies]</code> in <code>onion.toml</code> und eine <code>onion.lock</code> in der Versionsverwaltung.</p>
-<p>Damit Abhängigkeiten nicht wiederholt aufgelöst werden, speichert Onion den Klassenpfad je Direktivensatz (ein Hash der sortierten Abhängigkeiten und der Repositorys in ihrer Reihenfolge) in <code>script-deps/</code> unter dem Cache-Verzeichnis von Onion und verwendet ihn wieder, solange jedes aufgeführte Jar noch existiert. Das Cache-Verzeichnis ist <code>$ONION_CACHE_DIR</code> (oder <code>-Donion.cache.dir</code>), falls gesetzt, sonst <code>%LOCALAPPDATA%\onion\cache</code> unter Windows, <code>~/Library/Caches/onion</code> unter macOS und <code>$XDG_CACHE_HOME/onion</code> (<code>~/.cache/onion</code>) anderswo. Sie können es jederzeit gefahrlos löschen; der nächste Lauf löst neu auf.</p>
+<p><strong>A script has no lock file.</strong> The directives pin each direct dependency, but transitive
+versions are whatever resolution picks at the time, so two machines can run the same script
+against different transitive jars. When that matters, make it a
+<a href="../project-cli/">project</a>: <code>[dependencies]</code> in <code>onion.toml</code> plus a committed <code>onion.lock</code>.</p>
+<p>To avoid repeating dependency resolution, Onion caches the classpath per set of directives (a hash of the sorted
+dependencies and the ordered repositories) in <code>script-deps/</code> under Onion's cache directory,
+and reused as long as every jar it lists still exists. The cache directory is
+<code>$ONION_CACHE_DIR</code> (or <code>-Donion.cache.dir</code>) when set, else <code>%LOCALAPPDATA%\onion\cache</code> on
+Windows, <code>~/Library/Caches/onion</code> on macOS and <code>$XDG_CACHE_HOME/onion</code> (<code>~/.cache/onion</code>)
+elsewhere. Deleting it is always safe; the next run resolves afresh.</p>
+</div>
 <h2 id="program-arguments">Programmargumente<a class="anchor" href="#program-arguments" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Argumente nach der Quelldatei werden an Ihr Programm übergeben:</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion MyScript.on arg1 arg2 arg3
@@ -526,11 +565,11 @@ main[1] next
 <li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
 <li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
 <li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
-<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntimeverify">--contracts &lt;off|check|runtime|verify&gt;</a></li>
 <li class="sub"><a href="#-effects">--effects</a></li>
 <li class="sub"><a href="#-stacktrace">--stacktrace</a></li>
 <li class="sub"><a href="#-watch">--watch</a></li>
-<li><a href="#dependencies-using-dep">Abhängigkeiten (//&gt; using dep)</a></li>
+<li><a href="#dependencies-using-dep">Dependencies (//&gt; using dep)</a></li>
 <li><a href="#program-arguments">Programmargumente</a></li>
 <li><a href="#entry-point">Einstiegspunkt</a></li>
 <li class="sub"><a href="#1-explicit-main-method">1. Explizite main-Methode</a></li>

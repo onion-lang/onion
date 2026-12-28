@@ -108,7 +108,7 @@
 <li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
 <li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
 <li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
-<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntimeverify">--contracts &lt;off|check|runtime|verify&gt;</a></li>
 <li class="sub"><a href="#-effects">--effects</a></li>
 <li class="sub"><a href="#-stacktrace">--stacktrace</a></li>
 <li class="sub"><a href="#-watch">--watch</a></li>
@@ -198,16 +198,19 @@ generation) before the script runs.</p>
 <p>Control how a predicate with parameters (a <code>static def</code> that states <code>ensures result</code>) is sampled. A failing sample reports the settings that produced it, so the run can be repeated exactly; raising the sample count widens the search.</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion --contract-samples 500 MyScript.on
 </code></pre></div>
-<h3 id="-contracts-offcheckruntime"><code>--contracts &lt;off|check|runtime&gt;</code><a class="anchor" href="#-contracts-offcheckruntime" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Accept contract clauses (<code>requires</code> and <code>ensures</code> on a method, <code>invariant</code> and <code>history</code> in a
-class) and check them statically. This is a preview feature (RFC #2557). The default is <code>check</code>.
-With <code>--contracts off</code> a clause is an error that names this flag, so a contract is never silently ignored.</p>
-<p><code>check</code> types the clauses and runs the static checks. <strong>Nothing is enforced when the program
-runs.</strong> <code>runtime</code> does the same and also keeps a guard for each <code>requires</code> clause: when one is false,
-the method throws <code>onion.ContractViolation</code> (an <code>AssertionError</code>) before its body runs, with the
-clause and the method in the message. Guards for <code>ensures</code>, <code>invariant</code> and <code>history</code> are not built
-yet. <code>verify</code> (proofs) is a reserved name: the command line refuses it until it checks something.</p>
-<div class="code"><pre tabindex="0"><code class="language-bash">onion --contracts check MyScript.on
+<h3 id="-contracts-offcheckruntimeverify"><code>--contracts &lt;off|check|runtime|verify&gt;</code><a class="anchor" href="#-contracts-offcheckruntimeverify" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>What to do with <a href="../../guide/contracts/">contracts</a>: <code>requires</code> and <code>ensures</code> on a method,
+<code>invariant</code> and <code>history</code> in a class. This is a preview feature (RFC #2557).</p>
+<div class="table" role="region" aria-label="Mode / A clause that is broken or not proved" tabindex="0"><table>
+<thead><tr><th>Mode</th><th>A clause that is broken or not proved</th></tr>
+</thead>
+<tbody>
+<tr><td><code>check</code> (default)</td><td>is a warning; nothing is checked while the program runs</td></tr>
+<tr><td><code>verify</code></td><td>is an error</td></tr>
+<tr><td><code>runtime</code></td><td>is a warning, and the clause is also checked while the program runs: a false one throws <code>onion.ContractViolation</code> (an <code>AssertionError</code>). A loop's <code>invariant</code> is only proved</td></tr>
+<tr><td><code>off</code></td><td>is not accepted: every clause is an error that names this flag, so none is silently ignored</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --contracts verify MyScript.on
 </code></pre></div>
 <h3 id="-effects"><code>--effects</code><a class="anchor" href="#-effects" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Print each compiled method's inferred effect set (<code>read write net exec env clock rand console unknown</code>; empty means pure) to stderr.</p>
@@ -254,6 +257,7 @@ project's <code>[[repositories]]</code>. Resolution is the same Apache Ivy resol
 <li>The resolved jars, transitives included, are on the classpath for compiling and for
 running, including with <code>--effects</code>, a tool's <code>--plan</code>/<code>--help</code>, <code>--watch</code>, and
 <code>ONION_DAEMON=1</code> (the daemon compiles with the same jars).</li>
+<li>A library that Onion's own tools also use (slf4j, gson) is the version you ask for, not theirs.</li>
 <li>Directives are read only from the <strong>leading comment block</strong>: an optional <code>#!</code> line, then
 blank lines and comments, before any code. A <code>//&gt;</code> line there must be a well-formed
 directive, and a <code>//&gt; using</code> line after code is an error, not an ignored comment. A
@@ -562,7 +566,7 @@ main[1] next
 <li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
 <li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
 <li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
-<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntimeverify">--contracts &lt;off|check|runtime|verify&gt;</a></li>
 <li class="sub"><a href="#-effects">--effects</a></li>
 <li class="sub"><a href="#-stacktrace">--stacktrace</a></li>
 <li class="sub"><a href="#-watch">--watch</a></li>

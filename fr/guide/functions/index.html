@@ -86,6 +86,7 @@
 <li><a href="../lambda-expressions/">Expressions lambda</a></li>
 <li><a href="../collections/">Collections</a></li>
 <li><a href="../type-classes/">Classes de types</a></li>
+<li><a href="../../../guide/contracts/">Contracts&nbsp;<small class="en" title="English">EN</small></a></li>
 <li><a href="../shapes/">Shapes</a></li>
 <li><a href="../tools/">Tools et capacités</a></li>
 <li><a href="../macros/">Macros</a></li>
@@ -131,7 +132,7 @@
 <li><a href="#recursive-functions">Fonctions récursives</a></li>
 <li class="sub"><a href="#tail-recursion">Récursion terminale</a></li>
 <li class="sub"><a href="#mutual-recursion">Récursion mutuelle</a></li>
-<li><a href="#method-overloading">Surcharge de méthodes</a></li>
+<li><a href="#method-overloading">Method Overloading</a></li>
 <li><a href="#static-methods">Méthodes statiques</a></li>
 <li><a href="#function-examples">Exemples de fonctions</a></li>
 <li class="sub"><a href="#filter-function">Fonction de filtrage</a></li>
@@ -547,8 +548,9 @@ a number on the left:</p>
 <span class="f">println</span>(<span class="k">new</span> <span class="t">Parity</span>().<span class="f">check</span>(<span class="n">100000</span>))  <span class="c">// true, no stack overflow</span>
 </code></pre></div>
 <p>Le groupe n'est optimisé que si chaque membre est <code>private</code>, si tous ont le même type de retour et les mêmes types de paramètres, et si chaque appel terminal dans le groupe vise un autre membre. Un groupe annoté qui ne remplit pas ces conditions n'est pas une erreur : l'annotation reste simplement sans effet, et le compilateur émet l'avertissement <code>W0016</code> pour le signaler dès la compilation, avant un éventuel <code>StackOverflowError</code>. Voir les conditions complètes dans <a href="../../../compiler/tail-call-optimization/#mutual-recursion-with-tailrecursive">Optimisation des appels terminaux</a>.</p>
-<h2 id="method-overloading">Surcharge de méthodes<a class="anchor" href="#method-overloading" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>Une classe peut avoir plusieurs méthodes de même nom, avec des types de paramètres différents :</p>
+<div class="english" lang="en">
+<h2 id="method-overloading">Method Overloading<a class="anchor" href="#method-overloading" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Classes can have multiple methods with the same name but different parameter types:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Calculator</span> {
   <span class="k">public</span>:
     <span class="k">def</span> <span class="f">add</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> = a + b
@@ -563,6 +565,35 @@ a number on the left:</p>
 <span class="f">println</span>(calc.<span class="f">add</span>(<span class="n">2.5</span>, <span class="n">3.7</span>))       <span class="c">// 6.2</span>
 <span class="f">println</span>(calc.<span class="f">add</span>(<span class="s">"Hello"</span>, <span class="s">"!"</span>))   <span class="c">// "Hello!"</span>
 </code></pre></div>
+<p>Of several that fit, the most specific one is called, as in Java. <code>of(xs: List[E])</code> comes before a <code>of(x: T)</code> that takes anything:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Sizes</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> of[<span class="t">T</span>](x: <span class="t">T</span>): <span class="t">String</span> = <span class="s">"one value"</span>
+    <span class="k">static</span> <span class="k">def</span> of[<span class="t">E</span>](xs: <span class="t">List</span>[<span class="t">E</span>]): <span class="t">String</span> = <span class="s">"a list of </span><span class="i">#{</span>xs.size<span class="i">}</span><span class="s">"</span>
+}
+
+<span class="f">println</span>(<span class="t">Sizes</span>::<span class="f">of</span>([<span class="n">1</span>, <span class="n">2</span>]))   <span class="c">// a list of 2</span>
+<span class="f">println</span>(<span class="t">Sizes</span>::<span class="f">of</span>(<span class="s">"a"</span>))      <span class="c">// one value</span>
+</code></pre></div>
+<p>One that takes just the given arguments comes before one that fills in a default:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">pick</span>(a: <span class="t">Int</span>): <span class="t">String</span> = <span class="s">"one"</span>
+<span class="k">def</span> <span class="f">pick</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span> = <span class="n">2</span>): <span class="t">String</span> = <span class="s">"two"</span>
+
+<span class="f">println</span>(<span class="f">pick</span>(<span class="n">1</span>))      <span class="c">// one</span>
+<span class="f">println</span>(<span class="f">pick</span>(<span class="n">1</span>, <span class="n">3</span>))   <span class="c">// two</span>
+</code></pre></div>
+<p>A lambda goes to a parameter that is a function or a Java interface before one that is an <code>Object</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.function.<span class="t">Supplier</span> }
+
+<span class="k">class</span> <span class="t">Cache</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">add</span>(x: <span class="t">Object</span>): <span class="t">String</span> = <span class="s">"kept"</span>
+    <span class="k">static</span> <span class="k">def</span> <span class="f">add</span>(x: <span class="t">Supplier</span>[<span class="t">String</span>]): <span class="t">String</span> = <span class="s">"asked: "</span> + x.<span class="f">get</span>()
+}
+
+<span class="f">println</span>(<span class="t">Cache</span>::<span class="f">add</span>(() -&gt; <span class="s">"a"</span>))   <span class="c">// asked: a</span>
+</code></pre></div>
+</div>
 <h2 id="static-methods">Méthodes statiques<a class="anchor" href="#static-methods" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Une méthode peut être statique (propre à la classe) plutôt que liée à une instance :</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MathUtils</span> {
@@ -704,7 +735,7 @@ a number on the left:</p>
 <li><a href="#recursive-functions">Fonctions récursives</a></li>
 <li class="sub"><a href="#tail-recursion">Récursion terminale</a></li>
 <li class="sub"><a href="#mutual-recursion">Récursion mutuelle</a></li>
-<li><a href="#method-overloading">Surcharge de méthodes</a></li>
+<li><a href="#method-overloading">Method Overloading</a></li>
 <li><a href="#static-methods">Méthodes statiques</a></li>
 <li><a href="#function-examples">Exemples de fonctions</a></li>
 <li class="sub"><a href="#filter-function">Fonction de filtrage</a></li>

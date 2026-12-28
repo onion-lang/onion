@@ -86,6 +86,7 @@
 <li><a href="../lambda-expressions/">Lambda-Ausdrücke</a></li>
 <li><a href="../collections/">Collections</a></li>
 <li><a href="../type-classes/">Typklassen</a></li>
+<li><a href="../../../guide/contracts/">Contracts&nbsp;<small class="en" title="English">EN</small></a></li>
 <li><a href="../shapes/">Shapes</a></li>
 <li><a href="../tools/">Tools und Berechtigungen</a></li>
 <li><a href="../macros/">Makros</a></li>
@@ -111,7 +112,7 @@
 <li class="sub"><a href="#method-overriding">Method Overriding</a></li>
 <li><a href="#implementing-interfaces">Interfaces implementieren</a></li>
 <li class="sub"><a href="#single-interface">Ein einzelnes Interface</a></li>
-<li class="sub"><a href="#default-methods">Default-Methoden</a></li>
+<li class="sub"><a href="#default-methods">Default Methods</a></li>
 <li class="sub"><a href="#multiple-interfaces">Mehrere Interfaces</a></li>
 <li class="sub"><a href="#implementing-on-the-spot">Implementing on the Spot</a></li>
 <li><a href="#combining-inheritance-and-interfaces">Vererbung und Interfaces kombinieren</a></li>
@@ -225,8 +226,11 @@ type of the method above it, whatever its body gives:</p>
     }
 }
 </code></pre></div>
-<h3 id="default-methods">Default-Methoden<a class="anchor" href="#default-methods" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Eine Interface-Methode mit Rumpf wird zu einer Default-Methode der JVM kompiliert: Implementierende Klassen erben sie und dürfen sie überschreiben, und der Aufruf über den Interface-Typ bleibt virtuell. Auch Ausdrucksrümpfe sind möglich.</p>
+<div class="english" lang="en">
+<h3 id="default-methods">Default Methods<a class="anchor" href="#default-methods" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>An interface method with a body compiles to a JVM default method:
+implementing classes inherit it, may override it, and dispatch stays
+virtual through the interface type. Expression bodies work too.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Greeter</span> {
   <span class="k">def</span> <span class="f">name</span>(): <span class="t">String</span>
   <span class="k">def</span> <span class="f">greet</span>(): <span class="t">String</span> { <span class="k">return</span> <span class="s">"Hello, "</span> + <span class="k">this</span>.<span class="f">name</span>() }
@@ -241,7 +245,9 @@ type of the method above it, whatever its body gives:</p>
 
 <span class="f">println</span>(<span class="k">new</span> <span class="t">K</span>().<span class="f">greet</span>())   <span class="c">// Hello, kota — no override needed</span>
 </code></pre></div>
-<p>Eine überschreibende Methode kann die ersetzte Default-Methode mit <code>super.m()</code> aufrufen (in Java <code>Greeter.super.greet()</code>). Eine gleichnamige Methode der Oberklasse hat Vorrang. Liefern zwei Interfaces verschiedene Default-Methoden, ist <code>super.m()</code> mehrdeutig (E0006).</p>
+<p>An override can call the default it replaces with <code>super.m()</code>. A superclass method with the same name wins. If two
+interfaces give different defaults, <code>super.m()</code> is ambiguous (E0006): name one,
+as in <code>Greeter.super.greet()</code>.</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Loud</span> <span class="k">conforms</span> <span class="t">Greeter</span> {
 <span class="k">public</span>:
   <span class="k">def</span> <span class="k">this</span> {}
@@ -251,6 +257,18 @@ type of the method above it, whatever its body gives:</p>
 
 <span class="f">println</span>(<span class="k">new</span> <span class="t">Loud</span>().<span class="f">greet</span>())   <span class="c">// HELLO, KOTA</span>
 </code></pre></div>
+<p><code>private def</code> keeps a method to the interface's own methods. It needs a body.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Report</span> {
+  <span class="k">def</span> <span class="f">daily</span>(): <span class="t">String</span> = <span class="f">line</span>(<span class="s">"daily"</span>)
+  <span class="k">def</span> <span class="f">weekly</span>(): <span class="t">String</span> = <span class="f">line</span>(<span class="s">"weekly"</span>)
+  <span class="k">private</span> <span class="k">def</span> <span class="f">line</span>(kind: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"["</span> + kind + <span class="s">"]"</span>
+}
+
+<span class="k">class</span> <span class="t">Sales</span> <span class="k">conforms</span> <span class="t">Report</span> {}
+
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Sales</span>().<span class="f">weekly</span>())   <span class="c">// [weekly]</span>
+</code></pre></div>
+</div>
 <h3 id="multiple-interfaces">Mehrere Interfaces<a class="anchor" href="#multiple-interfaces" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Mehrere Interfaces implementieren Sie mit einer durch Kommas getrennten Liste:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
@@ -576,7 +594,7 @@ Vehicle
 <li class="sub"><a href="#method-overriding">Method Overriding</a></li>
 <li><a href="#implementing-interfaces">Interfaces implementieren</a></li>
 <li class="sub"><a href="#single-interface">Ein einzelnes Interface</a></li>
-<li class="sub"><a href="#default-methods">Default-Methoden</a></li>
+<li class="sub"><a href="#default-methods">Default Methods</a></li>
 <li class="sub"><a href="#multiple-interfaces">Mehrere Interfaces</a></li>
 <li class="sub"><a href="#implementing-on-the-spot">Implementing on the Spot</a></li>
 <li><a href="#combining-inheritance-and-interfaces">Vererbung und Interfaces kombinieren</a></li>

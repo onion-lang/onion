@@ -742,7 +742,7 @@ null でない <code>Comparable</code>（String、BigDecimal、LocalDate、<code
 <li>その他のワイルドカードインポート</li>
 </ol>
 <p>そのため、<code>import { geo.* }</code> の後の <code>Server</code> は <code>geo.Server</code> です。Java のパッケージは、デフォルトインポートを隠しません。<code>import { java.nio.file.* }</code> の後も <code>Files</code> は <code>onion.Files</code> です。もう一方を使うときは
-<code>java.nio.file.Files as JFiles</code> とインポートします。</p>
+<code>java.nio.file.Files as JFiles</code> とインポートします。もう一方だけにあるメソッドを呼ぶと、エラーがそのことを示します。</p>
 <h2 id="_32">エントリーポイント<a class="anchor" href="#_32" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>onion</code>/<code>runScript</code> のエントリーポイントは、順に: <code>main</code> メソッドを持つ明示的なクラス、トップクラスの <code>main</code> メソッド、それ以外の場合は最初のトップレベル文です。トップレベルの文、<code>def</code> 関数、<code>val</code>/<code>var</code> 宣言は暗黙のスクリプトを形成します。
 <code>args: String[]</code> が利用可能です。</p>

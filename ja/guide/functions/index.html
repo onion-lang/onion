@@ -87,6 +87,7 @@
 <li><a href="../inheritance/">継承</a></li>
 <li><a href="../collections/">コレクション</a></li>
 <li><a href="../type-classes/">型クラス</a></li>
+<li><a href="../contracts/">契約</a></li>
 <li><a href="../java-interop/">Javaとの相互運用</a></li>
 <li><a href="../shapes/">Shape</a></li>
 <li><a href="../tools/">tool と capability</a></li>
@@ -116,8 +117,9 @@
 <li class="sub"><a href="#lambda-that-calls-itself">自分を呼び出すラムダ</a></li>
 <li><a href="#_6">末尾再帰の最適化</a></li>
 <li><a href="#_7">高階関数</a></li>
+<li><a href="#_8">メソッドのオーバーロード</a></li>
 <li><a href="#static">staticメソッド</a></li>
-<li><a href="#_8">次のステップ</a></li>
+<li><a href="#_9">次のステップ</a></li>
 </ul></details>
 <p>Onionでは <code>def</code> キーワードで名前付き関数（メソッド）を定義します。ラムダ式（匿名関数）もサポートしています。</p>
 <h2 id="_2">基本的な関数定義<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -385,6 +387,35 @@ b.<span class="f">f</span>()   <span class="c">// 900: B のデフォルト値�
 <span class="k">val</span> increment: (<span class="t">Int</span>) -&gt; <span class="t">Int</span> = (x: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x + <span class="n">1</span>; }
 <span class="k">val</span> result: <span class="t">Int</span> = <span class="f">applyTwice</span>(increment, <span class="n">5</span>)  <span class="c">// 7</span>
 </code></pre></div>
+<h2 id="_8">メソッドのオーバーロード<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>引数の型が違えば、同じ名前のメソッドを複数書けます。当てはまるメソッドが複数あるときは、Java と同じく、最も具体的なものが呼ばれます。<code>of(xs: List[E])</code> は、何でも受け取る <code>of(x: T)</code> より優先されます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Sizes</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> of[<span class="t">T</span>](x: <span class="t">T</span>): <span class="t">String</span> = <span class="s">"one value"</span>
+    <span class="k">static</span> <span class="k">def</span> of[<span class="t">E</span>](xs: <span class="t">List</span>[<span class="t">E</span>]): <span class="t">String</span> = <span class="s">"a list of </span><span class="i">#{</span>xs.size<span class="i">}</span><span class="s">"</span>
+}
+
+<span class="f">println</span>(<span class="t">Sizes</span>::<span class="f">of</span>([<span class="n">1</span>, <span class="n">2</span>]))   <span class="c">// a list of 2</span>
+<span class="f">println</span>(<span class="t">Sizes</span>::<span class="f">of</span>(<span class="s">"a"</span>))      <span class="c">// one value</span>
+</code></pre></div>
+<p>渡した引数だけで足りるものは、デフォルト値を使うものより優先されます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">pick</span>(a: <span class="t">Int</span>): <span class="t">String</span> = <span class="s">"one"</span>
+<span class="k">def</span> <span class="f">pick</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span> = <span class="n">2</span>): <span class="t">String</span> = <span class="s">"two"</span>
+
+<span class="f">println</span>(<span class="f">pick</span>(<span class="n">1</span>))      <span class="c">// one</span>
+<span class="f">println</span>(<span class="f">pick</span>(<span class="n">1</span>, <span class="n">3</span>))   <span class="c">// two</span>
+</code></pre></div>
+<p>ラムダは、<code>Object</code> の引数より、関数や Java のインターフェースの引数に優先して渡されます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.function.<span class="t">Supplier</span> }
+
+<span class="k">class</span> <span class="t">Cache</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">add</span>(x: <span class="t">Object</span>): <span class="t">String</span> = <span class="s">"kept"</span>
+    <span class="k">static</span> <span class="k">def</span> <span class="f">add</span>(x: <span class="t">Supplier</span>[<span class="t">String</span>]): <span class="t">String</span> = <span class="s">"asked: "</span> + x.<span class="f">get</span>()
+}
+
+<span class="f">println</span>(<span class="t">Cache</span>::<span class="f">add</span>(() -&gt; <span class="s">"a"</span>))   <span class="c">// asked: a</span>
+</code></pre></div>
 <h2 id="static">staticメソッド<a class="anchor" href="#static" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>クラスレベルのメソッドは <code>static</code> で定義し、<code>::</code> でアクセスします：</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MathUtils</span> {
@@ -396,7 +427,7 @@ b.<span class="f">f</span>()   <span class="c">// 900: B のデフォルト値�
 <span class="f">println</span>(<span class="t">MathUtils</span>::<span class="f">square</span>(<span class="n">5</span>))  <span class="c">// 25</span>
 <span class="f">println</span>(<span class="t">MathUtils</span>::<span class="f">cube</span>(<span class="n">3</span>))    <span class="c">// 27</span>
 </code></pre></div>
-<h2 id="_8">次のステップ<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_9">次のステップ<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../lambda-expressions/">ラムダ式</a> - 匿名関数の詳細</li>
 <li><a href="../classes-and-objects/">クラスとオブジェクト</a> - クラス内のメソッド</li>
@@ -421,8 +452,9 @@ b.<span class="f">f</span>()   <span class="c">// 900: B のデフォルト値�
 <li class="sub"><a href="#lambda-that-calls-itself">自分を呼び出すラムダ</a></li>
 <li><a href="#_6">末尾再帰の最適化</a></li>
 <li><a href="#_7">高階関数</a></li>
+<li><a href="#_8">メソッドのオーバーロード</a></li>
 <li><a href="#static">staticメソッド</a></li>
-<li><a href="#_8">次のステップ</a></li>
+<li><a href="#_9">次のステップ</a></li>
 </ul></nav>
 </div>
 <dialog id="site-search" aria-label="検索">

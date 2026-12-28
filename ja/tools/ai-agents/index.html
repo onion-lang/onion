@@ -87,6 +87,7 @@
 <li><a href="../../guide/inheritance/">継承</a></li>
 <li><a href="../../guide/collections/">コレクション</a></li>
 <li><a href="../../guide/type-classes/">型クラス</a></li>
+<li><a href="../../guide/contracts/">契約</a></li>
 <li><a href="../../guide/java-interop/">Javaとの相互運用</a></li>
 <li><a href="../../guide/shapes/">Shape</a></li>
 <li><a href="../../guide/tools/">tool と capability</a></li>
@@ -111,8 +112,9 @@
 <li><a href="#_3">プロジェクトに書く指示</a></li>
 <li><a href="#_4">プログラムの中を見る</a></li>
 <li><a href="#1">1 ページで見る言語</a></li>
-<li class="sub"><a href="#_5">よくある間違い</a></li>
-<li><a href="#_6">ほかのエージェントから検査する</a></li>
+<li class="sub"><a href="#_5">契約: コンパイラに証明させる</a></li>
+<li class="sub"><a href="#_6">よくある間違い</a></li>
+<li><a href="#_7">ほかのエージェントから検査する</a></li>
 <li><a href="#mcp">MCP を使わないとき</a></li>
 </ul></details>
 <p>Claude Code や Codex のような AI エージェントは、Java・Scala・Kotlin から類推して Onion を書き、よく間違えます。<code>onion mcp</code> を使うと、類推の代わりに問い合わせができます。コードの検査、メソッドの検索、インストール済みのバージョンのドキュメントの閲覧ができます。</p>
@@ -282,7 +284,36 @@ When a result is wrong, look at the variables with `onion debug` instead of addi
 <span class="c">// ファイル。ほかのモジュールは reference/stdlib にある。</span>
 <span class="k">if</span> <span class="t">Files</span>::<span class="f">exists</span>(<span class="s">"data.csv"</span>) { <span class="f">println</span>(<span class="f">file</span><span class="s">"data.csv"</span>.<span class="f">csvRows</span>()) }
 </code></pre></div>
-<h3 id="_5">よくある間違い<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h3>
+<h3 id="_5">契約: コンパイラに証明させる<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>正しさが大事な処理は、条件を書いて <code>onionc --contracts verify file.on</code> でコンパイルします。節はすべて自分で書きます。足りない節や、節を破る値は、メッセージが示します。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="a">@Verified</span>                                   <span class="c">// each public method must settle its outcome</span>
+<span class="k">class</span> <span class="t">Account</span> {
+  <span class="k">var</span> held: <span class="t">Int</span> = <span class="n">0</span>
+  <span class="k">invariant</span> held &gt;= <span class="n">0</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">balance</span>(): <span class="t">Int</span> <span class="k">ensures</span> result == held = held
+  <span class="k">def</span> <span class="f">add</span>(n: <span class="t">Int</span>): <span class="t">void</span>
+    <span class="k">requires</span> <span class="n">0</span> &lt; n &amp;&amp; n &lt;= <span class="n">1000000</span> - <span class="f">balance</span>()
+    <span class="k">ensures</span> <span class="f">balance</span>() == <span class="f">old</span>(<span class="f">balance</span>()) + n
+  { held += n }
+}
+<span class="k">def</span> <span class="f">root</span>(n: <span class="t">Int</span>): <span class="t">Int</span>
+  <span class="k">requires</span> <span class="n">0</span> &lt;= n &amp;&amp; n &lt;= <span class="n">1000000</span>
+  <span class="k">ensures</span> result * result &lt;= n &amp;&amp; n &lt; (result + <span class="n">1</span>) * (result + <span class="n">1</span>)
+{
+  <span class="k">var</span> r = <span class="n">0</span>
+  <span class="k">while</span> (r + <span class="n">1</span>) * (r + <span class="n">1</span>) &lt;= n
+    <span class="k">invariant</span> <span class="n">0</span> &lt;= r &amp;&amp; r &lt;= <span class="n">1000</span> &amp;&amp; r * r &lt;= n
+  { r++ }
+  <span class="k">return</span> r
+}
+</code></pre></div>
+<ul>
+<li>呼ぶ側から見えることを、公開メソッドの言葉で書きます。本体を節に写しません。</li>
+<li><code>Int</code> の桁あふれも数に入ります。入力の範囲は <code>requires</code> に書き、必要以上に狭くしません。</li>
+<li>エラーを消すためだけに、節を弱めたり、<code>@Loose</code> や <code>@Trusted</code> を付けたりしません。利用者に伝えます。</li>
+</ul>
+<h3 id="_6">よくある間違い<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="table" role="region" aria-label="誤り / Onion" tabindex="0"><table>
 <thead><tr><th>誤り</th><th>Onion</th></tr>
 </thead>
@@ -300,7 +331,7 @@ When a result is wrong, look at the variables with `onion debug` instead of addi
 <tr><td><code>x ?? y</code></td><td><code>x ?: y</code></td></tr>
 <tr><td><code>import java.util.*;</code></td><td><code>import { java.util.* }</code></td></tr>
 </tbody></table></div>
-<h2 id="_6">ほかのエージェントから検査する<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
+<h2 id="_7">ほかのエージェントから検査する<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>onion check --hook</code> は、エージェントが今したことを標準入力から JSON で読み、そこに書かれた <code>.on</code>
 ファイルを検査します。エラーがあれば標準エラー出力に表示し、終了コード <code>2</code> で終わります。</p>
 <div class="table" role="region" aria-label="エージェント / 読み取るイベント" tabindex="0"><table>
@@ -328,8 +359,9 @@ When a result is wrong, look at the variables with `onion debug` instead of addi
 <li><a href="#_3">プロジェクトに書く指示</a></li>
 <li><a href="#_4">プログラムの中を見る</a></li>
 <li><a href="#1">1 ページで見る言語</a></li>
-<li class="sub"><a href="#_5">よくある間違い</a></li>
-<li><a href="#_6">ほかのエージェントから検査する</a></li>
+<li class="sub"><a href="#_5">契約: コンパイラに証明させる</a></li>
+<li class="sub"><a href="#_6">よくある間違い</a></li>
+<li><a href="#_7">ほかのエージェントから検査する</a></li>
 <li><a href="#mcp">MCP を使わないとき</a></li>
 </ul></nav>
 </div>

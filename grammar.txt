@@ -31,7 +31,7 @@ syntax_use            ::= expr id                                            (* 
                         | id '!' '(' ... ')' block?
 
 access               ::= 'public' | 'protected' | 'private'
-modifier              ::= 'final' | 'internal' | 'volatile' | 'synchronized' | 'static' | 'inherited'
+modifier              ::= 'final' | 'internal' | 'volatile' | 'transient' | 'synchronized' | 'static' | 'inherited'
 modifiers             ::= modifier*
 
 primitive             ::= 'Byte' | 'Short' | 'Char' | 'Int' | 'Long' | 'Float' | 'Double' | 'Boolean' | 'Void'
@@ -55,7 +55,7 @@ class_decl            ::= modifiers 'class' id type_params?
 primary_param         ::= annotation* ((access | 'internal')? ('val' | 'var'))? argument
 interface_decl        ::= modifiers 'interface' id type_params?
                          ['conforms' type (',' type)*]
-                         '{' ('public' ':' | interface_method_sig | 'static' method_decl | modifiers? nested_type_decl)* '}'
+                         '{' ('public' ':' | interface_method_sig | 'private'? 'static'? method_decl | modifiers? nested_type_decl)* '}'
 annotation_decl       ::= modifiers? 'annotation' id '(' [annotation_component (',' annotation_component)* ','?] ')'
                          ['on' id (',' id)*] ['retention' id] eos
                           -- 'annotation', 'on' and 'retention' are words only here
@@ -132,9 +132,10 @@ pattern               ::= '_' [':' type]
                        | term                                                       (* compared with ==; parenthesize a '|' *)
 part                  ::= pattern ('|' pattern)*                                      (* no choice binds a name *)
 list_part             ::= part | (id | '_') '...'                                (* '...' takes any number of elements *)
-while_expr            ::= 'while' term block
-for_expr              ::= 'for' (local_var_decl | expr_element | ';') [term] ';' [term] block
-foreach_expr          ::= 'foreach' (argument | id | parts) 'in' term block
+while_expr            ::= 'while' term loop_invariant* block
+for_expr              ::= 'for' (local_var_decl | expr_element | ';') [term] ';' [term] loop_invariant* block
+foreach_expr          ::= 'foreach' (argument | id | parts) 'in' term loop_invariant* block
+loop_invariant        ::= 'invariant' term                                            (* may start a line of its own *)
 try_expr              ::= 'try' block ('catch' argument block)* ['finally' block]
 synchronized_expr     ::= 'synchronized' [term] block
 return_expr           ::= 'return' [term] eos
@@ -162,6 +163,9 @@ primary               ::= id
                        | lambda
                        | if_expr                                    (* as an operand, `n + if c { 1 } else { 2 }`; not in a condition *)
                        | 'this' | 'self' | 'super'
+                       | (id '.')+ 'super' '.' id call_args            (* the default method of that interface *)
+                       | type '::' 'new'                            (* a constructor or a new array, as a function *)
+                       | type '::' 'class'
                        | literals
 
 /* One arrow, everywhere a function is written: function types, parenthesized

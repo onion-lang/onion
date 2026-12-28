@@ -918,7 +918,7 @@ default. Single-class imports of unknown classes are compile errors.</p>
 </ol>
 <p>So <code>Server</code> is <code>geo.Server</code> after <code>import { geo.* }</code>. A Java package does not hide a default import:
 after <code>import { java.nio.file.* }</code>, <code>Files</code> is still <code>onion.Files</code>. Import <code>java.nio.file.Files as JFiles</code>
-to use the other one.</p>
+to use the other one. The error for a method that only the other class has says so.</p>
 <h2 id="entry-points">Entry Points<a class="anchor" href="#entry-points" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>For <code>onion</code>/<code>runScript</code>, the entry point is, in order: an explicit class
 with a <code>main</code> method; the <code>main</code> method of the top class; otherwise the

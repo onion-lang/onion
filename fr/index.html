@@ -86,6 +86,7 @@
 <main id="site-main" tabindex="-1">
 <img class="mark" src="../assets/onion-logo.svg" alt="" width="112" height="112">
 <h1 id="onion-programming-language">Le langage de programmation Onion<a class="anchor" href="#onion-programming-language" aria-hidden="true" tabindex="-1">#</a></h1>
+<p class="partly">Les parties en anglais sont nouvelles ou ont changé depuis la traduction de cette page.</p>
 <p><strong>Des scripts qui deviennent des programmes.</strong> Onion est un langage à typage statique qui s'exécute sur la JVM et appelle Java directement.</p>
 <div class="start">
 <a href="getting-started/installation/">Installation</a>
@@ -172,23 +173,26 @@ future.map { data -&gt; <span class="f">processData</span>(data) }
 <li><a href="getting-started/quick-start/">Démarrage rapide</a> - L'essentiel du langage</li>
 <li>Vous venez de <a href="guide/from-java/">Java</a>, <a href="guide/from-kotlin/">Kotlin</a> ou <a href="guide/from-python/">Python</a> - Ce qui s'écrit autrement</li>
 </ul>
-<h2 id="language-guide">Guide du langage<a class="anchor" href="#language-guide" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="english" lang="en">
+<h2 id="language-guide">Language Guide<a class="anchor" href="#language-guide" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
-<li><a href="guide/overview/">Vue d'ensemble</a> - Philosophie et conception du langage</li>
-<li><a href="guide/basic-syntax/">Syntaxe de base</a> - Variables, opérateurs et expressions</li>
-<li><a href="guide/variables-and-types/">Variables et types</a> - Système de types et annotations de type</li>
-<li><a href="guide/null-safety/">Sûreté face à null</a> - Types nullables (<code>T?</code>) et opérateur d'appel sûr (<code>?.</code>)</li>
-<li><a href="guide/control-flow/">Structures de contrôle</a> - if, while, for, foreach, match et notation do</li>
-<li><a href="guide/functions/">Fonctions</a> - Définition de fonctions et expressions lambda</li>
-<li><a href="guide/lambda-expressions/">Expressions lambda</a> - Fermetures et lambda en fin d'appel</li>
-<li><a href="guide/classes-and-objects/">Classes et objets</a> - Programmation orientée objet</li>
-<li><a href="guide/inheritance/">Héritage</a> - Sous-classes et implémentation d'interfaces</li>
-<li><a href="guide/collections/">Collections</a> - Listes, tables associatives et opérations en chaîne intégrées</li>
-<li><a href="guide/type-classes/">Classes de types</a> - <code>trait</code>, <code>instance</code> et génériques contraints</li>
-<li><a href="guide/java-interop/">Interopérabilité avec Java</a> - Utiliser des bibliothèques Java</li>
-<li><a href="guide/shapes/">Shapes</a> - Des frontières nommées : lire, écrire, et connaître toutes les raisons d'un échec de lecture</li>
-<li><a href="guide/scripting/">Scripts</a> - Littéraux re""/file"", derive!, vérifications à la compilation, pipelines et ligne de commande automatique</li>
+<li><a href="guide/overview/">Overview</a> - Language philosophy and design</li>
+<li><a href="guide/basic-syntax/">Basic Syntax</a> - Variables, operators, and expressions</li>
+<li><a href="guide/variables-and-types/">Variables and Types</a> - Type system and type annotations</li>
+<li><a href="guide/null-safety/">Null Safety</a> - Nullable types (<code>T?</code>) and safe call operator (<code>?.</code>)</li>
+<li><a href="guide/control-flow/">Control Flow</a> - if, while, for, foreach, match, and do notation</li>
+<li><a href="guide/functions/">Functions</a> - Function definitions and lambda expressions</li>
+<li><a href="guide/lambda-expressions/">Lambda Expressions</a> - Closures and trailing lambda syntax</li>
+<li><a href="guide/classes-and-objects/">Classes and Objects</a> - Object-oriented programming</li>
+<li><a href="guide/inheritance/">Inheritance</a> - Subclassing and interface implementation</li>
+<li><a href="guide/collections/">Collections</a> - Lists, maps, and built-in pipelines</li>
+<li><a href="guide/type-classes/">Type Classes</a> - <code>trait</code>, <code>instance</code>, and constrained generics</li>
+<li><a href="../guide/contracts/">Contracts</a> - What a method promises, proved by the compiler</li>
+<li><a href="guide/java-interop/">Java Interoperability</a> - Using Java libraries</li>
+<li><a href="guide/shapes/">Shapes</a> - Named boundaries: parse, print, and every reason a read failed</li>
+<li><a href="guide/scripting/">Scripting</a> - re""/file"" literals, derive!, build-time checks, pipelines, auto-CLI</li>
 </ul>
+</div>
 <h2 id="working-in-onion">Travailler avec Onion<a class="anchor" href="#working-in-onion" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="guide/testing/">Tests</a> - Tests, doublures, serveurs et règles vérifiées à la compilation</li>

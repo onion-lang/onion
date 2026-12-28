@@ -86,6 +86,7 @@
 <li><a href="../lambda-expressions/">Lambda-Ausdrücke</a></li>
 <li><a href="../collections/">Collections</a></li>
 <li><a href="../type-classes/">Typklassen</a></li>
+<li><a href="../../../guide/contracts/">Contracts&nbsp;<small class="en" title="English">EN</small></a></li>
 <li><a href="../shapes/">Shapes</a></li>
 <li><a href="../tools/">Tools und Berechtigungen</a></li>
 <li><a href="../macros/">Makros</a></li>
@@ -116,7 +117,7 @@
 <li><a href="#calling-java-methods">Java-Methoden aufrufen</a></li>
 <li class="sub"><a href="#instance-methods">Instanzmethoden</a></li>
 <li class="sub"><a href="#static-methods">Statische Methoden</a></li>
-<li class="sub"><a href="#class-literals">Klassenliterale</a></li>
+<li class="sub"><a href="#class-literals">Class Literals</a></li>
 <li class="sub"><a href="#method-chaining">Methodenverkettung</a></li>
 <li><a href="#working-with-java-collections">Mit Java-Collections arbeiten</a></li>
 <li class="sub"><a href="#arraylist">ArrayList</a></li>
@@ -143,6 +144,9 @@
 <li class="sub"><a href="#string-operations">Zeichenkettenoperationen</a></li>
 <li class="sub"><a href="#integer-and-long">Integer und Long</a></li>
 <li class="sub"><a href="#math-operations">Mathematische Operationen</a></li>
+<li><a href="#method-handles">Method Handles</a></li>
+<li><a href="#calling-onion-from-java">Calling Onion from Java</a></li>
+<li class="sub"><a href="#java-and-onion-in-one-project">Java and Onion in one project</a></li>
 <li><a href="#next-steps">Nächste Schritte</a></li>
 </ul></details>
 <p class="partly">Die englischen Teile sind neu oder haben sich seit der Übersetzung dieser Seite geändert.</p>
@@ -261,18 +265,23 @@ list.<span class="f">add</span>(<span class="s">"Third"</span>)
 <span class="c">// Integer parsing</span>
 <span class="k">val</span> number: <span class="t">Int</span> = <span class="t">JInteger</span>::<span class="f">parseInt</span>(<span class="s">"42"</span>)
 </code></pre></div>
-<h3 id="class-literals">Klassenliterale<a class="anchor" href="#class-literals" aria-hidden="true" tabindex="-1">#</a></h3>
-<p><code>Type::class</code> ist das <code>java.lang.Class</code>-Objekt des Typs, wie <code>String.class</code> in Java:</p>
+<div class="english" lang="en">
+<h3 id="class-literals">Class Literals<a class="anchor" href="#class-literals" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>Type::class</code> is the type's <code>java.lang.Class</code> object, like Java's <code>String.class</code>:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> c: <span class="t">Class</span>[<span class="t">String</span>] = <span class="t">String</span>::<span class="k">class</span>
 <span class="f">println</span>(c.<span class="f">getName</span>())                        <span class="c">// "java.lang.String"</span>
 <span class="f">println</span>(java.util.<span class="t">ArrayList</span>::<span class="k">class</span>)         <span class="c">// "class java.util.ArrayList"</span>
 <span class="f">println</span>(<span class="t">Map</span>.<span class="t">Entry</span>::<span class="k">class</span>.<span class="f">getName</span>())         <span class="c">// "java.util.Map$Entry"</span>
 </code></pre></div>
 <ul>
-<li>Der Typ ist <code>Class[T]</code>. Eine generische Klasse ergibt ihre rohe Klasse: <code>List::class</code> ist <code>List.class</code> in Java.</li>
-<li>Ein Basistyp ergibt seine Wrapper-Klasse: <code>Int::class</code> ist <code>java.lang.Integer</code>. Für die primitive Klasse (<code>int.class</code>) verwenden Sie <code>JInteger::TYPE</code>.</li>
-<li>Der Wert ist eine Konstante (eine einzige <code>ldc</code>-Anweisung), zur Laufzeit wird also keine Klasse über ihren Namen gesucht.</li>
+<li>The type is <code>Class[T]</code>. A generic class gives its raw class: <code>List::class</code> is <code>List.class</code> in Java.</li>
+<li>An array has a class, too: <code>Int[]::class</code> is <code>int[].class</code>, and <code>String[]::class</code> is <code>String[].class</code>.</li>
+<li>A new array of a generic class needs no type arguments: <code>new Class[0]</code> is a <code>Class[?][]</code>.</li>
+<li>A basic type names its boxed class: <code>Int::class</code> is <code>java.lang.Integer</code>.
+For the primitive class (<code>int.class</code>), use <code>JInteger::TYPE</code>.</li>
+<li>The value is a constant (one <code>ldc</code> instruction), so no class is looked up by name at run time.</li>
 </ul>
+</div>
 <h3 id="method-chaining">Methodenverkettung<a class="anchor" href="#method-chaining" aria-hidden="true" tabindex="-1">#</a></h3>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">StringBuilder</span>; }
 
@@ -623,6 +632,59 @@ list.<span class="f">add</span>(<span class="s">"Item"</span>)
 <span class="k">val</span> round: <span class="t">Long</span> = <span class="t">Math</span>::<span class="f">round</span>(<span class="n">3.14</span>)   <span class="c">// 3</span>
 <span class="k">val</span> pow: <span class="t">Double</span> = <span class="t">Math</span>::<span class="f">pow</span>(<span class="n">2.0</span>, <span class="n">3.0</span>) <span class="c">// 8.0</span>
 </code></pre></div>
+<div class="english" lang="en">
+<h2 id="method-handles">Method Handles<a class="anchor" href="#method-handles" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>MethodHandle</code> and <code>VarHandle</code> calls use the types written at the call, as in Java.
+Write the result's type with <code>as</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.invoke.* }
+
+<span class="k">val</span> length = <span class="t">MethodHandles</span>::<span class="f">lookup</span>().<span class="f">findVirtual</span>(
+  <span class="t">String</span>::<span class="k">class</span>, <span class="s">"length"</span>, <span class="t">MethodType</span>::<span class="f">methodType</span>(<span class="t">JInteger</span>::<span class="t">TYPE</span>))
+<span class="f">println</span>(length.<span class="f">invokeExact</span>(<span class="s">"abcd"</span>) <span class="k">as</span> <span class="t">Int</span>)   <span class="c">// 4</span>
+</code></pre></div>
+</div>
+<div class="english" lang="en">
+<h2 id="calling-onion-from-java">Calling Onion from Java<a class="anchor" href="#calling-onion-from-java" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onionc</code> writes ordinary class files. Put them, and <code>onion.jar</code>, on the Java class path:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> shop
+
+<span class="k">record</span> <span class="t">Item</span>(name: <span class="t">String</span>, price: <span class="t">Int</span> = <span class="n">0</span>)
+
+<span class="k">class</span> <span class="t">Till</span>(<span class="k">val</span> rate: <span class="t">Double</span> = <span class="n">0.1</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">tax</span>(item: <span class="t">Item</span>, count: <span class="t">Int</span> = <span class="n">1</span>): <span class="t">Double</span> = item.<span class="f">price</span>() * count * rate
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-java"><span class="k">import</span> shop.Item;
+<span class="k">import</span> shop.Till;
+
+Till till = <span class="k">new</span> Till();                      <span class="c">// rate is 0.1</span>
+till.tax(<span class="k">new</span> Item(<span class="s">"tea"</span>, 300));              <span class="c">// count is 1</span>
+till.tax(<span class="k">new</span> Item(<span class="s">"tea"</span>, 300), 2);
+</code></pre></div>
+<ul>
+<li><code>module shop</code> is the Java package.</li>
+<li><strong>Default arguments:</strong> the class file has an overload for each trailing default. The compiler leaves one out where a
+method with the same parameters exists, or where it would override an inherited method.</li>
+<li>A record is a <code>java.lang.Record</code>, an enum is a <code>java.lang.Enum</code>, and a sealed type is sealed for Java, too.</li>
+<li>A top-level function of <code>prices.on</code> is a static method of the class <code>pricesMain</code>.</li>
+</ul>
+</div>
+<div class="english" lang="en">
+<h3 id="java-and-onion-in-one-project">Java and Onion in one project<a class="anchor" href="#java-and-onion-in-one-project" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Put <code>.java</code> files beside the <code>.on</code> files under <code>src/</code>. <code>onion build</code>, <code>run</code>, <code>test</code>, <code>check</code> and <code>package</code> compile both:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">src/
+  main.on
+  till.on             uses shop.Price
+  shop/Price.java
+  shop/Report.java    uses the class Till of till.on
+</code></pre></div>
+<ul>
+<li>Each language may use the other's classes. Only a Java class and an Onion class that need each other do not compile:
+put an interface between them.</li>
+<li>It takes a JDK. A JRE has no Java compiler.</li>
+</ul>
+</div>
 <h2 id="next-steps">Nächste Schritte<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../classes-and-objects/">Klassen und Objekte</a> - Objektorientierung in Onion</li>
@@ -649,7 +711,7 @@ list.<span class="f">add</span>(<span class="s">"Item"</span>)
 <li><a href="#calling-java-methods">Java-Methoden aufrufen</a></li>
 <li class="sub"><a href="#instance-methods">Instanzmethoden</a></li>
 <li class="sub"><a href="#static-methods">Statische Methoden</a></li>
-<li class="sub"><a href="#class-literals">Klassenliterale</a></li>
+<li class="sub"><a href="#class-literals">Class Literals</a></li>
 <li class="sub"><a href="#method-chaining">Methodenverkettung</a></li>
 <li><a href="#working-with-java-collections">Mit Java-Collections arbeiten</a></li>
 <li class="sub"><a href="#arraylist">ArrayList</a></li>
@@ -676,6 +738,9 @@ list.<span class="f">add</span>(<span class="s">"Item"</span>)
 <li class="sub"><a href="#string-operations">Zeichenkettenoperationen</a></li>
 <li class="sub"><a href="#integer-and-long">Integer und Long</a></li>
 <li class="sub"><a href="#math-operations">Mathematische Operationen</a></li>
+<li><a href="#method-handles">Method Handles</a></li>
+<li><a href="#calling-onion-from-java">Calling Onion from Java</a></li>
+<li class="sub"><a href="#java-and-onion-in-one-project">Java and Onion in one project</a></li>
 <li><a href="#next-steps">Nächste Schritte</a></li>
 </ul></nav>
 </div>

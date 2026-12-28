@@ -108,11 +108,11 @@
 <li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
 <li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
 <li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
-<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntimeverify">--contracts &lt;off|check|runtime|verify&gt;</a></li>
 <li class="sub"><a href="#-effects">--effects</a></li>
 <li class="sub"><a href="#-stacktrace">--stacktrace</a></li>
 <li class="sub"><a href="#-watch">--watch</a></li>
-<li><a href="#dependencies-using-dep">Dependensi (//&gt; using dep)</a></li>
+<li><a href="#dependencies-using-dep">Dependencies (//&gt; using dep)</a></li>
 <li><a href="#program-arguments">Argumen Program</a></li>
 <li><a href="#entry-point">Titik Masuk</a></li>
 <li class="sub"><a href="#1-explicit-main-method">1. Metode main Eksplisit</a></li>
@@ -197,11 +197,22 @@
 <p>Mengendalikan cara predikat berparameter (<code>static def</code> yang menyatakan <code>ensures result</code>) diambil sampelnya. Sampel yang gagal melaporkan pengaturan yang menghasilkannya, sehingga eksekusinya dapat diulang persis; menaikkan jumlah sampel memperluas pencarian.</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion --contract-samples 500 MyScript.on
 </code></pre></div>
-<h3 id="-contracts-offcheckruntime"><code>--contracts &lt;off|check|runtime&gt;</code><a class="anchor" href="#-contracts-offcheckruntime" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>Menerima klausa kontrak (<code>requires</code> dan <code>ensures</code> pada metode, <code>invariant</code> dan <code>history</code> di dalam kelas) dan memeriksanya secara statis. Ini fitur pratinjau (RFC #2557). Bawaannya <code>check</code>. Dengan <code>--contracts off</code>, sebuah klausa adalah kesalahan yang menyebutkan flag ini, sehingga kontrak tidak pernah diabaikan diam-diam.</p>
-<p><code>check</code> memeriksa tipe klausa dan menjalankan pemeriksaan statis. <strong>Tidak ada yang dipaksakan saat program berjalan.</strong> <code>runtime</code> melakukan hal yang sama dan juga mempertahankan penjaga untuk setiap klausa <code>requires</code>: jika ada yang salah, metode melempar <code>onion.ContractViolation</code> (sebuah <code>AssertionError</code>) sebelum isinya berjalan, dengan klausa dan metodenya di dalam pesan. Penjaga untuk <code>ensures</code>, <code>invariant</code>, dan <code>history</code> belum dibuat. <code>verify</code> (pembuktian) adalah nama yang dicadangkan: baris perintah menolaknya sampai ia benar-benar memeriksa sesuatu.</p>
-<div class="code"><pre tabindex="0"><code class="language-bash">onion --contracts check MyScript.on
+<div class="english" lang="en">
+<h3 id="-contracts-offcheckruntimeverify"><code>--contracts &lt;off|check|runtime|verify&gt;</code><a class="anchor" href="#-contracts-offcheckruntimeverify" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>What to do with <a href="../../../guide/contracts/">contracts</a>: <code>requires</code> and <code>ensures</code> on a method,
+<code>invariant</code> and <code>history</code> in a class. This is a preview feature (RFC #2557).</p>
+<div class="table" role="region" aria-label="Mode / A clause that is broken or not proved" tabindex="0"><table>
+<thead><tr><th>Mode</th><th>A clause that is broken or not proved</th></tr>
+</thead>
+<tbody>
+<tr><td><code>check</code> (default)</td><td>is a warning; nothing is checked while the program runs</td></tr>
+<tr><td><code>verify</code></td><td>is an error</td></tr>
+<tr><td><code>runtime</code></td><td>is a warning, and the clause is also checked while the program runs: a false one throws <code>onion.ContractViolation</code> (an <code>AssertionError</code>). A loop's <code>invariant</code> is only proved</td></tr>
+<tr><td><code>off</code></td><td>is not accepted: every clause is an error that names this flag, so none is silently ignored</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --contracts verify MyScript.on
 </code></pre></div>
+</div>
 <h3 id="-effects"><code>--effects</code><a class="anchor" href="#-effects" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Mencetak himpunan efek hasil inferensi setiap metode yang dikompilasi (<code>read write net exec env clock rand console unknown</code>; kosong berarti murni) ke stderr.</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion --effects MyScript.on
@@ -214,8 +225,10 @@
 <p>Menjalankan skrip, lalu menjalankannya kembali secara otomatis setiap kali berkasnya berubah. Kesalahan kompilasi dan exception runtime dicetak tanpa menghentikan pemantauan; tekan Ctrl-C untuk berhenti.</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion --watch MyScript.on
 </code></pre></div>
-<h2 id="dependencies-using-dep">Dependensi (<code>//&gt; using dep</code>)<a class="anchor" href="#dependencies-using-dep" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>Skrip mendeklarasikan pustaka Maven yang diperlukannya di bagian kepalanya sendiri, dengan sintaks scala-cli, alih-alih mengambilnya dari <code>-classpath</code>:</p>
+<div class="english" lang="en">
+<h2 id="dependencies-using-dep">Dependencies (<code>//&gt; using dep</code>)<a class="anchor" href="#dependencies-using-dep" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A script declares the Maven libraries it needs in its own header, in scala-cli's
+syntax, instead of taking them from <code>-classpath</code>:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.apache.poi:poi-ooxml:5.5.1"</span>
 
 <span class="k">import</span> { org.apache.poi.xssf.usermodel.<span class="t">XSSFWorkbook</span> }
@@ -232,22 +245,48 @@
 </code></pre></div>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion book.on report.xlsx --plan
 </code></pre></div>
-<p>Pustaka yang tidak ada di Maven Central memerlukan repositorinya juga:</p>
+<p>A library that is not on Maven Central needs its repository too:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using repository "https://nexus.example.com/repository/maven-public"   // optional</span>
 <span class="c">//&gt; using dep "com.example.internal:ledger:2.3.0"</span>
 </code></pre></div>
 <ul>
-<li><code>using dep</code> menerima satu atau lebih koordinat <code>"group:artifact:version"</code>, dan <code>using repository</code> satu atau lebih URL absolut <code>http</code>, <code>https</code>, atau <code>file</code>. Nilai boleh diapit tanda kutip atau tidak, dan <code>// comment</code> di akhir diperbolehkan. Bentuk jamak <code>deps</code> dan <code>repositories</code> juga diterima.</li>
-<li>Repositori dicari <strong>sebelum</strong> Maven Central, sesuai urutan penulisan, persis seperti <code>[[repositories]]</code> pada proyek. Resolusinya menggunakan resolver Apache Ivy yang sama dengan proyek.</li>
-<li>Jar hasil resolusi, termasuk yang transitif, ada di classpath untuk kompilasi maupun eksekusi, termasuk dengan <code>--effects</code>, <code>--plan</code>/<code>--help</code> milik tool, <code>--watch</code>, dan <code>ONION_DAEMON=1</code> (daemon mengompilasi dengan jar yang sama).</li>
-<li>Direktif hanya dibaca dari <strong>blok komentar pembuka</strong>: baris <code>#!</code> opsional, lalu baris kosong dan komentar, sebelum kode apa pun. Baris <code>//&gt;</code> di sana harus berupa direktif yang benar bentuknya, dan baris <code>//&gt; using</code> setelah kode adalah kesalahan, bukan komentar yang diabaikan. Direktif yang salah bentuk menyebutkan skrip, baris, dan kolomnya, serta menghentikan eksekusi sebelum kompilasi.</li>
-<li>Versi harus pasti: rentang (<code>[1.0,2.0)</code>), <code>latest.*</code>, <code>LATEST</code>, <code>RELEASE</code>, atau <code>1.+</code> ditolak, begitu pula modul yang sama dengan dua versi. Ini aturan yang diterapkan <code>[dependencies]</code> di <code>onion.toml</code>, dari kode yang sama, sehingga koordinat yang diterima proyek juga diterima skrip. Bentuk <code>group::artifact</code> dari Scala tidak didukung; tulis nama artifact lengkapnya.</li>
-<li>Kemajuan unduhan dicetak ke stderr.</li>
-<li><code>onionc</code> membaca direktif yang sama dari berkas yang dikompilasinya, melalui parser dan cache yang sama (lihat <a href="../compiler/">kompilator</a>), dan <code>onionc --print-classpath</code> mencetak classpath hasil resolusinya.</li>
-<li>Server bahasa juga membacanya: skrip mandiri divalidasi terhadap jar hasil resolusi direktifnya (lihat <a href="../language-server/">server bahasa</a>).</li>
+<li><code>using dep</code> takes one or more <code>"group:artifact:version"</code> coordinates, and
+<code>using repository</code> one or more absolute <code>http</code>, <code>https</code> or <code>file</code> URLs. Values may be
+quoted or bare, and a trailing <code>// comment</code> is allowed. <code>deps</code> and <code>repositories</code> are
+accepted as the plural spellings.</li>
+<li>Repositories are searched <strong>before</strong> Maven Central, in the order written, exactly as a
+project's <code>[[repositories]]</code>. Resolution is the same Apache Ivy resolver a project uses.</li>
+<li>The resolved jars, transitives included, are on the classpath for compiling and for
+running, including with <code>--effects</code>, a tool's <code>--plan</code>/<code>--help</code>, <code>--watch</code>, and
+<code>ONION_DAEMON=1</code> (the daemon compiles with the same jars).</li>
+<li>A library that Onion's own tools also use (slf4j, gson) is the version you ask for, not theirs.</li>
+<li>Directives are read only from the <strong>leading comment block</strong>: an optional <code>#!</code> line, then
+blank lines and comments, before any code. A <code>//&gt;</code> line there must be a well-formed
+directive, and a <code>//&gt; using</code> line after code is an error, not an ignored comment. A
+malformed directive names the script, line and column and stops the run before
+compiling.</li>
+<li>Versions must be exact: a range (<code>[1.0,2.0)</code>), <code>latest.*</code>, <code>LATEST</code>, <code>RELEASE</code> or <code>1.+</code>
+is rejected, as is the same module at two versions. This is the rule <code>onion.toml</code>'s
+<code>[dependencies]</code> applies, from the same code, so a coordinate a project accepts a script
+accepts too. Scala's <code>group::artifact</code> form is not supported; name the full artifact.</li>
+<li>Download progress is printed to stderr.</li>
+<li><code>onionc</code> reads the same directives from the files it compiles, through the same parser
+and cache (see <a href="../compiler/">the compiler</a>), and <code>onionc --print-classpath</code> prints the
+classpath they resolve to.</li>
+<li>The language server reads them too: a standalone script is validated against the jars
+its directives resolve to (see <a href="../language-server/">the language server</a>).</li>
 </ul>
-<p><strong>Skrip tidak memiliki berkas kunci.</strong> Direktif menetapkan setiap dependensi langsung, tetapi versi transitif bergantung pada pilihan resolusi saat itu, sehingga dua mesin dapat menjalankan skrip yang sama dengan jar transitif yang berbeda. Jika hal itu penting, jadikan <a href="../project-cli/">proyek</a>: <code>[dependencies]</code> di <code>onion.toml</code> ditambah <code>onion.lock</code> yang di-commit.</p>
-<p>Agar resolusi dependensi tidak diulang, Onion menyimpan classpath di cache untuk setiap himpunan direktif (hash dari dependensi yang diurutkan dan repositori sesuai urutannya) di <code>script-deps/</code> di bawah direktori cache Onion, dan menggunakannya kembali selama semua jar yang tercantum masih ada. Direktori cache adalah <code>$ONION_CACHE_DIR</code> (atau <code>-Donion.cache.dir</code>) jika diatur, jika tidak <code>%LOCALAPPDATA%\onion\cache</code> di Windows, <code>~/Library/Caches/onion</code> di macOS, dan <code>$XDG_CACHE_HOME/onion</code> (<code>~/.cache/onion</code>) di tempat lain. Menghapusnya selalu aman; eksekusi berikutnya melakukan resolusi dari awal.</p>
+<p><strong>A script has no lock file.</strong> The directives pin each direct dependency, but transitive
+versions are whatever resolution picks at the time, so two machines can run the same script
+against different transitive jars. When that matters, make it a
+<a href="../project-cli/">project</a>: <code>[dependencies]</code> in <code>onion.toml</code> plus a committed <code>onion.lock</code>.</p>
+<p>To avoid repeating dependency resolution, Onion caches the classpath per set of directives (a hash of the sorted
+dependencies and the ordered repositories) in <code>script-deps/</code> under Onion's cache directory,
+and reused as long as every jar it lists still exists. The cache directory is
+<code>$ONION_CACHE_DIR</code> (or <code>-Donion.cache.dir</code>) when set, else <code>%LOCALAPPDATA%\onion\cache</code> on
+Windows, <code>~/Library/Caches/onion</code> on macOS and <code>$XDG_CACHE_HOME/onion</code> (<code>~/.cache/onion</code>)
+elsewhere. Deleting it is always safe; the next run resolves afresh.</p>
+</div>
 <h2 id="program-arguments">Argumen Program<a class="anchor" href="#program-arguments" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>Argumen setelah berkas sumber diteruskan ke program Anda:</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion MyScript.on arg1 arg2 arg3
@@ -526,11 +565,11 @@ main[1] next
 <li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
 <li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
 <li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
-<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntimeverify">--contracts &lt;off|check|runtime|verify&gt;</a></li>
 <li class="sub"><a href="#-effects">--effects</a></li>
 <li class="sub"><a href="#-stacktrace">--stacktrace</a></li>
 <li class="sub"><a href="#-watch">--watch</a></li>
-<li><a href="#dependencies-using-dep">Dependensi (//&gt; using dep)</a></li>
+<li><a href="#dependencies-using-dep">Dependencies (//&gt; using dep)</a></li>
 <li><a href="#program-arguments">Argumen Program</a></li>
 <li><a href="#entry-point">Titik Masuk</a></li>
 <li class="sub"><a href="#1-explicit-main-method">1. Metode main Eksplisit</a></li>

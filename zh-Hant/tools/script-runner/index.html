@@ -108,11 +108,11 @@
 <li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
 <li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
 <li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
-<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntimeverify">--contracts &lt;off|check|runtime|verify&gt;</a></li>
 <li class="sub"><a href="#-effects">--effects</a></li>
 <li class="sub"><a href="#-stacktrace">--stacktrace</a></li>
 <li class="sub"><a href="#-watch">--watch</a></li>
-<li><a href="#dependencies-using-dep">相依項目（//&gt; using dep）</a></li>
+<li><a href="#dependencies-using-dep">Dependencies (//&gt; using dep)</a></li>
 <li><a href="#program-arguments">程式引數</a></li>
 <li><a href="#entry-point">進入點</a></li>
 <li class="sub"><a href="#1-explicit-main-method">1. 明確的 main 方法</a></li>
@@ -197,11 +197,22 @@
 <p>控制帶有參數的述詞（陳述 <code>ensures result</code> 的 <code>static def</code>）如何取樣。失敗的樣本會回報產生它的設定，因此可以完全重現該次執行；提高樣本數會擴大搜尋範圍。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion --contract-samples 500 MyScript.on
 </code></pre></div>
-<h3 id="-contracts-offcheckruntime"><code>--contracts &lt;off|check|runtime&gt;</code><a class="anchor" href="#-contracts-offcheckruntime" aria-hidden="true" tabindex="-1">#</a></h3>
-<p>接受契約子句（方法上的 <code>requires</code> 與 <code>ensures</code>、類別中的 <code>invariant</code> 與 <code>history</code>）並靜態檢查。這是預覽功能（RFC #2557）。預設為 <code>check</code>。使用 <code>--contracts off</code> 時，子句是會指出此旗標的錯誤，因此契約絕不會被默默忽略。</p>
-<p><code>check</code> 會檢查子句的型別並執行靜態檢查。<strong>程式執行時不會強制執行任何東西。</strong><code>runtime</code> 除了相同的檢查，還會為每個 <code>requires</code> 子句保留防護：當子句為假時，方法會在主體執行前擲出 <code>onion.ContractViolation</code>（一種 <code>AssertionError</code>），訊息中包含子句與方法。<code>ensures</code>、<code>invariant</code> 與 <code>history</code> 的防護尚未建置。<code>verify</code>（證明）是保留名稱：在它能檢查些什麼之前，命令列會拒絕它。</p>
-<div class="code"><pre tabindex="0"><code class="language-bash">onion --contracts check MyScript.on
+<div class="english" lang="en">
+<h3 id="-contracts-offcheckruntimeverify"><code>--contracts &lt;off|check|runtime|verify&gt;</code><a class="anchor" href="#-contracts-offcheckruntimeverify" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>What to do with <a href="../../../guide/contracts/">contracts</a>: <code>requires</code> and <code>ensures</code> on a method,
+<code>invariant</code> and <code>history</code> in a class. This is a preview feature (RFC #2557).</p>
+<div class="table" role="region" aria-label="Mode / A clause that is broken or not proved" tabindex="0"><table>
+<thead><tr><th>Mode</th><th>A clause that is broken or not proved</th></tr>
+</thead>
+<tbody>
+<tr><td><code>check</code> (default)</td><td>is a warning; nothing is checked while the program runs</td></tr>
+<tr><td><code>verify</code></td><td>is an error</td></tr>
+<tr><td><code>runtime</code></td><td>is a warning, and the clause is also checked while the program runs: a false one throws <code>onion.ContractViolation</code> (an <code>AssertionError</code>). A loop's <code>invariant</code> is only proved</td></tr>
+<tr><td><code>off</code></td><td>is not accepted: every clause is an error that names this flag, so none is silently ignored</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion --contracts verify MyScript.on
 </code></pre></div>
+</div>
 <h3 id="-effects"><code>--effects</code><a class="anchor" href="#-effects" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>將每個已編譯方法推斷出的效果集合（<code>read write net exec env clock rand console unknown</code>；空的表示純粹）印到 stderr。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion --effects MyScript.on
@@ -214,8 +225,10 @@
 <p>執行腳本，之後每當檔案變更就自動重新執行。編譯錯誤與執行時期例外會印出而不停止監看迴圈；按 Ctrl-C 停止。</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion --watch MyScript.on
 </code></pre></div>
-<h2 id="dependencies-using-dep">相依項目（<code>//&gt; using dep</code>）<a class="anchor" href="#dependencies-using-dep" aria-hidden="true" tabindex="-1">#</a></h2>
-<p>腳本在自己的標頭中以 scala-cli 的語法宣告所需的 Maven 函式庫，而不是從 <code>-classpath</code> 取得：</p>
+<div class="english" lang="en">
+<h2 id="dependencies-using-dep">Dependencies (<code>//&gt; using dep</code>)<a class="anchor" href="#dependencies-using-dep" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A script declares the Maven libraries it needs in its own header, in scala-cli's
+syntax, instead of taking them from <code>-classpath</code>:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.apache.poi:poi-ooxml:5.5.1"</span>
 
 <span class="k">import</span> { org.apache.poi.xssf.usermodel.<span class="t">XSSFWorkbook</span> }
@@ -232,22 +245,48 @@
 </code></pre></div>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion book.on report.xlsx --plan
 </code></pre></div>
-<p>不在 Maven Central 上的函式庫還需要其儲存庫：</p>
+<p>A library that is not on Maven Central needs its repository too:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using repository "https://nexus.example.com/repository/maven-public"   // optional</span>
 <span class="c">//&gt; using dep "com.example.internal:ledger:2.3.0"</span>
 </code></pre></div>
 <ul>
-<li><code>using dep</code> 接受一個或多個 <code>"group:artifact:version"</code> 座標，<code>using repository</code> 則接受一個或多個絕對的 <code>http</code>、<code>https</code> 或 <code>file</code> URL。值可以加引號或不加，並允許結尾的 <code>// comment</code>。也接受複數寫法 <code>deps</code> 與 <code>repositories</code>。</li>
-<li>儲存庫會在 Maven Central <strong>之前</strong>依書寫順序搜尋，與專案的 <code>[[repositories]]</code> 完全相同。解析使用與專案相同的 Apache Ivy 解析器。</li>
-<li>解析出的 jar（包含遞移相依項目）在編譯與執行時都在 classpath 中，使用 <code>--effects</code>、tool 的 <code>--plan</code>/<code>--help</code>、<code>--watch</code> 與 <code>ONION_DAEMON=1</code>（daemon 以相同的 jar 編譯）時也一樣。</li>
-<li>指示詞只從<strong>開頭的註解區塊</strong>讀取：可有可無的 <code>#!</code> 行，接著是任何程式碼之前的空行與註解。該處的 <code>//&gt;</code> 行必須是格式正確的指示詞，而程式碼之後的 <code>//&gt; using</code> 行是錯誤，不是被忽略的註解。格式錯誤的指示詞會指出腳本、行與欄，並在編譯前停止執行。</li>
-<li>版本必須明確：範圍（<code>[1.0,2.0)</code>）、<code>latest.*</code>、<code>LATEST</code>、<code>RELEASE</code> 或 <code>1.+</code> 都會被拒絕，同一模組有兩個版本時也是如此。這與 <code>onion.toml</code> 的 <code>[dependencies]</code> 所套用的規則相同，出自相同的程式碼，因此專案接受的座標，腳本也接受。不支援 Scala 的 <code>group::artifact</code> 形式；請寫出完整的 artifact 名稱。</li>
-<li>下載進度會印到 stderr。</li>
-<li><code>onionc</code> 會以相同的剖析器與快取，從所編譯的檔案讀取相同的指示詞（請參閱<a href="../compiler/">編譯器</a>），而 <code>onionc --print-classpath</code> 會印出它們解析出的 classpath。</li>
-<li>語言伺服器也會讀取它們：獨立的腳本會以其指示詞解析出的 jar 進行驗證（請參閱<a href="../language-server/">語言伺服器</a>）。</li>
+<li><code>using dep</code> takes one or more <code>"group:artifact:version"</code> coordinates, and
+<code>using repository</code> one or more absolute <code>http</code>, <code>https</code> or <code>file</code> URLs. Values may be
+quoted or bare, and a trailing <code>// comment</code> is allowed. <code>deps</code> and <code>repositories</code> are
+accepted as the plural spellings.</li>
+<li>Repositories are searched <strong>before</strong> Maven Central, in the order written, exactly as a
+project's <code>[[repositories]]</code>. Resolution is the same Apache Ivy resolver a project uses.</li>
+<li>The resolved jars, transitives included, are on the classpath for compiling and for
+running, including with <code>--effects</code>, a tool's <code>--plan</code>/<code>--help</code>, <code>--watch</code>, and
+<code>ONION_DAEMON=1</code> (the daemon compiles with the same jars).</li>
+<li>A library that Onion's own tools also use (slf4j, gson) is the version you ask for, not theirs.</li>
+<li>Directives are read only from the <strong>leading comment block</strong>: an optional <code>#!</code> line, then
+blank lines and comments, before any code. A <code>//&gt;</code> line there must be a well-formed
+directive, and a <code>//&gt; using</code> line after code is an error, not an ignored comment. A
+malformed directive names the script, line and column and stops the run before
+compiling.</li>
+<li>Versions must be exact: a range (<code>[1.0,2.0)</code>), <code>latest.*</code>, <code>LATEST</code>, <code>RELEASE</code> or <code>1.+</code>
+is rejected, as is the same module at two versions. This is the rule <code>onion.toml</code>'s
+<code>[dependencies]</code> applies, from the same code, so a coordinate a project accepts a script
+accepts too. Scala's <code>group::artifact</code> form is not supported; name the full artifact.</li>
+<li>Download progress is printed to stderr.</li>
+<li><code>onionc</code> reads the same directives from the files it compiles, through the same parser
+and cache (see <a href="../compiler/">the compiler</a>), and <code>onionc --print-classpath</code> prints the
+classpath they resolve to.</li>
+<li>The language server reads them too: a standalone script is validated against the jars
+its directives resolve to (see <a href="../language-server/">the language server</a>).</li>
 </ul>
-<p><strong>腳本沒有鎖定檔。</strong>指示詞會固定每個直接相依項目，但遞移相依項目的版本取決於當時的解析結果，因此兩台機器可能以不同的遞移 jar 執行相同的腳本。若這很重要，請改為<a href="../project-cli/">專案</a>：在 <code>onion.toml</code> 中寫 <code>[dependencies]</code>，並提交 <code>onion.lock</code>。</p>
-<p>為了避免重複解析相依項目，Onion 會依每組指示詞（排序後的相依項目與依序的儲存庫的雜湊）將 classpath 快取於 Onion 快取目錄下的 <code>script-deps/</code>，只要其中列出的每個 jar 都還存在就會重複使用。快取目錄在有設定時是 <code>$ONION_CACHE_DIR</code>（或 <code>-Donion.cache.dir</code>），否則在 Windows 上是 <code>%LOCALAPPDATA%\onion\cache</code>，在 macOS 上是 <code>~/Library/Caches/onion</code>，在其他系統上是 <code>$XDG_CACHE_HOME/onion</code>（<code>~/.cache/onion</code>）。隨時刪除它都是安全的；下次執行會重新解析。</p>
+<p><strong>A script has no lock file.</strong> The directives pin each direct dependency, but transitive
+versions are whatever resolution picks at the time, so two machines can run the same script
+against different transitive jars. When that matters, make it a
+<a href="../project-cli/">project</a>: <code>[dependencies]</code> in <code>onion.toml</code> plus a committed <code>onion.lock</code>.</p>
+<p>To avoid repeating dependency resolution, Onion caches the classpath per set of directives (a hash of the sorted
+dependencies and the ordered repositories) in <code>script-deps/</code> under Onion's cache directory,
+and reused as long as every jar it lists still exists. The cache directory is
+<code>$ONION_CACHE_DIR</code> (or <code>-Donion.cache.dir</code>) when set, else <code>%LOCALAPPDATA%\onion\cache</code> on
+Windows, <code>~/Library/Caches/onion</code> on macOS and <code>$XDG_CACHE_HOME/onion</code> (<code>~/.cache/onion</code>)
+elsewhere. Deleting it is always safe; the next run resolves afresh.</p>
+</div>
 <h2 id="program-arguments">程式引數<a class="anchor" href="#program-arguments" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>原始檔之後的引數會傳給您的程式：</p>
 <div class="code"><pre tabindex="0"><code class="language-bash">onion MyScript.on arg1 arg2 arg3
@@ -526,11 +565,11 @@ main[1] next
 <li class="sub"><a href="#-warn-offonerror">--warn &lt;off|on|error&gt;</a></li>
 <li class="sub"><a href="#-wno-codes">--Wno &lt;codes&gt;</a></li>
 <li class="sub"><a href="#-contract-seed-n-contract-samples-n">--contract-seed &lt;n&gt; / --contract-samples &lt;n&gt;</a></li>
-<li class="sub"><a href="#-contracts-offcheckruntime">--contracts &lt;off|check|runtime&gt;</a></li>
+<li class="sub"><a href="#-contracts-offcheckruntimeverify">--contracts &lt;off|check|runtime|verify&gt;</a></li>
 <li class="sub"><a href="#-effects">--effects</a></li>
 <li class="sub"><a href="#-stacktrace">--stacktrace</a></li>
 <li class="sub"><a href="#-watch">--watch</a></li>
-<li><a href="#dependencies-using-dep">相依項目（//&gt; using dep）</a></li>
+<li><a href="#dependencies-using-dep">Dependencies (//&gt; using dep)</a></li>
 <li><a href="#program-arguments">程式引數</a></li>
 <li><a href="#entry-point">進入點</a></li>
 <li class="sub"><a href="#1-explicit-main-method">1. 明確的 main 方法</a></li>

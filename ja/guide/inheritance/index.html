@@ -87,6 +87,7 @@
 <li><a href="./" aria-current="page">継承</a></li>
 <li><a href="../collections/">コレクション</a></li>
 <li><a href="../type-classes/">型クラス</a></li>
+<li><a href="../contracts/">契約</a></li>
 <li><a href="../java-interop/">Javaとの相互運用</a></li>
 <li><a href="../shapes/">Shape</a></li>
 <li><a href="../tools/">tool と capability</a></li>
@@ -202,7 +203,7 @@
 
 <span class="f">println</span>(<span class="k">new</span> <span class="t">K</span>().<span class="f">greet</span>())   <span class="c">// Hello, kota（overrideなしで使える）</span>
 </code></pre></div>
-<p>overrideしたメソッドから、元のデフォルトメソッドを <code>super.m()</code> で呼べます（Javaの <code>Greeter.super.greet()</code> にあたります）。同じ名前のメソッドがスーパークラスにあれば、そちらが優先されます。二つのインターフェースが別々のデフォルトを持つ場合、<code>super.m()</code> は曖昧です（E0006）。</p>
+<p>overrideしたメソッドから、元のデフォルトメソッドを <code>super.m()</code> で呼べます。同じ名前のメソッドがスーパークラスにあれば、そちらが優先されます。二つのインターフェースが別々のデフォルトを持つ場合、<code>super.m()</code> は曖昧です（E0006）。<code>Greeter.super.greet()</code> のように、どちらかを名前で選びます。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Loud</span> <span class="k">conforms</span> <span class="t">Greeter</span> {
 <span class="k">public</span>:
   <span class="k">def</span> <span class="k">this</span> {}
@@ -211,6 +212,17 @@
 }
 
 <span class="f">println</span>(<span class="k">new</span> <span class="t">Loud</span>().<span class="f">greet</span>())   <span class="c">// HELLO, KOTA</span>
+</code></pre></div>
+<p><code>private def</code> で書いたメソッドは、そのインターフェースのメソッドからだけ呼べます。本体が必要です。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Report</span> {
+  <span class="k">def</span> <span class="f">daily</span>(): <span class="t">String</span> = <span class="f">line</span>(<span class="s">"daily"</span>)
+  <span class="k">def</span> <span class="f">weekly</span>(): <span class="t">String</span> = <span class="f">line</span>(<span class="s">"weekly"</span>)
+  <span class="k">private</span> <span class="k">def</span> <span class="f">line</span>(kind: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"["</span> + kind + <span class="s">"]"</span>
+}
+
+<span class="k">class</span> <span class="t">Sales</span> <span class="k">conforms</span> <span class="t">Report</span> {}
+
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Sales</span>().<span class="f">weekly</span>())   <span class="c">// [weekly]</span>
 </code></pre></div>
 <h2 id="implementing-on-the-spot">その場での実装<a class="anchor" href="#implementing-on-the-spot" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>new L { ... }</code> は、オブジェクトを作る場所でインターフェースを実装します。クラスの継承もできます。実装を使うのが 1 か所だけで、ラムダでは足りないときに使います。メソッドが複数あるときや、状態を持つときです。</p>

@@ -86,6 +86,7 @@
 <li><a href="./" aria-current="page">Expressions lambda</a></li>
 <li><a href="../collections/">Collections</a></li>
 <li><a href="../type-classes/">Classes de types</a></li>
+<li><a href="../../../guide/contracts/">Contracts&nbsp;<small class="en" title="English">EN</small></a></li>
 <li><a href="../shapes/">Shapes</a></li>
 <li><a href="../tools/">Tools et capacités</a></li>
 <li><a href="../macros/">Macros</a></li>
@@ -348,6 +349,15 @@ class you are in, or a static method that you import. A variable of the same nam
   <span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>): <span class="t">String</span> = greeting + <span class="s">", "</span> + name
   <span class="k">def</span> <span class="f">all</span>(names: <span class="t">List</span>[<span class="t">String</span>]): <span class="t">List</span>[<span class="t">String</span>] = names.<span class="f">map</span>(<span class="k">this</span>::greet)
 }
+</code></pre></div>
+<p><code>Type::new</code> makes an object, and <code>Type[]::new</code> an array:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.*; java.util.stream.<span class="t">Collectors</span> }
+
+<span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>)
+
+<span class="k">val</span> users = [<span class="s">"ann"</span>, <span class="s">"bob"</span>].<span class="f">map</span>(<span class="t">User</span>::<span class="k">new</span>)                      <span class="c">// s -&gt; new User(s)</span>
+<span class="k">val</span> sorted = [<span class="s">"b"</span>, <span class="s">"a"</span>].<span class="f">stream</span>().<span class="f">collect</span>(<span class="t">Collectors</span>::<span class="f">toCollection</span>(<span class="t">TreeSet</span>::<span class="k">new</span>))
+<span class="k">val</span> array: <span class="t">String</span>[] = [<span class="s">"b"</span>, <span class="s">"a"</span>].<span class="f">stream</span>().<span class="f">toArray</span>(<span class="t">String</span>[]::<span class="k">new</span>)
 </code></pre></div>
 <ul>
 <li>A static method takes the function's arguments. An instance or extension method takes its receiver first.</li>

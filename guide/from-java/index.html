@@ -139,9 +139,12 @@ and start it with <code>onion totals.on</code>.</p>
 <tr><td><code>(Dog) animal</code></td><td><code>animal as Dog</code></td></tr>
 <tr><td><code>animal instanceof Dog</code></td><td><code>animal is Dog</code></td></tr>
 <tr><td><code>Math.max(1, 2)</code>, <code>System.out</code></td><td><code>Math::max(1, 2)</code>, <code>System::out</code></td></tr>
-<tr><td><code>String.class</code></td><td><code>String::class</code></td></tr>
+<tr><td><code>String.class</code>, <code>String[].class</code></td><td><code>String::class</code>, <code>String[]::class</code></td></tr>
 <tr><td><code>String::trim</code> as a function</td><td><code>String::trim</code></td></tr>
 <tr><td><code>log::add</code>, <code>this::add</code></td><td><code>log::add</code>, <code>this::add</code></td></tr>
+<tr><td><code>ArrayList::new</code>, <code>String[]::new</code></td><td><code>ArrayList::new</code>, <code>String[]::new</code></td></tr>
+<tr><td><code>Named.super.hello()</code></td><td><code>Named.super.hello()</code></td></tr>
+<tr><td><code>transient int cache;</code></td><td><code>transient var cache: Int = 0</code></td></tr>
 <tr><td><code>"a" + x + "b"</code></td><td>the same, or <code>"a#{x}b"</code></td></tr>
 <tr><td><code>import java.util.*;</code></td><td><code>import { java.util.* }</code></td></tr>
 <tr><td><code>catch (IOException e)</code></td><td><code>catch e: IOException</code></td></tr>

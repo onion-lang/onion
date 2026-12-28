@@ -49,14 +49,6 @@ class ContractLogicParitySpec extends AstSuite {
           assertEquals(first, second)
         }
       }
-      val post = method.ensuresList()
-      if !post.isEmpty() {
-        val first = logic.proveEnsures(method, post, cls.invariantsList(), fields, callees,
-          external(), new HashMap[String, String]())
-        val second = new OnionContracts().proveEnsures(method, post, cls.invariantsList(), fields, callees,
-          external(), new HashMap[String, String]())
-        assertEquals(first, second)
-      }
     }
   }
 
@@ -103,25 +95,6 @@ public:
     }
   }
 
-  def exprs(texts: List[String]): List[AST.Expression] {
-    val result = new ArrayList[AST.Expression]()
-    foreach text in texts { result.add(ContractText::read(text).orElseThrow()) }
-    return result
-  }
-
-  def effective(a: List[String], b: List[String], c: List[String], d: List[String]): void {
-    val supR = exprs(a)
-    val supE = exprs(b)
-    val subR = exprs(c)
-    val subE = exprs(d)
-    val first = logic.effective(supR, supE, subR, subE)
-    val second = new OnionContracts().effective(supR, supE, subR, subE)
-    assertEquals(first.length, second.length)
-    for var i = 0; i < first.length; i++ { assertEquals(first[i], second[i]) }
-    assertEquals(first[0] != null, !a.isEmpty() && !c.isEmpty())
-    assertEquals(first[1] != null, !b.isEmpty() || !d.isEmpty())
-  }
-
 public:
   def this {
     foreach dir in directories() {
@@ -136,13 +109,6 @@ public:
           generated(body, inv, req)
         }
       }
-    }
-
-    test("builds the same effective contract of an override") {
-      effective(["x > 0"], ["result > 0"], ["x >= 0"], ["result >= 0"])
-      effective([], ["result > 0"], ["x >= 0"], [])
-      effective(["x > 0", "x < 10"], [], [], ["result == x"])
-      effective([], [], [], [])
     }
 
     test("reads stored clauses and refuses invalid text") {

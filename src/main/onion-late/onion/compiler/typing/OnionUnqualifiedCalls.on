@@ -269,7 +269,7 @@ final class OnionUnqualifiedCalls {
   def typeOld(node: AST.UnqualifiedMethodCall, context: LocalContext): TypedAST.Term {
     val scope: String? = host.contractScope(context)
     val arg = host.args(node)[0]
-    if scope == "Post" || scope == "History" {
+    if scope == "Post" || scope == "History" || scope == "Loop" {
       if context.isClosure() {
         val inner: TypedAST.Term? = host.typed(arg, context)
         val argType: Object? = if inner != null { (inner as TypedAST.Term).`type`() } else { null }

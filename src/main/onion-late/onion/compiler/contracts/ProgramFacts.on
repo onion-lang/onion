@@ -1,0 +1,515 @@
+module onion.compiler.contracts
+
+import {
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.HashMap
+  java.util.HashSet
+  java.util.IdentityHashMap
+  onion.compiler.Modifier
+  onion.compiler.OnionTermScans
+  onion.compiler.TypedAST
+  onion.compiler.Types::*
+  onion.compiler.effects.EffectInference
+  onion.compiler.effects.EffectTable
+  onion.compiler.effects.OnionEffectProgram
+}
+
+/** One method's clauses, as a call to it or an override of it must take them. */
+record Promise(method: TypedAST.MethodDefinition, view: TypedAST.WrittenMethod)
+
+/** What a call may write: the kinds of memory by name, or `everything`. */
+final class Footprint {
+public:
+  val kinds: HashSet[String] = new HashSet[String]()
+  var everything: Boolean = false
+
+  def add(other: Footprint): void {
+    kinds.addAll(other.kinds)
+    if other.everything { everything = true }
+  }
+  def isEmpty(): Boolean = !everything && kinds.isEmpty()
+}
+
+/** What the prover asks about the program around the method it looks at. */
+final class ProgramFacts(val classes: List[TypedAST.ClassDefinition], val table: EffectTable.Table) {
+public:
+  static val LIBRARY: String = "library"
+  static val ARRAYS: String = "[]"
+
+private:
+
+  val solved: EffectInference.Result = EffectInference::inferUnits(classes, table, false)
+  val program: OnionEffectProgram = new OnionEffectProgram(solved.units().keySet(), classes)
+  val written: IdentityHashMap[Object, Footprint] = new IdentityHashMap[Object, Footprint]()
+  val scans: OnionTermScans = new OnionTermScans()
+  val fixed: HashSet[String] = new HashSet[String]()
+  val numbers: HashMap[String, Int] = new HashMap[String, Int]()
+  val blind: IdentityHashMap[Object, Boolean] = new IdentityHashMap[Object, Boolean]()
+  val loops: IdentityHashMap[Object, Boolean] = new IdentityHashMap[Object, Boolean]()
+
+public:
+  static def bare(t: Object?): Object? {
+    var c: Object? = t
+    if c is TypedAST.NullableType { c = (c as TypedAST.NullableType).innerType() }
+    if c is TypedAST.AppliedClassType { c = (c as TypedAST.AppliedClassType).raw() }
+    return c
+  }
+
+private:
+  /** Library code gets nothing through which it could run the program's own methods. */
+  def plain(t: Object?): Boolean {
+    val c = bare(t)
+    if c is TypedAST.BasicType || c is TypedAST.NullType { return true }
+    if c is TypedAST.ArrayType { return plain((c as TypedAST.ArrayType).element) }
+    if c is TypedAST.ClassDefinition { return (c as TypedAST.ClassDefinition).isRecord() }
+    if !(c is TypedAST.ClassType) { return false }
+    val name = nameOf(c)
+    // An Iterator, a Comparator or a stream may be the program's own; a collection is taken to be the library's.
+    return name.startsWith("java.lang.") && name != "java.lang.Runnable" && name != "java.lang.Iterable" && name != "java.lang.Object" ||
+      name.startsWith("java.math.") || name.startsWith("java.time.") ||
+      ["java.util.List", "java.util.ArrayList", "java.util.LinkedList", "java.util.Map", "java.util.HashMap", "java.util.LinkedHashMap",
+       "java.util.Set", "java.util.HashSet", "java.util.LinkedHashSet", "java.util.Collection", "java.io.PrintStream"].contains(name)
+  }
+
+  def effectsOf(owner: Object, name: String): Set[String]? {
+    val found = table.lookup(nameOf(bare(owner)), name)
+    if found.isEmpty() { return null }
+    val names = new HashSet[String]()
+    foreach e in found.get() { names.add(e.name()) }
+    return names
+  }
+
+  /** What a call into the library writes, besides what the lambdas handed to it do. */
+  def libraryCall(owner: Object, name: String, operands: List[TypedAST.Term]): Footprint {
+    val out = new Footprint()
+    val effects = effectsOf(owner, name)
+    if effects == null || effects.contains("unknown") {
+      out.everything = true
+      return out
+    }
+    foreach operand in operands {
+      if !(operand is TypedAST.NewClosure) && !plain(operand.`type`()) { out.everything = !(owner is TypedAST.ArrayType) }
+      if effects.contains("mutate") && operand.`type`() is TypedAST.ArrayType { out.kinds.add(ARRAYS) }
+    }
+    if effects.contains("mutate") { out.kinds.add(LIBRARY) }
+    return out
+  }
+
+  /** The writes `node` itself does and those of the calls in it, with the bodies of its lambdas. */
+  def scan(node: Object, out: Footprint, left: ArrayList[Object], seen: IdentityHashMap[Object, Boolean]): void {
+    scans.exists(node, true, true, (n: Object) -> {
+      direct(n, out, left, seen)
+      return false
+    })
+  }
+
+  def called(m: TypedAST.Method, target: Object?, operands: List[TypedAST.Term], out: Footprint, left: ArrayList[Object], seen: IdentityHashMap[Object, Boolean]): void {
+    if !program.isUnit(m) {
+      val owner: Object? = m.affiliation()
+      if bare(owner) is TypedAST.ClassDefinition {
+        // Made by the compiler: a record's `equals`, an accessor. Nothing to look into.
+        if m is TypedAST.MethodDefinition && (m as TypedAST.MethodDefinition).getBlock() != null { visit(m, left, seen) }
+        else { foreach o in program.overridesOf(m) { visit(o, left, seen) } }
+      } else {
+        out.add(libraryCall(owner as Object, m.name(), operands))
+        if !Modifier::isStatic(m.modifier()) {
+          foreach o in program.overridesOf(m) { visit(o, left, seen) }
+        }
+      }
+      return
+    }
+    visit(m, left, seen)
+    foreach o in program.overridesOf(m) { visit(o, left, seen) }
+  }
+
+  def visit(unit: Object, left: ArrayList[Object], seen: IdentityHashMap[Object, Boolean]): void {
+    if !seen.containsKey(unit) {
+      seen[unit] = true
+      left.add(unit)
+    }
+  }
+
+  static def joined(first: TypedAST.Term, rest: TypedAST.Term[]): List[TypedAST.Term] {
+    val all = new ArrayList[TypedAST.Term]()
+    all.add(first)
+    foreach t in rest { all.add(t) }
+    return all
+  }
+
+  def direct(n: Object, out: Footprint, left: ArrayList[Object], seen: IdentityHashMap[Object, Boolean]): void {
+    n match {
+      case w: TypedAST.SetField => out.kinds.add(ProgramFacts::field(w.field()))
+      case w: TypedAST.SetStaticField => out.kinds.add(ProgramFacts::field(w.field()))
+      case w: TypedAST.SetArray => out.kinds.add(ARRAYS)
+      case c: TypedAST.Call => called(c.method(), c.target(), joined(c.target(), c.parameters()), out, left, seen)
+      case c: TypedAST.SafeCall => called(c.method(), c.target(), joined(c.target(), c.parameters()), out, left, seen)
+      case c: TypedAST.CallSuper => called(c.method(), c.target(), joined(c.target(), c.params()), out, left, seen)
+      case c: TypedAST.CallStatic => called(c.method(), null, Arrays::asList(c.parameters()), out, left, seen)
+      case c: TypedAST.SafeStaticExtensionCall => out.everything = true
+      case c: TypedAST.NewObject => constructed(c.constructor(), Arrays::asList(c.parameters()), out, left, seen)
+      case t: TypedAST.Try => if t.resources() != null && t.resources().length > 0 { out.everything = true }
+      case _ => return
+    }
+  }
+
+  def constructed(ctor: TypedAST.ConstructorRef, operands: List[TypedAST.Term], out: Footprint, left: ArrayList[Object], seen: IdentityHashMap[Object, Boolean]): void {
+    if ctor is TypedAST.ConstructorDefinition { visit(ctor, left, seen) }
+    else { out.add(libraryCall(ctor.affiliation(), "<init>", operands)) }
+  }
+
+public:
+  static def field(f: TypedAST.FieldRef): String = nameOf(f.affiliation()) + "." + f.name()
+
+  def footprint(unit: Object): Footprint {
+    val known = written[unit]
+    if known != null { return known }
+    val out = new Footprint()
+    val left = new ArrayList[Object]()
+    val seen = new IdentityHashMap[Object, Boolean]()
+    visit(unit, left, seen)
+    while !left.isEmpty() && !out.everything {
+      val next = left.remove(left.size() - 1)
+      next match {
+        case m: TypedAST.MethodDefinition =>
+          val body: Object? = m.getBlock()
+          if body != null { scan(body, out, left, seen) }
+        case c: TypedAST.ConstructorDefinition =>
+          foreach s in c.beforeSuper() { scan(s, out, left, seen) }
+          val base = c.superInitializer()
+          if base != null {
+            foreach t in base.terms() { scan(t, out, left, seen) }
+            val owner = bare(base.classType())
+            if owner is TypedAST.ClassDefinition {
+              foreach other in (owner as TypedAST.ClassDefinition).constructors() { visit(other, left, seen) }
+            } else if owner != null && nameOf(owner) != "java.lang.Object" && nameOf(owner) != "java.lang.Record" { out.everything = true }
+          }
+          val body: Object? = c.block()
+          if body != null { scan(body, out, left, seen) }
+        case _ => out.everything = true
+      }
+    }
+    written[unit] = out
+    return out
+  }
+
+  /** What running these statements or terms may write. */
+  def footprintOf(nodes: List[Object]): Footprint {
+    val out = new Footprint()
+    val left = new ArrayList[Object]()
+    val seen = new IdentityHashMap[Object, Boolean]()
+    foreach n in nodes { scan(n, out, left, seen) }
+    foreach unit in left { out.add(footprint(unit)) }
+    return out
+  }
+
+  /** What a call of `m` that is not looked into may write. */
+  def callFootprint(m: TypedAST.Method, operands: List[TypedAST.Term]): Footprint {
+    val out = new Footprint()
+    val left = new ArrayList[Object]()
+    val seen = new IdentityHashMap[Object, Boolean]()
+    called(m, null, operands, out, left, seen)
+    foreach unit in left { out.add(footprint(unit)) }
+    foreach o in operands { if o is TypedAST.NewClosure { out.add(footprintOf([o])) } }
+    return out
+  }
+
+  /** Gives the same result for the same arguments and memory, and does nothing else. */
+  def isPure(m: TypedAST.MethodDefinition): Boolean {
+    val effects = solved.effects()[m]
+    return effects != null && effects.isEmpty()
+  }
+
+  /** Only this very body can run: no subclass can put another in its place. */
+  static def isFixed(m: TypedAST.MethodDefinition): Boolean {
+    val owner = bare(m.classType())
+    return Modifier::isStatic(m.modifier()) || Modifier::isPrivate(m.modifier()) || Modifier::isFinal(m.modifier()) ||
+      (owner is TypedAST.ClassDefinition && Modifier::isFinal((owner as TypedAST.ClassDefinition).modifier()))
+  }
+
+  /** The method that runs when `m` is called on an object made of `owner` itself; null when that is not plain. */
+  def answering(m: TypedAST.MethodDefinition, owner: Object?): TypedAST.MethodDefinition? {
+    if isFixed(m) { return m }
+    val overrides = program.overridesOf(m)
+    foreach c in chain(owner) {
+      if bare(m.classType()) === c { return m }
+      foreach o in overrides { if bare(o.classType()) === c { return if java.util.Arrays::equals(o.arguments(), m.arguments()) { o } else { null } } }
+    }
+    return null
+  }
+
+  static def view(m: TypedAST.MethodDefinition): TypedAST.WrittenMethod {
+    val known = m.written()
+    if known != null { return known }
+    val names = new ArrayList[String]()
+    val slots = new ArrayList[Int]()
+    for var i: Int = 0; i < m.arguments().length; i++ {
+      names.add("arg" + i)
+      slots.add(i)
+    }
+    val block: Object? = m.getBlock()
+    return new TypedAST.WrittenMethod(if block == null { null } else { m.getBlock() }, names, slots, -1)
+  }
+
+  static def states(m: TypedAST.MethodDefinition): Boolean = !m.preconditions().isEmpty() || !m.postconditions().isEmpty()
+
+  static def sameShape(a: TypedAST.Method, b: TypedAST.Method): Boolean {
+    if a.name() != b.name() || a.arguments().length != b.arguments().length { return false }
+    for var i: Int = 0; i < a.arguments().length; i++ {
+      val x = a.arguments()[i]
+      val y = b.arguments()[i]
+      if (x is TypedAST.BasicType || y is TypedAST.BasicType) && x !== y { return false }
+    }
+    return true
+  }
+
+  static def inherited(owner: Object?, m: TypedAST.MethodDefinition, seen: HashSet[String], out: ArrayList[Promise]): void {
+    val c = bare(owner)
+    if !(c is TypedAST.ClassDefinition) || !seen.add(nameOf(c)) { return }
+    val d = c as TypedAST.ClassDefinition
+    foreach other in d.methods() {
+      if other is TypedAST.MethodDefinition && other !== m && !Modifier::isStatic(other.modifier()) && !Modifier::isPrivate(other.modifier()) &&
+         sameShape(other, m) && states(other as TypedAST.MethodDefinition) {
+        out.add(new Promise(other as TypedAST.MethodDefinition, view(other as TypedAST.MethodDefinition)))
+      }
+    }
+    if d.superClass() != null { inherited(d.superClass(), m, seen, out) }
+    foreach i in d.interfaces() { inherited(i, m, seen, out) }
+  }
+
+  /** The clauses a call to `m` goes by: its own, and those of what it overrides. */
+  static def promises(m: TypedAST.MethodDefinition): List[Promise] {
+    val out = new ArrayList[Promise]()
+    if states(m) { out.add(new Promise(m, view(m))) }
+    if !Modifier::isStatic(m.modifier()) && !Modifier::isPrivate(m.modifier()) {
+      inherited(m.classType(), m, new HashSet[String](), out)
+    }
+    return out
+  }
+
+  /** The class and its superclasses, among the program's own. */
+  static def chain(owner: Object?): List[TypedAST.ClassDefinition] {
+    val out = new ArrayList[TypedAST.ClassDefinition]()
+    var c = bare(owner)
+    while c is TypedAST.ClassDefinition && !out.contains(c) {
+      out.add(c as TypedAST.ClassDefinition)
+      c = bare((c as TypedAST.ClassDefinition).superClass())
+    }
+    return out
+  }
+
+  static def invariants(owner: Object?): List[TypedAST.Term] {
+    val out = new ArrayList[TypedAST.Term]()
+    foreach c in chain(owner) { out.addAll(c.invariants()) }
+    return out
+  }
+
+  /** The name of an array's memory. Two arrays of objects may be one array under two types, so they share one. */
+  static def elements(array: Object?): String {
+    val t = bare(array)
+    if !(t is TypedAST.ArrayType) { return ARRAYS + "?" }
+    val a = t as TypedAST.ArrayType
+    return ARRAYS + (if a.dimensions == 1 && a.element is TypedAST.BasicType { nameOf(a.element) } else { "object" })
+  }
+
+  /** A field that no method can change once its object is made, by the name `field` gives it. */
+  def isFixedField(key: String): Boolean {
+    if fixed.isEmpty() {
+      fixed.add("")
+      foreach c in classes {
+        foreach f in c.fields() {
+          if Modifier::isFinal(f.modifier()) || f is TypedAST.FieldDefinition && (f as TypedAST.FieldDefinition).readOnly() || c.isRecord() {
+            fixed.add(ProgramFacts::field(f))
+          }
+        }
+      }
+    }
+    return fixed.contains(key)
+  }
+
+  /** Whether the program may never give this field some of its values. Anyone can make a record with any. */
+  static def canBeUnreachable(f: TypedAST.FieldRef): Boolean {
+    val owner = bare(f.affiliation())
+    return !(owner is TypedAST.ClassDefinition && (owner as TypedAST.ClassDefinition).isRecord())
+  }
+
+  static def constantOf(f: TypedAST.FieldRef): Object? = if f is TypedAST.FieldDefinition { (f as TypedAST.FieldDefinition).constantValue() } else { null }
+
+  /** The number of an enum constant; 0 for any other field. No two constants have the same. */
+  def enumNumber(f: TypedAST.FieldRef): Int {
+    val owner = bare(f.affiliation())
+    if !Modifier::isStatic(f.modifier()) || owner !== bare(f.`type`()) || !Modifier::isEnum(f.affiliation().modifier()) { return 0 }
+    val key = ProgramFacts::field(f)
+    val known = numbers[key]
+    if known != null { return known }
+    val next = numbers.size() + 1
+    numbers[key] = next
+    return next
+  }
+
+  /** Whether the program itself gave a local this name: the compiler's own have a sign no name can have. */
+  static def isWritten(name: String): Boolean {
+    if name.isEmpty() || !java.lang.Character::isJavaIdentifierStart(name.charAt(0)) || name.startsWith("__") { return false }
+    foreach c in name.toCharArray() { if !java.lang.Character::isJavaIdentifierPart(c) || c == '$' { return false } }
+    return name != "result"
+  }
+
+  /** The questions anyone can ask an object of `owner` without an argument: its public methods that write nothing. */
+  def observers(owner: Object?, asked: Boolean = false): List[TypedAST.MethodDefinition] {
+    val out = new ArrayList[TypedAST.MethodDefinition]()
+    foreach c in chain(owner) {
+      foreach m in c.methods() {
+        if m is TypedAST.MethodDefinition {
+          val d = m as TypedAST.MethodDefinition
+          val body: Object? = d.getBlock()
+          if body != null && Modifier::isPublic(d.modifier()) && !Modifier::isStatic(d.modifier()) && (d.arguments().length > 0) == asked && isPure(d) { out.add(d) }
+        }
+      }
+    }
+    return out
+  }
+
+  /** Whether another class can see the field: it is not private, or a public method with arguments reads it. */
+  def isSeen(f: TypedAST.FieldRef): Boolean {
+    if !Modifier::isPrivate(f.modifier()) { return true }
+    foreach m in observers(f.affiliation(), true) {
+      val reads = scans.exists(m.getBlock(), true, true, (n: Object) -> n is TypedAST.RefField && (n as TypedAST.RefField).field() === f)
+      if reads { return true }
+    }
+    return false
+  }
+
+  /** The fields of its own object that `m` may write. */
+  def ownWrites(m: TypedAST.MethodDefinition): List[TypedAST.FieldRef] {
+    val out = new ArrayList[TypedAST.FieldRef]()
+    if Modifier::isStatic(m.modifier()) { return out }
+    val print = footprint(m)
+    foreach c in chain(m.classType()) {
+      foreach f in c.fields() {
+        val key = ProgramFacts::field(f)
+        if !Modifier::isStatic(f.modifier()) && !isFixedField(key) && (print.everything || print.kinds.contains(key)) { out.add(f) }
+      }
+    }
+    return out
+  }
+
+  /** The record's component that `m` reads, when the compiler makes `m`; null for any other method. */
+  static def componentOf(m: TypedAST.Method): TypedAST.FieldRef? {
+    val owner = bare(m.affiliation())
+    if !(owner is TypedAST.ClassDefinition) || !(owner as TypedAST.ClassDefinition).isRecord() || m.arguments().length > 0 { return null }
+    val found: TypedAST.FieldRef? = (owner as TypedAST.ClassDefinition).field(m.name())
+    return if found == null || Modifier::isStatic(found.modifier()) { null } else { found }
+  }
+
+  /** The `copy` that the compiler gives a record. */
+  static def isMadeCopy(m: TypedAST.Method): Boolean {
+    val owner = bare(m.affiliation())
+    if !(owner is TypedAST.ClassDefinition) || !(owner as TypedAST.ClassDefinition).isRecord() { return false }
+    return (!(m is TypedAST.MethodDefinition) || (m as TypedAST.MethodDefinition).getBlock() == null) &&
+      m.arguments().length == (owner as TypedAST.ClassDefinition).recordComponents().get().length
+  }
+
+  /** A record whose `equals` is the one the compiler makes. */
+  static def keepsEquals(owner: TypedAST.ClassDefinition): Boolean {
+    foreach m in owner.methods("equals") {
+      if m is TypedAST.MethodDefinition && (m as TypedAST.MethodDefinition).getBlock() != null { return false }
+    }
+    return true
+  }
+
+  /** A library call that only asks: the same answer until something in the library's memory changes. */
+  def isQuery(m: TypedAST.Method): Boolean {
+    if bare(m.affiliation()) is TypedAST.ClassDefinition { return false }
+    val effects = effectsOf(m.affiliation(), m.name())
+    if effects == null || !effects.isEmpty() { return false }
+    foreach t in m.arguments() { if bare(t) is TypedAST.ArrayType || nameOf(bare(t)).startsWith("onion.Function") { return false } }
+    val result = bare(m.returnType())
+    // A new list each time is not the same list.
+    return result is TypedAST.BasicType || m.name() == "get" || nameOf(result).startsWith("java.lang.") && nameOf(result) != "java.lang.Object" ||
+      nameOf(result).startsWith("java.math.") || nameOf(result).startsWith("java.time.")
+  }
+
+  def isSize(m: TypedAST.Method): Boolean = isQuery(m) && m.name() == "size" && nameOf(m.affiliation()).startsWith("java.util.")
+  def isSizeZero(m: TypedAST.Method): Boolean = isQuery(m) && m.name() == "isEmpty" && nameOf(m.affiliation()).startsWith("java.util.")
+
+  def recursive(m: TypedAST.MethodDefinition): Boolean {
+    val known = loops[m]
+    if known != null { return known }
+    val found = isRecursive(m)
+    loops[m] = found
+    return found
+  }
+
+  /** Whether the result of a pure `m` depends on its arguments alone, whatever is in memory. */
+  def readsNothing(m: TypedAST.MethodDefinition): Boolean {
+    val known = blind[m]
+    if known != null { return known }
+    val left = new ArrayList[Object]()
+    val seen = new IdentityHashMap[Object, Boolean]()
+    val none = new Footprint()
+    visit(m, left, seen)
+    var reads = false
+    while !left.isEmpty() && !reads {
+      val next = left.remove(left.size() - 1)
+      if !(next is TypedAST.MethodDefinition) || (next as TypedAST.MethodDefinition).getBlock() == null { reads = true }
+      else {
+        val body = (next as TypedAST.MethodDefinition).getBlock()
+        reads = scans.exists(body, true, true, (n: Object) -> n match {
+          case f: TypedAST.RefField => true
+          case f: TypedAST.RefStaticField => bare(f.field().affiliation()) is TypedAST.ClassDefinition && !Modifier::isEnum(f.field().affiliation().modifier())
+          case a: TypedAST.RefArray => true
+          case c: TypedAST.NewObject => true
+          case c: TypedAST.Call => !nameOf(bare(c.method().affiliation())).startsWith("java.lang.") && ProgramFacts::componentOf(c.method()) == null
+          case c: TypedAST.CallStatic => !(bare(c.method().affiliation()) is TypedAST.ClassDefinition) && !nameOf(c.method().affiliation()).startsWith("java.lang.")
+          case _ => false
+        })
+        if !reads { scan(body, none, left, seen) }
+      }
+    }
+    blind[m] = !reads
+    return !reads
+  }
+
+  /** What writes happen in a constructor that is not looked into. */
+  def creation(ctor: TypedAST.ConstructorRef, operands: TypedAST.Term[]): Footprint {
+    val out = new Footprint()
+    val left = new ArrayList[Object]()
+    val seen = new IdentityHashMap[Object, Boolean]()
+    constructed(ctor, Arrays::asList(operands), out, left, seen)
+    foreach unit in left { out.add(footprint(unit)) }
+    return out
+  }
+
+  static def constructorFor(base: TypedAST.Super): TypedAST.ConstructorDefinition? {
+    val owner = bare(base.classType())
+    if !(owner is TypedAST.ClassDefinition) { return null }
+    foreach c in (owner as TypedAST.ClassDefinition).constructors() {
+      if c is TypedAST.ConstructorDefinition && c.getArgs().length == base.arguments().length {
+        var same = true
+        for var i: Int = 0; i < c.getArgs().length; i++ { if nameOf(c.getArgs()[i]) != nameOf(base.arguments()[i]) { same = false } }
+        if same { return c as TypedAST.ConstructorDefinition }
+      }
+    }
+    return null
+  }
+
+  /** Whether running `m` can come back to `m`. */
+  def isRecursive(m: TypedAST.MethodDefinition): Boolean {
+    val left = new ArrayList[Object]()
+    val seen = new IdentityHashMap[Object, Boolean]()
+    val none = new Footprint()
+    var again = false
+    val body: Object? = m.getBlock()
+    if body == null { return false }
+    left.add(m)
+    while !left.isEmpty() && !again {
+      val next = left.remove(left.size() - 1)
+      if next is TypedAST.MethodDefinition && (next as TypedAST.MethodDefinition).getBlock() != null {
+        again = scans.exists((next as TypedAST.MethodDefinition).getBlock(), true, true, (n: Object) -> n is TypedAST.CallStatic && (n as TypedAST.CallStatic).method() === m ||
+          n is TypedAST.Call && (n as TypedAST.Call).method() === m)
+        if !again { scan((next as TypedAST.MethodDefinition).getBlock(), none, left, seen) }
+      }
+    }
+    return again
+  }
+}

@@ -1,0 +1,347 @@
+module onion.compiler.contracts
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.TreeMap
+}
+
+/**
+ * A number of `width` bits, as a sum of products over unknowns: `2*a*b - c + 1` modulo
+ * 2^width. The key of a product is its unknowns, sorted; "" is the constant. Two words that
+ * are equal by school algebra are the same word, so the solver is never asked about that.
+ */
+final class Word(val width: Int, val sum: TreeMap[String, Long]) {
+  val key: String = width + ":" + sum
+public:
+  def id(): String = key
+  def isConstant(): Boolean = sum.isEmpty() || (sum.size() == 1 && sum.containsKey(""))
+  def constant(): Long = if sum.isEmpty() { 0L } else { sum.get("") as Long }
+}
+
+/** Arithmetic on words. An unknown gets its bits, and a sum its adders, only when a comparison needs them. */
+final class Words {
+  /** A sum longer than this becomes one unknown. */
+  static val LONGEST: Int = 40
+
+  val gates: Circuit = new Circuit()
+  val unknowns: ArrayList[() -> Int[]] = new ArrayList[() -> Int[]]()
+  val products: HashMap[String, Int[]] = new HashMap[String, Int[]]()
+  val blasted: HashMap[String, Int[]] = new HashMap[String, Int[]]()
+  val flags: HashMap[String, Word] = new HashMap[String, Word]()
+  val made: HashMap[String, Word] = new HashMap[String, Word]()
+  val calls: HashMap[String, ArrayList[Applied]] = new HashMap[String, ArrayList[Applied]]()
+  /** What an unknown is the wider form of, by its number. */
+  val narrower: HashMap[String, Word] = new HashMap[String, Word]()
+  /** What holds in every run: that a function gives equal results for equal arguments. */
+  val laws: ArrayList[Int] = new ArrayList[Int]()
+
+  static def cut(width: Int, value: Long): Long = if width == 64 { value } else { value & ((1L << width) - 1L) }
+
+  def word(width: Int, sum: TreeMap[String, Long]): Word = new Word(width, sum)
+
+  static def plus(sum: TreeMap[String, Long], width: Int, product: String, factor: Long): void {
+    val old = sum.get(product)
+    val total = cut(width, (if old == null { 0L } else { old as Long }) + factor)
+    if total == 0L { sum.remove(product) } else { sum.put(product, total) }
+  }
+
+  static def joined(a: String, b: String): String {
+    if a.isEmpty() { return b }
+    if b.isEmpty() { return a }
+    val parts = new ArrayList[String]()
+    foreach p in a.split("[*]") { parts.add(p) }
+    foreach p in b.split("[*]") { parts.add(p) }
+    java.util.Collections::sort(parts)
+    return String::join("*", parts)
+  }
+
+  def product(name: String): Int[] {
+    val known = products[name]
+    if known != null { return known }
+    val at = name.lastIndexOf('*')
+    val made = if at < 0 { unknowns[java.lang.Integer::parseInt(name)].call() } else {
+      gates.mul(product(name.substring(0, at)), product(name.substring(at + 1)))
+    }
+    products[name] = made
+    return made
+  }
+
+  /** The bits of the products whose factor is positive, or those whose factor is negative. */
+  def side(w: Word, positive: Boolean): Int[] {
+    var total = gates.constant(w.width, 0L)
+    foreach entry in w.sum.entrySet() {
+      val factor = if w.width == 64 { entry.getValue() as Long } else { ((entry.getValue() as Long) << (64 - w.width)) >> (64 - w.width) }
+      if (factor > 0L) == positive {
+        val size = gates.constant(w.width, if positive { factor } else { -factor })
+        total = gates.add(total, if entry.getKey().isEmpty() { size } else { gates.mul(product(entry.getKey()), size) })
+      }
+    }
+    return total
+  }
+
+public:
+  def circuit(): Circuit = gates
+  def always(): List[Int] = laws
+
+  def constant(width: Int, value: Long): Word {
+    val sum = new TreeMap[String, Long]()
+    plus(sum, width, "", value)
+    return word(width, sum)
+  }
+
+  /** A word that is one unknown, whose bits `bits` gives when they are needed. */
+  def unknown(width: Int, bits: () -> Int[]): Word {
+    unknowns.add(bits)
+    val sum = new TreeMap[String, Long]()
+    sum.put("" + (unknowns.size() - 1), 1L)
+    return word(width, sum)
+  }
+
+  def fresh(width: Int): Word {
+    val bits = gates.fresh(width)
+    return unknown(width, () -> bits)
+  }
+
+  /** The same unknown for the same description: `x / y` twice is one value. */
+  def named(width: Int, name: String, bits: () -> Int[]): Word {
+    val known = made[name]
+    if known != null { return known }
+    val w = unknown(width, bits)
+    made[name] = w
+    return w
+  }
+
+  def flag(lit: Int): Word {
+    if lit == gates.tru { return constant(1, 1L) }
+    if lit == gates.fls { return constant(1, 0L) }
+    val known = flags["" + lit]
+    if known != null { return known }
+    val bits = new Int[1]
+    bits[0] = lit
+    val w = unknown(1, () -> bits)
+    flags["" + lit] = w
+    return w
+  }
+
+  def lit(w: Word): Int = bits(w)[0]
+
+  def bits(w: Word): Int[] {
+    if w.isConstant() { return gates.constant(w.width, w.constant()) }
+    val known = blasted[w.id()]
+    if known != null { return known }
+    val out = gates.sub(side(w, true), side(w, false))
+    blasted[w.id()] = out
+    return out
+  }
+
+  def add(a: Word, b: Word): Word = combine(a, b, 1L)
+  def sub(a: Word, b: Word): Word = combine(a, b, -1L)
+  def neg(a: Word): Word = sub(constant(a.width, 0L), a)
+
+  def combine(a: Word, b: Word, sign: Long): Word {
+    val sum = new TreeMap[String, Long](a.sum)
+    foreach entry in b.sum.entrySet() { plus(sum, a.width, entry.getKey(), (entry.getValue() as Long) * sign) }
+    return packed(word(a.width, sum))
+  }
+
+  def mul(a: Word, b: Word): Word {
+    if a.width == 1 { return flag(gates.conj(lit(a), lit(b))) }
+    val sum = new TreeMap[String, Long]()
+    foreach x in a.sum.entrySet() {
+      foreach y in b.sum.entrySet() {
+        plus(sum, a.width, joined(x.getKey(), y.getKey()), (x.getValue() as Long) * (y.getValue() as Long))
+      }
+    }
+    return packed(word(a.width, sum))
+  }
+
+  def packed(w: Word): Word =
+    if w.sum.size() <= LONGEST { w } else { named(w.width, "sum " + w.id(), () -> bits(w)) }
+
+  /** `a == b`. The difference decides, so `x + 1 == y + 1` and `x == y` are one question. */
+  def eq(a: Word, b: Word): Int {
+    var difference = sub(a, b)
+    if difference.isConstant() { return if difference.constant() == 0L { gates.tru } else { gates.fls } }
+    // One sign for `a - b` and `b - a`.
+    val first = difference.sum.lastEntry().getValue() as Long
+    if a.width > 1 && cut(a.width, -first) < first { difference = neg(difference) }
+    if a.width == 1 { return -gates.xor(lit(a), lit(b)) }
+    return lit(named(1, "zero " + difference.id(), () -> {
+      val out = new Int[1]
+      out[0] = gates.eq(side(difference, true), side(difference, false))
+      out
+    }))
+  }
+
+  /** `a < b` as signed numbers. */
+  def less(a: Word, b: Word): Int {
+    if a.id() == b.id() { return gates.fls }
+    return gates.slt(bits(a), bits(b))
+  }
+
+  def choose(c: Int, a: Word, b: Word): Word {
+    if c == gates.tru || a.id() == b.id() { return a }
+    if c == gates.fls { return b }
+    if a.width == 1 { return flag(gates.ite(c, lit(a), lit(b))) }
+    return named(a.width, "if " + c + " " + a.id() + " " + b.id(), () -> gates.mux(c, bits(a), bits(b)))
+  }
+
+  /** The word as `width` bits: cut off, or filled with its sign (zeros for a Char). */
+  def resize(w: Word, width: Int, signed: Boolean): Word {
+    if w.width == width { return w }
+    if w.isConstant() {
+      val spare = 64 - w.width
+      return constant(width, if signed { (w.constant() << spare) >> spare } else { w.constant() })
+    }
+    if width < w.width && w.width > 1 {
+      // Cutting off the top bits goes into sums and products.
+      var total = constant(width, 0L)
+      foreach entry in w.sum.entrySet() {
+        var one = constant(width, entry.getValue() as Long)
+        if !entry.getKey().isEmpty() { foreach part in entry.getKey().split("[*]") { one = mul(one, lowBits(part, w.width, width)) } }
+        total = add(total, one)
+      }
+      return total
+    }
+    return widened(w, width, signed)
+  }
+
+  def lowBits(part: String, from: Int, width: Int): Word {
+    val inner = narrower[part]
+    if inner != null && inner.width == width { return inner }
+    if inner != null && inner.width > width { return resize(inner, width, true) }
+    val alone = new TreeMap[String, Long]()
+    alone.put(part, 1L)
+    return widened(word(from, alone), width, false)
+  }
+
+  def widened(w: Word, width: Int, signed: Boolean): Word {
+    val name = "to " + width + " " + signed + " " + w.id()
+    val known = made[name]
+    if known != null { return known }
+    val out = named(width, name, () -> {
+      val from = bits(w)
+      val out = new Int[width]
+      for var i: Int = 0; i < width; i++ {
+        out[i] = if i < from.length { from[i] } else if signed { from[from.length - 1] } else { gates.fls }
+      }
+      out
+    })
+    if width > w.width { narrower[out.sum.firstKey()] = w }
+    return out
+  }
+
+  def bitwise(op: String, a: Word, b: Word): Word = named(a.width, op + " " + a.id() + " " + b.id(), () ->
+    if op == "&" { gates.bitAnd(bits(a), bits(b)) } else if op == "|" { gates.bitOr(bits(a), bits(b)) } else { gates.bitXor(bits(a), bits(b)) })
+
+  /** `a << places`, `a >> places` or `a >>> places`; only the low bits of `places` count, as on the JVM. */
+  def shift(op: String, a: Word, places: Word): Word {
+    if !places.isConstant() {
+      return named(a.width, op + " " + a.id() + " " + places.id(), () -> {
+        var out = bits(a)
+        val by = bits(places)
+        val fill = if op == ">>" { out[out.length - 1] } else { gates.fls }
+        for var k: Int = 0; (1 << k) < a.width; k++ {
+          val moved = new Int[a.width]
+          for var i: Int = 0; i < moved.length; i++ {
+            val from = if op == "<<" { i - (1 << k) } else { i + (1 << k) }
+            moved[i] = if from >= 0 && from < out.length { out[from] } else { fill }
+          }
+          out = gates.mux(by[k], moved, out)
+        }
+        out
+      })
+    }
+    val by = (places.constant() & ((a.width - 1) as Long)) as Int
+    if op == "<<" { return mul(a, constant(a.width, 1L << by)) }
+    return named(a.width, op + " " + by + " " + a.id(), () -> {
+      val from = bits(a)
+      val out = new Int[a.width]
+      for var i: Int = 0; i < out.length; i++ {
+        out[i] = if i + by < from.length { from[i + by] } else if op == ">>" { from[from.length - 1] } else { gates.fls }
+      }
+      out
+    })
+  }
+
+  /** `a / b` rounded toward zero, as on the JVM. `b` is not zero. */
+  def quotient(a: Word, b: Word): Word = divided(a, b, true)
+
+  /** `a % b`, with the sign of `a`. */
+  def remainder(a: Word, b: Word): Word = divided(a, b, false)
+
+  def divided(a: Word, b: Word, whole: Boolean): Word {
+    if a.isConstant() && b.isConstant() && b.constant() != 0L {
+      val x = resize(a, 64, true).constant()
+      val y = resize(b, 64, true).constant()
+      return constant(a.width, if whole { x / y } else { x % y })
+    }
+    val name = a.id() + " " + b.id()
+    val q = named(a.width, "/ " + name, () -> division(a, b)[0])
+    val r = named(a.width, "% " + name, () -> division(a, b)[1])
+    if whole { return q }
+    // Written as `a - q * b`, so that it cancels out against a product; `r` says how small it is.
+    val rest = sub(a, mul(q, b))
+    if !made.containsKey("tied " + name) {
+      made["tied " + name] = q
+      laws.add(eq(rest, r))
+    }
+    return rest
+  }
+
+  /** School division, one bit at a time, on the absolute values. */
+  def division(a: Word, b: Word): Int[][] {
+    val width = a.width
+    val x = bits(a)
+    val y = bits(b)
+    val minusX = x[width - 1]
+    val minusY = y[width - 1]
+    val top = gates.mux(minusX, gates.neg(x), x)
+    val under = gates.mux(minusY, gates.neg(y), y)
+    val q = new Int[width]
+    var left = gates.constant(width + 1, 0L)
+    val by = java.util.Arrays::copyOf(under, width + 1)
+    by[width] = gates.fls
+    for var i: Int = width - 1; i >= 0; i-- {
+      val next = new Int[width + 1]
+      next[0] = top[i]
+      System::arraycopy(left, 0, next, 1, width)
+      val fits = -gates.ult(next, by)
+      q[i] = fits
+      left = gates.mux(fits, gates.sub(next, by), next)
+    }
+    val rest = java.util.Arrays::copyOf(left, width)
+    val out = new Int[2][]
+    out[0] = gates.mux(gates.xor(minusX, minusY), gates.neg(q), q)
+    out[1] = gates.mux(minusX, gates.neg(rest), rest)
+    return out
+  }
+
+  /** The word `apply` made for this very question; null when nobody asked it. */
+  def madeFor(name: String, args: List[Word]): Word? {
+    val key = new StringBuilder(name)
+    foreach a in args { key.append(" ").append(a.id()) }
+    return made[key.toString()]
+  }
+
+  /** `name(args)` for a function the solver knows only one thing about: equal arguments give equal results. */
+  def apply(name: String, args: List[Word], width: Int, make: () -> Word): Word {
+    val key = new StringBuilder(name)
+    foreach a in args { key.append(" ").append(a.id()) }
+    val known = made[key.toString()]
+    if known != null { return known }
+    val result = make()
+    made[key.toString()] = result
+    val family = calls.computeIfAbsent(name + "/" + args.size(), (k) -> new ArrayList[Applied]())
+    foreach other in family {
+      var same = gates.tru
+      for var i: Int = 0; i < args.size(); i++ { same = gates.conj(same, eq(args[i], other.args()[i])) }
+      if same != gates.fls { laws.add(gates.disj(-same, eq(result, other.result()))) }
+    }
+    family.add(new Applied(args, result))
+    return result
+  }
+}
+
+record Applied(args: List[Word], result: Word)

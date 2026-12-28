@@ -1,6 +1,7 @@
 module onion.compiler.contracts.smt
 
 import {
+  java.lang.Long as JLong
   java.util.ArrayList
   java.util.Arrays
 }
@@ -52,6 +53,8 @@ final class SatSolver {
   val n: Int
   val input: List[Int[]]
   val maxConflicts: Int
+  val maxSteps: Long
+  var steps: Long = 0L
   val clauses: ArrayList[Int[]]
   val watches: IntList[]
   val value: Int[]            // 0 unassigned, 1 true, -1 false
@@ -62,6 +65,9 @@ final class SatSolver {
   var qhead: Int
   val activity: Double[]
   var bump: Double
+  /** The unassigned variables, a binary heap with the most active on top; `place` is where each one sits, or -1. */
+  val heap: IntList
+  val place: Int[]
   val learned: ArrayList[Int[]]
   val phase: Boolean[]
   var backLevel: Int
@@ -109,6 +115,7 @@ final class SatSolver {
   /** Boolean constraint propagation; the index of a conflicting clause, or -1. */
   def propagate(): Int {
     while qhead < trail.size() {
+      steps += watches[idx(-trail.get(qhead))].size() as Long
       val p = trail.get(qhead)
       qhead += 1
       val falseLit = -p
@@ -197,8 +204,45 @@ final class SatSolver {
     return learnt.toArray()
   }
 
+  def put(at: Int, v: Int): void {
+    heap.set(at, v)
+    place[v] = at
+  }
+
+  def siftUp(from: Int): void {
+    val v = heap.get(from)
+    var at = from
+    while at > 0 && activity[heap.get((at - 1) / 2)] < activity[v] {
+      put(at, heap.get((at - 1) / 2))
+      at = (at - 1) / 2
+    }
+    put(at, v)
+  }
+
+  def siftDown(from: Int): void {
+    val v = heap.get(from)
+    var at = from
+    while true {
+      var child = 2 * at + 1
+      if child >= heap.size() { break }
+      if child + 1 < heap.size() && activity[heap.get(child + 1)] > activity[heap.get(child)] { child += 1 }
+      if activity[heap.get(child)] <= activity[v] { break }
+      put(at, heap.get(child))
+      at = child
+    }
+    put(at, v)
+  }
+
+  def offer(v: Int): void {
+    if place[v] >= 0 { return }
+    heap.add(v)
+    place[v] = heap.size() - 1
+    siftUp(place[v])
+  }
+
   def bumpVar(v: Int): void {
     activity[v] = activity[v] + bump
+    if place[v] >= 0 { siftUp(place[v]) }
     if activity[v] > HUGE {
       for var i: Int = 1; i <= n; i++ { activity[i] = activity[i] * TINY }
       bump = bump * TINY
@@ -214,6 +258,7 @@ final class SatSolver {
         phase[v] = trail.get(i) > 0
         value[v] = 0
         reason[v] = -1
+        offer(v)
         i -= 1
       }
       trail.truncate(keep)
@@ -223,16 +268,18 @@ final class SatSolver {
   }
 
   def pickBranch(): Int {
-    var best: Int = 0
-    var ba: Double = -1.0
-    for var v: Int = 1; v <= n; v++ {
-      if value[v] == 0 && activity[v] > ba {
-        ba = activity[v]
-        best = v
+    while heap.size() > 0 {
+      val best = heap.get(0)
+      val last = heap.get(heap.size() - 1)
+      heap.truncate(heap.size() - 1)
+      place[best] = -1
+      if heap.size() > 0 {
+        put(0, last)
+        siftDown(0)
       }
+      if value[best] == 0 { return if phase[best] { best } else { -best } }
     }
-    if best == 0 { return 0 }
-    return if phase[best] { best } else { -best }
+    return 0
   }
 
   def refuted(): Int {
@@ -261,7 +308,10 @@ public:
   /** The conflict budget ran out before an answer. */
   static val UNKNOWN: Int = -1
 
-  def this(numVars: Int, clauses: List[Int[]], maxConflicts: Int) {
+  def this(numVars: Int, clauses: List[Int[]], maxConflicts: Int) : this(numVars, clauses, maxConflicts, JLong::MAX_VALUE) {}
+
+  def this(numVars: Int, clauses: List[Int[]], maxConflicts: Int, maxSteps: Long) {
+    this.maxSteps = maxSteps
     this.n = numVars
     this.input = clauses
     this.maxConflicts = maxConflicts
@@ -277,6 +327,9 @@ public:
     this.qhead = 0
     this.activity = new Double[numVars + 1]
     this.bump = 1.0
+    this.heap = new IntList()
+    this.place = new Int[numVars + 1]
+    Arrays::fill(this.place, -1)
     this.learned = new ArrayList[Int[]]()
     this.phase = new Boolean[numVars + 1]
     this.backLevel = 0
@@ -285,6 +338,7 @@ public:
 
   /** `SATISFIABLE`, `UNSATISFIABLE` or `UNKNOWN`. */
   def run(): Int {
+    for var v: Int = 1; v <= n; v++ { offer(v) }
     // Normalize: drop tautologies and duplicate literals; units are enqueued at level 0.
     val units = new IntList()
     foreach raw: Int[] in input {
@@ -313,7 +367,7 @@ public:
       val confl = propagate()
       if confl >= 0 {
         conflicts += 1
-        if conflicts > maxConflicts { return UNKNOWN }
+        if conflicts > maxConflicts || steps > maxSteps { return UNKNOWN }
         if trailLim.size() == 0 { return refuted() }
         val learnt = analyze(confl)
         cancelUntil(backLevel)
@@ -343,6 +397,9 @@ public:
     throw new IllegalStateException("unreachable")
   }
 
+  /** How much looking up the search took: the same on every machine. */
+  def work(): Long = steps
+
   /** After `SATISFIABLE`: the value of each variable, at index 1 to the number of variables. */
   def model(): Boolean[] = answer
 
@@ -356,75 +413,127 @@ public:
  * code with the solver's search, so a wrong "unsatisfiable" is caught here.
  */
 final class RupCheck {
-  // The checker's own copy: it must not lean on the solver, not even for this.
-  static def distinct(c: Int[]): Int[] {
-    val out = new Int[c.length]
-    var count: Int = 0
-    for var i: Int = 0; i < c.length; i++ {
-      var repeated: Boolean = false
-      for var j: Int = 0; j < count && !repeated; j++ {
-        if out[j] == c[i] { repeated = true }
-      }
-      if !repeated {
-        out[count] = c[i]
-        count += 1
-      }
-    }
-    return Arrays::copyOf(out, count)
+  // The checker's own state: it must not lean on the solver, not even for this.
+  val value: Int[]
+  val db: ArrayList[Int[]] = new ArrayList[Int[]]()
+  val watches: IntList[]
+  val trail: IntList = new IntList()
+  var done: Int = 0
+
+  def this(numVars: Int) {
+    this.value = new Int[numVars + 1]
+    this.watches = new IntList[2 * numVars + 2]
+    for var i: Int = 0; i < this.watches.length; i++ { this.watches[i] = new IntList() }
   }
 
-  static def assign(value: Int[], l: Int): Boolean {
-    val v = Math::abs(l)
-    val want = if l > 0 { 1 } else { -1 }
-    if value[v] == -want { return false }
-    value[v] = want
+  static def slot(l: Int): Int = if l > 0 { 2 * l } else { 1 - 2 * l }
+
+  def truth(l: Int): Int = if l > 0 { value[l] } else { -value[-l] }
+
+  /** Makes `l` true; false when it is already false. */
+  def assign(l: Int): Boolean {
+    val known = truth(l)
+    if known != 0 { return known > 0 }
+    value[Math::abs(l)] = if l > 0 { 1 } else { -1 }
+    trail.add(l)
     return true
   }
 
-  /** Assume every literal of `c` false and propagate; true when that reaches a conflict. */
-  static def refutes(n: Int, db: List[Int[]], c: Int[]): Boolean {
-    val value = new Int[n + 1]
-    for var i: Int = 0; i < c.length; i++ {
-      if !assign(value, -c[i]) { return true }
-    }
-    var changed: Boolean = true
-    while changed {
-      changed = false
-      foreach cl: Int[] in db {
-        var sat: Boolean = false
-        var unassigned: Int = 0
-        var last: Int = 0
-        for var i: Int = 0; i < cl.length && !sat; i++ {
-          val l = cl[i]
-          val v = value[Math::abs(l)]
-          if v == 0 {
-            unassigned += 1
-            last = l
-          } else if (l > 0) == (v > 0) {
-            sat = true
+  /** Follows every clause with one literal left; true when some clause has none. */
+  def conflicts(): Boolean {
+    while done < trail.size() {
+      val gone = -trail.get(done)
+      done += 1
+      val watching = watches[slot(gone)]
+      var kept = 0
+      var broken = false
+      for var i: Int = 0; i < watching.size(); i++ {
+        val id = watching.get(i)
+        val c = db.get(id)
+        var moved = false
+        if !broken {
+          if c[0] == gone {
+            c[0] = c[1]
+            c[1] = gone
+          }
+          if truth(c[0]) <= 0 {
+            for var k: Int = 2; k < c.length && !moved; k++ {
+              if truth(c[k]) >= 0 {
+                c[1] = c[k]
+                c[k] = gone
+                watches[slot(c[1])].add(id)
+                moved = true
+              }
+            }
+            if !moved && !assign(c[0]) { broken = true }
           }
         }
-        if !sat {
-          if unassigned == 0 { return true }
-          if unassigned == 1 {
-            assign(value, last)
-            changed = true
-          }
+        if !moved {
+          watching.set(kept, id)
+          kept += 1
         }
       }
+      watching.truncate(kept)
+      if broken { return true }
     }
     return false
   }
 
+  /** `c` holds from here on; false when nothing can hold any more. */
+  def assume(raw: Int[]): Boolean {
+    // The two literals left to watch first, so that a clause already half refuted is followed too.
+    val c = Arrays::copyOf(raw, raw.length)
+    var front = 0
+    for var i: Int = 0; i < c.length && front < 2; i++ {
+      if truth(c[i]) >= 0 {
+        val t = c[front]
+        c[front] = c[i]
+        c[i] = t
+        front += 1
+      }
+    }
+    if front == 0 { return false }
+    if front == 1 { return assign(c[0]) && !conflicts() }
+    db.add(c)
+    watches[slot(c[0])].add(db.size() - 1)
+    watches[slot(c[1])].add(db.size() - 1)
+    return true
+  }
+
+  /** Every literal of `c` false leads to a conflict. Leaves no trace. */
+  def follows(c: Int[]): Boolean {
+    val mark = trail.size()
+    var refuted = false
+    for var i: Int = 0; i < c.length && !refuted; i++ { refuted = !assign(-c[i]) }
+    if !refuted { refuted = conflicts() }
+    for var i: Int = mark; i < trail.size(); i++ { value[Math::abs(trail.get(i))] = 0 }
+    trail.truncate(mark)
+    done = mark
+    return refuted
+  }
+
+  // Watching needs each literal of a clause once.
+  static def distinct(c: Int[]): Int[] {
+    val out = new IntList()
+    for var i: Int = 0; i < c.length; i++ {
+      var repeated = false
+      for var j: Int = 0; j < out.size() && !repeated; j++ { repeated = out.get(j) == c[i] }
+      if !repeated { out.add(c[i]) }
+    }
+    return out.toArray()
+  }
+
 public:
   static def check(numVars: Int, clauses: List[Int[]], proof: List[Int[]]): Boolean {
-    if proof.isEmpty() { return false }
-    val db = new ArrayList[Int[]]()
-    foreach c: Int[] in clauses { db.add(distinct(c)) }
-    foreach c: Int[] in proof {
-      if !refutes(numVars, db, c) { return false }
-      db.add(c)
+    if proof.isEmpty() || proof.get(proof.size() - 1).length != 0 { return false }
+    val checker = new RupCheck(numVars)
+    foreach c: Int[] in clauses {
+      if !checker.assume(distinct(c)) { return true }
     }
-    return proof.get(proof.size() - 1).length == 0
+    foreach c: Int[] in proof {
+      if !checker.follows(c) { return false }
+      if !checker.assume(distinct(c)) { return true }
+    }
+    return true
   }
 }

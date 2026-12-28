@@ -1,0 +1,195 @@
+import {
+  java.util.Random
+  java.lang.Integer as JInteger
+  onion.compiler.CompilerConfig
+  onion.compiler.OnionClassLoader
+  onion.compiler.WarningLevel
+  onion.compiler.pipeline.CompilationResult
+  regression.ShellSuite
+}
+
+/**
+ * The contract prover against the JVM. Random methods over a small domain are run for every
+ * input, so what they return is known exactly. Then the same methods state it: a claim that is
+ * false must never be proved, and an example that breaks a claim must really break it.
+ */
+class ContractProofFuzzSpec extends ShellSuite {
+  val EDGE: Int = 3
+  val NAMES: List[String] = ["a", "b", "x", "y"]
+  var count: Int = 0
+
+  def number(r: Random): String = "" + (r.nextInt(9) - 3)
+
+  def expr(r: Random, depth: Int, callees: Int): String {
+    if depth == 0 || r.nextInt(5) == 0 { return if r.nextInt(3) == 0 { "(" + number(r) + ")" } else { NAMES[r.nextInt(4)] } }
+    val l = expr(r, depth - 1, callees)
+    val m = expr(r, depth - 1, callees)
+    return r.nextInt(17) match {
+      case 0 | 1 | 2 => "(#{l} + #{m})"
+      case 3 | 4 => "(#{l} - #{m})"
+      case 5 | 6 => "(#{l} * #{m})"
+      case 7 => "(#{l} / #{m})"
+      case 8 => "(#{l} % #{m})"
+      case 9 => "(#{l} & #{m})"
+      case 10 => "(#{l} #{["<<", ">>", ">>>"][r.nextInt(3)]} #{m})"
+      case 11 => "(if #{test(r, depth - 1, callees)} { #{l} } else { #{m} })"
+      case 12 => "Math::#{["max", "min"][r.nextInt(2)]}(#{l}, #{m})"
+      case 13 => "xs[(#{l}) & 3]"
+      case 14 => "c.v"
+      case 15 => "(((#{l}) as Long) * #{m} / 2L) as Int"
+      case _ => if callees > 0 { "f#{r.nextInt(callees)}((#{l}) % 4, (#{m}) % 4)" } else { "(-#{l})" }
+    }
+  }
+
+  def test(r: Random, depth: Int, callees: Int): String {
+    val l = expr(r, depth, callees)
+    val m = expr(r, depth, callees)
+    return r.nextInt(8) match {
+      case 0 => "#{l} == #{m}"
+      case 1 => "#{l} != #{m}"
+      case 2 => "(#{l} <= #{m} && x != #{number(r)})"
+      case 3 => "(#{l} > #{m} || y == #{number(r)})"
+      case 4 => "!(#{l} < #{m})"
+      case _ => "#{l} < #{m}"
+    }
+  }
+
+  def block(r: Random, depth: Int, size: Int, inLoop: Boolean, callees: Int): String {
+    val out = new StringBuilder()
+    for var i: Int = 0; i < size; i++ { out.append(statement(r, depth, inLoop, callees)).append("\n") }
+    return out.toString()
+  }
+
+  def statement(r: Random, depth: Int, inLoop: Boolean, callees: Int): String {
+    val e = expr(r, 2, callees)
+    val v = ["x", "y"][r.nextInt(2)]
+    val k = "k" + depth
+    return r.nextInt(if depth == 0 { 8 } else { 15 }) match {
+      case 0 | 1 | 2 => "#{v} = #{e}"
+      case 3 => "#{v} += #{e}"
+      case 4 => "xs[(#{e}) & 3] = #{v}"
+      case 5 => "#{["c", "d"][r.nextInt(2)]}.v = #{e}"
+      case 6 => if inLoop { "if #{test(r, 1, 0)} { #{["break", "continue"][r.nextInt(2)]} }" } else { "#{v} = #{e}" }
+      case 7 => "if #{test(r, 1, 0)} { return #{e} }"
+      case 8 | 9 => "if #{test(r, 1, callees)} { #{block(r, depth - 1, 2, inLoop, callees)} } else { #{block(r, depth - 1, 1, inLoop, callees)} }"
+      case 10 => "for var #{k}: Int = 0; #{k} < #{1 + r.nextInt(3)}; #{k}++ #{invariant(r, k)} { #{block(r, depth - 1, 2, true, callees)} }"
+      case 11 => "foreach #{k} in 0..#{r.nextInt(3)} { #{v} += #{k}\n #{block(r, depth - 1, 1, true, callees)} }"
+      case 12 => "foreach #{k} in xs { #{v} += #{k} }"
+      case 13 => "try { #{block(r, depth - 1, 2, false, callees)} } catch e: ArithmeticException { #{v} = #{number(r)} }"
+      case _ => {
+        count += 1
+        "val h#{count}: (Int) -> Int = (n: Int) -> n + #{NAMES[r.nextInt(2)]}\n#{v} = h#{count}.call(#{NAMES[r.nextInt(2)]})"
+      }
+    }
+  }
+
+  def invariant(r: Random, k: String): String = r.nextInt(4) match {
+    case 0 => "invariant #{k} >= 0"
+    case 1 => "invariant #{k} <= 3 && #{k} >= 0"
+    case _ => ""
+  }
+
+  def body(r: Random, callees: Int): String = """  var x = a
+  var y = b
+  val xs = new Int[4]
+  val c = new Cell()
+  val d = #{["c", "new Cell()"][r.nextInt(2)]}
+  #{block(r, 2, 3, false, callees)}
+  return #{expr(r, 1, callees)}
+"""
+
+  def compiled(source: String, verbose: Boolean): CompilationResult {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withWarningLevel(WarningLevel::On).withVerbose(verbose)
+    val result = compileWith(config, source, "Fuzz.on")
+    assert(!result.hasErrors(), joinedMessages(result.allErrors(), "\n") + "\n" + source)
+    return result
+  }
+
+  /** What `name` gives for each input: null where it throws. */
+  def results(result: CompilationResult, names: List[String]): Map[String, JInteger?] {
+    val loader = new OnionClassLoader(getClass().getClassLoader(), [], result.classes())
+    val main = loader.loadClass("FuzzMain")
+    val out: Map[String, JInteger?] = [:]
+    foreach name in names {
+      val m = main.getMethod(name, JInteger::TYPE, JInteger::TYPE)
+      foreach a in -EDGE..EDGE {
+        foreach b in -EDGE..EDGE {
+          val args = new Object[2]
+          args[0] = a
+          args[1] = b
+          try { out["#{name} #{a} #{b}"] = m.invoke(null, args) as JInteger } catch e: java.lang.reflect.InvocationTargetException { out["#{name} #{a} #{b}"] = null }
+        }
+      }
+    }
+    return out
+  }
+
+  def given(message: String, name: String): Int {
+    val m = java.util.regex.Pattern::compile("\\b" + name + " = (-?\\d+)").matcher(message)
+    return if m.find() { Integer::parseInt(m.group(1)) } else { 0 }
+  }
+
+public:
+  var stated: Int = 0
+  var proved: Int = 0
+
+  def round(seed: Long, count: Int): void {
+    val r = new Random(seed)
+    val cell = "class Cell { public: var v: Int = 1; def this {} }\n"
+    val bodies: List[String] = []
+    for var i: Int = 0; i < count; i++ { bodies.add(body(r, Math::min(i, 3))) }
+    val names = bodies.mapIndexed { i, b -> "f" + i }
+    val plain = cell + String::join("\n", bodies.mapIndexed { i, b -> "def f#{i}(a: Int, b: Int): Int {\n#{b}}" })
+    val known = results(compiled(plain, false), names)
+    val source = new StringBuilder(cell)
+    val truth: Map[String, Boolean] = [:]
+    val claims: Map[String, (Int) -> Boolean] = [:]
+    for var i: Int = 0; i < count; i++ {
+      var least = 2147483647
+      var most = -2147483648
+      foreach (key, v) in known { if key.startsWith("f#{i} ") && v != null { least = Math::min(least, v); most = Math::max(most, v) } }
+      val range = "requires a >= -#{EDGE} && a <= #{EDGE} && b >= -#{EDGE} && b <= #{EDGE}"
+      val low = least
+      val high = most
+      source.append("def f#{i}(a: Int, b: Int): Int #{range}\n ensures result >= #{low} && result <= #{high}\n{\n#{bodies[i]}}\n")
+      truth["f#{i}"] = true
+      if low <= high {
+        val claim = r.nextInt(3)
+        val text = claim match { case 0 => "result > #{low}"; case 1 => "result < #{high}"; case _ => "result != #{low}" }
+        claims["g#{i}"] = claim match { case 0 => (v: Int) -> v > low; case 1 => (v: Int) -> v < high; case _ => (v: Int) -> v != low }
+        source.append("def g#{i}(a: Int, b: Int): Int #{range}\n ensures #{text}\n{\n#{bodies[i]}}\n")
+        truth["g#{i}"] = false
+      }
+    }
+    val run = captureOutput { compiled(source.toString(), true) }
+    val warnings = (run.value() as CompilationResult).diagnostics().warnings()
+    foreach name in truth.keySet() {
+      val isProved = run.text().contains("proved: FuzzMain.#{name}:")
+      if truth[name] as Boolean {
+        stated += 1
+        if isProved { proved += 1 }
+      }
+      assert(truth[name] as Boolean || !isProved, "seed #{seed}: a false claim of #{name} was proved\n#{source}")
+      foreach w in warnings {
+        if w.category().code() == "W0028" && w.message().startsWith("'#{name}' can break its ensures") {
+          assert(!(truth[name] as Boolean), "seed #{seed}: #{name} keeps its promise, but: #{w.message()}\n#{source}")
+          val at = "#{given(w.message(), "a")} #{given(w.message(), "b")}"
+          val v = known["f" + name.substring(1) + " " + at]
+          assert(v != null && !(claims[name] as ((Int) -> Boolean)).call(v), "seed #{seed}: #{at} does not break #{name}, which gives #{v}: #{w.message()}\n#{source}")
+        }
+      }
+    }
+  }
+
+  def this {
+    test("what is proved is true, and what breaks a claim breaks it") {
+      val rounds = Integer::parseInt(System::getProperty("onion.fuzz.rounds", "3"))
+      val from = Long::parseLong(System::getProperty("onion.fuzz.seed", "1"))
+      for var i: Int = 0; i < rounds; i++ { round(from + i, 12) }
+      println("proved #{proved} of #{stated} true claims")
+      assert(proved * 2 > stated, "proved only #{proved} of #{stated} true claims")
+    }
+  }
+}
+
+new ContractProofFuzzSpec().run()

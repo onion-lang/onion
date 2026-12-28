@@ -132,9 +132,10 @@ pattern               ::= '_' [':' type]
                        | term                                                       (* compared with ==; parenthesize a '|' *)
 part                  ::= pattern ('|' pattern)*                                      (* no choice binds a name *)
 list_part             ::= part | (id | '_') '...'                                (* '...' takes any number of elements *)
-while_expr            ::= 'while' term block
-for_expr              ::= 'for' (local_var_decl | expr_element | ';') [term] ';' [term] block
-foreach_expr          ::= 'foreach' (argument | id | parts) 'in' term block
+while_expr            ::= 'while' term loop_invariant* block
+for_expr              ::= 'for' (local_var_decl | expr_element | ';') [term] ';' [term] loop_invariant* block
+foreach_expr          ::= 'foreach' (argument | id | parts) 'in' term loop_invariant* block
+loop_invariant        ::= 'invariant' term                                            (* may start a line of its own *)
 try_expr              ::= 'try' block ('catch' argument block)* ['finally' block]
 synchronized_expr     ::= 'synchronized' [term] block
 return_expr           ::= 'return' [term] eos

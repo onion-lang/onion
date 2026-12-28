@@ -149,6 +149,7 @@ public:
       host.typePostconditions(method, ensures, context)
       host.setEnsuresText(method, ensures)
     }
+    host.rememberWritten(method, args, host.withPrologue(context, translated), context)
     // `@Trusted` (RFC #2557): each use is listed, because each is a claim that nothing checked.
     if host.isTrusted(method) && (requires.length > 0 || ensures.length > 0) { host.warnTrusted(method, block) }
     val classClauses = host.hasClassClauses(method)
@@ -288,6 +289,7 @@ public:
     checkMissingReturn(staticMethod.returnType(), translated, staticMethod.name(), block)
     val ensures = host.ensuresOf(node)
     if ensures.length > 0 { host.typePostconditions(staticMethod, ensures, context) }
+    host.rememberWritten(staticMethod, prepend(host.receiverArgument(node, receiverType), host.argumentsOf(node)), host.withPrologue(context, translated), context)
     val translatedBlock = host.addReturnNode(host.withPrologue(context, translated), staticMethod.returnType())
     staticMethod.setBlock(translatedBlock)
     staticMethod.setFrame(context.getContextFrame())

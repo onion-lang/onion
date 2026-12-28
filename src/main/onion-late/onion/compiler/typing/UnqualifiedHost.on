@@ -243,7 +243,7 @@ public:
   }
   def savedOnEntry(term: TypedAST.Term, context: LocalContext): TypedAST.Term {
     val saves = context.oldSaves()
-    if saves == null { return term }
+    if saves == null { return new TypedAST.OldValue(term.location(), term) }
     val slot = context.add("old$" + saves.size(), term.`type`(), false)
     saves.add(new onion.compiler.OldValue(slot, term))
     return new TypedAST.RefLocal(0, slot, term.`type`())

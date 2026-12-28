@@ -937,16 +937,6 @@ protected:
     return new AST.MethodDeclaration(p(t), mset, c(t), args, slot(ty), null, tparams, throwsTypes, anns, reqs, enss)
   }
 
-  /** `pipeline()` read like the condition of an `if`: a `{` after it is not a trailing lambda. */
-  def conditionPipeline(): AST.Expression {
-    enterCondition()
-    try {
-      return pipeline()
-    } finally {
-      leaveCondition()
-    }
-  }
-
   /**
    * Contract clauses after a signature (RFC #2557): any number of `requires e` and `ensures e`,
    * each on the same line or on a line of its own. `requires` and `ensures` are soft keywords:

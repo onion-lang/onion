@@ -98,6 +98,7 @@ val display: String = name ?: "unknown"  // Elvis operator for default value
 - [Inheritance](guide/inheritance.md) - Subclassing and interface implementation
 - [Collections](guide/collections.md) - Lists, maps, and built-in pipelines
 - [Type Classes](guide/type-classes.md) - `trait`, `instance`, and constrained generics
+- [Contracts](guide/contracts.md) - What a method promises, proved by the compiler
 - [Java Interoperability](guide/java-interop.md) - Using Java libraries
 - [Shapes](guide/shapes.md) - Named boundaries: parse, print, and every reason a read failed
 - [Scripting](guide/scripting.md) - re""/file"" literals, derive!, build-time checks, pipelines, auto-CLI

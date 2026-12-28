@@ -163,7 +163,7 @@ public:
     // terms with children
     "Call", "SafeCall", "SafeStaticExtensionCall", "CallStatic", "CallSuper", "NewObject", "NewClosure",
     "Begin", "BinaryTerm", "UnaryTerm", "ArrayLength", "RefArray", "SafeRefArray",
-    "SetArray", "NonNullAssert", "AsInstanceOf", "InstanceOf", "StatementTerm",
+    "SetArray", "NonNullAssert", "OldValue", "AsInstanceOf", "InstanceOf", "StatementTerm",
     "SynchronizedTerm", "RefField", "SafeFieldAccess", "SetField", "SetStaticField",
     "SetLocal", "ListLiteral", "MapLiteral", "NewArray", "NewArrayWithValues",
     // leaves

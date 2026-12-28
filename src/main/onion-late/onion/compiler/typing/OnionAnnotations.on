@@ -35,7 +35,7 @@ public:
  */
 final class OnionAnnotations(val typing: Typing, val context: TypingUnitContext) {
   /** Names the compiler itself reads. */
-  static val OWN: List[String] = ["TailRecursive", "Trusted"]
+  static val OWN: List[String] = ["TailRecursive", "Trusted", "Verified", "Loose"]
   static val PLACES: List[String] = ["TYPE", "FIELD", "METHOD", "CONSTRUCTOR", "PARAMETER"]
 
   val spots: HashMap[String, ArrayList[AnnotatedSpot]] = new HashMap[String, ArrayList[AnnotatedSpot]]()
@@ -463,7 +463,11 @@ public:
     index()
     typing.warningReporter_().setSourceFile(typing.unit_().sourceFile())
     foreach u in uses {
-      if isMeta(u) == meta && (!u.mayBeIdle() || !OWN.contains(u.annotation().name())) {
+      val found = spots.get(key(u.place(), u.on()))
+      if u.place() == "TYPE" && found != null && u.annotation().name() == "Verified" && u.annotation().argumentsOrNull() == null {
+        // The compiler's own, on every member of the class.
+        ((found as ArrayList[AnnotatedSpot]).get(0).owner() as TypedAST.ClassDefinition).setVerified(true)
+      } else if isMeta(u) == meta && (!u.mayBeIdle() || !OWN.contains(u.annotation().name())) {
         try { use(u) } catch e: AnnotationProblem { report(u, e) }
       }
     }

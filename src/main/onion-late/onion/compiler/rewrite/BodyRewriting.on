@@ -223,6 +223,9 @@ protected:
       }
       return new AST.LocalVariableDeclaration(d.location(), d.modifiers(), d.name(), d.typeRef(), rewrittenInit)
     }
+    if element is AST.LoopInvariant {
+      return new AST.LoopInvariant(element.location(), rewriteExpression((element as AST.LoopInvariant).clause()))
+    }
     if element is AST.DestructuringDeclaration {
       val d = element as AST.DestructuringDeclaration
       return new AST.DestructuringDeclaration(d.location(), d.modifiers(), d.namesList(), rewriteExpression(d.init()))

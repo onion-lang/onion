@@ -336,11 +336,7 @@ public:
       printError(MessageBundle::apply("error.command.contractsInvalidMode", CONTRACTS, value))
       return null
     }
-    val mode: ContractMode = parsed
-    if ContractMode::isAvailable(mode) { return mode }
-    // runtime and verify are reserved names: refuse them rather than accept a mode that checks nothing.
-    printError(MessageBundle::apply("error.command.contractsModeNotBuilt", CONTRACTS, ContractMode::flagName(mode)))
-    return null
+    return parsed
   }
 
   static def parseSuppressedWarnings(param: CommandLineParam?): Set[WarningCategory]? {

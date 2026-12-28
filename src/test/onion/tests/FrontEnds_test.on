@@ -61,7 +61,7 @@ public:
       assertContains(onionc(["-v"]).out(), "Onion Compiler version")
       assertEquals(onionc([]).exitCode(), -1)
       val hello = source("IO::println(\"hi\")\n").toString
-      val rejected = [["-classpath"], ["-maxErrorReports", "5", hello], ["--warn", "loud", hello], ["--contracts", "verify", hello], ["--contracts", "never", hello], ["-encoding", "no-such-charset", hello], ["-maxErrorReport", "0", hello], ["--Wno", "W9999", hello], ["--profile-format", "xml", hello], ["-d"], ["--print-classpath", "/no/such/file.on"]]
+      val rejected = [["-classpath"], ["-maxErrorReports", "5", hello], ["--warn", "loud", hello], ["--contracts", "never", hello], ["-encoding", "no-such-charset", hello], ["-maxErrorReport", "0", hello], ["--Wno", "W9999", hello], ["--profile-format", "xml", hello], ["-d"], ["--print-classpath", "/no/such/file.on"]]
       foreach words in rejected { assertEquals(onionc(words).exitCode(), -1) }
     }
 

@@ -82,6 +82,7 @@ public:
       case n: TypedAST.CharacterValue => return NONE
       case n: TypedAST.StringValue => return NONE
       case n: TypedAST.RefStaticField => return NONE
+      case n: TypedAST.LoopInvariant => return NONE
       case n: TypedAST.NOP => return NONE
       case n: TypedAST.Break => return NONE
       case n: TypedAST.Continue => return NONE
@@ -93,6 +94,7 @@ public:
       case n: TypedAST.InstanceOf => return one(n.target())
       case n: TypedAST.RefField => return one(n.target())
       case n: TypedAST.SafeFieldAccess => return one(n.target())
+      case n: TypedAST.OldValue => return one(n.term())
       case n: TypedAST.SetLocal => return one(n.value())
       case n: TypedAST.SetStaticField => return one(n.value())
       case n: TypedAST.UnaryTerm => return one(n.operand())

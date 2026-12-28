@@ -29,8 +29,8 @@ public:
     }
 
     test("keeps the guard of an ensures that was not proved") {
-      // Math.abs is not modelled, so the solver cannot prove this one
-      val unproved = src("result >= 0", "return Math::abs(x)")
+      // Nothing is known of what the library gives here
+      val unproved = src("result >= 0", "return Integer::bitCount(x)")
       assert(classText(unproved, ContractMode::Runtime).contains("postcondition failed"))
     }
 

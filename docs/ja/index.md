@@ -98,6 +98,7 @@ val display: String = name ?: "unknown"  // デフォルト値のためのエル
 - [継承](guide/inheritance.md) - サブクラスとインターフェース実装
 - [コレクション](guide/collections.md) - リスト、マップ、組み込みパイプライン
 - [型クラス](guide/type-classes.md) - `trait`、`instance`、制約付きジェネリクス
+- [契約](guide/contracts.md) - メソッドの約束を、コンパイラが証明
 - [Javaとの相互運用](guide/java-interop.md) - Javaライブラリの利用
 - [Shape](guide/shapes.md) - 名前付きの境界: パース・書き戻し・失敗した理由すべて
 - [スクリプティング](guide/scripting.md) - リテラル、derive!、ビルド時の検査、パイプライン

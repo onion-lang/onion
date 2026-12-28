@@ -17,12 +17,10 @@ import {
   onion.compiler.verification.SampleValues
 }
 
-/** Check types and static contracts by default. Verify is reserved for the prover. */
+/** What becomes of contracts: refused, checked with warnings, also guarded at run time, or proved or no build. */
 enum ContractMode {
   Off, Check, Runtime, Verify
 public:
-  static def accepted(): List[ContractMode] =
-    [ContractMode::Off, ContractMode::Check, ContractMode::Runtime]
   static def flagName(mode: ContractMode): String = mode.toString().toLowerCase(java.util.Locale::ROOT)
   static def fromNameOrNull(name: String): ContractMode? {
     foreach mode in ContractMode::values() {
@@ -30,7 +28,6 @@ public:
     }
     return null
   }
-  static def isAvailable(mode: ContractMode): Boolean = accepted().contains(mode)
 }
 
 /** Options shared by the editor, command line and in-process builds. */

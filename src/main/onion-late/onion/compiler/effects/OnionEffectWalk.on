@@ -605,6 +605,7 @@ public:
       case s: TypedAST.SetArray =>
         termOrNull(s.target()); termOrNull(s.index()); termOrNull(s.value())
         state.mutate()
+      case n: TypedAST.OldValue => term(n.term())
       case n: TypedAST.NonNullAssert => termOrNull(n.target())
       case a: TypedAST.AsInstanceOf => termOrNull(a.target())
       case i: TypedAST.InstanceOf => termOrNull(i.target())

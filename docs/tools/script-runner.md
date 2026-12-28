@@ -118,20 +118,20 @@ Control how a predicate with parameters (a `static def` that states `ensures res
 onion --contract-samples 500 MyScript.on
 ```
 
-### `--contracts <off|check|runtime>`
+### `--contracts <off|check|runtime|verify>`
 
-Accept contract clauses (`requires` and `ensures` on a method, `invariant` and `history` in a
-class) and check them statically. This is a preview feature (RFC #2557). The default is `check`.
-With `--contracts off` a clause is an error that names this flag, so a contract is never silently ignored.
+What to do with [contracts](../guide/contracts.md): `requires` and `ensures` on a method,
+`invariant` and `history` in a class. This is a preview feature (RFC #2557).
 
-`check` types the clauses and runs the static checks. **Nothing is enforced when the program
-runs.** `runtime` does the same and also keeps a guard for each `requires` clause: when one is false,
-the method throws `onion.ContractViolation` (an `AssertionError`) before its body runs, with the
-clause and the method in the message. Guards for `ensures`, `invariant` and `history` are not built
-yet. `verify` (proofs) is a reserved name: the command line refuses it until it checks something.
+| Mode | A clause that is broken or not proved |
+|---|---|
+| `check` (default) | is a warning; nothing is checked while the program runs |
+| `verify` | is an error |
+| `runtime` | is a warning, and the clause is also checked while the program runs: a false one throws `onion.ContractViolation` (an `AssertionError`). A loop's `invariant` is only proved |
+| `off` | is not accepted: every clause is an error that names this flag, so none is silently ignored |
 
 ```bash
-onion --contracts check MyScript.on
+onion --contracts verify MyScript.on
 ```
 
 ### `--effects`

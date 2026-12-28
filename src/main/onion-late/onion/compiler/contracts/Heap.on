@@ -1,0 +1,69 @@
+module onion.compiler.contracts
+
+import {
+  java.util.LinkedHashMap
+  onion.compiler.Location
+}
+
+/**
+ * Why a value is only a guess, so that a run in which it breaks a contract may never happen:
+ * `hint` names what to write and `at` where, both for the message. `path` is when it was made.
+ */
+record Doubt(path: Int, hint: String, about: String, at: Location?)
+
+/**
+ * What a kind of memory holds: one field for each object, or the elements of every array. A
+ * write makes a new memory on top of the old one.
+ */
+sealed interface Memory {
+  def id(): String
+}
+
+/** Nothing is known but its name: what was there at the start, or after a call that may write it. */
+record Untouched(name: String, doubt: Doubt?) conforms Memory {
+public:
+  def id(): String = name
+}
+
+record Changed(below: Memory, at: List[Word], value: Word, name: String) conforms Memory {
+public:
+  def id(): String = name
+}
+
+/** A new array, or a new object: every place in it is zero. */
+record Zeroed(below: Memory, owner: Word, name: String) conforms Memory {
+public:
+  def id(): String = name
+}
+
+record Either(condition: Int, first: Memory, second: Memory, name: String) conforms Memory {
+public:
+  def id(): String = name
+}
+
+/** All memory at one point of a run. It never changes: a write gives a new heap. */
+final class Heap(val epoch: String, val doubt: Doubt?, val written: LinkedHashMap[String, Memory], val before: (String) -> Memory?) {
+public:
+  static val START: Heap = new Heap("0", null, new LinkedHashMap[String, Memory](), (key) -> null)
+
+  /** Two heaps with one id hold the same. */
+  def id(): String {
+    val out = new StringBuilder(epoch)
+    foreach key in new java.util.TreeSet[String](written.keySet()) { out.append(" ").append(key).append("=").append((written[key] as Memory).id()) }
+    return out.toString()
+  }
+
+  def memory(key: String): Memory = written[key] ?: before.call(key) ?: new Untouched(key + "@" + epoch, doubt)
+
+  def with(key: String, memory: Memory): Heap {
+    val next = new LinkedHashMap[String, Memory](written)
+    next[key] = memory
+    return new Heap(epoch, doubt, next, before)
+  }
+
+  /** The heap after a call that may write anything but what `kept` names (a field that never changes). */
+  def forgotten(epoch: String, doubt: Doubt, kept: (String) -> Boolean): Heap {
+    val old = this
+    return new Heap(epoch, doubt, new LinkedHashMap[String, Memory](), (key) -> if kept(key) { old.memory(key) } else { null })
+  }
+}

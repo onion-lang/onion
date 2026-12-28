@@ -11,7 +11,7 @@ module onion.compiler
  * Semantic Error Codes for the Onion Compiler
  *
  * This enum defines all semantic error types that can be reported during
- * type checking. Each error has a unique code (E0000-E0135) for identification
+ * type checking. Each error has a unique code (E0000-E0137) for identification
  * and i18n message lookup.
  *
  * == Error Categories ==
@@ -481,7 +481,13 @@ enum SemanticError(code: Int) {
    * E0135: `val limit = Settings::MAX` as a field: the value is not a constant of the class it
    * is read from, so it does not name the field's type.
    */
-  FIELD_TYPE_REQUIRED(135)
+  FIELD_TYPE_REQUIRED(135),
+
+  /** E0136: a contract that must hold (`@Verified`, `--contracts verify`) can be broken. */
+  CONTRACT_BROKEN(136),
+
+  /** E0137: a contract that must hold could not be proved, or does not say enough. */
+  CONTRACT_NOT_PROVED(137)
 public:
   def errorCode(): String = String::format("E%04d", this.code())
 }

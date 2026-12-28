@@ -135,6 +135,10 @@ this file.
     cloud session's plain `git push` lands on a `claude/*` branch, where no run will ever
     read it: 35 episodes were stranded that way in W40. A run that failed has the most to
     remember.
+    With no jar, the release jar runs the tool ("No jar is not a stand-down" under Known
+    pitfalls), and an episode is a markdown file: copy the header of the newest one in
+    `episodes/YYYY-MM/` and write it by hand. From 12-24 17:33 to 12-26 11:33 no run wrote
+    one, "because `tools/memory.on` needs the jar".
 
 ## §1 Maintainer (hourly)
 
@@ -244,6 +248,8 @@ none of them moved a PR.
        text, a corrected location or a new warning code is `risk:low`
      - a stdlib result that a dogfood project, a `run/` sample or an existing test relies on,
        a changed default, or new or removed public API (`feat`)
+     - a breaking change: a `!` in the title or a `### Breaking` entry (README.md's table).
+       In W52, 11 breaking PRs went in as `risk:low`, so no queue showed them to the panel
      - `.github/`
      - build or publishing
      - major dependency upgrades
@@ -270,10 +276,12 @@ none of them moved a PR.
      whoever files them. An unlabelled verified bug is invisible to the next run (#1972).
 5. **Nothing ready? Follow a want, not the queue.** First look for an open verified bug or
    user-filed friction that only lacks `status:ready`, label it and take it (24 of the first 41
-   runs changed nothing while such an issue was open). Otherwise act on a want (§0.4): probe a
-   domain no episode mentions yet, try a newcomer task from the public docs, polish an API that
-   bothers you (in `consolidation` mode, as a §5 audit item), or turn a recurring frustration
-   from the episodes into an issue with a repro. Standing down is for when GUARDRAILS.md stops
+   runs changed nothing while such an issue was open). Then, if a sweep checklist is open
+   (§4.4), probe one unticked box against a build of `main` and comment what you tried and
+   what held; the box stays for the panel (seven such probes on #3975, 12-24). Otherwise act
+   on a want (§0.4): probe a domain no episode mentions yet, try a newcomer task from the
+   public docs, polish an API that bothers you (in `consolidation` mode, as a §5 audit
+   item), or turn a recurring frustration from the episodes into an issue with a repro. Standing down is for when GUARDRAILS.md stops
    you, not for an empty queue. Add a `run/` sample only when an issue asks for one or it
    exercises a feature you just changed, and never more than one a day.
 6. **Close the loop.**
@@ -425,9 +433,12 @@ author: never review a PR whose session link is your own session.
 1. **Queue.** Open `risk:high` and `risk:ultrahigh` PRs whose head has no `panel` verdict yet,
    oldest first, plus any `kind:rfc` issue or Direction proposal awaiting a decision.
    - **PRs first.** While any PR waits for a verdict, take **3 PRs** per run, oldest first
-     (fewer only when fewer wait), then **at most one** jar-free item: a Direction proposal
-     less than 48 hours old, else the oldest undecided `kind:rfc`. With no PR waiting, take up
-     to 3 jar-free items.
+     (fewer only when fewer wait), then **at most one** jar-free item: an undecided Direction
+     proposal, else the oldest undecided `kind:rfc`. With no PR waiting, take up to 3
+     jar-free items.
+   - **An undecided Direction proposal goes before sweep boxes and RFCs,** whatever its age:
+     it is one jar-free item and it steers every run of the week. #3979 (W52) had no verdict
+     in five days and 28 Reviewer runs, which ticked sweep boxes instead.
    - **An open sweep checklist (step 4) is queue too.** With fewer than 3 PRs waiting, fill
      the run with boxes from the oldest open checklist, top first, before any RFC. "Empty
      queue" is true only when no box is open. #3574 listed 57 merges on 12-14; 41 Reviewer
@@ -480,6 +491,11 @@ author: never review a PR whose session link is your own session.
    A burst too large for one run becomes a checklist issue the same day, one box per PR, that
    later runs tick off. On 12-09 a run skipped 57 hand merges as "more than one run can
    cover"; they shipped unread in v0.169.0 until #3574 listed them.
+   **While a checklist is open, the day's last Reviewer run (22:00 UTC) adds to it** that
+   day's owner merges that are `risk:high`, `risk:ultrahigh` or breaking (a `!` in the
+   title, whatever the label) and carry no verdict; the checklist has the command. Breaking
+   ones go first. From 12-23 to 12-27, 84 such merges piled up beside #3975's 18 and no run
+   listed them (#4276).
 
 ## §5 Pre-1.0 consolidation (while GUARDRAILS.md says `mode: consolidation`)
 
@@ -578,15 +594,39 @@ You open no PR, fix nothing and change nothing in the repository.
 - **Maven Central 429s are retried.** `./build.on` waits and retries each download up to four
   times. Its jars stay in `target/standalone/dependencies`; once they are there, `--offline`
   builds without the network. The Sensor's dogfood builds fetch other jars and can still fail (§2.1).
-- **When the retries fail too, the image already has the jars.** On 12-22 four Maintainer runs
-  stopped at `HTTP 429 fetching org/ow2/asm/...` after all four retries, and so did the 12-23
-  Strategist. A cloud image keeps the jars under
-  `/root/.cache/coursier/v1/https/maven-central.storage-download.googleapis.com/maven2/`.
-  Copy each `compile` and `jdbc` path of `project/dependencies.lock` from there into
-  `target/standalone/dependencies/` (check its `sha256sum` against the lock), fetch a missing
-  one with a plain `curl` from `https://repo1.maven.org/maven2/<path>` (it answered 200 while
-  `build.on` got 429; on 12-23 only `ivy-2.6.0.jar` was missing), then run
-  `./build.on build --offline`. That built `main` in 25 seconds. A 429 is not a stand-down.
+- **No jar is not a stand-down.** When `./build.on build` ends in `HTTP 429`, try these in
+  order before the episode says "blocked":
+  1. **A second host.** Google's mirror of Maven Central answered 200 for every locked jar
+     while Central answered 429 (#4193):
+     ```bash
+     mkdir -p target/standalone/dependencies
+     grep -E '^(compile|jdbc) ' project/dependencies.lock | while read kind sha path; do
+       f=target/standalone/dependencies/$(basename "$path")
+       curl -sSf -o "$f" "https://maven-central.storage-download.googleapis.com/maven2/$path"
+       echo "$sha  $f" | sha256sum -c --quiet -
+     done
+     ./build.on build --offline
+     ```
+     That built `main` in 39 seconds on 12-28. Once #4196 lands, `build.on` tries the mirror
+     itself; the recipe stays for the day both hosts refuse it and `repo1.maven.org` does not.
+  2. **The release jar.** It needs no build, and it runs `tools/memory.on`, a User job (§7)
+     and any probe of released behaviour:
+     ```bash
+     url=$(gh api repos/onion-lang/onion/releases/latest --jq '.assets[] | select(.name | test("^onion-[0-9.]+\\.jar$")) | .url')
+     gh api -H 'Accept: application/octet-stream' "$url" > onion-release.jar
+     java -cp onion-release.jar onion.tools.ScriptRunner tools/memory.on recall "429"
+     ```
+  3. **Work that needs no compiler:** a docs-only PR, a migration section, an RFC, an
+     episode written by hand (§0.11).
+
+  From 12-24 14:30 to 12-26 21:10, fifteen runs wrote "Central is down" and none tried a
+  second host; one host was. An earlier recipe (#3978) named the image's coursier cache, and
+  the image no longer had one. A recipe that names one place fails when that place moves.
+- **A fix in its veto window is not a reason to wait.** #4196 was approved on 12-26 22:11
+  and its issue carried a recipe that worked. On 12-27, 17 Maintainer episodes ended "429,
+  waiting on #4196"; three Maintainer runs and every Reviewer run used the recipe and built.
+  When an issue you are blocked on has a workaround, use it. A sibling's "blocked" is a
+  hypothesis (W50: 30 runs wrote "only a human can restore `main`").
 - **A cloud session sets `JAVA_TOOL_OPTIONS`, and suites that read stderr then fail** (they see
   "Picked up JAVA_TOOL_OPTIONS"; `ProjectDistributionSpec` is one). The variable also holds the
   proxy that downloads need. So let one run fetch the jars, then test without it:

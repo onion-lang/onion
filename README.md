@@ -75,10 +75,13 @@ For example when balance() = 9 or 8.
 
 You write no proofs. A loop may need an `invariant`: one line that stays true in every round.
 
+A promise can speak of a whole array. [This sort](run/VerifiedSearch.on) is proved to put the numbers
+in order and to lose none, for arrays of every length.
+
 **What it does not do.** What it cannot follow is reported as not proved, never as proved.
 
-- It does not follow `Float` and `Double` arithmetic, or the elements of a `List` or `Map`.
-- It has no "for all elements" clause yet.
+- It does not follow `Float` and `Double` arithmetic, the elements of a `Map`, or what adding to a
+  `List` leaves in it.
 - A proof covers a method that returns, not an endless loop or a thrown exception.
 - Whether the promise is the one you wanted is still yours to read.
 

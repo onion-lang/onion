@@ -1,0 +1,90 @@
+import {
+  java.lang.Double as Doubles
+  java.lang.Float as Floats
+  java.util.Random
+  onion.compiler.contracts.Circuit
+  onion.compiler.contracts.RealOp
+  onion.compiler.contracts.Reals
+  onion.compiler.contracts.Word
+  onion.compiler.contracts.Words
+  onion.compiler.contracts.smt.SatSolver
+  regression.CompilerSuite
+}
+
+/**
+ * What the contract prover says of Float and Double arithmetic, against the JVM: every proof
+ * about them rests on these laws. The real result of an operation must fit all laws, also the ones
+ * that were added for other arguments.
+ */
+class RealLawsSpec extends CompilerSuite {
+  val EDGES: List[Double] = [0.0, -0.0, 1.0, -1.0, 2.0, 0.5, 0.1, -3.7, 4.9e-324, 1.4e-45, 2.3e-308, 1.2e-38, 1.0e300, -1.7e308,
+    3.0e38, 2147483647.0, -2147483649.0, 9.3e18, Doubles::POSITIVE_INFINITY, Doubles::NEGATIVE_INFINITY, Doubles::NaN]
+
+  /** The bits of a number of the kind that `op` takes: an edge, a neighbour of one, or any at all. */
+  def sample(r: Random, op: RealOp): Long {
+    val wide = op.takes().width() == 64
+    val any = if wide { r.nextLong() } else { r.nextInt() as Long }
+    if !op.takes().real() { return if r.nextInt(3) == 0 { any } else { (r.nextInt(7) - 3) as Long } }
+    if r.nextInt(3) == 0 { return any }
+    val edge = EDGES[r.nextInt(EDGES.size)]
+    val bits = if wide { Doubles::doubleToRawLongBits(edge) } else { Floats::floatToRawIntBits(edge as Float) as Long }
+    return if r.nextInt(3) == 0 { bits + (r.nextInt(3) - 1) as Long } else { bits }
+  }
+
+  def laws(op: RealOp, seed: Long, fixed: Double?): void {
+    val r = new Random(seed)
+    val words = new Words()
+    val gates: Circuit = words.circuit()
+    val reals = new Reals(words)
+    val width = op.takes().width()
+    val count = if ["+", "*", "/", "%"].contains(op.name()) { 2 } else { 1 }
+    val args: List[Word] = []
+    val results: List[Word] = []
+    for var i: Int = 0; i < 2; i++ {
+      val mine: List[Word] = []
+      for var k: Int = 0; k < count; k++ { mine << if k == 1 && fixed != null { reals.constant(fixed, width) } else { words.fresh(width) } }
+      results << reals.call(op, mine, () -> words.fresh(op.gives().width()))
+      foreach m in mine { args << m }
+    }
+    for var turn: Int = 0; turn < 40; turn++ {
+      val pins: List[Int] = []
+      val shown: List[Long] = []
+      foreach a in args {
+        val v = if a.isConstant() { a.constant() } else { words.constant(width, sample(r, op)).constant() }
+        shown << v
+        pins << words.eq(a, words.constant(width, v))
+      }
+      val real: List[Int] = []
+      for var i: Int = 0; i < 2; i++ {
+        val right = words.constant(op.gives().width(), Reals::compute(op, shown[i * count], shown[i * count + count - 1]))
+        val isNaN = op.gives().real() && reals.isNaN(right) == gates.tru
+        real << if isNaN { reals.isNaN(results[i]) } else { words.eq(results[i], right) }
+      }
+      // Ask for the results first, so that the laws for these arguments are there too.
+      val found = gates.ask(words.always() + pins, 100000)
+      if found.verdict() == SatSolver::SATISFIABLE { reals.refine(found.model()) }
+      val fits = gates.ask(words.always() + pins + real, 100000)
+      assert(fits.verdict() == SatSolver::SATISFIABLE, "#{op}, seed #{seed}, turn #{turn}: the laws rule out what the JVM gives for #{shown}")
+    }
+  }
+
+public:
+  def this {
+    foreach width in [64, 32] {
+      test("the laws of #{width}-bit arithmetic allow every real result") {
+        val from = Long::parseLong(System::getProperty("onion.fuzz.seed", "1"))
+        val ops = [Reals::plus(width), Reals::times(width), Reals::over(width), Reals::rest(width),
+          Reals::cast(Reals::of(width), Reals::whole(32)), Reals::cast(Reals::of(width), Reals::whole(64)),
+          Reals::cast(Reals::whole(32), Reals::of(width)), Reals::cast(Reals::whole(64), Reals::of(width)),
+          Reals::cast(Reals::of(width), Reals::of(96 - width))] + ["sqrt", "floor", "ceil", "rint", "round"].map { n -> Reals::rounded(n, width) }
+        foreach op in ops { laws(op, from, null) }
+        foreach by in [2.0, 0.5, 0.25, 8.0, 0.1] {
+          laws(Reals::times(width), from + 1L, by)
+          laws(Reals::over(width), from + 1L, by)
+        }
+      }
+    }
+  }
+}
+
+new RealLawsSpec().run()

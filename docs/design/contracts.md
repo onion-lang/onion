@@ -598,7 +598,7 @@ A guard is a plain `AssertionError` subclass, so a violation can be told from an
 exception; it has no code of its own. A guard on a recursive method is not a tail call, so only
 the guarded methods lose the tail-call optimization; the rest of the program is compiled as it was.
 
-Not modelled, so never `Proved`: `Double` and `Float`, strings beyond equality and length,
+Not modelled, so never `Proved`: what `split`, `replace` and most other methods of a `String` give,
 reflection, and anything behind a Java call that is not in the effect table.
 
 ---
@@ -911,7 +911,18 @@ warning keeps old programs building.
 
 - the contract of a method in a separately compiled module, which only the older checks read;
 - `history`, which the older `ProofRun` still proves, for `Int` alone;
-- `Float` and `Double`, what a `try` leaves behind, the elements of a `Map`, and those of a `List` after a change.
+- what a `try` leaves behind, the elements of a `Map`, and those of a `List` after a change.
+
+**Float and Double.** Comparisons, signs, `NaN` and infinity are exact, on the bits. The result of an operation
+is an unknown with laws that rounding keeps: adding something positive never makes less. When an example of the
+solver's has a result that the JVM would not give, the real result is said for those numbers, and as a bound for
+greater and smaller ones. Then the solver is asked again (`Reals.on`). An example is reported only when each
+result in it is the real one.
+
+**Texts.** A word stands for the characters of a text. `s + "!"` remembers its parts, and `s.substring(1)` where
+it was cut, so a length or a character is that of the parts (`Texts.on`). A comparison with a written text of up
+to 16 characters is one of lengths and characters. A call that throws makes no text: a law about it holds only
+where there is one, or it would rule out the run that throws.
 
 **Clauses about every element.** `xs.all { x -> p }` is a free yes or no, tied down by facts. When it is
 no, `p` fails at one unknown position in the range. When it is yes, `p` holds at a position each time an

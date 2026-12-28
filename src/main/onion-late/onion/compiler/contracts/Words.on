@@ -103,11 +103,16 @@ final class Words {
   }
 
 public:
+  /** What `w` is one of two of; null when it is not. */
+  def choiceOf(w: Word): Choice? = choices[w.id()]
   /** How the functions that count the numbers in an array are called. */
   static val COUNTED: String = "counted "
   def circuit(): Circuit = gates
   def always(): List[Int] = laws
   def law(lit: Int): void { laws.add(lit) }
+
+  /** The applications of a function so far; `name` ends in "/" and the number of arguments. */
+  def callsOf(name: String): List[Applied] = new ArrayList[Applied](family(name))
 
   def constant(width: Int, value: Long): Word {
     val sum = new TreeMap[String, Long]()

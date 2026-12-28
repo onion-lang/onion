@@ -36,6 +36,20 @@ public:
         assert(text.contains(hint), text)
       }
     }
+
+    test("a function that gives an array where a list is wanted, in the language it runs in") {
+      val text = shown("val r = [\"a b\", \"c\"].flatMap { s -> s.split(\" \") }\n")
+      val bundle = java.util.ResourceBundle::getBundle("errorMessage", java.util.Locale::getDefault())
+      assert(text.contains(bundle.getString("suggestion.arrayForList")), text)
+      assert(!text.contains("xs"), text)
+      assert(!text.contains("in the function"), text)
+    }
+
+    test("the array hint names nothing the program did not write") {
+      val text = shown("val r = [\"1,2\"].flatMap { t -> t.toCharArray() }\n")
+      assert(text.contains("`.toList`"), text)
+      assert(!text.contains("split"), text)
+    }
   }
 }
 

@@ -590,6 +590,19 @@ public:
   /** For an editor: what is wrong is only counted, and the uses that fit are resolved. */
   var tolerant: Boolean = false
   def problems(): Int = errors.size()
+  /** A use that fits no form is left unresolved, so typing still reports the rest of the file (#4225). */
+  var deferUses: Boolean = false
+  def problemList(): List[CompileError] = List::copyOf(errors)
+
+  /** Whether every error is about a use of a syntax, which typing can step over; a broken definition is not. */
+  def usesOnly(): Boolean {
+    if !cycles.isEmpty() { return false }
+    foreach e in errors {
+      val code = e.errorCodeOrNull()
+      if code != "E0123" && code != "E0124" && code != "E0125" && code != "E0127" { return false }
+    }
+    return true
+  }
 
   static def moduleOf(unit: AST.CompilationUnit): String =
     if unit.`module`() == null { "" } else { unit.`module`().name() }
@@ -637,7 +650,7 @@ public:
       resolved.add(if tops.size() == unit.toplevelsList().size() { unit } else { AST::withToplevels(unit, tops) })
     }
     errors.addAll(cycles)
-    if !errors.isEmpty() && !tolerant { throw RewriteSupport::failure(errors) }
+    if !errors.isEmpty() && !tolerant && !(deferUses && usesOnly()) { throw RewriteSupport::failure(errors) }
     return resolved
   }
 }

@@ -22,7 +22,14 @@ final class RewritingPhase conforms CompilerPhase[List[AST.CompilationUnit], Lis
 public:
   def this(config: CompilerConfig) { this.config = config }
   def name(): String = "Rewriting"
-  def run(input: List[AST.CompilationUnit], ctx: PhaseContext): List[AST.CompilationUnit] = rewrite(config, input)
+  /** A use of a syntax that fits no form is recorded in `ctx`, and typing reports the file's other errors with it. */
+  def run(input: List[AST.CompilationUnit], ctx: PhaseContext): List[AST.CompilationUnit] {
+    val resolution = new OnionSyntaxResolution()
+    resolution.deferUses = true
+    val resolved = resolution.resolve(new SyntaxLibraries(config).complete(input))
+    if resolution.problems() > 0 { ctx.addErrors(resolution.problemList()) }
+    return new OnionRewriting(config).rewriteResolved(resolved)
+  }
   static def create(config: CompilerConfig): UnitRewriter = new OnionRewriting(config)
   static def rewrite(config: CompilerConfig, input: List[AST.CompilationUnit]): List[AST.CompilationUnit] =
     create(config).rewriteAll(input)

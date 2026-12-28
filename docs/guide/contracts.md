@@ -137,6 +137,42 @@ program runs (`W0026`).
 [`run/VerifiedSearch.on`](https://github.com/onion-lang/onion/blob/main/run/VerifiedSearch.on)
 has a sort and a binary search, both proved for arrays of every length.
 
+## Texts and `Double`
+
+A contract can speak of a text's length, its characters, and what it starts with, ends with or contains:
+
+```onion
+def path(dir: String, name: String): String
+  ensures result.startsWith(dir) && result.endsWith(name) && result.contains("/")
+  = if dir.endsWith("/") { dir + name } else { dir + "/" + name }
+
+def twoDigits(n: Int): String
+  requires 0 <= n && n < 100
+  ensures result.length() == 2
+  = if n < 10 { "0#{n}" } else { "#{n}" }
+```
+
+- It follows `+`, `"#{n}"`, `s[1..3]`, `substring`, `charAt`, `indexOf`, `repeat` and `trim`.
+- Of `trim` it knows only that the text gets no longer. It does not know what `split`, `replace`,
+  `toUpperCase` or `format` give.
+
+`Double` and `Float` are treated as they really are, with rounding, infinity and `NaN`. So this has a mistake:
+
+```onion
+def discounted(price: Double, rate: Double): Double
+  requires price >= 0.0 && 0.0 <= rate && rate <= 1.0
+  ensures 0.0 <= result && result <= price
+  = price * (1.0 - rate)
+```
+
+```text
+warning W0028: 'discounted' can break its ensures: for example when price = Infinity, rate = 1.0, result = NaN.
+```
+
+- An upper bound such as `price <= 1.0e9` in the `requires` makes it provable.
+- Signs, comparisons and bounds can be proved. An exact equation such as `a + 0.1 - 0.1 == a` is often
+  false, and the message then shows a number for which it is.
+
 ## `@Verified`: a specification with no gaps
 
 An empty promise such as `ensures true` is easy to keep. `@Verified` on a class refuses it:
@@ -257,12 +293,13 @@ You decide one thing: is this implementation acceptable? Here it is not, and
 The compiler follows:
 
 - `Int`, `Long`, `Short`, `Byte`, `Char` and `Boolean`, with overflow as on the JVM
-- fields, arrays, records, enums, `null`, the length of a `String`
+- `String`, `Double` and `Float`, as [above](#texts-and-double)
+- fields, arrays, records, enums, `null`
 - `if`, `match`, loops, early `return`, `break`, `throw`, calls and recursion
 
-It does not follow `Float` and `Double` arithmetic, what a `try` leaves behind, the elements
-of a `Map`, what adding to a `List` leaves in it, or what a function value does. A clause that depends on one of these is
-reported as not proved, never as proved.
+It does not follow what a `try` leaves behind, the elements of a `Map`, what adding to a `List` leaves
+in it, or what a function value does. A clause that depends on one of these is reported as not proved,
+never as proved.
 
 A proof says: **if** the method returns, the clause holds. So these are not covered:
 

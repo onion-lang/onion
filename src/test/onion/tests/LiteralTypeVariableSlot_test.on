@@ -168,6 +168,17 @@ def main(args: String[]): Int {
 """
       assertSuccess(39, runScript(src, "None"))
     }
+
+    test("a literal of only nulls is a List[Object?] or Map[K, Object?] for a type parameter (#4306)") {
+      val src = """def take[V](xs: List[V]): Int = xs.size
+def m[V](x: Map[String, V]): Int = x.size
+def main(args: String[]): Int {
+  val xs = [null, null]
+  return take([null]) * 100 + m(["x": null]) * 10 + xs.size
+}
+"""
+      assertSuccess(112, runScript(src, "None"))
+    }
   }
 }
 

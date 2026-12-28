@@ -24,16 +24,6 @@ final class Auditor {
     return false
   }
 
-  /** The command, which reads the task from its input, except `agy`, which takes it as an argument. */
-  def command(task: String): List[String] {
-    // Each runs without the project, in an empty directory. A sandbox can still read the disk, so the tools that do are off.
-    if agent == "codex" { return withModel(["codex", "exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only",
-      "-c", "features.shell_tool=false", "-c", "features.view_image=false", "-c", "web_search=disabled"], ["-"]) }
-    if agent == "claude" { return withModel(["claude", "--print", "--no-session-persistence", "--strict-mcp-config", "--tools", ""], []) }
-    if agent == "agy" { return withModel(["agy", "--sandbox"], ["--print", task]) }
-    return java.util.Arrays::asList(agent.trim().split("\\s+"))
-  }
-
   def withModel(words: List[String], rest: List[String]): List[String] {
     val out = new ArrayList[String](words)
     if model != null {
@@ -49,6 +39,24 @@ public:
     this.agent = agent
     this.model = model
   }
+
+  /**
+   * The command, which reads the task from its input, except `agy`, which takes it as an argument.
+   * It runs in an empty directory, but a sandbox can still read the disk, and the user's own configuration may add
+   * servers and apps. So `codex` and `claude` start without that configuration and without tools.
+   */
+  def command(task: String): List[String] {
+    if agent == "codex" { return withModel(["codex", "exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only",
+      "--ignore-user-config", "--disable", "apps", "--disable", "plugins", "--disable", "multi_agent",
+      "-c", "features.shell_tool=false", "-c", "features.view_image=false", "-c", "web_search=disabled"], ["-"]) }
+    if agent == "claude" { return withModel(["claude", "--print", "--no-session-persistence", "--safe-mode",
+      "--strict-mcp-config", "--tools", ""], []) }
+    if agent == "agy" { return withModel(["agy", "--sandbox"], ["--print", task]) }
+    return java.util.Arrays::asList(agent.trim().split("\\s+"))
+  }
+
+  /** Whether the agent is started without tools; `agy` has no option for that, and another command is not ours to know. */
+  def isolated(): Boolean = agent == "codex" || agent == "claude"
 
   /** Who made a model or an agent, as far as its name tells; null when it does not. */
   static def maker(name: String?): String? {

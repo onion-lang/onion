@@ -219,8 +219,10 @@ You decide one thing: is this implementation acceptable?
   its own kind, so the result warns when both come from one maker.
 - **Nothing is sent without `--with`.** The command then only prints the task. With it, the file goes to
   that agent's service, without the bodies of the methods that have an `ensures`.
-- **The auditor should see only the specification.** `claude` gets no tools, and `codex` no shell. `agy` keeps its
-  tools and could read your files, as could an MCP server that you gave to Codex.
+- **The auditor should see only the specification.** `codex` and `claude` start without
+  your configuration, MCP servers, plugins and shell. Codex then uses its own default model; choose another with `--model`.
+- **`agy` and a command of your own keep their tools.** They may read your files and use the services connected
+  to them. The command warns about it.
 - **"No hole found" is not a proof.** It says that this model found none.
 - **An implementation that never returns, or always throws,** is proved too. The auditor is told not to
   hand one in, but the compiler does not refuse it.

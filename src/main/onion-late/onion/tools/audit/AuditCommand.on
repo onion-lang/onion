@@ -155,6 +155,9 @@ If no such implementation exists, answer with the single word NONE.
     val task = brief()
     var asked = task
     err.println("Sending the specification of " + file.getFileName() + " to " + auditor.shown() + "; bodies without an `ensures` are part of it.")
+    if !auditor.isolated() {
+      err.println("warning: audit: onion cannot turn off the tools of this agent. It may read your files and use the services connected to it.")
+    }
     for var round: Int = 1; round <= rounds; round++ {
       val reply = auditor.ask(asked)
       if reply.failure() != null {

@@ -32,6 +32,7 @@ public:
 def middle(lo: Int, hi: Int): Int
   requires 0 <= lo && lo <= hi
   ensures lo <= result && result <= hi
+  ensures result - lo <= hi - result && hi - result <= result - lo + 1
   = lo + (hi - lo) / 2
 
 def root(n: Int): Int

@@ -44,6 +44,12 @@ public:
       assert(!text.contains("xs"), text)
       assert(!text.contains("in the function"), text)
     }
+
+    test("the array hint names nothing the program did not write") {
+      val text = shown("val r = [\"1,2\"].flatMap { t -> t.toCharArray() }\n")
+      assert(text.contains("`.toList`"), text)
+      assert(!text.contains("split"), text)
+    }
   }
 }
 

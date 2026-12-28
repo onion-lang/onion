@@ -20,6 +20,7 @@ The plugin brings:
 | Part | What it does | Where |
 |---|---|---|
 | Skill | Teaches the language on one page, only when the agent writes Onion | All three |
+| Skill `audit` | Lets a model of another maker [look for holes in the contracts](../guide/contracts.md#let-another-ai-look-for-holes) | All three |
 | MCP server | The tools below | All three |
 | Check after each edit | Runs `onion check` on the project and hands the errors to the agent, which fixes them without asking | Claude Code, Codex |
 | Language server | Go to definition, find references | Claude Code |

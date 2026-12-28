@@ -110,8 +110,10 @@ protected:
     val enss = new ArrayList[AST.Expression]()
     contractClauses(reqs, enss)
     val k = kind(1)
+    val first = peek(1)
     if k == K::LBRACE {
       val b = block()
+      bodyRead(t2, first, enss, anns)
       return new AST.FunctionDeclaration(p(t1), modifiers, c(t2), args, slot(ty), b, tparams, throwsTypes, anns, reqs, enss)
     }
     if k == K::ASSIGN {
@@ -120,6 +122,7 @@ protected:
       eols()
       enterAssignScope()
       val e = term()
+      bodyRead(t2, first, enss, anns)
       eos()
       val bodyElems = new ArrayList[AST.BlockElement]()
       if isVoidReturnType(ty) { bodyElems.add(e) } else { bodyElems.add(new AST.ReturnExpression(p(t1), e)) }
@@ -916,11 +919,13 @@ protected:
     val enss = new ArrayList[AST.Expression]()
     contractClauses(reqs, enss)
     val k = kind(1)
+    val first = peek(1)
     if k == K::ASSIGN {
       next()
       eols()
       enterAssignScope()
       val e = term()
+      bodyRead(t, first, enss, anns)
       eosOrBlockEnd()
       val bodyElems = new ArrayList[AST.BlockElement]()
       if isVoidReturnType(ty) { bodyElems.add(e) } else { bodyElems.add(new AST.ReturnExpression(p(t), e)) }
@@ -930,6 +935,7 @@ protected:
     if k == K::LBRACE {
       leaveSection()
       val b = block()
+      bodyRead(t, first, enss, anns)
       accept(K::SEMI)
       return new AST.MethodDeclaration(p(t), mset, c(t), args, slot(ty), b, tparams, throwsTypes, anns, reqs, enss)
     }

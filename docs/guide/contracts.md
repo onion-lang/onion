@@ -154,7 +154,58 @@ Write `@Loose` on a method whose answer is meant to stay open. It is easy to sea
 `@Verified` may also stand on one method or on a top-level function.
 
 **What it cannot see:** whether the specification is what you wanted, whether a `requires` is
-stricter than it should be, and whether a clause only repeats the code. Read those yourself.
+stricter than it should be, and whether a clause only repeats the code. Read those yourself, and let
+another model look for holes.
+
+## Let another AI look for holes
+
+A proof is only as good as the clause. This one is kept by a `sort` that fills the array with zeros:
+
+```onion
+/** Puts the numbers in order, smallest first. */
+def sort(xs: Int[]): void
+  ensures (0..<xs.length).all { i -> (i..<xs.length).all { j -> xs[i] <= xs[j] } }
+{ ... }
+```
+
+`onion audit` shows the specification, without the bodies, to an AI model. The model must write an
+implementation that is plainly wrong and still proved. The compiler judges it:
+
+```text
+$ onion audit --with codex sort.on
+The specification has a hole: the compiler proves this implementation too.
+WRONG: sort([3, 1, 2]) leaves [0, 0, 0]; anyone would expect [1, 2, 3]
+
+def sort ... {
+  for var i: Int = 0; i < xs.length; i++
+    invariant (0..<i).all { a -> xs[a] == 0 }
+  { xs[i] = 0 }
+}
+
+If this is not acceptable, add an `ensures` that rules it out, and audit again.
+
+Auditor: codex (OpenAI). Author: claude.
+```
+
+You decide one thing: is this implementation acceptable?
+
+| Option | Meaning |
+|---|---|
+| `--with codex`, `claude` or `agy` | who audits. The agent must be installed and signed in |
+| `--with "<command>"` | any program that reads the task from its input and prints the answer |
+| `--model <name>` | the model the agent uses. For a command of your own it is only recorded |
+| `--author <agent>` | who wrote the code |
+| `--rounds <n>` | how often the auditor may try, 3 unless given |
+| `--answer <file>` | judge this implementation, and ask no agent |
+
+- **Choose a model of another maker** than the one that wrote the code. A model tends to be lenient with
+  its own kind, so the result warns when both come from one maker.
+- **Nothing is sent without `--with`.** The command then only prints the task. With it, the file goes to
+  that agent's service, without the bodies of the methods that have an `ensures`.
+- **"No hole found" is not a proof.** It says that this model found none.
+- **An implementation that never returns, or always throws,** is proved too. The auditor is told not to
+  hand one in, but the compiler does not refuse it.
+- The exit code is 0 for no hole, 1 for a hole, and 2 when nothing was audited.
 
 ## Warnings or errors
 

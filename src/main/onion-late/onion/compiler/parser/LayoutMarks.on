@@ -1,17 +1,24 @@
 module onion.compiler.parser
 
 import {
+  java.util.ArrayList
   java.util.HashMap
   java.lang.Integer as JInteger
   java.lang.Long as JLong
 }
 
+/** The body of a `def`: its tokens from `first` through `last`, and the `ensures` clauses and annotations before it. */
+record MarkedBody(name: String, first: Token, last: Token, ensures: Int, annotations: List[String])
+
 /**
  * Where the statements, members, `case`s and access sections of a file begin, for `onion fmt`:
  * a line that starts with one is indented by its block, any other line goes on with the one before.
+ * And the bodies of its methods and functions, for `onion audit`.
  */
 final class LayoutMarks {
   val kinds: HashMap[JLong, JInteger] = new HashMap[JLong, JInteger]()
+
+  val marked: List[MarkedBody] = new ArrayList[MarkedBody]()
 
   static def key(line: Int, column: Int): JLong = JLong::valueOf(((line as Long) << 32) | (column as Long))
 
@@ -24,6 +31,11 @@ public:
   def this { }
 
   def add(line: Int, column: Int, kind: Int): void { kinds.putIfAbsent(key(line, column), JInteger::valueOf(kind)) }
+
+  def body(it: MarkedBody): void { marked.add(it) }
+
+  /** In the order they end. */
+  def bodies(): List[MarkedBody] = marked
 
   def kindAt(line: Int, column: Int): Int {
     val found: JInteger? = kinds.get(key(line, column))

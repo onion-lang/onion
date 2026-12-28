@@ -1,0 +1,117 @@
+import {
+  java.io.PrintStream
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.tools.audit.AuditCommand
+  onion.tools.audit.Specification
+  regression.Invocation
+  regression.ProjectSuite
+}
+
+/** `onion audit`: another model attacks a specification, and the compiler judges what it sends back. */
+class AuditSpec extends ProjectSuite {
+  val clause: String = "ensures (0..<xs.length).all { i -> (i..<xs.length).all { j -> xs[i] <= xs[j] } }"
+  val stated: String = "/** Smallest first. */\ndef order(xs: Int[]): void\n  " + clause + "\n"
+  val pair: String = """def least(a: Int, b: Int): Int ensures result <= a && result <= b && (result == a || result == b) { if a < b { return a }; return b }
+def most(a: Int, b: Int): Int = if a < b { b } else { a }
+"""
+
+  def audit(source: String, args: List[String] = []): Invocation {
+    val directory = scratch()
+    Files::writeString(directory.resolve("a.on"), source)
+    return auditIn(directory, args + ["a.on"])
+  }
+
+  def auditIn(directory: Path, args: List[String]): Invocation =
+    capture((out: PrintStream, err: PrintStream) -> AuditCommand::run(directory, args.toArray(new String[0]), out, err))
+
+  /** The audit of `source` by an auditor that always says `answer`. */
+  def attacked(source: String, answer: String, options: List[String] = []): Invocation {
+    val said = Files::writeString(scratch().resolve("answer.md"), answer)
+    return audit(source, ["--with", "cat " + said, "--rounds", "1"] + options)
+  }
+
+  def block(code: String): String = "Here it is:\n```onion\n" + code + "\n```\n"
+
+  // An array that is all zero is in order, and no clause says that the numbers must stay.
+  val sorting: String = stated + """{
+  for var i: Int = 0; i < xs.length; i++
+    invariant (0..<i).all { a -> xs[a] == 7 }
+  { xs[i] = 7 }
+}
+"""
+  val wrong: String = "// WRONG: order([3, 1]) leaves [0, 0]\n" + sorting.replace("7", "0")
+
+public:
+  def this {
+    test("without an agent the task is printed, and nothing is sent") {
+      val shown = audit(sorting)
+      assertEquals(shown.exitCode(), 0)
+      assert(shown.stdout().contains(stated + "{ /* your body */ }"), shown.stdout())
+      assert(!shown.stdout().contains("xs[i] = 7"), shown.stdout())
+      assertEquals(shown.stderr(), "")
+    }
+
+    test("a method without an ensures keeps its body, as does one that is @Loose") {
+      val seen = new Specification(pair + "@Loose\ndef any(): Int ensures result > 0 = 4\n").outline()
+      assert(seen.contains("result == b) { /* your body */ }\n"), seen)
+      assert(seen.contains("= if a < b { b } else { a }") && seen.contains("ensures result > 0 = 4"), seen)
+    }
+
+    test("a proved implementation that differs is a hole") {
+      val found = attacked(sorting, block(wrong))
+      assertEquals(found.exitCode(), 1)
+      assert(found.stdout().contains("WRONG: order([3, 1]) leaves [0, 0]") && found.stdout().contains("xs[i] = 0"), found.stdout())
+    }
+
+    test("an answer in a file is judged the same way") {
+      val directory = scratch()
+      Files::writeString(directory.resolve("a.on"), sorting)
+      Files::writeString(directory.resolve("b.on"), wrong)
+      assertEquals(auditIn(directory, ["--answer", "b.on", "a.on"]).exitCode(), 1)
+      assertEquals(auditIn(directory, ["--answer", "a.on", "a.on"]).exitCode(), 0)
+    }
+
+    test("what the compiler cannot prove does not count") {
+      val found = attacked(sorting, block(wrong.replace("xs[a] == 0", "true")))
+      assertEquals(found.exitCode(), 0)
+      assert(found.stderr().contains("E0137"), found.stderr())
+    }
+
+    test("a changed clause, an added annotation and a syntax error do not count") {
+      foreach (answer, reason) in [
+        wrong.replace(clause, "ensures true"): "changes more than the bodies",
+        wrong.replace("def order", "@Trusted\ndef order"): "changes more than the bodies",
+        wrong.replace("xs[i] = 0", "xs[i] = = 0"): "does not parse"
+      ] {
+        val found = attacked(sorting, block(answer))
+        assertEquals(found.exitCode(), 0)
+        assert(found.stderr().contains(reason), found.stderr())
+      }
+    }
+
+    test("an auditor may give up, and an answer without code is an error") {
+      assertEquals(attacked(sorting, "NONE\n").exitCode(), 0)
+      assertEquals(attacked(sorting, "I would rather not.\n").exitCode(), 2)
+      assertEquals(audit(sorting, ["--with", "no-such-agent-here"]).exitCode(), 2)
+    }
+
+    test("the result says who audited, and warns when both come from one maker") {
+      val same = attacked(sorting, block(wrong), ["--model", "claude-x", "--author", "claude"]).stdout()
+      assert(same.contains("model claude-x (Anthropic)") && same.contains("Not independent"), same)
+      val other = attacked(sorting, block(wrong), ["--model", "gpt-x", "--author", "claude"]).stdout()
+      assert(other.contains("(OpenAI)") && !other.contains("Not independent") && !other.contains("not known"), other)
+      val unknown = attacked(sorting, block(wrong), ["--author", "claude"]).stdout()
+      assert(unknown.contains("is not known"), unknown)
+    }
+
+    test("only a proved specification is audited") {
+      val broken = audit("def f(n: Int): Int ensures result > n = n\n")
+      assertEquals(broken.exitCode(), 2)
+      assert(broken.stderr().contains("E0136"), broken.stderr())
+      assertEquals(audit("def f(n: Int): Int = n\n").exitCode(), 2)
+    }
+  }
+}
+
+new AuditSpec().run()

@@ -17,6 +17,7 @@ import {
   onion.compiler.CompileWarning
   onion.compiler.CompiledClass
   onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
   onion.compiler.InputSource
   onion.compiler.Location
   onion.compiler.OnionCompiler
@@ -71,14 +72,20 @@ final class SourceCheck {
   val notes: List[String] = new ArrayList[String]()
   var files: Int = 0
 
-  static def compile(names: List[String], texts: List[String], classpath: List[String], functions: List[String]): CompilationResult {
+  // What a file is taken to say, in place of what is on the disk.
+  val instead: Map[Path, String] = new java.util.HashMap[Path, String]()
+  var contracts: ContractMode = ContractMode::Check
+
+  def compile(names: List[String], texts: List[String], classpath: List[String], functions: List[String]): CompilationResult {
     val sources = new ArrayList[InputSource]()
     for var i: Int = 0; i < names.size(); i++ { sources.add(new StringInputSource(texts[i], names[i])) }
-    val config = CompilerConfig::basic(classpath, null, "UTF-8", "", 1000).withRunContracts(false).withCompiledTopLevels(functions)
+    val config = CompilerConfig::basic(classpath, null, "UTF-8", "", 1000).withRunContracts(false).withContracts(contracts).withCompiledTopLevels(functions)
     return new OnionCompiler(config).compileSources(sources)
   }
 
-  static def read(file: Path): String {
+  def read(file: Path): String {
+    val given: String? = instead.get(file)
+    if given != null { return given }
     try {
       return Files::readString(file, StandardCharsets::UTF_8)
     } catch error: IOException {
@@ -153,6 +160,18 @@ public:
   def this(cwd: Path, progress: PrintStream) {
     this.cwd = cwd.toAbsolutePath().normalize()
     this.progress = progress
+  }
+
+  /** Every contract clause must be proved. */
+  def proving(): SourceCheck {
+    contracts = ContractMode::Verify
+    return this
+  }
+
+  /** Checks as if `file` said `text`. */
+  def replacing(file: Path, text: String): SourceCheck {
+    instead.put(file, text)
+    return this
   }
 
   /** Checks one script on its own, with the libraries its `//> using` lines name. */

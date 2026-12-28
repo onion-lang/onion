@@ -400,6 +400,15 @@ protected:
     (marks as LayoutMarks).add(t.beginLine, t.beginColumn, kind)
   }
 
+  /** Notes, for `onion audit`, that the body of `name` began at `first` and has just been read. */
+  def bodyRead(name: Token, first: Token, ensures: List[AST.Expression], annotations: List[AST.Annotation]): void {
+    val marks = layout
+    if marks == null || speculating > 0 { return }
+    val names = new ArrayList[String]()
+    foreach a in annotations { names.add(a.name()) }
+    (marks as LayoutMarks).body(new MarkedBody(name.image, first, lastToken(), ensures.size(), names))
+  }
+
   /** Whether `body` parses from here; the cursor is restored either way. */
   def looksLike(body: () -> void): Boolean {
     val m = mark()

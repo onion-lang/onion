@@ -1,0 +1,83 @@
+module onion.tools.audit
+
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Locale
+  onion.tools.project.OnionProjectFiles
+}
+
+/** What the auditor sent back, or why there is nothing. */
+record AuditorReply(text: String, failure: String?)
+
+/** The agent that attacks a specification: a program that reads the task and prints its answer. */
+final class Auditor {
+  // Long enough for a model that thinks; an agent that hangs still ends.
+  static val MINUTES: Int = 15
+
+  val agent: String
+  val model: String?
+
+  static def has(text: String, words: List[String]): Boolean {
+    foreach w in words { if text.contains(w) { return true } }
+    return false
+  }
+
+  /** The command, which reads the task from its input, except `agy`, which takes it as an argument. */
+  def command(task: String): List[String] {
+    // Each runs without the project: in an empty directory, and with no tools where it can be told so.
+    if agent == "codex" { return withModel(["codex", "exec", "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only"], ["-"]) }
+    if agent == "claude" { return withModel(["claude", "--print", "--no-session-persistence", "--strict-mcp-config", "--tools", ""], []) }
+    if agent == "agy" { return withModel(["agy", "--sandbox"], ["--print", task]) }
+    return java.util.Arrays::asList(agent.trim().split("\\s+"))
+  }
+
+  def withModel(words: List[String], rest: List[String]): List[String] {
+    val out = new ArrayList[String](words)
+    if model != null {
+      out.add("--model")
+      out.add(model as String)
+    }
+    out.addAll(rest)
+    return out
+  }
+
+public:
+  def this(agent: String, model: String?) {
+    this.agent = agent
+    this.model = model
+  }
+
+  /** Who made a model or an agent, as far as its name tells; null when it does not. */
+  static def maker(name: String?): String? {
+    if name == null { return null }
+    val n = (name as String).toLowerCase(Locale::ROOT)
+    if has(n, ["claude", "opus", "sonnet", "haiku", "fable"]) { return "Anthropic" }
+    if has(n, ["codex", "gpt"]) { return "OpenAI" }
+    if n.contains("gemini") { return "Google" }
+    return null
+  }
+
+  /** An agent such as Antigravity offers models of several makers, so the model's name counts first. */
+  def maker(): String? = if model != null { Auditor::maker(model) } else { Auditor::maker(agent) }
+
+  def shown(): String {
+    val by = maker()
+    val name = if model == null { agent } else { agent + ", model " + model }
+    return if by == null { name + " (maker not known)" } else { name + " (" + by + ")" }
+  }
+
+  def ask(task: String): AuditorReply {
+    val directory = Files::createTempDirectory("onion-audit-").toRealPath()
+    try {
+      val done = Proc::command(command(task)).dir(directory.toString()).input(task).timeoutSeconds(MINUTES * 60).capture()
+      if done.timedOut() { return new AuditorReply("", "gave no answer within " + MINUTES + " minutes") }
+      if done.failed() { return new AuditorReply("", "failed with exit code " + done.status() + ": " + (done.stderr() + done.stdout()).strip()) }
+      if done.stdout().isBlank() { return new AuditorReply("", "printed nothing. " + done.stderr().strip()) }
+      return new AuditorReply(done.stdout(), null)
+    } catch failure: RuntimeException {
+      return new AuditorReply("", "could not be started: " + failure.getMessage())
+    } finally { new OnionProjectFiles().deleteTree(directory, directory.getParent()) }
+  }
+}

@@ -88,6 +88,13 @@ final class Judge(val run: SymbolicRun, val names: Map[Int, String], val types: 
     return all
   }
 
+  /** What is known on entry and shares something with `roots`. */
+  def onEntry(roots: List[Int]): List[Int] {
+    val near = withFacts(roots, run.entryFacts())
+    val facts = new HashSet[Int](run.facts().subList(0, run.entryFacts()))
+    return near.stream().filter((f) -> facts.contains(f) && !roots.contains(f)).toList()
+  }
+
   /** The guesses that `roots` rest on, the oldest first. */
   def doubtsUnder(roots: List[Int]): List[Doubt] {
     val out = new ArrayList[Doubt]()
@@ -132,7 +139,9 @@ public:
     val answer = settle(roots, q, CONFLICTS)
     if answer.verdict() == SatSolver::UNSATISFIABLE { return new Answered(Finding::Proved, "", null) }
     if answer.verdict() != SatSolver::SATISFIABLE { return new Answered(Finding::Open, "", new Doubt(q.path(), "hard", "", q.at())) }
-    val doubts = doubtsUnder(roots)
+    val doubts = new ArrayList[Doubt](doubtsUnder(roots))
+    // A `requires` that is not understood may rule this example out.
+    foreach d in doubtsUnder(onEntry(roots)) { if !doubts.contains(d) { doubts.add(d) } }
     if doubts.isEmpty() { return new Answered(Finding::Broken, example(q, simple(q, roots, answer.model()), roots), null, q.goal() == gates.fls) }
     // A way that meets none of the guesses is a real one.
     val sure = new ArrayList[Int](roots)

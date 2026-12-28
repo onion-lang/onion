@@ -112,6 +112,22 @@ public:
   requires 0 <= i && i < xs.length && 0 <= j && j < xs.length
   ensures xs[i] == old(xs[j]) && xs[j] == old(xs[i])
 { val t = xs[i]; xs[i] = xs[j]; xs[j] = t }""")
+    proves("a list that grows", """def grow(xs: java.util.ArrayList[Int]): void
+  ensures xs.size() == old(xs.size()) + 2
+{ xs.add(3); xs.add(4) }""")
+    warns("a list that does not stay as it was", """def look(xs: java.util.ArrayList[Int]): void
+  ensures xs.size() == old(xs.size())
+{ xs.add(3) }""", "W0028 1", [])
+    warns("a list whose new size is not known", """def drop(xs: java.util.ArrayList[Int]): void
+  ensures xs.size() < 9
+{ xs.removeIf((x: Int) -> x > 3) }""", "W0048 1", [])
+    warns("a requires that is not understood gives no false example", """def total(xs: Int[]): Int
+  requires xs.length < 9 && xs.toList.map { x -> x + 1 }.size == 1
+{
+  var s = 0
+  for var i: Int = 0; i < xs.length; i++ invariant s == i { s += xs[i] }
+  return s
+}""", "W0048 5", [])
     proves("a loop against a recursive definition", """def fib(n: Int): Int = if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
 def fast(n: Int): Int
   requires n >= 0 && n < 1000

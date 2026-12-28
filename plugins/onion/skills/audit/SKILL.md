@@ -11,7 +11,8 @@ that the compiler still proves.
 
 1. **Ask the user first** which agent may see the specification, unless they have said so: it is sent to
    that agent's service. Offer one of another maker than yours: `codex` (OpenAI), `claude` (Anthropic), or `agy`
-   with `--model`.
+   with `--model`. `codex` and `claude` run without tools. `agy` keeps its tools and may read the user's files
+   and use connected services: say so before you offer it.
 2. **Run it**, naming yourself as the author:
    `onion audit --with codex --author claude src/cart.on`. It can take minutes for each round.
 3. **Exit code 1, a hole:** show the user the wrong implementation and its `WRONG:` line in plain words, and

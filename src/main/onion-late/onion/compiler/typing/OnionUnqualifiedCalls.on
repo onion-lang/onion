@@ -265,12 +265,15 @@ final class OnionUnqualifiedCalls {
       (finalParams: TypedAST.Term[]) -> new TypedAST.CallStatic(top, method, finalParams))
   }
 
-  /** `old(e)`: allowed in a postcondition and a history, E0107 elsewhere and inside a lambda (#2732). */
+  /**
+   * `old(e)`: allowed in a postcondition and a history, E0107 elsewhere. Inside a lambda only the prover
+   * can tell what it was, so not in a history, which also runs (#2732).
+   */
   def typeOld(node: AST.UnqualifiedMethodCall, context: LocalContext): TypedAST.Term {
     val scope: String? = host.contractScope(context)
     val arg = host.args(node)[0]
     if scope == "Post" || scope == "History" || scope == "Loop" {
-      if context.isClosure() {
+      if context.isClosure() && scope == "History" {
         val inner: TypedAST.Term? = host.typed(arg, context)
         val argType: Object? = if inner != null { (inner as TypedAST.Term).`type`() } else { null }
         host.report(SemanticError::CONTRACT_MISPLACED, node, Items::of("Lambda", onion.compiler.contracts.ExpressionText::of(arg), argType))

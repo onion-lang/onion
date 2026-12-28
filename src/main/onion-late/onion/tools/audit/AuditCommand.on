@@ -5,6 +5,7 @@ import {
   java.nio.file.Files
   java.nio.file.Path
   java.util.ArrayList
+  onion.compiler.toolbox.MessageBundle
   onion.tools.check.Finding
   onion.tools.check.SourceCheck
   onion.tools.project.ProjectFailure
@@ -37,12 +38,19 @@ final class AuditCommand {
     this.specification = new Specification(source)
   }
 
-  /** The errors in the file when it says `text` and every clause must be proved. Nothing of it runs. */
+  /**
+   * The errors in the file when it says `text` and every clause must be proved. Nothing of it runs.
+   * What the top-level code asks of a method is left out: it belongs to no specification.
+   */
   def errors(text: String): List[Finding] {
     val found = new SourceCheck(cwd, err).proving().replacing(file, text).paths([file])
     val base = cwd.toAbsolutePath().normalize()
     val here = new ArrayList[Finding]()
-    foreach f in found.findings() { if f.isError() && base.resolve(f.file()).normalize() == file { here.add(f) } }
+    val script = "'" + MessageBundle::apply("contract.topLevel") + "'"
+    foreach f in found.findings() {
+      if ["E0136", "E0137"].contains(f.code()) && f.message().contains(script) { continue }
+      if f.isError() && base.resolve(f.file()).normalize() == file { here.add(f) }
+    }
     return here
   }
 
@@ -81,13 +89,14 @@ Below is the file with the bodies of the specified methods taken out. Write bodi
    a change nobody asked for, a case that is silently ignored.
 
 Rules:
+- Work from this text alone. Use no tools, and do not look for the file it comes from.
 - Keep everything outside the bodies as it is. Add no annotation and no method.
 - Overflow of `Int` counts as on the JVM. A loop needs `invariant` clauses: `while i < n invariant 0 <= i { ... }`.
 - A body that never returns or always throws does not count. Neither does a harmless difference, such as
   another way to compute the same result.
 
 Answer with the whole file in one ```onion block. Its first line is a comment for the author:
-// WRONG: <a call, what it does now, and what anyone would expect>
+// WRONG: <method>: <a call, what it does now, and what anyone would expect>
 If no such implementation exists, answer with the single word NONE.
 
 ```onion
@@ -111,6 +120,7 @@ If no such implementation exists, answer with the single word NONE.
   static def report(judged: Judgement, answer: String, out: PrintStream): void {
     out.println("The specification has a hole: the compiler proves this implementation too.")
     foreach line in answer.split("\r?\n") { if line.strip().startsWith("// WRONG:") { out.println(line.strip().substring(3)) } }
+    if judged.bodies().size() > 1 { out.println("These bodies differ from yours. Some may be harmless.") }
     foreach body in judged.bodies() {
       out.println()
       out.println("def " + body.name() + " ... " + body.text())
@@ -145,6 +155,9 @@ If no such implementation exists, answer with the single word NONE.
     val task = brief()
     var asked = task
     err.println("Sending the specification of " + file.getFileName() + " to " + auditor.shown() + "; bodies without an `ensures` are part of it.")
+    if !auditor.isolated() {
+      err.println("warning: audit: onion cannot turn off the tools of this agent. It may read your files and use the services connected to it.")
+    }
     for var round: Int = 1; round <= rounds; round++ {
       val reply = auditor.ask(asked)
       if reply.failure() != null {

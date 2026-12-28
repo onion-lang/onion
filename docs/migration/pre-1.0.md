@@ -116,7 +116,7 @@ A call may now be E0006, because more overloads are considered, as in Java. Say 
 | Before | Now | Write |
 |---|---|---|
 | `c.t = 5`, where an `invariant` or `history` of its class names `t` | E0110 | a method or constructor of that class |
-| `old(n)` inside a lambda of an `ensures` or `history` | E0107 | `((o: Int) -> n >= o).call(old(n))` |
+| `old(n)` inside a lambda of a `history` | E0107 | `((o: Int) -> n >= o).call(old(n))` |
 | a `tool` whose called code has an effect that `requires` does not list | E0077 | the capability the error names |
 | a `tool` that lists a capability nothing uses | E0078 | `requires` without it |
 

@@ -1127,13 +1127,15 @@ public:
 
 Fix: use the plain value in a `requires`, or move the condition to an `ensures`.
 
-Inside a lambda, `old(...)` is E0107 even in an `ensures` or a `history`: the method keeps the
-value on entry lives in its own frame, which a lambda cannot read (`result` and the
-parameters can be captured; `old(...)` cannot). Pass the value in as an argument instead:
+Inside a lambda, `old(...)` is E0107 in a `history`, which also runs: the value on entry lives in the
+method's own frame, which a lambda cannot read. Pass the value in as an argument instead:
 
 ```onion
-def f(): void ensures ((o: Int) -> n >= o).call(old(n)) { n = n + 1 }
+history n >= 0 && ((o: Int) -> n >= o).call(old(n))
 ```
+
+An `ensures` takes it inside a lambda: `(0..<xs.length).all { i -> xs[i] == old(xs[i]) }`. The compiler
+proves such a clause. `--contracts runtime` does not check it (`W0026`).
 
 ### `E0108` — a `history` that is not a preorder
 

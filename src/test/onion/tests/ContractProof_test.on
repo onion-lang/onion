@@ -227,6 +227,35 @@ def keep(xs: Int[], ys: Int[]): Int
   for var i: Int = 0; i < xs.length; i++ { xs[i] = 0 }
   return ys[0]
 }""")
+    proves("that the other elements stay as they were", """def swap(xs: Int[], a: Int, b: Int): void
+  requires 0 <= a && a < xs.length && 0 <= b && b < xs.length
+  ensures xs[a] == old(xs[b]) && xs[b] == old(xs[a])
+  ensures (0..<xs.length).all { i -> i == a || i == b || xs[i] == old(xs[i]) }
+{ val t = xs[a]; xs[a] = xs[b]; xs[b] = t }
+def user(xs: Int[]): Int
+  requires xs.length == 5 && xs[3] == 7
+  ensures result == 7
+{ swap(xs, 1, 2); return xs[3] }""")
+    proves("a loop that changes each element once", """def raise(xs: Int[], n: Int): void
+  ensures (0..<xs.length).all { i -> xs[i] == old(xs[i]) + n }
+{
+  for var i: Int = 0; i < xs.length; i++
+    invariant i >= 0 && i <= xs.length
+    invariant (0..<i).all { j -> xs[j] == old(xs[j]) + n }
+    invariant (i..<xs.length).all { j -> xs[j] == old(xs[j]) }
+  { xs[i] += n }
+}""")
+    proves("a field as it was, inside a lambda", """class Bar {
+  var top: Int = 0
+public:
+  def raise(xs: Int[]): void
+    ensures (0..<xs.length).all { i -> xs[i] == old(top) }
+  { for var i: Int = 0; i < xs.length; i++ invariant (0..<i).all { j -> xs[j] == top } invariant top == old(top) { xs[i] = top }; top = 9 }
+}""")
+    warns("a write to an element that should stay", """def put(xs: Int[], at: Int, v: Int): void
+  requires 0 <= at && at < xs.length
+  ensures (0..<xs.length).all { i -> i == at || xs[i] == old(xs[i]) }
+{ xs[at] = v; if at > 0 { xs[0] = v } }""", "W0028 1", ["xs = [", "at = "])
     proves("every element of a list", """def second(xs: List[Int], k: Int): Int
   requires xs.all { x -> x > k } && xs.size > 1 && k > 0
   ensures result > 0 = xs[1]

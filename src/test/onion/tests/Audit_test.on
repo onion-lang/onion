@@ -3,6 +3,7 @@ import {
   java.nio.file.Files
   java.nio.file.Path
   onion.tools.audit.AuditCommand
+  onion.tools.audit.Auditor
   onion.tools.audit.Specification
   regression.Invocation
   regression.ProjectSuite
@@ -103,6 +104,23 @@ public:
       assert(other.contains("(OpenAI)") && !other.contains("Not independent") && !other.contains("not known"), other)
       val unknown = attacked(sorting, block(wrong), ["--author", "claude"]).stdout()
       assert(unknown.contains("is not known"), unknown)
+    }
+
+    test("codex and claude start without tools or the user's configuration, and any other agent gets a warning") {
+      val codex = new Auditor("codex", "gpt-x").command("task")
+      foreach word in ["--ignore-user-config", "apps", "plugins", "multi_agent", "features.shell_tool=false", "gpt-x"] {
+        assert(codex.contains(word), word + " in " + codex)
+      }
+      val claude = new Auditor("claude", null).command("task")
+      foreach word in ["--safe-mode", "--strict-mcp-config", "--tools"] { assert(claude.contains(word), word + " in " + claude) }
+      assert(new Auditor("codex", null).isolated() && new Auditor("claude", null).isolated() && !new Auditor("agy", null).isolated())
+      val other = attacked(sorting, "NONE\n").stderr()
+      assert(other.contains("cannot turn off the tools"), other)
+    }
+
+    test("a call in top-level code that may break a requires does not stop the audit") {
+      val calling = "def f(n: Int): Int requires n > 0 ensures result > 0 = n\nprintln(f(Integer::parseInt(\"3\")))\n"
+      assertEquals(attacked(calling, block(calling.replace("= n\n", "= 1\n"))).exitCode(), 1)
     }
 
     test("only a proved specification is audited") {

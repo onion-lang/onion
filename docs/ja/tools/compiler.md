@@ -157,6 +157,7 @@ onionc --Wno W0001,unused-parameter MyProgram.on
 | `W0026` | `contract-not-enforced` | `--contracts runtime` が実行時に守らない契約の節がある |
 | `W0028` | `ensures-not-proved` | 契約が破れうる（`ensures`、呼び出しでの `requires`、`invariant`）。ソルバーが反例を見つけた |
 | `W0048` | `contract-not-proved` | 契約の節を証明できない。何が足りないかをメッセージが示す |
+| `W0049` | `pattern-hides-local` | リストやレコードのパターンの小文字の名前は新しい値を受け取り、同じ名前のローカル変数を隠します。比べるなら `` `a` `` と書きます |
 | `W0030` | `unmarked-nullable-overload` | `override` のないメソッドが、継承メソッドと `?` かボックス化だけ違うので、オーバーライドではなくオーバーロードになっている |
 | `W0031` | `unknown-import-package` | ワイルドカード import の package にクラスがありません |
 | `W0033` | `function-type-spelling` | 関数型を `Function1[A, B]` と書いています。`A -> B` と書いてください（`onion migrate` が書き換えます） |

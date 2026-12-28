@@ -157,6 +157,7 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 | `W0026` | `contract-not-enforced` | A contract clause is not enforced at run time by `--contracts runtime` |
 | `W0028` | `ensures-not-proved` | A contract can be broken: an `ensures`, a `requires` at a call, or an `invariant`; the solver found a counterexample |
 | `W0048` | `contract-not-proved` | A contract clause could not be proved; the message says what is missing |
+| `W0049` | `pattern-hides-local` | A small name in a list or record pattern binds a new value and hides a local of that name; write `` `a` `` to compare |
 | `W0030` | `unmarked-nullable-overload` | A method without `override` differs from an inherited one only by `?` or boxing, so it is an overload, not an override |
 | `W0031` | `unknown-import-package` | A wildcard import names a package that holds no class |
 | `W0032` | `top-level-val-other-entry` | No longer reported: a class that reads a top-level `val` finds it set |

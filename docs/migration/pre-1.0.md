@@ -178,5 +178,5 @@ These programs still compile and may now do something else. Search your code for
 | `f()` in `def run(f: () -> Int)`, beside a `def f(): Int` of the file or class | the `def` | the parameter | another name, or `this.f()` |
 | `new BigDecimal("1.0") == new BigDecimal("1.00")` | false | true: `==` compares the value | `a.equals(b)` |
 | `show([1, 2])`, with `show[T](x: T)` and `show[E](xs: List[? extends E])` | the first | the more specific one, with `List` | `show([1, 2] as Object)` |
-| `f(() -> "a")`, with `f(x: Object)` and `f(x: Supplier[String])` | the first | the second | `f((() -> "a") as Object)` |
+| `f(() -> "a")`, with `f(x: Object)` and `f(x: Supplier[String])`; also for extension methods | the first | the second | `f((() -> "a") as Object)` |
 | `pick(1)`, with `pick(a: Int)` and `pick(a: Int, b: Int = 2)`; also when the first is inherited | the second, for a method or a function | the first, which needs no default | `pick(1, 2)` |

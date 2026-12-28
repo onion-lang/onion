@@ -222,7 +222,7 @@ class MethodCallGlue {
   }
 
   /** Whether `slot` takes any value at all: `Object`, or a type variable. */
-  static def takesAnything(slot: TypedAST.Type): Boolean {
+  internal static def takesAnything(slot: TypedAST.Type): Boolean {
     val t = if slot is TypedAST.NullableType { (slot as TypedAST.NullableType).innerType() } else { slot }
     return t is TypedAST.TypeVariableType || (t is TypedAST.ClassType && t.name() == "java.lang.Object")
   }

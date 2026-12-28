@@ -178,5 +178,5 @@ Java と同じように、より多くのオーバーロードが候補になり
 | ファイルかクラスに `def f(): Int` があるときの、`def run(f: () -> Int)` の中の `f()` | `def` の関数 | 引数 | 別の名前にするか、`this.f()` |
 | `new BigDecimal("1.0") == new BigDecimal("1.00")` | false | true。`==` は値を比べます | `a.equals(b)` |
 | `show[T](x: T)` と `show[E](xs: List[? extends E])` があるときの `show([1, 2])` | 前者を呼ぶ | より具体的な、`List` の方を呼ぶ | `show([1, 2] as Object)` |
-| `f(x: Object)` と `f(x: Supplier[String])` があるときの `f(() -> "a")` | 前者を呼ぶ | 後者を呼ぶ | `f((() -> "a") as Object)` |
+| `f(x: Object)` と `f(x: Supplier[String])` があるときの `f(() -> "a")`。拡張メソッドでも同じです | 前者を呼ぶ | 後者を呼ぶ | `f((() -> "a") as Object)` |
 | `pick(a: Int)` と `pick(a: Int, b: Int = 2)` があるときの `pick(1)`。前者が継承したものでも同じです | メソッドと関数では後者を呼ぶ | デフォルト値の要らない前者を呼ぶ | `pick(1, 2)` |

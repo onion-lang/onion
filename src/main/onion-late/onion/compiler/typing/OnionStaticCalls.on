@@ -66,7 +66,7 @@ public:
     }
     if zeroArg != null {
       val m = zeroArg as TypedAST.Method
-      if ensureAccessible(node, m) { return new TypedAST.CallStatic(typeRef, m, new TypedAST.Term[0]) }
+      if ensureAccessible(node, m) { return new TypedAST.CallStatic(node.location(), typeRef, m, new TypedAST.Term[0]) }
       return Absent::noTerm()
     }
     host.report(SemanticError::FIELD_NOT_FOUND, node, Items::of(typeRef, node.name()))
@@ -163,7 +163,7 @@ public:
       }
       val classSubst = host.classSubstitution(typeRef)
       return host.buildCall(node, m, params, node.typeArgsList(), classSubst, expected, context, args,
-        (finalParams: TypedAST.Term[]) -> (new TypedAST.CallStatic(typeRef, m, finalParams) as TypedAST.Term))
+        (finalParams: TypedAST.Term[]) -> (new TypedAST.CallStatic(node.location(), typeRef, m, finalParams) as TypedAST.Term))
     }
     if pick.kind() == 2 {
       host.ambiguousMethod(node, CallBits::applicable(pick.first()).method(), CallBits::applicable(pick.second()).method(), node.name(), host.types(params))
@@ -257,7 +257,7 @@ public:
     // An untyped lambda skipped the `[T: Trait]` dictionaries on this path (#3228).
     val processed: TypedAST.Term[]? = host.injectDictionaries(node, m, prepared as TypedAST.Term[], classSubst, methodSubst, context)
     if processed == null { return Absent::noTerm() }
-    return host.castResult(new TypedAST.CallStatic(typeRef, m, processed as TypedAST.Term[]), m, classSubst, methodSubst)
+    return host.castResult(new TypedAST.CallStatic(node.location(), typeRef, m, processed as TypedAST.Term[]), m, classSubst, methodSubst)
   }
 
   def withNamedArgs(node: AST.StaticMethodCall, typeRef: TypedAST.ClassType, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
@@ -282,7 +282,7 @@ public:
     val params: TypedAST.Term[]? = host.processNamedArguments(node, args, m, context, pretyped)
     if params == null { return Absent::noTerm() }
     return host.buildNamedCall(node, m, params as TypedAST.Term[], node.typeArgsList(), host.classSubstitution(typeRef), expected, context, args,
-      (finalParams: TypedAST.Term[]) -> (new TypedAST.CallStatic(typeRef, m, finalParams) as TypedAST.Term))
+      (finalParams: TypedAST.Term[]) -> (new TypedAST.CallStatic(node.location(), typeRef, m, finalParams) as TypedAST.Term))
   }
 }
 
@@ -455,7 +455,7 @@ public:
     val params: TypedAST.Term[]? = host.processNamedArguments(node, args, method, context, pretyped)
     if params == null { return host.lookupError() }
     return Items::of(host.buildNamedCall(node, method, params as TypedAST.Term[], node.typeArgsList(), host.classSubstitution(typeRef),
-      expected, context, args, (finalParams: TypedAST.Term[]) -> (new TypedAST.CallStatic(typeRef, method, finalParams) as TypedAST.Term)))
+      expected, context, args, (finalParams: TypedAST.Term[]) -> (new TypedAST.CallStatic(node.location(), typeRef, method, finalParams) as TypedAST.Term)))
   }
 
   /** The one type of `imported` whose method fits the arguments that need no expected type, with those arguments. */

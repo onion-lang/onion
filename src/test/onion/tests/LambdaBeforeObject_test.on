@@ -48,6 +48,18 @@ public:
       assertEquals("object", inClass(OBJECT + "static def t(x: Supplier[Int]): String = \"supplier\"", "H::t(() -> \"a\")"))
     }
 
+    test("an extension method asks for the function first too") {
+      val ext = "import { java.util.function.Supplier }\nextension String {\n  def put(o: Object): String = \"object\"\n" +
+        "  def put(s: Supplier[String]): String = \"supplier \" + s.get()\n" +
+        "  def two(o: Object, n: Int): String = \"object\"\n  def two(s: Supplier[Int], n: Object): String = \"supplier\"\n}\n"
+      def of(call: String): String = ext + "class M { public: static def main(args: String[]): String { return " + call + " } }"
+      assertSuccess("supplier x", runScript(of("\"a\".put(() -> \"x\")"), "None"))
+      assertSuccess("supplier x", runScript(of("\"a\".put { \"x\" }"), "None"))
+      assertSuccess("object", runScript(of("\"a\".put(\"x\")"), "None"))
+      assertSuccess("object", runScript(of("\"a\".put(() -> 5)"), "None"))
+      assertSuccess("object", runScript(of("\"a\".two(() -> 1, 2)"), "None"))
+    }
+
     test("a cast picks the object") {
       assertEquals("object", inClass(OBJECT + SUPPLIER, "H::t((() -> \"a\") as Object)"))
     }

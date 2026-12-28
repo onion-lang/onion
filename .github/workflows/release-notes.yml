@@ -1,0 +1,46 @@
+name: release-notes
+
+# Writes the text of a GitHub release from the repository: docs/releases/<version>.md, the
+# version's changelog entries, and GitHub's list of pull requests.
+# release.yml starts it for every release. To write the text again, for example after a change to
+# docs/releases/, run it by hand from main. It changes the text only, never a tag or a file.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release to write, including the leading v (e.g. v0.5.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Run only from main or from the release's own tag
+        env:
+          TAG: ${{ inputs.version }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || {
+            echo "::error::Expected vX.Y.Z or vX.Y.Z-qualifier"; exit 1; }
+          [[ "$GITHUB_REF" == refs/heads/main || "$GITHUB_REF" == "refs/tags/$TAG" ]] || {
+            echo "::error::$GITHUB_REF is neither main nor the tag $TAG"; exit 1; }
+      - uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4.9.1
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Write the text of the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.version }}
+        run: |
+          ./scripts/changelog/changelog.on notes "${TAG#v}" > "$RUNNER_TEMP/notes.md"
+          echo >> "$RUNNER_TEMP/notes.md"
+          gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" -f "tag_name=$TAG" --jq .body >> "$RUNNER_TEMP/notes.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

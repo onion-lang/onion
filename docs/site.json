@@ -7,7 +7,7 @@
   "edit": "https://github.com/onion-lang/onion/edit/main/docs/",
   "logo": "assets/onion-logo.svg",
   "favicon": "assets/favicon.svg",
-  "exclude": ["superpowers/", "evolution/", "refactoring/", "compilation-speed.md"],
+  "exclude": ["superpowers/", "evolution/", "releases/", "refactoring/", "compilation-speed.md"],
   "languages": {"ja": "日本語"},
   "translations": ["zh-Hans", "zh-Hant", "es", "pt-BR", "ko", "fr", "de", "ru", "it", "tr", "vi", "id"],
   "nav": [

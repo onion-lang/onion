@@ -4,7 +4,9 @@
 // Each PR adds its own file, changelog.d/<issue>-<slug>.md, instead of editing CHANGELOG.md,
 // so two open PRs never conflict over the same lines. The PR that cuts a release runs `cut` to
 // move every fragment, together with anything still written directly under [Unreleased], under
-// the new version heading. Run it from the repository root (or pass --root).
+// the new version heading. `notes` prints the text of a GitHub release: docs/releases/<version>.md,
+// if there is one, and then the version's entries.
+// Run it from the repository root (or pass --root).
 
 import {
   java.io.File
@@ -139,6 +141,12 @@ class Changelog(val root: String) {
     return new Document(lines.subList(0, start + 1), lines.subList(start + 1, end), lines.subList(end, lines.size))
   }
 
+  static def requireVersion(version: String): void {
+    if !version.matches("\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.]+)?") {
+      throw new ChangelogError("'" + version + "' is not a version like 0.147.0 (no leading v)")
+    }
+  }
+
   static def joined(lines: List[String]): String = String::join("\n", lines).replaceFirst("\\n+\\z", "")
 
 public:
@@ -183,14 +191,26 @@ public:
     return if text.isEmpty() { "(nothing unreleased)" } else { text }
   }
 
+  /** A release's page: what docs/releases/<version>.md says, then the entries. Before `cut` they are the fragments. */
+  def notes(version: String): String {
+    requireVersion(version)
+    val introduction = new File(root, "docs/releases/" + version + ".md")
+    val lines = linesOf(Files::readText(document))
+    val heading = "## [" + version + "]"
+    var start = 0
+    while start < lines.size && !lines[start].startsWith(heading) { start++ }
+    var end = start + 1
+    while end < lines.size && !lines[end].startsWith("## ") { end++ }
+    val entries = if start < lines.size { joined(trimBlank(lines.subList(start + 1, end))) } else { preview() }
+    return if introduction.exists() { Files::readText(introduction).strip() + "\n\n" + entries } else { entries }
+  }
+
   /** GitHub shows a long Markdown file as plain text: one of 320 KB was, one of 200 KB was not. */
   def isTooLong(): Boolean = document.length() > 200000L
 
   /** Write the release section, delete the fragments it used and return their names. */
   def cut(version: String, date: String): List[String] {
-    if !version.matches("\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.]+)?") {
-      throw new ChangelogError("'" + version + "' is not a version like 0.147.0 (no leading v)")
-    }
+    requireVersion(version)
     val text = Files::readText(document)
     val heading = "## [" + version + "]"
     if linesOf(text).exists { line -> line.startsWith(heading) } {
@@ -214,10 +234,11 @@ public:
 
 /** The command line, apart from `main` so the tests can run it and read what it prints. */
 class ChangelogCommand(val out: PrintStream, val err: PrintStream) {
-  static val USAGE: String = """usage: changelog.on [--root DIR] check | preview | cut VERSION [--date YYYY-MM-DD]
+  static val USAGE: String = """usage: changelog.on [--root DIR] check | preview | notes VERSION | cut VERSION [--date YYYY-MM-DD]
 
   check              validate every fragment
   preview            print what the next release will say
+  notes 0.147.0      print the text of the version's GitHub release
   cut 0.147.0        write the release section and delete the fragments
 
   --root DIR         the repository (default: the current directory)
@@ -233,6 +254,7 @@ class ChangelogCommand(val out: PrintStream, val err: PrintStream) {
     command match {
       case "check" => out.println(changelog.fragments().size() + " fragment(s) OK")
       case "preview" => out.println(changelog.preview())
+      case "notes" => out.println(changelog.notes(version))
       case _ =>
         foreach name in changelog.cut(version, date) { out.println("consumed changelog.d/" + name) }
         if changelog.isTooLong() {
@@ -251,11 +273,12 @@ public:
       return 0
     }
     val cutting = words.contains("cut")
-    val parsed = Cli::tryParse(args, if cutting { "command,root=,version,date=" } else { "command,root=" })
+    val parsed = Cli::tryParse(args,
+      if cutting { "command,root=,version,date=" } else if words.contains("notes") { "command,root=,version" } else { "command,root=" })
     if !parsed.isOk() { return misused(String::join("; ", parsed.defects().map { d -> d.toString() })) }
     val values = parsed.get()
     val command = values[0]
-    if !["check", "preview", "cut"].contains(command) { return misused("unknown command: " + command) }
+    if !["check", "preview", "notes", "cut"].contains(command) { return misused("unknown command: " + command) }
     val root = values[1] ?: "."
     // Without this, `check` in the wrong directory would find no fragments and call that OK.
     if !Files::exists(new File(root, "CHANGELOG.md")) {
@@ -264,7 +287,7 @@ public:
     }
     try {
       val today = LocalDate::now(ZoneOffset::UTC).toString()
-      execute(new Changelog(root), command, if cutting { values[2] } else { "" }, if cutting { values[3] ?: today } else { today })
+      execute(new Changelog(root), command, if values.size > 2 { values[2] ?: "" } else { "" }, if cutting { values[3] ?: today } else { today })
       return 0
     } catch e: ChangelogError {
       err.println("error: " + e.getMessage())

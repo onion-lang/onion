@@ -150,6 +150,12 @@ jobs:
             release-artifacts/onion-${VERSION}.jar \
             release-artifacts/onion-dist-${VERSION}.zip \
             release-artifacts/checksums.txt
+      - name: Write the release notes
+        # On its own, so a problem with the text cannot fail the release. Until it has run, the
+        # release shows the notes that GitHub generated above.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release-notes.yml --ref "${{ steps.tag.outputs.tag }}" -f "version=${{ steps.tag.outputs.tag }}" --repo "${{ github.repository }}"
       - name: Redeploy the docs from the release tag
         # The docs site shows the latest release, not unreleased work on `main`. A release
         # created with GITHUB_TOKEN does not fire `release: published`, so dispatch it here.

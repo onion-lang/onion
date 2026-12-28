@@ -109,6 +109,27 @@ Intro.
       assert(Files::exists(fragment("2401-a.md")))
     }
 
+    test("notes prints a version's introduction and its entries, before and after the cut") {
+      write("2401-a.md", "### Added\n\n- **New thing (#2401).**\n")
+      Files::mkdirs(root + "/docs/releases")
+      Files::writeText(root + "/docs/releases/0.147.0.md", "Onion 0.147.0 is new.\n")
+      val expected = ["Onion 0.147.0 is new.", "", "### Added", "", "- **New thing (#2401).**", "",
+        "### Fixed", "", "- **Direct entry (#100).**", "  - Before: old."]
+      val before = changelogWith(["notes", "0.147.0"])
+      assertEquals(before.err(), "")
+      assertEquals(before.out().lines().toList(), expected)
+      changelogWith(["cut", "0.147.0"])
+      write("2500-later.md", "### Added\n\n- **For the release after it.**\n")
+      assertEquals(changelogWith(["notes", "0.147.0"]).out().lines().toList(), expected)
+      foreach name in ["/docs/releases/0.147.0.md", "/docs/releases", "/docs"] { Files::delete(root + name) }
+    }
+
+    test("notes needs no introduction, and refuses a bad version") {
+      assertEquals(changelogWith(["notes", "0.146.0"]).out().lines().toList(), ["### Fixed", "", "- **Released entry (#90).**"])
+      assertContains(changelogWith(["notes", "../0.146.0"]).err(), "not a version")
+      assertEquals(changelogWith(["notes"]).status(), 2)
+    }
+
     test("check rejects a malformed fragment and names it") {
       write("1-ok.md", "### Fixed\n\n- **Fine.**\n")
       write("2-unknown.md", "### Fixes\n\n- **Typo in the section.**\n")

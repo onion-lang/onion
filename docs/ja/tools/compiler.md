@@ -155,7 +155,8 @@ onionc --Wno W0001,unused-parameter MyProgram.on
 | `W0024` | `history-not-checked` | `history` が名指すフィールドにメソッドが書き込むが、`history` が保たれるかをどの検査も決めていない |
 | `W0025` | `override-breaks-contract` | オーバーライドが継承した契約を壊しうる。ソルバーが反例を見つけた |
 | `W0026` | `contract-not-enforced` | `--contracts runtime` が実行時に守らない契約の節がある |
-| `W0028` | `ensures-not-proved` | メソッドが `ensures` を破りうる。ソルバーが反例を見つけた |
+| `W0028` | `ensures-not-proved` | 契約が破れうる（`ensures`、呼び出しでの `requires`、`invariant`）。ソルバーが反例を見つけた |
+| `W0048` | `contract-not-proved` | 契約の節を証明できない。何が足りないかをメッセージが示す |
 | `W0030` | `unmarked-nullable-overload` | `override` のないメソッドが、継承メソッドと `?` かボックス化だけ違うので、オーバーライドではなくオーバーロードになっている |
 | `W0031` | `unknown-import-package` | ワイルドカード import の package にクラスがありません |
 | `W0033` | `function-type-spelling` | 関数型を `Function1[A, B]` と書いています。`A -> B` と書いてください（`onion migrate` が書き換えます） |
@@ -185,20 +186,20 @@ onionc --contract-samples 500 MyProgram.on
 onionc --contract-seed 7 MyProgram.on
 ```
 
-### `--contracts <off|check|runtime>`
+### `--contracts <off|check|runtime|verify>`
 
-契約の節（メソッドの `requires` と `ensures`、クラスの `invariant` と `history`）を受け付けて、
-静的に検査します。これはプレビュー機能です（RFC #2557）。既定は `check` で、`off` のとき節は
-このフラグを示すエラーになります。契約が黙って無視されることはありません。
+[契約](../guide/contracts.md)（メソッドの `requires` と `ensures`、クラスの `invariant` と
+`history`）の扱いを決めます。これはプレビュー機能です（RFC #2557）。
 
-`check` は節を型付けして、静的検査を行います。**プログラムの実行時には何も強制されません。**
-`runtime` は同じ検査に加えて、各 `requires` 節を実行時に守ります。偽のとき、メソッドは本体を
-実行する前に `onion.ContractViolation`（`AssertionError`）を投げ、メッセージに節とメソッドを
-示します。`ensures`、`invariant`、`history` のガードはまだ作られていません。`verify`（証明）は
-予約された名前で、何かを検査するようになるまで、コマンドラインは受け付けません。
+| モード | 破れる節や証明できない節は |
+|---|---|
+| `check`（既定） | 警告になります。実行中は何も検査しません |
+| `verify` | エラーになります |
+| `runtime` | 警告になり、実行中にも検査されます。偽のときは `onion.ContractViolation`（`AssertionError`）を投げます。ループの `invariant` は証明だけです |
+| `off` | 使えません。どの節もこのフラグを示すエラーになるので、黙って無視されることはありません |
 
 ```bash
-onionc --contracts check MyProgram.on
+onionc --contracts verify MyProgram.on
 ```
 
 ### `--effects`

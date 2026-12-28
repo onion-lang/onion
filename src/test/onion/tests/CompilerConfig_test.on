@@ -34,11 +34,9 @@ public:
       assert(CompilerConfig::withJars(base, []) === base)
     }
 
-    test("the reserved verification mode parses but cannot be selected") {
+    test("a contract mode is read by name, in any case") {
       assertEquals(ContractMode::fromNameOrNull("VERIFY"), ContractMode::Verify)
-      assert(!ContractMode::isAvailable(ContractMode::Verify))
       assert(ContractMode::fromNameOrNull("bad") == null)
-      assertEquals(ContractMode::accepted().map { mode -> ContractMode::flagName(mode) }, ["off", "check", "runtime"])
     }
   }
 }

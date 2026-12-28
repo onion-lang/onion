@@ -67,7 +67,7 @@ Onionは、JVMバイトコードにコンパイルされる静的型付けのオ
 - `--warn <off|on|error>` - 警告レベルを設定
 - `--Wno <codes>` - 特定の警告を抑制 (例: W0001,unused-parameter)
 - `--contract-seed <n>` / `--contract-samples <n>` - 引数を持つ述語のサンプリングを制御。偽になったサンプルは、それを作った設定を報告する
-- `--contracts <off|check|runtime>` - 契約の節（メソッドの `requires`/`ensures`、クラスの `invariant`/`history`）を受け付けて静的に検査する。プレビュー機能（RFC #2557）で、既定は `check`（オン）。`off` のとき節は無視されずエラーになる。`runtime` は各 `requires` 節も実行時に守る（`onion.ContractViolation` を投げる）。`verify` は予約され、拒否される
+- `--contracts <off|check|runtime|verify>` - 契約の節（メソッドの `requires`/`ensures`、クラスの `invariant`/`history`、ループの `invariant`）を静的に証明する。プレビュー機能（RFC #2557）。`check`（既定）は反例（`W0028`）か足りないもの（`W0048`）を警告する。`verify` はどちらもエラー（E0136、E0137）にし、クラスやメソッドの `@Verified` も同じ。`runtime` は実行時にも節を守る（`onion.ContractViolation`）。`off` では節がエラーになる。ガイド: `docs/ja/guide/contracts.md`
 - `--print-classpath` - `onionc` のみ: 出力を実行するための classpath（`-d` のディレクトリまたは `.`、`-classpath`、ファイルの `//> using dep` ディレクティブが解決する jar の順）をプラットフォームの区切り文字で標準出力に表示し、コンパイルせずに終了する
 - `--stacktrace` - 未捕捉の実行時エラーで生のJVMスタックトレースを表示する（既定ではスクリプト自身のフレームのみを含む診断形式のレポートになる）
 - `ONION_DAEMON=1` (環境変数) - `onionc` と `onion script.on` は常駐デーモン（`onion.tools.daemon`）経由でコンパイルする。デーモンは初回利用時に起動し、スクリプトのクラスは呼び出し元プロセスに戻って実行される。デーモンに接続できない場合はプロセス内コンパイルにフォールバックする。`java -cp onion.jar onion.tools.daemon.DaemonClient stop|status` で制御できる
@@ -699,6 +699,7 @@ try {
 | tool内の未宣言の副作用 | 呼び出し箇所でE0077 — 本体の効果は推移的に推論され、`requires { read(src), write(dst), console, unknown }`と照合される。過剰申告はE0078、不正なcapabilityはE0079。リストにないJava呼び出しは`unknown`として明示的に許可する必要がある |
 | コメントを保持したい場合の`shape doc = json` | `shape doc = config` — コメント付きの`key = value`形式ファイル向けのLOSSLESSなshape。`parseLossless`は`Residue`（コメント、空白、キー順序、未知キー、値の表記）を保持し、`r.edit { v -> v.copy(port = 9090) }.render()`は該当する値のスロットだけを書き換える |
 | その場しのぎのカスタムフォーマット実装 | `class MyShape conforms Shape[T]` — ユーザー定義のshapeはコンビネータとOutcome/Defectを無償で得られる。ビルドが`parse(print(v)) == v`を標本の値で確かめ、元に戻らない値があればE0114（書ける値の範囲は`printable`をオーバーライドして示す） |
+| ループやメソッドが正しいことを祈る | `def root(n: Int): Int requires n >= 0 ensures result * result <= n { ... while c invariant r * r <= n { ... } }` - すべての入力について証明される。クラスの `@Verified` は仕様の抜けを拒む（メソッドの `@Loose` は許す） |
 | recordの中でしかチェックできない主張 | トップレベルに`def addsUp(): Boolean ensures result = f(2) == 4` — レコードの中と同じくビルド時に実行される契約の述語。偽ならE0113 |
 | 未知の`--effects` | `onionc --effects` / `onion --effects file.on`は各メソッドの推論された効果集合を表示する（`read write net exec env clock rand console unknown`。空なら`pure`） |
 

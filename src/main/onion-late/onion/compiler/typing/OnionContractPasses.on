@@ -2,10 +2,7 @@ module onion.compiler.typing
 
 import {
   java.util.ArrayList
-  java.util.Collections
-  java.util.HashMap
   java.util.HashSet
-  java.lang.Integer as JInteger
   onion.compiler.AST
   onion.compiler.Absent
   onion.compiler.Location
@@ -13,112 +10,13 @@ import {
   onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.Types::*
-  onion.compiler.contracts.ExpressionText
-  onion.compiler.contracts.ProofKind
-  onion.compiler.toolbox.MessageBundle
 }
 
 /**
- * The contract passes of typing, written in Onion: history shapes, the order of defaults, the
- * proofs of an `ensures` and of an override, and the framing rules.
+ * The contract passes of typing, written in Onion: history shapes, the order of defaults, and
+ * the framing rules. OnionContractProofs does the proofs.
  */
 final class OnionContractPasses {
-
-  static def methodsOf(host: ContractPassHost, c: AST.ClassDeclaration): ArrayList[AST.MethodDeclaration] {
-    val out = new ArrayList[AST.MethodDeclaration]()
-    foreach member in membersOf(host, c) {
-      if member is AST.MethodDeclaration { out.add(member as AST.MethodDeclaration) }
-    }
-    return out
-  }
-
-  static def membersOf(host: ContractPassHost, c: AST.ClassDeclaration): ArrayList[AST.MemberDeclaration] {
-    val out = new ArrayList[AST.MemberDeclaration]()
-    val first: Object? = c.defaultSectionOrNull()
-    if first != null { out.addAll(host.members(first as AST.AccessSection)) }
-    foreach section in c.sectionsList() { out.addAll(host.members(section)) }
-    return out
-  }
-
-  static def isInt(t: AST.TypeNode?): Boolean {
-    if t == null { return false }
-    val d = (t as AST.TypeNode).desc()
-    return d is AST.PrimitiveType && (d as AST.PrimitiveType).kind().name() == "int"
-  }
-
-  static def isStatic(m: AST.MethodDeclaration): Boolean = (m.modifiers() & AST::M_STATIC()) != 0
-
-  static def trusted(m: AST.MethodDeclaration): Boolean {
-    foreach a in m.annotationsList() {
-      if a.name() == "Trusted" { return true }
-    }
-    return false
-  }
-
-  static def byName(classes: AST.ClassDeclaration[]): HashMap[String, AST.ClassDeclaration] {
-    val map = new HashMap[String, AST.ClassDeclaration]()
-    foreach c in classes { map.put(c.name(), c) }
-    return map
-  }
-
-  /** The class and its superclasses among `classes`, stopping at the first one met again. */
-  static def chain(host: ContractPassHost, cls: AST.ClassDeclaration, classes: HashMap[String, AST.ClassDeclaration],
-                   withSelf: Boolean): ArrayList[AST.ClassDeclaration] {
-    val seen = new ArrayList[AST.ClassDeclaration]()
-    if withSelf { seen.add(cls) }
-    var c = cls
-    var going = true
-    while going {
-      val superType = c.superClass()
-      val name: String? = if superType == null { null } else { ContractClasses::supertypeName(superType) }
-      val parent: AST.ClassDeclaration? = if name == null { null } else { classes.get(name as String) }
-      if parent == null || seen.contains(parent) {
-        going = false
-      } else {
-        val p = parent as AST.ClassDeclaration
-        seen.add(p)
-        c = p
-      }
-    }
-    return seen
-  }
-
-  static def intFields(host: ContractPassHost, chain: ArrayList[AST.ClassDeclaration]): ArrayList[String] {
-    val out = new ArrayList[String]()
-    foreach c in chain {
-      foreach member in membersOf(host, c) {
-        if member is AST.FieldDeclaration {
-          val f = member as AST.FieldDeclaration
-          if isInt(f.typeRef()) { out.add(f.name()) }
-        }
-      }
-    }
-    return out
-  }
-
-  static def invariants(chain: ArrayList[AST.ClassDeclaration]): ArrayList[AST.Expression] {
-    val out = new ArrayList[AST.Expression]()
-    foreach c in chain { out.addAll(c.invariantsList()) }
-    return out
-  }
-
-  static def callees(host: ContractPassHost, chain: ArrayList[AST.ClassDeclaration]): ArrayList[AST.MethodDeclaration] {
-    val out = new ArrayList[AST.MethodDeclaration]()
-    for var i: Int = chain.size() - 1; i >= 0; i-- { out.addAll(methodsOf(host, chain[i])) }
-    return out
-  }
-
-  /** `k = v, ...` sorted by name. */
-  static def shown(before: java.util.Map[String, JInteger]): String {
-    val keys = new ArrayList[String](before.keySet())
-    Collections::sort(keys)
-    val out = new StringBuilder()
-    foreach k in keys {
-      if out.length() > 0 { out.append(", ") }
-      out.append(k).append(" = ").append(before.get(k))
-    }
-    return out.toString()
-  }
 
   static def absent(): AST.Expression {
     val none: AST.Expression? = null
@@ -211,13 +109,6 @@ final class OnionContractPasses {
     return out
   }
 
-  static def report(host: ContractPassHost, file: String, at: Location, key: String, a: String, b: String?): void {
-    val items = if b == null { new Object[1] } else { new Object[2] }
-    items[0] = a
-    if b != null { items[1] = b }
-    host.report(file, at, MessageBundle::apply(key, items))
-  }
-
 public:
   def this {}
 
@@ -229,117 +120,6 @@ public:
 
   def schedule(names: String[], mentions: String[][], topLevelReads: String[][]): DefaultSchedule =
     new DefaultOrder(names, mentions, topLevelReads).plan()
-
-  def verifyEnsures(host: ContractPassHost, units: AST.CompilationUnit[]): void {
-    val classes = ContractClasses::declarations(units)
-    val owners = ContractClasses::unitsOfClasses(units)
-    val named = byName(classes)
-    for var i: Int = 0; i < classes.length; i++ {
-      val cls = classes[i]
-      val chain = chain(host, cls, named, true)
-      val fields = intFields(host, chain)
-      val invariants = invariants(chain)
-      val callees = callees(host, chain)
-      val none = new ArrayList[AST.Expression]()
-      foreach m in methodsOf(host, cls) {
-        if m.block() != null && !m.ensuresList().isEmpty() && !trusted(m) {
-          val ensures = new ArrayList[AST.Expression](m.ensuresList())
-          val answer = host.proveEnsures(m, ensures, invariants, fields, callees, new String[0])
-          if answer.kind() == ProofKind::Proved {
-            // A proof may lean on a class invariant only once something checks it (#2602, #2672).
-            val leans = !invariants.isEmpty() &&
-              host.proveEnsures(m, ensures, none, fields, callees, new String[0]).kind() != ProofKind::Proved
-            if !leans {
-              host.onProved(cls.name(), m.name(), m.location())
-              val text = new StringBuilder()
-              foreach e in ensures {
-                if text.length() > 0 { text.append(" && ") }
-                text.append(ExpressionText::of(e))
-              }
-              host.proved(cls.name() + "." + m.name() + ": " + text.toString())
-            }
-          } else if answer.kind() == ProofKind::Counterexample {
-            val values = shown(answer.before())
-            // No bindings means the body breaks the ensures for any input (#3265).
-            if values.isEmpty() {
-              report(host, owners[i].sourceFile(), m.location(), "warning.W0028.everyCall", m.name(), null)
-            } else {
-              report(host, owners[i].sourceFile(), m.location(), "warning.W0028", m.name(), values)
-            }
-          }
-        }
-      }
-    }
-  }
-
-  def checkOverrides(host: ContractPassHost, units: AST.CompilationUnit[]): void {
-    val classes = ContractClasses::declarations(units)
-    val owners = ContractClasses::unitsOfClasses(units)
-    val named = byName(classes)
-    for var i: Int = 0; i < classes.length; i++ {
-      val cls = classes[i]
-      val supers = chain(host, cls, named, false)
-      if !supers.isEmpty() {
-        val chain = new ArrayList[AST.ClassDeclaration]()
-        chain.add(cls)
-        chain.addAll(supers)
-        val fields = intFields(host, chain)
-        val invariants = invariants(chain)
-        val callees = callees(host, chain)
-        val ancestors = new ArrayList[AST.MethodDeclaration]()
-        foreach s in supers { ancestors.addAll(methodsOf(host, s)) }
-        foreach sub in methodsOf(host, cls) {
-          if sub.block() != null && !isStatic(sub) {
-            // Every ancestor it overrides that promises something: a clause-less override between does not end it.
-            var said: String? = null
-            foreach p in ancestors {
-              if said == null && !isStatic(p) && p.name() == sub.name() && p.argsList().size() == sub.argsList().size() &&
-                  (!p.requiresList().isEmpty() || !p.ensuresList().isEmpty()) {
-                said = checkOverride(host, p, sub, invariants, fields, callees)
-              }
-            }
-            if said != null { host.report(owners[i].sourceFile(), sub.location(), said as String) }
-          }
-        }
-      }
-    }
-  }
-
-  def checkOverride(host: ContractPassHost, sup: AST.MethodDeclaration, sub: AST.MethodDeclaration,
-                    invariants: ArrayList[AST.Expression], fields: ArrayList[String],
-                    callees: ArrayList[AST.MethodDeclaration]): String? {
-    // The base's clauses name its own parameters: read them as the override's, by position.
-    val supArgs = sup.argsList()
-    val subArgs = sub.argsList()
-    val aliases = new ArrayList[String]()
-    val subNames = new HashSet[String]()
-    foreach a in subArgs { subNames.add(a.name()) }
-    val shared = Math::min(supArgs.size(), subArgs.size())
-    for var k: Int = 0; k < shared; k++ {
-      val a = supArgs[k].name()
-      val b = subArgs[k].name()
-      if a != b {
-        if subNames.contains(a) { return null } // swapped names: not modelled
-        aliases.add(a)
-        aliases.add(b)
-      }
-    }
-    val eff = host.effective(sup, sub)
-    val post: Object? = eff[1]
-    if post == null { return null }
-    // The body runs under pre_eff and the invariants; the caller's own `requires` is replaced by it.
-    val assumed = new ArrayList[AST.Expression](invariants)
-    val pre: Object? = eff[0]
-    if pre != null { assumed.add(pre as AST.Expression) }
-    val posts = new ArrayList[AST.Expression]()
-    posts.add(post as AST.Expression)
-    val answer = host.proveEnsures(AST::withoutRequires(sub), posts, assumed, fields, callees, aliases.toArray(new String[0]))
-    if answer.kind() != ProofKind::Counterexample { return null }
-    val items = new Object[2]
-    items[0] = sub.name()
-    items[1] = shown(answer.before())
-    return MessageBundle::apply("warning.W0025", items)
-  }
 
   def checkFraming(host: ContractPassHost, classes: TypedAST.ClassDefinition[]): void {
     // Rule 4: a Java superclass can have mutators the compiler can neither prove nor wrap.

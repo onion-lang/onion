@@ -3,7 +3,6 @@ module onion.compiler.typing
 import {
   java.util.ArrayList
   java.util.HashMap
-  java.util.HashSet
   java.util.LinkedHashMap
   onion.compiler.AST
   onion.compiler.Location
@@ -11,14 +10,9 @@ import {
   onion.compiler.OnionTermScans
   onion.compiler.TypedAST
   onion.compiler.Typing
-  onion.compiler.WarningCategory
-  onion.compiler.contracts.ContractClauses
-  onion.compiler.contracts.OnionContracts
-  onion.compiler.contracts.ProofResult
 }
 
-/** Pair declarations with their source units using the last definition of
- *  each name. Both proof passes must visit the same classes in the same order. */
+/** The classes of a program by name; of two with one name, the last. */
 final class ContractClasses {
 public:
   static def declarations(units: AST.CompilationUnit[]): AST.ClassDeclaration[] {
@@ -33,15 +27,6 @@ public:
     }
     return classes.values().toArray(new AST.ClassDeclaration[0])
   }
-  static def unitsOfClasses(units: AST.CompilationUnit[]): AST.CompilationUnit[] {
-    val files = new LinkedHashMap[String, AST.CompilationUnit]()
-    foreach unit in units {
-      foreach node in unit.toplevelsList() {
-        if node is AST.ClassDeclaration { files.put((node as AST.ClassDeclaration).name(), unit) }
-      }
-    }
-    return files.values().toArray(new AST.CompilationUnit[0])
-  }
   static def methods(callees: List[AST.MethodDeclaration]): Map[String, AST.MethodDeclaration] {
     val methods = new HashMap[String, AST.MethodDeclaration]()
     foreach m in callees { methods.put(m.name(), m) }
@@ -53,34 +38,10 @@ public:
   }
 }
 
-final class ContractPassHost(val typing: Typing, val checkingEnsures: Boolean) {
-  val logic: OnionContracts = new OnionContracts()
+final class ContractPassHost(val typing: Typing) {
 public:
-  def report(file: String, location: Location, message: String): void {
-    typing.warningReporter_().setSourceFile(file)
-    val category = if checkingEnsures { WarningCategory::EnsuresNotProved } else { WarningCategory::OverrideBreaksContract }
-    typing.warningReporter_().report(category, location, message)
-  }
-  def proved(text: String): void {
-    if typing.session().config.verbose() { System::err.println("[ensures] proved: " + text) }
-  }
-  def onProved(className: String, methodName: String, location: Location): void =
-    typing.dropProvedEnsuresGuard(className, methodName, location)
   def reportError(owner: TypedAST.ClassDefinition, error: SemanticError, location: Location, items: Object[]): void =
     typing.reportFrom(owner, error, location, items)
-
-  def members(section: AST.AccessSection): List[AST.MemberDeclaration] = section.membersList()
-  def effective(sup: AST.MethodDeclaration, sub: AST.MethodDeclaration): AST.Expression[] =
-    logic.effective(sup.requiresList(), sup.ensuresList(),
-                    sub.requiresList(), sub.ensuresList())
-
-  def proveEnsures(method: AST.MethodDeclaration, ensures: List[AST.Expression], assume: List[AST.Expression],
-                   intFields: List[String], callees: List[AST.MethodDeclaration], aliases: String[]): ProofResult {
-    val aliasMap = new HashMap[String, String]()
-    for var i: Int = 0; i < aliases.length; i += 2 { aliasMap.put(aliases[i], aliases[i + 1]) }
-    return logic.proveEnsures(method, ensures, assume, new HashSet[String](intFields), ContractClasses::methods(callees),
-                              new HashMap[String, Map[String, ContractClauses]](), aliasMap)
-  }
 
   def methods(cd: TypedAST.ClassDefinition): TypedAST.Method[] =
     cd.methods().toArray(new TypedAST.Method[0])

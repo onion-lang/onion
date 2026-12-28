@@ -6,6 +6,7 @@ import {
   java.util.HashSet
   onion.compiler.AST
   onion.compiler.Location
+  onion.compiler.OnionTermScans
   onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.Types
@@ -23,13 +24,27 @@ public:
 
   // Purity
 
+  static def loopInvariants(m: TypedAST.MethodDefinition): List[TypedAST.LoopInvariant] {
+    val out = new ArrayList[TypedAST.LoopInvariant]()
+    val body: Object? = m.getBlock()
+    if body != null {
+      new OnionTermScans().exists(body, true, true, (n: Object) -> {
+        if n is TypedAST.LoopInvariant { out.add(n as TypedAST.LoopInvariant) }
+        return false
+      })
+    }
+    return out
+  }
+
   static def checkPurity(host: EffectPassHost, classes: TypedAST.ClassDefinition[]): void {
+    val withLoops = new ArrayList[TypedAST.MethodDefinition]()
     val withContracts = new ArrayList[TypedAST.MethodDefinition]()
     foreach cd in classes {
       foreach m in host.methods(cd) {
         if m is TypedAST.MethodDefinition {
           val md = m as TypedAST.MethodDefinition
           if !md.preconditions().isEmpty() || !md.postconditions().isEmpty() { withContracts.add(md) }
+          if !loopInvariants(md).isEmpty() { withLoops.add(md) }
         }
       }
     }
@@ -37,12 +52,15 @@ public:
     foreach cd in classes {
       if !cd.invariants().isEmpty() || !cd.histories().isEmpty() { typesWithContracts.add(cd) }
     }
-    if withContracts.isEmpty() && typesWithContracts.isEmpty() { return }
+    if withContracts.isEmpty() && withLoops.isEmpty() && typesWithContracts.isEmpty() { return }
     host.infer(classes)
     foreach md in withContracts {
       val owner = host.ownerClass(md)
       foreach clause in host.terms(md.preconditions()) { checkClause(host, clause, md.location(), owner) }
       foreach clause in host.terms(md.postconditions()) { checkClause(host, clause, md.location(), owner) }
+    }
+    foreach md in withLoops {
+      foreach i in loopInvariants(md) { checkClause(host, i.clause(), md.location(), host.ownerClass(md)) }
     }
     foreach cd in typesWithContracts {
       foreach clause in host.terms(cd.invariants()) { checkClause(host, clause, cd.location(), cd) }

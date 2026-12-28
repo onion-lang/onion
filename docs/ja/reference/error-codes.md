@@ -2149,6 +2149,41 @@ class Distance {
 
 直し方: 型を書きます。`val step: Int = Math::abs(-3)`
 
+### `E0136` — 契約が破れる
+
+`@Verified` を付けた所と `--contracts verify` では、ある入力で破れる節はエラーです。
+メッセージがその値を示します。ほかの場所では警告 `W0028` です。
+
+```onion
+def middle(lo: Int, hi: Int): Int
+  requires 0 <= lo && lo <= hi
+  ensures lo <= result && result <= hi
+  = (lo + hi) / 2   // --contracts verify で E0136: lo = 536870914, hi = 1619001342 で結果が負になる
+```
+
+直し方: 本体を直すか、許す入力を `requires` に書きます（[契約](../guide/contracts.md)）。
+
+### `E0137` — 契約を証明できない、または結果が決まらない
+
+`@Verified` を付けた所と `--contracts verify` では、どの節も証明できる必要があります。
+足りないものはメッセージが示します。多いのは、ループの `invariant` と、呼び出すメソッドの
+`ensures` です。ほかの場所では警告 `W0048` です。
+
+`@Verified` は、節によって結果が1つに決まることも求めます。
+
+```onion
+@Verified
+class Counter {
+  var n: Int = 0
+public:
+  def value(): Int ensures result == n = n
+  def add(): void ensures true { n = n + 1 }   // E0137: `value()` が決まらない
+}
+```
+
+直し方: メソッドが何をするかを書きます。`ensures value() == old(value()) + 1`
+わざと複数の結果を許すときは、メソッドに `@Loose` を書きます。
+
 ### `E0060` — 正規表現のキャプチャグループ数とバインディング数の不一致
 
 `case re"..." (b1, b2, ...)` パターン（または `record ... from re"..."` 句）が、
@@ -2210,7 +2245,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `W0025` | オーバーライドが継承した契約を壊しうる。ソルバーが反例を見つけた（整数の桁あふれなど、プログラムが到達しないことがあるので警告） |
 | `W0026` | `--contracts runtime` が実行時に守らない契約の節がある。理由を示す（守られない節が黙って残ることはない） |
 | `W0027` | メソッドの契約は `@Trusted` により、検証されず信じられている。本体は検査されず、呼び出し側はそれを前提にする。使うたびに一覧される |
-| `W0028` | メソッドが `ensures` を破りうる。本体が節を偽にして終わる値をソルバーが見つけた |
+| `W0028` | 契約が破れうる。`ensures`、呼び出しでの `requires`、クラスやループの `invariant` を偽にする値をソルバーが見つけた |
 | `W0030` | `override` のないメソッドが、継承した具象メソッドと `?` かボックス化だけ違う（`Base.dec(k: Int)` に対する `dec(k: Int?)`、またはその逆）。これは別のオーバーロードで、基底型を通した呼び出しは基底のメソッドを実行する。オーバーライドは基底のパラメータ型をそのまま使うので、その型で `override` を付ける（`override def dec(k: Int)`）か、別のメソッドとして残すなら名前を変える |
 | `W0031` | ワイルドカード import（`import { totally.nonexistent.pkg.* }`）の package に、JDK・クラスパス・ソースのどこにもクラスがありません。綴りを確認するか、jar をクラスパスに追加してください。 |
 | `W0032` | 現在は報告されません。トップレベルの `val` を読むクラスは、どのファイルから始まっても、設定済みの値を読みます。 |
@@ -2229,6 +2264,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `W0045` | `tool` を宣言したスクリプトで、トップレベルの文が代わりに実行されます。文をツールの中に移すか、`main` を書きます |
 | `W0046` | サーバーを起動した直後に、プログラムが終わります。最後にサーバーの `await()` を呼びます |
 | `W0047` | `names + name` は、文字列を足すと文字列になり、リストは長くなりません。`names + [name]` と書きます |
+| `W0048` | 契約の節を証明できない。ループの `invariant` など、何が足りないかをメッセージが示す（[契約](../guide/contracts.md)） |
 
 ## 診断コード一覧
 
@@ -2367,6 +2403,8 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0133` | `xs...` を受け取る `T...` の引数がありません |
 | `E0134` | アノテーションが存在しない、そこには付けられない、または値が正しくありません |
 | `E0135` | フィールド … には型が必要です |
+| `E0136` | … の契約が破れる（`@Verified`、`--contracts verify`） |
+| `E0137` | 契約を証明できない、または結果が1つに決まらない（`@Verified`、`--contracts verify`） |
 
 ## 関連項目
 

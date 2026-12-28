@@ -6,13 +6,12 @@ import {
   onion.compiler.AST
   onion.compiler.NodeVisitor
   onion.compiler.OnionAstScans
-  onion.compiler.typing.TailReturns
   onion.compiler.contracts.smt.SatSolver
   onion.compiler.contracts.smt.RupCheck
 }
 
 /**
- * One question put to the solver about one method: the body is run on symbolic words, and
+ * One question put to the solver about one method and a `history`: the body is run on symbolic words, and
  * the solver is asked whether the invariants and the `requires` can hold before while the
  * clause fails after. Anything the encoding does not understand (a loop, a call without a
  * contract, a non-Int local) makes the answer "unsupported", never a guess.
@@ -32,8 +31,6 @@ final class ProofRun {
   /** Conditions the solver may assume (a callee's `ensures`) and must establish (its `requires`). */
   val assumed: ArrayList[Int] = new ArrayList[Int]()
   val obligations: ArrayList[Int] = new ArrayList[Int]()
-  /** The value of a trailing `return e`, once seen: what an `ensures` calls `result`. */
-  var returned: Int[]? = null
 
 public:
   static def unsupported(): ProofResult = new ProofResult(ProofKind::Unsupported, null as Map[String, JInteger])
@@ -90,39 +87,6 @@ public:
     return answer(pre)
   }
 
-  /** The body is run symbolically; `result` is the value of its trailing `return`. `aliases` maps a name the clauses use (an overridden method's parameter) to this method's own. */
-  def runEnsures(ensures: java.util.List[AST.Expression], aliases: java.util.Map[String, String]): ProofResult {
-    foreach a in method.argsList() {
-      if !isInt(a.typeRef()) { return unsupported() }
-    }
-    if shadowsField() { return unsupported() }
-    val own = initial()
-    // The clauses name the overridden method's parameters; the body must not: a field of the same
-    // name stays a field there (#3134). So the aliases apply to the clauses' view only.
-    val pre = viewed(own, aliases)
-    val assumptions = conditions(pre)
-    if assumptions == null { return unsupported() }
-    val post = exec(TailReturns::in(method.block()).elementsList(), own, true)
-    if post == null { return unsupported() }
-    if returned == null { return unsupported() }
-    // `old(e)` is e at entry, so it is read from `pre`; a bare name is read from `post`.
-    val postView = viewed(post as ProverEnv, aliases).bind("result", returned as Int[])
-    val goals = new ArrayList[Int]()
-    var missing = false
-    foreach e in ensures {
-      val g = condPost(e, pre, postView)
-      if g == 0 { missing = true } else { goals.add(g) }
-    }
-    if missing { return unsupported() }
-    val lits = assumptions as ArrayList[Int]
-    foreach lit in lits { bb.assertTrue(lit) }
-    foreach lit in assumed { bb.assertTrue(lit) }
-    var any = -goals.get(0)
-    for var i: Int = 1; i < goals.size(); i++ { any = bb.disj(any, -goals.get(i)) }
-    bb.assertTrue(any)
-    return answer(own)
-  }
-
 private:
   def solve(): SatSolver = bb.solve()
 
@@ -168,45 +132,6 @@ private:
     return if missing { null } else { lits }
   }
 
-  def viewed(env: ProverEnv, aliases: java.util.Map[String, String]): ProverEnv {
-    var out = env
-    foreach entry in aliases.entrySet() {
-      if env.has(entry.getValue()) { out = out.bind(entry.getKey(), env.get(entry.getValue())) }
-    }
-    return out
-  }
-
-  /** A post-state condition: `old(e)` reads `pre`, everything else reads `post`; 0 when not understood. */
-  def condPost(e: AST.Expression, pre: ProverEnv, post: ProverEnv): Int {
-    e match {
-      case n: AST.LogicalAnd =>
-        val a = condPost(n.lhs(), pre, post)
-        if a == 0 { return 0 }
-        val b = condPost(n.rhs(), pre, post)
-        return if b == 0 { 0 } else { bb.conj(a, b) }
-      case n: AST.LogicalOr =>
-        val a = condPost(n.lhs(), pre, post)
-        if a == 0 { return 0 }
-        val b = condPost(n.rhs(), pre, post)
-        return if b == 0 { 0 } else { bb.disj(a, b) }
-      case n: AST.Not =>
-        return -condPost(n.term(), pre, post)
-      case n: AST.UnqualifiedMethodCall =>
-        // `old(c)` of a whole condition: c read entirely at entry
-        if n.name() == "old" && n.argsList().size() == 1 { return cond(n.argsList().get(0), pre) }
-        return 0
-      case n: AST.BinaryExpression =>
-        if !isCmp(n) { return 0 }
-        val a = exprPost(n.lhs(), pre, post)
-        if a == null { return 0 }
-        val b = exprPost(n.rhs(), pre, post)
-        if b == null { return 0 }
-        return compare(n, a as Int[], b as Int[])
-      case _ =>
-        return 0
-    }
-  }
-
   def isCmp(c: AST.BinaryExpression): Boolean =
     c is AST.LessThan || c is AST.GreaterThan || c is AST.LessOrEqual || c is AST.GreaterOrEqual ||
       c is AST.Equal || c is AST.NotEqual
@@ -218,27 +143,6 @@ private:
     if c is AST.GreaterOrEqual { return -bb.slt(a, b) }
     if c is AST.Equal { return bb.eq(a, b) }
     return -bb.eq(a, b)
-  }
-
-  def exprPost(e: AST.Expression, pre: ProverEnv, post: ProverEnv): Int[]? {
-    if e is AST.UnqualifiedMethodCall {
-      val call = e as AST.UnqualifiedMethodCall
-      if call.name() == "old" && call.argsList().size() == 1 { return expr(call.argsList().get(0), pre) }
-      return expr(e, post)
-    }
-    if e is AST.Addition || e is AST.Subtraction || e is AST.Multiplication {
-      val b = e as AST.BinaryExpression
-      val l = exprPost(b.lhs(), pre, post)
-      if l == null { return null }
-      val r = exprPost(b.rhs(), pre, post)
-      if r == null { return null }
-      return arith(b, l as Int[], r as Int[])
-    }
-    if e is AST.Negate {
-      val t = exprPost((e as AST.Negate).term(), pre, post)
-      return if t == null { null } else { bb.neg(t as Int[]) }
-    }
-    return expr(e, post)
   }
 
   def arith(b: AST.BinaryExpression, l: Int[], r: Int[]): Int[] {
@@ -308,9 +212,7 @@ private:
         if !last { return null }
         if n.result() == null { return env }
         val w = expr(n.result(), env)
-        if w == null { return null }
-        returned = w
-        return env
+        return if w == null { null } else { env }
       case n: AST.Assignment =>
         val target = OnionAstScans::fieldName(n.lhs())
         if target == null || !env.has(target as String) { return null }

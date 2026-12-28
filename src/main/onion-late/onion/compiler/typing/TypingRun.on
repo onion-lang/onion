@@ -133,9 +133,9 @@ public:
     contracts.checkCapabilities(new EffectPassHost(typing), classes)
     contracts.checkPurity(new EffectPassHost(typing), classes)
     new HistoryWritePass(typing).run(units)
-    val host = new ContractPassHost(typing, false)
-    contracts.checkOverrides(host, units)
-    if typing.contractsEnabled() { contracts.verifyEnsures(new ContractPassHost(typing, true), units) }
+    val host = new ContractPassHost(typing)
+    val program = java.util.Arrays::asList(classes)
+    if typing.contractsEnabled() && OnionContractProofs::isNeeded(program) { new OnionContractProofs(typing, program).run() }
     contracts.checkFraming(host, classes)
     // After the checks: they look at what the program says, not at the calls added here.
     val readiness = new TopLevelReadiness(typing)

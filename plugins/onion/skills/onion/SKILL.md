@@ -122,6 +122,39 @@ User::doc().parse("{\"name\": \"ann\", \"tags\": [\"a\"]}") match {
 if Files::exists("data.csv") { println(file"data.csv".csvRows()) }
 ```
 
+### Contracts: let the compiler prove it
+
+For logic that must be right, state it and compile with `onionc --contracts verify file.on`.
+You write every clause; the message names the one that is missing, or values that break one.
+
+```onion
+@Verified                                   // each public method must settle its outcome
+class Account {
+  var held: Int = 0
+  invariant held >= 0
+public:
+  def balance(): Int ensures result == held = held
+  def add(n: Int): void
+    requires 0 < n && n <= 1000000 - balance()
+    ensures balance() == old(balance()) + n
+  { held += n }
+}
+def root(n: Int): Int
+  requires 0 <= n && n <= 1000000
+  ensures result * result <= n && n < (result + 1) * (result + 1)
+{
+  var r = 0
+  while (r + 1) * (r + 1) <= n
+    invariant 0 <= r && r <= 1000 && r * r <= n
+  { r++ }
+  return r
+}
+```
+
+- State what a caller sees, through public methods. Do not copy the body into the clause.
+- `Int` overflow counts: bound the inputs in `requires`, and no more tightly than needed.
+- Never weaken a clause, or add `@Loose` or `@Trusted`, only to make an error go away. Tell the user.
+
 ### Common mistakes
 
 | Wrong | Onion |

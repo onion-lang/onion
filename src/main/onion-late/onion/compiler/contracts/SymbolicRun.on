@@ -1,0 +1,1533 @@
+module onion.compiler.contracts
+
+import {
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.BitSet
+  java.util.Collections
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashMap
+  java.util.LinkedHashSet
+  java.lang.Boolean as JBoolean
+  java.lang.Byte as JByte
+  java.lang.Character as JCharacter
+  java.lang.Double as JDouble
+  java.lang.Float as JFloat
+  java.lang.Integer as JInteger
+  java.lang.Long as JLong
+  java.lang.Short as JShort
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.OnionTermScans
+  onion.compiler.TypedAST
+  onion.compiler.Types::*
+  onion.compiler.contracts.smt.SatSolver
+}
+
+/** Where a run has got to: `path` is true for the inputs that come this way. */
+record Point(path: Int, locals: LinkedHashMap[Int, Word], heap: Heap)
+
+/** A way out of a method, with the value it returns. */
+record Exit(at: Point, value: Word?)
+
+/** Where `break` and `continue` in a loop go. */
+final class Jumps(val label: String?) {
+public:
+  val breaks: ArrayList[Point] = new ArrayList[Point]()
+  val continues: ArrayList[Point] = new ArrayList[Point]()
+}
+
+enum Asked { Ensures, Requires, LoopStart, LoopStep, Invariant }
+
+/**
+ * Something that must hold at `path`: a clause, with what is known by then (the first `known`
+ * facts). `locals` are the values to show when it does not hold, by slot.
+ */
+record Question(asked: Asked, path: Int, goal: Int, known: Int, clause: TypedAST.Term, at: Location?, callee: String, locals: LinkedHashMap[Int, Word])
+
+/**
+ * Hoare logic, forward: a method's body is followed once, over all inputs at the same time.
+ *
+ *   {P} x = e {Q}       a local or a field gets the word that `e` gives
+ *   if c { A } else { B }   both are followed, and each value is chosen by `c` afterwards
+ *   while c invariant I { A }   I must hold first; then everything A may write is forgotten,
+ *                       I and c are taken to hold, and A must leave I true again
+ *   m(a)                m's `requires` must hold; then what m may write is forgotten and its
+ *                       `ensures` is taken to hold
+ *
+ * What is not understood is never guessed at: its value is a fresh unknown with a `Doubt`, so
+ * nothing false is proved, and a counterexample that rests on it is not reported as one.
+ *
+ * A proof says: if the method returns, and calls are not interleaved with other threads, and
+ * `equals`, `hashCode` and `toString` write no fields, then the clause holds.
+ *
+ * With `rounds > 0` the run looks for a mistake instead: loops are run that many times and calls are
+ * looked into, so what it finds really happens. It proves nothing.
+ */
+final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
+  static val DEEPEST: Int = 8
+  /** Objects made here have numbers from here up; any other object's is below. */
+  static val MADE: Long = 0x80000000L
+
+  val words: Words = new Words()
+  val gates: Circuit = words.circuit()
+  val scans: OnionTermScans = new OnionTermScans()
+  val known: ArrayList[Int] = new ArrayList[Int]()
+  val questions: ArrayList[Question] = new ArrayList[Question]()
+  val doubts: HashMap[Int, Doubt] = new HashMap[Int, Doubt]()
+  /** Bits of fields as they were on entry: the state may be one no program reaches. */
+  val entryState: BitSet = new BitSet()
+  val texts: HashMap[String, Word] = new HashMap[String, Word]()
+  val names: HashMap[String, String] = new HashMap[String, String]()
+  val unfolded: HashSet[String] = new HashSet[String]()
+  /** The fields read as they were on entry, to be shown in an example. */
+  val shown: ArrayList[Shown] = new ArrayList[Shown]()
+  /** What the result of an unknown function was asked with: what is doubtful there is doubtful here. */
+  val origins: HashMap[Int, List[Word]] = new HashMap[Int, List[Word]]()
+  /** The methods whose contracts were relied on. */
+  val reliedOn: LinkedHashSet[TypedAST.MethodDefinition] = new LinkedHashSet[TypedAST.MethodDefinition]()
+  /** The statement being followed: where a term without a place of its own is. */
+  var near: Location? = null
+  /** Whether the invariants of the class are taken to hold on entry. */
+  var trusting: Boolean = true
+  /** Whether the `requires` of each promise holds on entry, and whether one of them does. */
+  val met: ArrayList[Int] = new ArrayList[Int]()
+  var allowed: Int = 0
+  var made: Int = 0
+  var epochs: Int = 0
+
+  var now: Point = new Point(0, new LinkedHashMap[Int, Word](), Heap::START)
+  var entry: Point = now
+  var me: Word? = null
+  /** When looking for a mistake: the object the method is called on, taken to be of this very class. */
+  var subject: Word? = null
+  var subjectClass: Object? = null
+  var exits: ArrayList[Exit] = new ArrayList[Exit]()
+  var jumps: ArrayList[Jumps] = new ArrayList[Jumps]()
+  var shared: HashSet[Int] = new HashSet[Int]()
+  val inside: ArrayList[Object] = new ArrayList[Object]()
+  var quiet: Int = 0
+  var inClause: Int = 0
+  var unfolding: Int = 0
+  /** The class whose invariant holds between calls, while one of its methods is followed. */
+  var guarded: List[TypedAST.Term] = Collections::emptyList()
+
+  // ---- small things -----------------------------------------------------------------------
+
+  /** One short name for each text, so that names built from names stay short. */
+  def nameOfText(text: String): String {
+    val found = names[text]
+    if found != null { return found }
+    val name = "m" + names.size()
+    names[text] = name
+    return name
+  }
+
+  def dead(): Boolean = now.path() == gates.fls
+  def stop(): void { now = new Point(gates.fls, now.locals(), now.heap()) }
+  /** This way is followed no further: only the runs that never come here are looked at. */
+  def cut(): void {
+    known.add(-now.path())
+    stop()
+  }
+  def assume(lit: Int): void { now = new Point(gates.conj(now.path(), lit), now.locals(), now.heap()) }
+  def fact(lit: Int): void { known.add(gates.disj(-now.path(), lit)) }
+  def setHeap(heap: Heap): void { now = new Point(now.path(), now.locals(), heap) }
+
+  def put(slot: Int, value: Word): void {
+    val next = new LinkedHashMap[Int, Word](now.locals())
+    next[slot] = value
+    now = new Point(now.path(), next, now.heap())
+  }
+
+  static def inner(tp: TypedAST.Type): Object? = ProgramFacts::bare(tp)
+
+  static def isReal(tp: TypedAST.Type): Boolean = tp === TypedAST.BasicType::FLOAT || tp === TypedAST.BasicType::DOUBLE
+
+  static def signed(tp: TypedAST.Type): Boolean = tp !== TypedAST.BasicType::CHAR && tp !== TypedAST.BasicType::BOOLEAN
+
+  /** Whether `new` could have made it: then it is not one of the objects made here. A text or a box has no such number. */
+  static def isObjectOnly(tp: TypedAST.Type): Boolean {
+    val t = inner(tp)
+    return t is TypedAST.ArrayType || (t is TypedAST.ClassDefinition && !(t as TypedAST.ClassDefinition).isInterface())
+  }
+
+  def zero(width: Int): Word = words.constant(width, 0L)
+  def whole(value: Int): Word = words.constant(32, value as Long)
+
+  /** An unknown of type `tp`; with a `doubt` when it stands for something not understood. */
+  def unknown(tp: TypedAST.Type, doubt: Doubt?): Word {
+    val width = widthOf(tp)
+    val bits = gates.fresh(width)
+    if doubt != null { foreach b in bits { doubts[b] = doubt } }
+    if doubt == null && isObjectOnly(tp) { bits[31] = gates.fls }
+    return words.unknown(width, () -> bits)
+  }
+
+  def doubt(hint: String, about: String, at: Location?): Doubt = new Doubt(now.path(), hint, about, if at == null { near } else { at })
+
+  def notNull(w: Word): void { assume(-words.eq(w, zero(32))) }
+
+  // ---- memory -----------------------------------------------------------------------------
+
+  def samePlace(a: List[Word], b: List[Word]): Int {
+    var same = gates.tru
+    for var i: Int = 0; i < a.size(); i++ { same = gates.conj(same, words.eq(a[i], b[i])) }
+    return same
+  }
+
+  static def isMade(w: Word): Boolean = w.width == 32 && w.isConstant() && w.constant() >= MADE
+
+  def read(memory: Memory, at: List[Word], tp: TypedAST.Type, state: Boolean): Word = memory match {
+    case m: Untouched =>
+      val fresh = !at.isEmpty() && isMade(at[0]) && m.name().endsWith("@0")
+      if fresh { zero(widthOf(tp)) } else {
+        words.apply("memory " + m.name(), at, widthOf(tp), () -> {
+          val w = unknown(tp, m.doubt())
+          if m.doubt() == null && !m.name().startsWith(ProgramFacts::ARRAYS) {
+            if state { foreach b in words.bits(w) { entryState.set(Math::abs(b)) } }
+            if at.isEmpty() || me != null && at[0].id() == (me as Word).id() {
+              shown.add(new Shown(m.name().substring(m.name().lastIndexOf('.') + 1, m.name().indexOf('@')), w, tp))
+            }
+          }
+          traced(w, at)
+        })
+      }
+    case m: Changed =>
+      val same = samePlace(at, m.at())
+      if same == gates.tru { m.value() } else if same == gates.fls { read(m.below(), at, tp, state) }
+      else { words.choose(same, m.value(), read(m.below(), at, tp, state)) }
+    case m: Zeroed => words.choose(words.eq(at[0], m.owner()), zero(widthOf(tp)), read(m.below(), at, tp, state))
+    case m: Either => words.choose(m.condition(), read(m.first(), at, tp, state), read(m.second(), at, tp, state))
+  }
+
+  def write(key: String, at: List[Word], value: Word): void {
+    val below = now.heap().memory(key)
+    val text = new StringBuilder(below.id())
+    foreach w in at { text.append(" ").append(w.id()) }
+    setHeap(now.heap().with(key, new Changed(below, at, value, nameOfText(text.append(" := ").append(value.id()).toString()))))
+  }
+
+  def either(c: Int, a: Memory, b: Memory): Memory =
+    if a.id() == b.id() { a } else { new Either(c, a, b, nameOfText("if " + c + " " + a.id() + " " + b.id())) }
+
+  def joinedHeap(c: Int, a: Heap, b: Heap): Heap {
+    if a === b { return a }
+    epochs += 1
+    return new Heap("j" + epochs, null, new LinkedHashMap[String, Memory](), (key) -> either(c, a.memory(key), b.memory(key)))
+  }
+
+  /** Two ways that come together; `c` tells which was taken. */
+  def join(c: Int, a: Point, b: Point): Point {
+    if a.path() == gates.fls { return b }
+    if b.path() == gates.fls { return a }
+    val locals = new LinkedHashMap[Int, Word]()
+    foreach slot in a.locals().keySet() {
+      val other = b.locals()[slot]
+      if other != null { locals[slot] = words.choose(c, a.locals()[slot] as Word, other as Word) }
+    }
+    return new Point(gates.disj(a.path(), b.path()), locals, joinedHeap(c, a.heap(), b.heap()))
+  }
+
+  def joinAll(points: List[Point]): Point {
+    var all = new Point(gates.fls, now.locals(), now.heap())
+    foreach p in points { all = join(p.path(), p, all) }
+    return all
+  }
+
+  /** Forgets what `print` says may have been written. */
+  def forget(print: Footprint, why: Doubt): void {
+    if print.isEmpty() { return }
+    epochs += 1
+    val epoch = "f" + epochs
+    if print.everything {
+      setHeap(now.heap().forgotten(epoch, why, (key) -> facts.isFixedField(key)))
+      return
+    }
+    foreach key in new java.util.TreeSet[String](print.kinds) {
+      if key == ProgramFacts::ARRAYS {
+        // One memory for each element type; forgetting one forgets them all.
+        val old = now.heap()
+        setHeap(new Heap(epoch, why, new LinkedHashMap[String, Memory](), (k) -> if k.startsWith(ProgramFacts::ARRAYS) { null } else { old.memory(k) }))
+      } else {
+        setHeap(now.heap().with(key, new Untouched(key + "@" + epoch, why)))
+      }
+    }
+  }
+
+  // ---- terms -----------------------------------------------------------------------------
+
+  def lit(t: TypedAST.Term): Int = words.lit(resized(value(t), t.`type`(), TypedAST.BasicType::BOOLEAN))
+
+  def resized(w: Word, from: TypedAST.Type, to: TypedAST.Type): Word {
+    if !isWhole(from) || !isWhole(to) || w.width == widthOf(to) { return w }
+    return words.resize(w, widthOf(to), signed(from))
+  }
+
+  /** Runs `second` only where `c` holds; gives its result, with the ways joined after it. */
+  def onlyIf(c: Int, second: () -> Word): Word {
+    val start = now
+    assume(c)
+    val result = second()
+    now = join(c, now, new Point(gates.conj(start.path(), -c), start.locals(), start.heap()))
+    return result
+  }
+
+  def text(value: String): Word {
+    val found = texts[value]
+    if found != null { return found }
+    val w = words.constant(32, MADE + madeOne())
+    texts[value] = w
+    known.add(words.eq(length(w), whole(value.length())))
+    return w
+  }
+
+  def madeOne(): Long {
+    made += 1
+    return made as Long
+  }
+
+  /** How long an array or a text is: never less than nothing. */
+  def sized(kind: String, of: Word): Word = words.apply(kind, [of], 32, () -> {
+    val w = unknown(TypedAST.BasicType::INT, null)
+    known.add(-words.less(w, zero(32)))
+    traced(w, [of])
+  })
+  def length(w: Word): Word = sized("length", w)
+
+  def function(name: String, args: List[Word], tp: TypedAST.Type, why: Doubt?): Word =
+    words.apply(name, args, widthOf(tp), () -> traced(unknown(tp, why), args))
+
+  def traced(result: Word, args: List[Word]): Word {
+    foreach b in words.bits(result) { origins[Math::abs(b)] = args }
+    return result
+  }
+
+  static def elementOf(array: TypedAST.Type): TypedAST.Type {
+    val a = inner(array) as TypedAST.ArrayType
+    return if a.dimensions == 1 { a.element } else { a.base() }
+  }
+
+  /** The place `a[i]`; a run that leaves the array goes no further. */
+  def place(target: TypedAST.Term, index: TypedAST.Term): List[Word] {
+    val a = value(target)
+    val i = resized(value(index), index.`type`(), TypedAST.BasicType::INT)
+    notNull(a)
+    assume(-words.less(i, zero(32)))
+    assume(words.less(i, length(a)))
+    return [a, i]
+  }
+
+  def value(t: TypedAST.Term): Word = t match {
+    case n: TypedAST.IntValue => whole(n.value())
+    case n: TypedAST.LongValue => words.constant(64, n.value())
+    case n: TypedAST.ByteValue => words.constant(8, n.value() as Long)
+    case n: TypedAST.ShortValue => words.constant(16, n.value() as Long)
+    case n: TypedAST.CharacterValue => words.constant(16, (n.value() as Int) as Long)
+    case n: TypedAST.BoolValue => words.constant(1, if n.value() { 1L } else { 0L })
+    case n: TypedAST.DoubleValue => words.constant(64, JDouble::doubleToRawLongBits(n.value()))
+    case n: TypedAST.FloatValue => words.constant(32, JFloat::floatToRawIntBits(n.value()) as Long)
+    case n: TypedAST.NullValue => zero(32)
+    case n: TypedAST.StringValue => text(n.value())
+    case n: TypedAST.This => me ?: opaque(n)
+    case n: TypedAST.RefLocal => local(n)
+    case n: TypedAST.SetLocal => assigned(n)
+    case n: TypedAST.OldValue => onEntry(n)
+    case n: TypedAST.RefField =>
+      val target = value(n.target())
+      notNull(target)
+      val f = n.field()
+      read(now.heap().memory(ProgramFacts::field(f)), [target], f.`type`(), ProgramFacts::canBeUnreachable(f))
+    case n: TypedAST.SetField =>
+      val target = value(n.target())
+      val v = resized(value(n.value()), n.value().`type`(), n.field().`type`())
+      notNull(target)
+      write(ProgramFacts::field(n.field()), [target], v)
+      v
+    case n: TypedAST.RefStaticField => staticField(n)
+    case n: TypedAST.SetStaticField =>
+      val v = resized(value(n.value()), n.value().`type`(), n.field().`type`())
+      write(ProgramFacts::field(n.field()), [], v)
+      v
+    case n: TypedAST.ArrayLength =>
+      val a = value(n.target())
+      notNull(a)
+      length(a)
+    case n: TypedAST.RefArray =>
+      val at = place(n.target(), n.index())
+      read(now.heap().memory(ProgramFacts::elements(n.target().`type`())), at, n.`type`(), false)
+    case n: TypedAST.SetArray =>
+      val at = place(n.target(), n.index())
+      val v = resized(value(n.value()), n.value().`type`(), elementOf(n.target().`type`()))
+      write(ProgramFacts::elements(n.target().`type`()), at, v)
+      v
+    case n: TypedAST.NewArray => if n.parameters().length == 1 { newArray(n, n.parameters()[0]) } else { opaque(n) }
+    case n: TypedAST.NewArrayWithValues =>
+      val a = newObject()
+      val values = new ArrayList[Word]()
+      foreach v in n.values() { values.add(resized(value(v), v.`type`(), elementOf(n.`type`()))) }
+      fact(words.eq(length(a), whole(values.size())))
+      for var i: Int = 0; i < values.size(); i++ { write(ProgramFacts::elements(n.`type`()), [a, whole(i)], values[i]) }
+      a
+    case n: TypedAST.BinaryTerm => binary(n)
+    case n: TypedAST.UnaryTerm => unary(n)
+    case n: TypedAST.AsInstanceOf => converted(n)
+    case n: TypedAST.InstanceOf =>
+      val v = value(n.target())
+      val fits = function("is " + nameOf(inner(n.checked())), [v], TypedAST.BasicType::BOOLEAN, null)
+      known.add(gates.disj(-words.lit(fits), -words.eq(v, zero(32))))
+      fits
+    case n: TypedAST.NonNullAssert =>
+      val v = value(n.target())
+      notNull(v)
+      v
+    case n: TypedAST.Begin =>
+      var last = zero(32)
+      foreach part in n.terms() { last = value(part) }
+      last
+    case n: TypedAST.StatementTerm =>
+      run(n.statement())
+      zero(widthOf(n.`type`()))
+    case n: TypedAST.SynchronizedTerm =>
+      value(n.lock())
+      value(n.body())
+    case n: TypedAST.CallStatic => called(n, n.method(), null, n.parameters(), true)
+    case n: TypedAST.Call =>
+      val target = value(n.target())
+      notNull(target)
+      called(n, n.method(), new Receiver(n.target(), target), n.parameters(), false)
+    case n: TypedAST.CallSuper =>
+      val target = value(n.target())
+      called(n, n.method(), new Receiver(n.target(), target), n.params(), true)
+    case n: TypedAST.NewObject => created(n)
+    case n: TypedAST.NewClosure => newObject()
+    case _ => opaque(t)
+  }
+
+  /** A term of a kind this run has no rule for: its parts may write anything they can, its value is unknown. */
+  def opaque(t: TypedAST.Term): Word {
+    val why = doubt("unknown", t.getClass().getSimpleName(), t.location())
+    loseLocals(t, why)
+    forget(facts.footprintOf([t]), why)
+    return unknown(t.`type`(), why)
+  }
+
+  def local(n: TypedAST.RefLocal): Word {
+    val v = now.locals()[n.index()]
+    if v == null || shared.contains(n.index()) { return unknown(n.`type`(), doubt("lambda", "", n.location())) }
+    return v
+  }
+
+  def assigned(n: TypedAST.SetLocal): Word {
+    val v = resized(value(n.value()), n.value().`type`(), n.`type`())
+    put(n.index(), v)
+    return v
+  }
+
+  def onEntry(n: TypedAST.OldValue): Word {
+    val here = now
+    now = new Point(here.path(), entry.locals(), entry.heap())
+    val v = value(n.term())
+    now = new Point(now.path(), here.locals(), here.heap())
+    return v
+  }
+
+  def staticField(n: TypedAST.RefStaticField): Word {
+    val f = n.field()
+    ProgramFacts::field(f) match {
+      case "java.lang.Integer.MAX_VALUE" => return whole(JInteger::MAX_VALUE)
+      case "java.lang.Integer.MIN_VALUE" => return whole(JInteger::MIN_VALUE)
+      case "java.lang.Long.MAX_VALUE" => return words.constant(64, JLong::MAX_VALUE)
+      case "java.lang.Long.MIN_VALUE" => return words.constant(64, JLong::MIN_VALUE)
+      case _ =>
+    }
+    ProgramFacts::constantOf(f) match {
+      case n: JInteger => return words.constant(widthOf(f.`type`()), n.intValue() as Long)
+      case n: JLong => return words.constant(widthOf(f.`type`()), n.longValue())
+      case n: JShort => return words.constant(widthOf(f.`type`()), n.longValue())
+      case n: JByte => return words.constant(widthOf(f.`type`()), n.longValue())
+      case n: JCharacter => return words.constant(widthOf(f.`type`()), (n.charValue() as Int) as Long)
+      case n: JBoolean => return words.constant(1, if n.booleanValue() { 1L } else { 0L })
+      case n: String => return text(n)
+      case _ =>
+    }
+    val number = facts.enumNumber(f)
+    if number > 0 { return words.constant(32, 0x40000000L + number) }
+    return read(now.heap().memory(ProgramFacts::field(f)), [], f.`type`(), true)
+  }
+
+  def newObject(): Word = words.constant(32, MADE + madeOne())
+
+  def newArray(n: TypedAST.NewArray, size: TypedAST.Term): Word {
+    val count = resized(value(size), size.`type`(), TypedAST.BasicType::INT)
+    assume(-words.less(count, zero(32)))
+    val a = newObject()
+    fact(words.eq(length(a), count))
+    val key = ProgramFacts::elements(n.`type`())
+    val below = now.heap().memory(key)
+    setHeap(now.heap().with(key, new Zeroed(below, a, nameOfText("new " + a.id() + " " + below.id()))))
+    return a
+  }
+
+  def binary(n: TypedAST.BinaryTerm): Word {
+    val kind = n.kind().toString()
+    if kind == "LOGICAL_AND" {
+      val a = lit(n.lhs())
+      if a == gates.fls { return words.flag(gates.fls) }
+      val b = onlyIf(a, () -> words.flag(lit(n.rhs())))
+      return words.flag(gates.conj(a, words.lit(b)))
+    }
+    if kind == "LOGICAL_OR" {
+      val a = lit(n.lhs())
+      if a == gates.tru { return words.flag(gates.tru) }
+      val b = onlyIf(-a, () -> words.flag(lit(n.rhs())))
+      return words.flag(gates.disj(a, words.lit(b)))
+    }
+    if kind == "ELVIS" {
+      val a = value(n.lhs())
+      val there = -words.eq(a, zero(32))
+      return words.choose(there, a, onlyIf(-there, () -> value(n.rhs())))
+    }
+    val left = value(n.lhs())
+    val right = value(n.rhs())
+    val lt = n.lhs().`type`()
+    val rt = n.rhs().`type`()
+    if !isWhole(lt) || !isWhole(rt) {
+      if isReal(lt) || isReal(rt) { return function("real " + kind + nameOf(lt) + nameOf(rt), [left, right], n.`type`(), doubt("real", "", n.location())) }
+      // Two references. Equal numbers are the same object, except that two equal texts may be two objects.
+      if kind == "EQUAL" || kind == "NOT_EQUAL" {
+        val same = words.eq(left, right)
+        val sure = same == gates.tru || right.isConstant() && right.constant() == 0L || left.isConstant() && left.constant() == 0L ||
+          isObjectOnly(lt) || isObjectOnly(rt)
+        val answer = if sure { same } else { gates.conj(same, words.lit(unknown(TypedAST.BasicType::BOOLEAN, doubt("unknown", "", n.location())))) }
+        return words.flag(if kind == "EQUAL" { answer } else { -answer })
+      }
+      return unknown(n.`type`(), doubt("unknown", "", n.location()))
+    }
+    if kind.startsWith("BIT_SHIFT") {
+      val wide = if widthOf(lt) < 32 { TypedAST.BasicType::INT } else { lt }
+      val op = if kind == "BIT_SHIFT_L2" { "<<" } else if kind == "BIT_SHIFT_R2" { ">>" } else { ">>>" }
+      return words.shift(op, resized(left, lt, wide), right)
+    }
+    val both = if lt === TypedAST.BasicType::BOOLEAN { lt } else if lt === TypedAST.BasicType::LONG || rt === TypedAST.BasicType::LONG { TypedAST.BasicType::LONG } else { TypedAST.BasicType::INT }
+    val a = resized(left, lt, both)
+    val b = resized(right, rt, both)
+    return kind match {
+      case "ADD" => words.add(a, b)
+      case "SUBTRACT" => words.sub(a, b)
+      case "MULTIPLY" => words.mul(a, b)
+      case "DIVIDE" | "MOD" =>
+        // Dividing by zero throws: no run goes on from there.
+        assume(-words.eq(b, zero(b.width)))
+        if dead() { zero(b.width) } else if kind == "DIVIDE" { words.quotient(a, b) } else { words.remainder(a, b) }
+      case "BIT_AND" => words.bitwise("&", a, b)
+      case "BIT_OR" => words.bitwise("|", a, b)
+      case "XOR" => words.bitwise("^", a, b)
+      case "LESS_THAN" => words.flag(words.less(a, b))
+      case "GREATER_THAN" => words.flag(words.less(b, a))
+      case "LESS_OR_EQUAL" => words.flag(-words.less(b, a))
+      case "GREATER_OR_EQUAL" => words.flag(-words.less(a, b))
+      case "EQUAL" => words.flag(words.eq(a, b))
+      case "NOT_EQUAL" => words.flag(-words.eq(a, b))
+      case _ => unknown(n.`type`(), doubt("unknown", "", n.location()))
+    }
+  }
+
+  def unary(n: TypedAST.UnaryTerm): Word {
+    val tp = n.operand().`type`()
+    val v = value(n.operand())
+    val kind = n.kind().toString()
+    if !isWhole(tp) { return function("real " + kind, [v], n.`type`(), doubt("real", "", n.location())) }
+    if kind == "NOT" { return words.flag(-words.lit(v)) }
+    val wide = resized(v, tp, n.`type`())
+    if kind == "MINUS" { return words.neg(wide) }
+    if kind == "BIT_NOT" { return words.sub(words.neg(wide), words.constant(wide.width, 1L)) }
+    return wide
+  }
+
+  static def boxOf(tp: TypedAST.Type): String = nameOf(tp) match {
+    case "int" => "java.lang.Integer"
+    case "char" => "java.lang.Character"
+    case _ => "java.lang." + nameOf(tp).substring(0, 1).toUpperCase(java.util.Locale::ROOT) + nameOf(tp).substring(1)
+  }
+
+  /** What is in a box: `box` names the box class, so an Integer read as a Long is another question. */
+  def unboxed(box: String, v: Word, tp: TypedAST.Type, why: Doubt?): Word = function("in " + box, [v], tp, why)
+
+  def boxed(box: String, v: Word, tp: TypedAST.Type): Word {
+    val b = words.apply("box " + box, [v], 32, () -> unknown(new TypedAST.NullType("box"), null))
+    known.add(-words.eq(b, zero(32)))
+    known.add(words.eq(unboxed(box, b, tp, null), v))
+    return b
+  }
+
+  def converted(n: TypedAST.AsInstanceOf): Word {
+    val from = n.target().`type`()
+    val to = n.destination()
+    val v = value(n.target())
+    if isWhole(from) && isWhole(to) { return words.resize(v, widthOf(to), signed(from)) }
+    if from is TypedAST.BasicType && to is TypedAST.BasicType {
+      if from === to { return v }
+      return function("as " + nameOf(from) + nameOf(to), [v], to, doubt("real", "", n.location()))
+    }
+    if to is TypedAST.BasicType {
+      notNull(v)
+      return unboxed(boxOf(to), v, to, null)
+    }
+    if from is TypedAST.BasicType { return boxed(boxOf(from), v, from) }
+    // A cast gives the same object or throws.
+    return v
+  }
+
+  // ---- calls -----------------------------------------------------------------------------
+
+  def called(n: TypedAST.Term, m: TypedAST.Method, receiver: Receiver?, args: TypedAST.Term[], fixed: Boolean): Word {
+    val operands = new ArrayList[TypedAST.Term]()
+    if receiver != null { operands.add(receiver.term()) }
+    val values = new ArrayList[Word]()
+    for var i: Int = 0; i < args.length; i++ {
+      operands.add(args[i])
+      values.add(resized(value(args[i]), args[i].`type`(), m.arguments()[i]))
+    }
+    if dead() { return zero(widthOf(n.`type`())) }
+    val object = if receiver == null { null } else { receiver.value() }
+    val component = ProgramFacts::componentOf(m)
+    if component != null && object != null && (!(m is TypedAST.MethodDefinition) || (m as TypedAST.MethodDefinition).getBlock() == null) {
+      return read(now.heap().memory(ProgramFacts::field(component)), [object], component.`type`(), false)
+    }
+    if m.name() == "copy" && ProgramFacts::isMadeCopy(m) {
+      val copy = newObject()
+      store(ProgramFacts::bare(m.affiliation()) as TypedAST.ClassDefinition, copy, values)
+      return copy
+    }
+    if m is TypedAST.MethodDefinition {
+      val answering = if isSubject(object) { facts.answering(m as TypedAST.MethodDefinition, subjectClass) } else { null }
+      val own = answering ?: (m as TypedAST.MethodDefinition)
+      if own.getBlock() != null || ProgramFacts::states(own) { return ownCall(n, own, object, values, operands, fixed || answering != null || ProgramFacts::isFixed(own)) }
+    }
+    val known = libraryValue(n, m, object, values, operands)
+    if known != null { return known }
+    val why = doubt(if nameOf(m.affiliation()).startsWith("onion.Function") { "function" } else if ProgramFacts::bare(m.affiliation()) is TypedAST.ClassDefinition { "call" } else { "library" }, m.name(), n.location())
+    forget(facts.callFootprint(m, operands), why)
+    if facts.isQuery(m) {
+      val asked = new ArrayList[Word](values)
+      if object != null { asked.add(0, object) }
+      // The same question to unchanged memory has the same answer.
+      val state = if isValueType(m) { "" } else { " " + now.heap().memory(ProgramFacts::LIBRARY).id() }
+      return function(nameOf(m.affiliation()) + "." + m.name() + state, asked, n.`type`(), why)
+    }
+    return unknown(n.`type`(), why)
+  }
+
+  def isSubject(object: Word?): Boolean = subject != null && object != null && object.id() == (subject as Word).id()
+
+  static def isValueType(m: TypedAST.Method): Boolean = nameOf(m.affiliation()).startsWith("java.lang.") || nameOf(m.affiliation()).startsWith("java.math.")
+
+  /** What the solver knows of the library: texts by their length, boxes, `abs`, `min`, `max`, sizes. */
+  def libraryValue(n: TypedAST.Term, m: TypedAST.Method, object: Word?, args: List[Word], operands: List[TypedAST.Term]): Word? {
+    val owner = nameOf(m.affiliation())
+    val name = m.name()
+    val tp = m.returnType()
+    if owner == "java.lang.Math" && isWhole(tp) && !args.isEmpty() && args[0].width == widthOf(tp) {
+      name match {
+        case "abs" => return words.choose(words.less(args[0], zero(args[0].width)), words.neg(args[0]), args[0])
+        case "max" => return words.choose(words.less(args[0], args[1]), args[1], args[0])
+        case "min" => return words.choose(words.less(args[1], args[0]), args[1], args[0])
+        case _ => return null
+      }
+    }
+    if name == "valueOf" && args.size() == 1 && m.arguments()[0] is TypedAST.BasicType && owner == boxOf(m.arguments()[0]) && !isReal(m.arguments()[0]) {
+      return boxed(owner, args[0], m.arguments()[0])
+    }
+    if object != null && args.isEmpty() && tp is TypedAST.BasicType && !isReal(tp) && name == nameOf(tp) + "Value" && owner == boxOf(tp) {
+      return unboxed(owner, object, tp, null)
+    }
+    if owner == "java.lang.String" && object != null {
+      if name == "length" { return length(object) }
+      if name == "isEmpty" { return words.flag(words.eq(length(object), zero(32))) }
+      if name == "charAt" {
+        assume(-words.less(args[0], zero(32)))
+        assume(words.less(args[0], length(object)))
+        return function("charAt", [object, args[0]], tp, null)
+      }
+    }
+    if name == "equals" && (owner == "java.util.Objects" || object != null) {
+      val a = if object != null { object } else { args[0] }
+      val b = args[args.size() - 1]
+      return words.flag(equalValues(a, b, operands[0], operands[1], n))
+    }
+    if facts.isSize(m) && object != null {
+      return sized("size " + now.heap().memory(ProgramFacts::LIBRARY).id(), object)
+    }
+    if facts.isSizeZero(m) && object != null {
+      return words.flag(words.eq(sized("size " + now.heap().memory(ProgramFacts::LIBRARY).id(), object), zero(32)))
+    }
+    return null
+  }
+
+  /** `==` between objects. */
+  def equalValues(a: Word, b: Word, left: TypedAST.Term, right: TypedAST.Term, n: TypedAST.Term): Int {
+    if left.`type`().isNullType() || right.`type`().isNullType() { return words.eq(a, b) }
+    val lt = inner(uncast(left).`type`())
+    val rt = inner(uncast(right).`type`())
+    return equalAs(a, b, if nameOf(lt) == nameOf(rt) || nameOf(lt) == "java.lang.String" || isEnum(lt) { lt } else if nameOf(rt) == "java.lang.String" || isEnum(rt) { rt } else { null }, n.location(), 0)
+  }
+
+  /** The term under casts between objects, which give the same object. */
+  static def uncast(t: TypedAST.Term): TypedAST.Term {
+    var inner = t
+    while inner is TypedAST.AsInstanceOf && !((inner as TypedAST.AsInstanceOf).target().`type`() is TypedAST.BasicType) { inner = (inner as TypedAST.AsInstanceOf).target() }
+    return inner
+  }
+
+  static def isEnum(t: Object?): Boolean = t is TypedAST.ClassType && Modifier::isEnum((t as TypedAST.ClassType).modifier())
+
+  /** Equality of two values of type `t`; null when their types differ. A text is equal to another when they are one word here. */
+  def equalAs(a: Word, b: Word, t: Object?, at: Location?, depth: Int): Int {
+    val same = words.eq(a, b)
+    if same == gates.tru || t is TypedAST.BasicType && isWhole(t as TypedAST.BasicType) || t != null && nameOf(t) == "java.lang.String" || isEnum(t) { return same }
+    val oneNull = gates.disj(words.eq(a, zero(32)), words.eq(b, zero(32)))
+    foreach tp in [TypedAST.BasicType::INT, TypedAST.BasicType::LONG, TypedAST.BasicType::BOOLEAN, TypedAST.BasicType::CHAR, TypedAST.BasicType::SHORT, TypedAST.BasicType::BYTE] {
+      if t != null && boxOf(tp) == nameOf(t) {
+        return gates.ite(oneNull, same, words.eq(unboxed(nameOf(t), a, tp, null), unboxed(nameOf(t), b, tp, null)))
+      }
+    }
+    if t is TypedAST.ClassDefinition && (t as TypedAST.ClassDefinition).isRecord() && depth < 3 && ProgramFacts::keepsEquals(t as TypedAST.ClassDefinition) {
+      val owner = t as TypedAST.ClassDefinition
+      var all = gates.tru
+      foreach part in owner.recordComponents().get() {
+        val key = ProgramFacts::field(owner.field(part.name()))
+        val x = read(now.heap().memory(key), [a], part.valueType(), false)
+        val y = read(now.heap().memory(key), [b], part.valueType(), false)
+        all = gates.conj(all, equalAs(x, y, if part.valueType() is TypedAST.BasicType { part.valueType() } else { inner(part.valueType()) }, at, depth + 1))
+      }
+      return gates.ite(oneNull, same, all)
+    }
+    val equal = words.lit(function("equals", [a, b], TypedAST.BasicType::BOOLEAN, doubt("unknown", "", at)))
+    return gates.disj(same, gates.conj(-oneNull, equal))
+  }
+
+  def ownCall(n: TypedAST.Term, m: TypedAST.MethodDefinition, object: Word?, args: List[Word], operands: List[TypedAST.Term], fixed: Boolean): Word {
+    val promises = ProgramFacts::promises(m)
+    val view = ProgramFacts::view(m)
+    val readable = fixed && view.body() != null && !m.annotations().contains("Trusted")
+    // In a clause a pure method stands for its body; in code, for its contract.
+    val spelledOut = readable && inClause > 0 && facts.isPure(m)
+    if promises.isEmpty() || spelledOut {
+      if readable && facts.isPure(m) && rounds == 0 && (facts.recursive(m) || !promises.isEmpty()) { return definedBy(n, m, view, object, args) }
+      if readable && !inside.contains(m) && inside.size() < DEEPEST { return followed(m, view, object, args) }
+    }
+    if rounds > 0 && readable {
+      demand(n, m, promises, object, args)
+      var again = 0
+      foreach outer in inside { if outer === m { again += 1 } }
+      if again < rounds && inside.size() < DEEPEST { return followed(m, view, object, args) }
+      cut()
+      return zero(widthOf(n.`type`()))
+    }
+    demand(n, m, promises, object, args)
+    // The callee may throw for these arguments. An example must not rest on its coming back: the
+    // second run, which looks into it, tells.
+    if readable { assume(words.lit(unknown(TypedAST.BasicType::BOOLEAN, doubt("contract", m.name(), n.location())))) }
+    // The same question to a method that writes nothing has the same answer, whichever body answers it.
+    if facts.isPure(m) {
+      val answer = function(asking(m, args), questionOf(object, args), m.returnType(), doubt(if promises.isEmpty() { "call" } else { "contract" }, m.name(), n.location()))
+      trustPromises(promises, object, args, now, answer)
+      return answer
+    }
+    val onSelf = object != null && me != null && object.id() == (me as Word).id() && Modifier::isPublic(m.modifier())
+    if onSelf { keepInvariant(n.location()) }
+    val before = now
+    val why = doubt(if promises.isEmpty() { "call" } else { "contract" }, m.name(), n.location())
+    forget(facts.callFootprint(m, operands), why)
+    val result = unknown(m.returnType(), why)
+    if !m.returnType().isBasicType() && !m.returnType().isNullable() && inner(m.returnType()) is TypedAST.ObjectType && !(m.returnType() is TypedAST.TypeVariableType) {
+      fact(-words.eq(result, zero(32)))
+    }
+    if onSelf { trustInvariant() }
+    trustPromises(promises, object, args, before, result)
+    return result
+  }
+
+  /** What the callee promises, taken to hold now: `before` is where the call was made. */
+  def trustPromises(promises: List[Promise], object: Word?, args: List[Word], before: Point, result: Word): void {
+    val after = now
+    foreach p in promises {
+      reliedOn.add(p.method())
+      within(p.view(), object, args, new Point(before.path(), before.locals(), before.heap()), after.heap(), result, p.method().resultSlot(), () -> {
+        var met = gates.tru
+        val here = now
+        now = new Point(here.path(), here.locals(), before.heap())
+        foreach c in p.method().preconditions() { met = gates.conj(met, clauseLit(c)) }
+        now = here
+        foreach c in p.method().postconditions() { fact(gates.disj(-met, clauseLit(c))) }
+      })
+      now = after
+    }
+  }
+
+  /** A clause as true or false. One that throws does not hold. */
+  def clauseLit(c: TypedAST.Term): Int {
+    val here = now
+    val holds = lit(c)
+    val returned = now.path()
+    now = here
+    return if returned == here.path() { holds } else { gates.conj(holds, gates.disj(-here.path(), returned)) }
+  }
+
+  /** Runs `body` with the callee's names standing for its arguments, then puts the caller's back. */
+  def within(view: TypedAST.WrittenMethod, object: Word?, args: List[Word], before: Point, heap: Heap, result: Word?, resultSlot: Int, body: () -> void): void {
+    val savedEntry = entry
+    val savedSelf = me
+    val savedShared = shared
+    val locals = new LinkedHashMap[Int, Word]()
+    for var i: Int = 0; i < args.size() && i < view.slots().size(); i++ { locals[view.slots()[i]] = args[i] }
+    entry = new Point(before.path(), new LinkedHashMap[Int, Word](locals), before.heap())
+    if result != null && resultSlot >= 0 { locals[resultSlot] = result }
+    me = object
+    shared = new HashSet[Int]()
+    now = new Point(before.path(), locals, heap)
+    quiet += 1
+    inClause += 1
+    body()
+    inClause -= 1
+    quiet -= 1
+    entry = savedEntry
+    me = savedSelf
+    shared = savedShared
+  }
+
+  /** Asks whether the callee's `requires` holds here: its own, or that of a method it overrides. */
+  def demand(n: TypedAST.Term, m: TypedAST.MethodDefinition, promises: List[Promise], object: Word?, args: List[Word]): void {
+    if promises.isEmpty() || promises[0].method() !== m && promises[0].method().preconditions().isEmpty() { return }
+    val here = now
+    foreach clause in m.preconditions() {
+      within(ProgramFacts::view(m), object, args, here, here.heap(), null, -1, () -> {
+        var holds = clauseLit(clause)
+        foreach p in promises {
+          if p.method() !== m && !p.method().preconditions().isEmpty() {
+            var other = gates.tru
+            foreach c in p.method().preconditions() { other = gates.conj(other, clauseLit(c)) }
+            holds = gates.disj(holds, other)
+          }
+        }
+        quiet -= 1
+        ask(Asked::Requires, holds, clause, n.location(), m.name(), here.locals())
+        quiet += 1
+      })
+      now = here
+    }
+  }
+
+  def ask(asked: Asked, goal: Int, clause: TypedAST.Term, at: Location?, callee: String, locals: LinkedHashMap[Int, Word]): void {
+    if quiet == 0 && !dead() {
+      questions.add(new Question(asked, now.path(), goal, known.size(), clause, at, callee, locals))
+      // From here on it may be relied on: when it fails, it is the one to report.
+      fact(goal)
+    }
+  }
+
+  /** The callee's body, followed in place of the call. */
+  def followed(m: TypedAST.MethodDefinition, view: TypedAST.WrittenMethod, object: Word?, args: List[Word]): Word {
+    val savedLocals = now.locals()
+    val savedEntry = entry
+    val savedSelf = me
+    val savedShared = shared
+    val savedExits = exits
+    val savedJumps = jumps
+    val savedGuarded = guarded
+    val locals = new LinkedHashMap[Int, Word]()
+    for var i: Int = 0; i < args.size() && i < view.slots().size(); i++ { locals[view.slots()[i]] = args[i] }
+    now = new Point(now.path(), locals, now.heap())
+    entry = now
+    me = object
+    shared = sharedSlots(view.body())
+    exits = new ArrayList[Exit]()
+    jumps = new ArrayList[Jumps]()
+    if object == null || savedSelf == null || object.id() != (savedSelf as Word).id() { guarded = Collections::emptyList() }
+    inside.add(m)
+    quiet += 1
+    val result = returned(view.body() as TypedAST.ActionStatement, m.returnType())
+    quiet -= 1
+    inside.remove(inside.size() - 1)
+    now = new Point(now.path(), savedLocals, now.heap())
+    entry = savedEntry
+    me = savedSelf
+    shared = savedShared
+    exits = savedExits
+    jumps = savedJumps
+    guarded = savedGuarded
+    return result
+  }
+
+  /** Follows a whole body: afterwards every way out has come together. */
+  def returned(body: TypedAST.ActionStatement, tp: TypedAST.Type): Word {
+    run(body)
+    if !dead() { exits.add(new Exit(now, null)) }
+    var all = new Point(gates.fls, now.locals(), now.heap())
+    var result = zero(widthOf(tp))
+    foreach e in exits {
+      val v = e.value()
+      if v != null { result = words.choose(e.at().path(), v, result) }
+      all = join(e.at().path(), e.at(), all)
+    }
+    now = all
+    return result
+  }
+
+  /**
+   * A pure method that calls itself: one unknown function, which is also what its body says it
+   * is. The body is written out twice, so an invariant can speak of `sum(i)` and `sum(i + 1)`.
+   */
+  def definedBy(n: TypedAST.Term, m: TypedAST.MethodDefinition, view: TypedAST.WrittenMethod, object: Word?, args: List[Word]): Word {
+    val name = asking(m, args)
+    val result = function(name, questionOf(object, args), m.returnType(), doubt("recursive", m.name(), n.location()))
+    val key = nameOfText(name + " " + result.id() + " " + now.path())
+    if unfolding < 2 && unfolded.add(key) {
+      val here = now
+      unfolding += 1
+      val v = followed(m, view, object, args)
+      unfolding -= 1
+      known.add(gates.disj(-now.path(), words.eq(result, v)))
+      now = here
+    }
+    return result
+  }
+
+  /** A pure method as a function: what is in memory counts too, unless it reads none. */
+  def asking(m: TypedAST.MethodDefinition, args: List[Word]): String =
+    "method " + nameOf(m.classType()) + "." + m.name() + "/" + args.size() + (if facts.readsNothing(m) { "" } else { " " + nameOfText(now.heap().id()) })
+
+  static def questionOf(object: Word?, args: List[Word]): List[Word] {
+    val asked = new ArrayList[Word](args)
+    if object != null { asked.add(0, object) }
+    return asked
+  }
+
+  def created(n: TypedAST.NewObject): Word {
+    val ctor = n.constructor()
+    val values = new ArrayList[Word]()
+    for var i: Int = 0; i < n.parameters().length; i++ {
+      values.add(resized(value(n.parameters()[i]), n.parameters()[i].`type`(), ctor.getArgs()[i]))
+    }
+    val made = newObject()
+    if ctor is TypedAST.ConstructorDefinition && inside.size() < DEEPEST && !inside.contains(ctor) {
+      val savedLocals = now.locals()
+      val savedSelf = me
+      val savedShared = shared
+      val savedExits = exits
+      val savedJumps = jumps
+      val savedGuarded = guarded
+      quiet += 1
+      guarded = Collections::emptyList()
+      construct(ctor as TypedAST.ConstructorDefinition, made, values)
+      quiet -= 1
+      now = new Point(now.path(), savedLocals, now.heap())
+      me = savedSelf
+      shared = savedShared
+      exits = savedExits
+      jumps = savedJumps
+      guarded = savedGuarded
+      return made
+    }
+    // Its fields are whatever the constructor left there.
+    val why = doubt("call", "new " + nameOf(n.`type`()), n.location())
+    forget(facts.creation(ctor, n.parameters()), why)
+    val other = unknown(n.`type`(), why)
+    fact(-words.eq(other, zero(32)))
+    return other
+  }
+
+  def construct(ctor: TypedAST.ConstructorDefinition, object: Word, args: List[Word]): void {
+    inside.add(ctor)
+    val locals = new LinkedHashMap[Int, Word]()
+    for var i: Int = 0; i < args.size(); i++ { locals[i] = args[i] }
+    now = new Point(now.path(), locals, now.heap())
+    entry = now
+    me = object
+    val body: TypedAST.ActionStatement? = ctor.block()
+    shared = if body == null { new HashSet[Int]() } else { sharedSlots(body) }
+    exits = new ArrayList[Exit]()
+    jumps = new ArrayList[Jumps]()
+    foreach s in ctor.beforeSuper() { run(s) }
+    val base: TypedAST.Super? = ctor.superInitializer()
+    if base != null {
+      val values = new ArrayList[Word]()
+      for var i: Int = 0; i < base.terms().length; i++ { values.add(resized(value(base.terms()[i]), base.terms()[i].`type`(), base.arguments()[i])) }
+      val above = ProgramFacts::constructorFor(base)
+      if above != null && inside.size() < DEEPEST && !inside.contains(above) {
+        val here = now
+        val savedShared = shared
+        val savedExits = exits
+        construct(above, object, values)
+        now = new Point(now.path(), here.locals(), now.heap())
+        shared = savedShared
+        exits = savedExits
+        entry = here
+      } else if !["java.lang.Object", "java.lang.Record", "java.lang.Enum"].contains(nameOf(base.classType())) {
+        val all = new Footprint()
+        all.everything = true
+        forget(all, doubt("call", "super", ctor.location()))
+      }
+    }
+    if body != null { returned(body, TypedAST.BasicType::VOID) } else {
+      // A record's constructor has no body: it stores its parameters.
+      store(ctor.classType() as TypedAST.ClassDefinition, object, args)
+    }
+    inside.remove(inside.size() - 1)
+  }
+
+  def store(record_: TypedAST.ClassDefinition, object: Word, args: List[Word]): void {
+    val parts = record_.recordComponents()
+    if !parts.isPresent() { return }
+    for var i: Int = 0; i < parts.get().length && i < args.size(); i++ {
+      val field: TypedAST.FieldRef? = record_.field(parts.get()[i].name())
+      if field != null { write(ProgramFacts::field(field), [object], args[i]) }
+    }
+  }
+
+  // ---- statements ------------------------------------------------------------------------
+
+  /** The locals that a lambda in `body` writes: it may do so at any time, so they are never known. */
+  def sharedSlots(body: Object?): HashSet[Int] {
+    val out = new HashSet[Int]()
+    if body != null { lambdaWrites(body as Object, 0, out) }
+    return out
+  }
+
+  def lambdaWrites(node: Object, depth: Int, out: HashSet[Int]): void {
+    if depth > 0 && node is TypedAST.SetLocal && (node as TypedAST.SetLocal).frame() == depth { out.add((node as TypedAST.SetLocal).index()) }
+    val deeper = if node is TypedAST.NewClosure { depth + 1 } else { depth }
+    foreach child in scans.children(node) { if OnionTermScans::isNode(child) { lambdaWrites(child, deeper, out) } }
+  }
+
+  def assignedIn(node: Object, out: LinkedHashMap[Int, TypedAST.Type]): void {
+    scans.exists(node, false, true, (n: Object) -> {
+      if n is TypedAST.SetLocal { out[(n as TypedAST.SetLocal).index()] = (n as TypedAST.SetLocal).`type`() }
+      return false
+    })
+  }
+
+  /** Every local that `node` assigns gets an unknown value. */
+  def loseLocals(node: Object, why: Doubt): void {
+    val slots = new LinkedHashMap[Int, TypedAST.Type]()
+    assignedIn(node, slots)
+    foreach slot in slots.keySet() { put(slot, unknown(slots[slot] as TypedAST.Type, why)) }
+  }
+
+  def run(s: TypedAST.ActionStatement): void {
+    if dead() { return }
+    if s.location() != null { near = s.location() }
+    s match {
+      case b: TypedAST.StatementBlock => foreach inner in b.statements() { run(inner) }
+      case e: TypedAST.ExpressionActionStatement => value(e.term())
+      case i: TypedAST.IfStatement => branch(i)
+      case l: TypedAST.ConditionalLoop => if rounds > 0 { repeated(l) } else { loop(l) }
+      case r: TypedAST.Return =>
+        val t: TypedAST.Term? = r.term()
+        val v: Word? = if t == null { null } else { value(t) }
+        exits.add(new Exit(now, v))
+        stop()
+      case b: TypedAST.Break => jump(b.label(), true)
+      case c: TypedAST.Continue => jump(c.label(), false)
+      case t: TypedAST.Throw =>
+        value(t.term())
+        stop()
+      case y: TypedAST.Synchronized =>
+        value(y.term())
+        run(y.statement())
+      case t: TypedAST.Try => attempt(t)
+      case n: TypedAST.NOP => return
+      case _ => lost(s, "unknown")
+    }
+  }
+
+  def jump(label: String?, out: Boolean): void {
+    for var i: Int = jumps.size() - 1; i >= 0; i-- {
+      val j = jumps[i]
+      if label == null || j.label == label {
+        if out { j.breaks.add(now) } else { j.continues.add(now) }
+        stop()
+        return
+      }
+    }
+    stop()
+  }
+
+  def branch(i: TypedAST.IfStatement): void {
+    val c = lit(i.condition())
+    val start = now
+    assume(c)
+    run(i.thenStatement())
+    val first = now
+    now = new Point(gates.conj(start.path(), -c), start.locals(), start.heap())
+    val other: TypedAST.ActionStatement? = i.elseStatement()
+    if other != null { run(other) }
+    now = join(c, first, now)
+  }
+
+  /** The body is followed for what can go wrong in it; afterwards anything it writes may or may not have happened. */
+  def attempt(t: TypedAST.Try): void {
+    val last: TypedAST.ActionStatement? = t.finallyStatement()
+    if last != null || t.resources() != null && t.resources().length > 0 {
+      lost(t, "try")
+      return
+    }
+    val ways = new ArrayList[Point]()
+    foreach handler in t.catchStatements() {
+      // One way at a time: a run that comes to this handler takes no other.
+      val start = now
+      val why = doubt("try", "", t.location())
+      val caught = words.lit(unknown(TypedAST.BasicType::BOOLEAN, why))
+      loseLocals(t.tryStatement(), why)
+      forget(facts.footprintOf([t.tryStatement()]), why)
+      assume(caught)
+      run(handler)
+      ways.add(now)
+      now = new Point(gates.conj(start.path(), -caught), start.locals(), start.heap())
+    }
+    run(t.tryStatement())
+    ways.add(0, now)
+    var all = ways[0]
+    for var i: Int = 1; i < ways.size(); i++ { all = join(-ways[i].path(), all, ways[i]) }
+    now = all
+  }
+
+  /** A statement with no rule: all it may write is unknown, and it may leave by any jump in it. */
+  def lost(s: TypedAST.ActionStatement, hint: String): void {
+    val why = doubt(hint, "", s.location())
+    loseLocals(s, why)
+    forget(facts.footprintOf([s]), why)
+    scans.exists(s, false, true, (n: Object) -> {
+      if n is TypedAST.Return || n is TypedAST.Break || n is TypedAST.Continue {
+        val here = now
+        val taken = words.lit(unknown(TypedAST.BasicType::BOOLEAN, why))
+        assume(taken)
+        n match {
+          case r: TypedAST.Return =>
+            val t: TypedAST.Term? = r.term()
+            exits.add(new Exit(now, if t == null { null } else { unknown(t.`type`(), why) }))
+          case b: TypedAST.Break => jump(b.label(), true)
+          case c: TypedAST.Continue => jump(c.label(), false)
+          case _ =>
+        }
+        now = new Point(gates.conj(here.path(), -taken), here.locals(), here.heap())
+      }
+      return false
+    })
+  }
+
+  // ---- loops -----------------------------------------------------------------------------
+
+  /**
+   * The `invariant` clauses of a loop. The compiler puts the assignment of a `foreach` variable
+   * before them; `lead` is that assignment, so a clause may speak of the element that comes next.
+   */
+  static def clauses(s: TypedAST.ActionStatement, lead: ArrayList[TypedAST.ActionStatement], out: ArrayList[TypedAST.LoopInvariant]): Boolean {
+    if s is TypedAST.LoopInvariant {
+      out.add(s as TypedAST.LoopInvariant)
+      return true
+    }
+    if s is TypedAST.StatementBlock {
+      foreach inner in (s as TypedAST.StatementBlock).statements() { if !clauses(inner, lead, out) { return false } }
+      return true
+    }
+    if s is TypedAST.ExpressionActionStatement && (s as TypedAST.ExpressionActionStatement).term() is TypedAST.SetLocal && out.isEmpty() {
+      lead.add(s)
+      return true
+    }
+    return s is TypedAST.NOP
+  }
+
+  def eachClause(l: TypedAST.ConditionalLoop, body: (TypedAST.LoopInvariant, Int) -> void): void {
+    val lead = new ArrayList[TypedAST.ActionStatement]()
+    val found = new ArrayList[TypedAST.LoopInvariant]()
+    clauses(l.stmt(), lead, found)
+    if found.isEmpty() { return }
+    val here = now
+    quiet += 1
+    inClause += 1
+    foreach s in lead {
+      val step = (s as TypedAST.ExpressionActionStatement).term() as TypedAST.SetLocal
+      if step.value() is TypedAST.RefLocal || step.value() is TypedAST.AsInstanceOf { value(step) }
+    }
+    val ready = now
+    foreach c in found {
+      now = ready
+      val holds = clauseLit(c.clause())
+      quiet -= 1
+      inClause -= 1
+      now = here
+      body(c, holds)
+      quiet += 1
+      inClause += 1
+    }
+    inClause -= 1
+    quiet -= 1
+    now = here
+  }
+
+  /** `seen` are the values to show: those the round began with. */
+  def checkClauses(l: TypedAST.ConditionalLoop, asked: Asked, seen: LinkedHashMap[Int, Word]): void {
+    if dead() { return }
+    eachClause(l) { c, holds -> ask(asked, holds, c.clause(), c.location(), "", seen) }
+  }
+
+  /** `i < limit` with `i` going up by one, `limit` staying put and the body leaving `i` alone: then `start <= i`, and `i <= limit` if it began so. */
+  def counts(l: TypedAST.ConditionalLoop, start: Point): void {
+    val c = l.condition()
+    if !(c is TypedAST.BinaryTerm) { return }
+    val test = c as TypedAST.BinaryTerm
+    val down = test.kind() == TypedAST.BinaryTerm.Kind::GREATER_THAN
+    if test.kind() != TypedAST.BinaryTerm.Kind::LESS_THAN && !down { return }
+    if !(test.lhs() is TypedAST.RefLocal) || !isWhole(test.lhs().`type`()) || !isWhole(test.rhs().`type`()) { return }
+    val slot = (test.lhs() as TypedAST.RefLocal).index()
+    val update: TypedAST.ActionStatement? = l.update()
+    if update == null { return }
+    val inBody = new LinkedHashMap[Int, TypedAST.Type]()
+    assignedIn(l.stmt(), inBody)
+    if inBody.containsKey(slot) || shared.contains(slot) { return }
+    val here = now
+    val i = now.locals()[slot]
+    val first = start.locals()[slot]
+    if i == null || first == null { return }
+    quiet += 1
+    run(update)
+    val next = now.locals()[slot]
+    now = start
+    val limitBefore = value(test.rhs())
+    now = here
+    val limit = value(test.rhs())
+    now = here
+    quiet -= 1
+    val one = words.constant(i.width, if down { -1L } else { 1L })
+    if next == null || next.id() != words.add(i, one).id() || limit.id() != limitBefore.id() { return }
+    val tp = test.lhs().`type`()
+    val wide = TypedAST.BasicType::LONG
+    val a = resized(first, tp, wide)
+    val b = resized(i, tp, wide)
+    val e = resized(limit, test.rhs().`type`(), wide)
+    if down {
+      fact(-words.less(a, b))
+      fact(gates.disj(words.less(a, e), -words.less(b, e)))
+    } else {
+      fact(-words.less(b, a))
+      fact(gates.disj(words.less(e, a), -words.less(e, b)))
+    }
+  }
+
+  def loop(l: TypedAST.ConditionalLoop): void {
+    checkClauses(l, Asked::LoopStart, now.locals())
+    val start = now
+    val found = new ArrayList[TypedAST.LoopInvariant]()
+    clauses(l.stmt(), new ArrayList[TypedAST.ActionStatement](), found)
+    val why = doubt(if found.isEmpty() { "loop" } else { "weak" }, "", l.location())
+    val parts = new ArrayList[Object]()
+    parts.add(l.condition())
+    parts.add(l.stmt())
+    val update: TypedAST.ActionStatement? = l.update()
+    if update != null { parts.add(update) }
+    foreach part in parts { loseLocals(part, why) }
+    forget(facts.footprintOf(parts), why)
+    counts(l, start)
+    eachClause(l) { c, holds -> fact(holds) }
+    val head = now.locals()
+    val mine = new Jumps(l.label())
+    jumps.add(mine)
+    var out = now
+    if l.isPostTest() {
+      run(l.stmt())
+      mine.continues.add(now)
+      now = joinAll(mine.continues)
+      out = tested(l)
+      checkClauses(l, Asked::LoopStep, head)
+    } else {
+      out = tested(l)
+      run(l.stmt())
+      mine.continues.add(now)
+      now = joinAll(mine.continues)
+      if update != null { run(update) }
+      checkClauses(l, Asked::LoopStep, head)
+    }
+    jumps.remove(jumps.size() - 1)
+    now = out
+    pinned(l)
+    mine.breaks.add(now)
+    now = joinAll(mine.breaks)
+  }
+
+  /**
+   * After `while i < n invariant i <= n`, `i` is `n`: when the solver agrees, `i` is replaced by it, and what
+   * the invariants say of `i` is said of `n`. School algebra then does the rest.
+   */
+  def pinned(l: TypedAST.ConditionalLoop): void {
+    if dead() || !(l.condition() is TypedAST.BinaryTerm) { return }
+    val test = l.condition() as TypedAST.BinaryTerm
+    if !(test.lhs() is TypedAST.RefLocal) || !isWhole(test.lhs().`type`()) || !isWhole(test.rhs().`type`()) { return }
+    val slot = (test.lhs() as TypedAST.RefLocal).index()
+    val here = now
+    val i = here.locals()[slot]
+    quiet += 1
+    val limit = value(test.rhs())
+    quiet -= 1
+    now = here
+    if i == null || limit.width != i.width || limit.id() == i.id() { return }
+    val asked = new ArrayList[Int](words.always())
+    asked.addAll(known)
+    asked.add(here.path())
+    asked.add(-words.eq(i, limit))
+    if asked.contains(gates.fls) || gates.ask(asked, 2000).verdict() != SatSolver::UNSATISFIABLE { return }
+    put(slot, limit)
+    eachClause(l) { c, holds -> fact(holds) }
+  }
+
+  /** Tests the condition: goes on where it holds, and gives the point where it does not. */
+  def tested(l: TypedAST.ConditionalLoop): Point {
+    if dead() { return now }
+    val c = lit(l.condition())
+    val out = new Point(gates.conj(now.path(), -c), now.locals(), now.heap())
+    assume(c)
+    return out
+  }
+
+  /** The loop run `rounds` times; a run that needs more is not followed. */
+  def repeated(l: TypedAST.ConditionalLoop): void {
+    val ends = new ArrayList[Point]()
+    val update: TypedAST.ActionStatement? = l.update()
+    var head = now.locals()
+    for var round: Int = 0; round <= rounds && !dead(); round++ {
+      checkClauses(l, if round == 0 { Asked::LoopStart } else { Asked::LoopStep }, head)
+      head = now.locals()
+      if !l.isPostTest() { ends.add(tested(l)) }
+      if round < rounds {
+        val mine = new Jumps(l.label())
+        jumps.add(mine)
+        run(l.stmt())
+        jumps.remove(jumps.size() - 1)
+        mine.continues.add(now)
+        now = joinAll(mine.continues)
+        if update != null { run(update) }
+        if l.isPostTest() { ends.add(tested(l)) }
+        ends.addAll(mine.breaks)
+      }
+    }
+    if !dead() { cut() }
+    now = joinAll(ends)
+  }
+
+  // ---- invariants of the class --------------------------------------------------------------
+
+  def keepInvariant(at: Location?): void {
+    val here = now
+    foreach c in guarded {
+      quiet += 1
+      inClause += 1
+      val holds = clauseLit(c)
+      inClause -= 1
+      quiet -= 1
+      now = here
+      ask(Asked::Invariant, holds, c, at, "", here.locals())
+    }
+  }
+
+  def trustInvariant(): void {
+    val here = now
+    foreach c in guarded {
+      quiet += 1
+      inClause += 1
+      val holds = clauseLit(c)
+      inClause -= 1
+      quiet -= 1
+      now = here
+      fact(holds)
+    }
+  }
+
+public:
+  static def widthOf(tp: TypedAST.Type): Int {
+    if !(tp is TypedAST.BasicType) { return 32 }
+    return nameOf(tp) match {
+      case "boolean" => 1
+      case "byte" => 8
+      case "short" | "char" => 16
+      case "long" | "double" => 64
+      case _ => 32
+    }
+  }
+
+  static def isWhole(tp: TypedAST.Type): Boolean =
+    tp is TypedAST.BasicType && tp !== TypedAST.BasicType::FLOAT && tp !== TypedAST.BasicType::DOUBLE && tp !== TypedAST.BasicType::VOID
+
+  def asked(): List[Question] = questions
+  def facts(): List[Int] = known
+  def arithmetic(): Words = words
+  def doubtAt(variable: Int): Doubt? = doubts[variable]
+  def originOf(variable: Int): List[Word]? = origins[variable]
+  def fieldsShown(): List[Shown] = shown
+  def contractsUsed(): java.util.Set[TypedAST.MethodDefinition] = reliedOn
+  def trust(invariants: Boolean): void { trusting = invariants }
+  /** The length of a text or an array, when something asked for it. */
+  def lengthIfAsked(w: Word): Word? = words.madeFor("length", [w])
+  def isEntryState(variable: Int): Boolean = entryState.get(variable)
+
+  /** Whether some call of `m` meets its `requires`: the question fails when one does. */
+  def canBeCalled(m: TypedAST.MethodDefinition): Question {
+    begin(m)
+    return new Question(Asked::Requires, gates.tru, -allowed, known.size(), nothing(), m.location(), m.name(), now.locals())
+  }
+
+  /**
+   * Two ends of the same call, each as the clauses allow it. For the result, and for what anyone
+   * can then see of the object (a field, the answer of a method): must the two agree?
+   */
+  def outcomes(m: TypedAST.MethodDefinition, fields: List[TypedAST.FieldRef]): List[Question] {
+    val args = begin(m)
+    val start = now
+    val results = new ArrayList[Word]()
+    val heaps = new ArrayList[Heap]()
+    for var i: Int = 0; i < 2; i++ {
+      now = start
+      val free = doubt("free", "", m.location())
+      forget(facts.footprint(m), free)
+      val result = unknown(m.returnType(), free)
+      trustPromises(ProgramFacts::promises(m), me, args, start, result)
+      if trusting { trustInvariant() }
+      results.add(result)
+      heaps.add(now.heap())
+    }
+    now = start
+    if isComparable(m.returnType()) { twoEnds(m, "", results[0], results[1]) }
+    foreach f in fields {
+      if isComparable(f.`type`()) && facts.isSeen(f) {
+        val at: List[Word] = [me as Word]
+        val key = ProgramFacts::field(f)
+        twoEnds(m, f.name(), read(heaps[0].memory(key), at, f.`type`(), false), read(heaps[1].memory(key), at, f.`type`(), false))
+      }
+    }
+    if !fields.isEmpty() {
+      foreach o in facts.observers(m.classType()) {
+        if isComparable(o.returnType()) { twoEnds(m, o.name() + "()", answered(o, start, heaps[0]), answered(o, start, heaps[1])) }
+      }
+    }
+    return questions
+  }
+
+  /** What the method `o` of this object answers when memory is `heap`. */
+  def answered(o: TypedAST.MethodDefinition, start: Point, heap: Heap): Word {
+    now = new Point(start.path(), start.locals(), heap)
+    quiet += 1
+    inClause += 1
+    val w = ownCall(new TypedAST.NullValue(), o, me, [], [], ProgramFacts::isFixed(o))
+    inClause -= 1
+    quiet -= 1
+    now = start
+    return w
+  }
+
+  def twoEnds(m: TypedAST.MethodDefinition, field: String, a: Word, b: Word): void {
+    val seen = new LinkedHashMap[Int, Word](now.locals())
+    seen[-1] = a
+    seen[-2] = b
+    questions.add(new Question(Asked::Ensures, now.path(), words.eq(a, b), known.size(), nothing(), m.location(), field, seen))
+  }
+
+  static def isComparable(tp: TypedAST.Type): Boolean {
+    val t = inner(tp)
+    return isWhole(tp) || t is TypedAST.ClassType && (nameOf(t) == "java.lang.String" || Modifier::isEnum((t as TypedAST.ClassType).modifier()))
+  }
+
+  static def nothing(): TypedAST.Term = new TypedAST.NullValue()
+
+  /** The state in which `m` begins: any that its clauses and the class's invariant allow. Gives its arguments. */
+  def begin(m: TypedAST.MethodDefinition): List[Word] {
+    now = new Point(gates.tru, new LinkedHashMap[Int, Word](), Heap::START)
+    val view = ProgramFacts::view(m)
+    val isObject = !Modifier::isStatic(m.modifier())
+    if isObject {
+      me = unknown(m.classType(), null)
+      known.add(-words.eq(me as Word, zero(32)))
+      if rounds > 0 {
+        subject = me
+        subjectClass = m.classType()
+      }
+      if Modifier::isPublic(m.modifier()) { guarded = ProgramFacts::invariants(m.classType()) }
+    }
+    val args = parameters(m.arguments())
+    for var i: Int = 0; i < args.size() && i < view.slots().size(); i++ { put(view.slots()[i], args[i]) }
+    entry = now
+    val start = now
+    if trusting { trustInvariant() }
+    val promises = ProgramFacts::promises(m)
+    // An override may be called through what it overrides, so one of their `requires` is all it can rely on.
+    allowed = gates.fls
+    foreach p in promises {
+      val each = new Int[1]
+      within(p.view(), me, args, start, start.heap(), null, -1, () -> {
+        var all = gates.tru
+        foreach c in p.method().preconditions() { all = gates.conj(all, clauseLit(c)) }
+        each[0] = all
+      })
+      now = start
+      met.add(each[0])
+      allowed = gates.disj(allowed, each[0])
+    }
+    if promises.isEmpty() { allowed = gates.tru }
+    fact(allowed)
+    return args
+  }
+
+  /** Follows `m` from any state its clauses allow, asking about each clause on the way. */
+  def method(m: TypedAST.MethodDefinition): void {
+    val args = begin(m)
+    val start = now
+    val view = ProgramFacts::view(m)
+    val promises = ProgramFacts::promises(m)
+    shared = sharedSlots(view.body())
+    inside.add(m)
+    val result = returned(view.body() as TypedAST.ActionStatement, m.returnType())
+    val end = now
+    for var k: Int = 0; k < promises.size(); k++ {
+      val p = promises[k]
+      foreach c in p.method().postconditions() {
+        within(p.view(), me, args, start, end.heap(), result, p.method().resultSlot(), () -> {
+          now = new Point(end.path(), now.locals(), end.heap())
+          val holds = clauseLit(c)
+          quiet -= 1
+          val shown = new LinkedHashMap[Int, Word](end.locals())
+          shown[-1] = result
+          ask(Asked::Ensures, gates.disj(-met[k], holds), c, m.location(), if p.method() === m { "" } else { nameOf(p.method().classType()) }, shown)
+          quiet += 1
+        })
+        now = end
+      }
+    }
+    keepInvariant(m.location())
+  }
+
+  /** Follows a constructor: the object it leaves must have the class's invariant. */
+  def constructor(c: TypedAST.ConstructorDefinition): void {
+    now = new Point(gates.tru, new LinkedHashMap[Int, Word](), Heap::START)
+    val args = parameters(c.getArgs())
+    val object = newObject()
+    construct(c, object, args)
+    guarded = ProgramFacts::invariants(c.classType())
+    me = object
+    keepInvariant(c.location())
+  }
+
+  def parameters(types: TypedAST.Type[]): List[Word] {
+    val out = new ArrayList[Word]()
+    foreach tp in types {
+      val w = unknown(tp, null)
+      if !tp.isBasicType() && !tp.isNullable() && !(tp is TypedAST.TypeVariableType) { known.add(-words.eq(w, zero(32))) }
+      out.add(w)
+    }
+    return out
+  }
+}
+
+/** A field's value on entry. */
+record Shown(name: String, value: Word, valueType: TypedAST.Type)
+
+record Receiver(term: TypedAST.Term, value: Word)

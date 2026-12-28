@@ -1,10 +1,8 @@
 module onion.compiler.contracts
 
 import {
-  java.util.ArrayList
   onion.compiler.AST
   onion.compiler.Absent
-  onion.compiler.Location
 }
 
 /**
@@ -12,10 +10,8 @@ import {
  *
  *   - a clause as the short text a reader recognises (`n >= 0`, `xs.size() > i`), the text
  *     a compiled method stores its clauses as, and that text read back;
- *   - the effective contract of an override: `pre_super || pre_sub`, and each `ensures`
- *     guarded by its own side's `old(pre)`;
- *   - the prover of a `history` or an `ensures`: the body is run on symbolic 32-bit words
- *     and the solver is asked whether the clause can fail.
+ *   - the prover of a `history`: the body is run on symbolic 32-bit words and the solver is
+ *     asked whether the clause can fail. SymbolicRun proves every other clause.
  *
  * Solver variable numbering is deterministic. A returned counterexample is
  * independently replayed by verification before it is reported as reproduced.
@@ -44,28 +40,6 @@ public:
     return text
   }
 
-  def effective(supRequires: java.util.List[AST.Expression], supEnsures: java.util.List[AST.Expression],
-                subRequires: java.util.List[AST.Expression], subEnsures: java.util.List[AST.Expression]): AST.Expression[] {
-    var loc: Location? = null
-    foreach clauses in [supRequires, supEnsures, subRequires, subEnsures] {
-      if loc == null && !clauses.isEmpty() { loc = clauses.get(0).location() }
-    }
-    val at = loc as Location
-    val preSuper = conjunction(supRequires, at)
-    val preSub = conjunction(subRequires, at)
-    // An absent precondition on either side is `true`, so the disjunction is `true`: no clause.
-    val both = new AST.Expression[2]
-    if preSuper != null && preSub != null { both[0] = new AST.LogicalOr(at, preSuper as AST.Expression, preSub as AST.Expression) }
-    val postSuperBody = conjunction(supEnsures, at)
-    val postSubBody = conjunction(subEnsures, at)
-    val postSuper = if postSuperBody != null { implies(preSuper, postSuperBody as AST.Expression, at) } else { absentExpression() }
-    val postSub = if postSubBody != null { implies(preSub, postSubBody as AST.Expression, at) } else { absentExpression() }
-    if postSuperBody != null && postSubBody != null { both[1] = new AST.LogicalAnd(at, postSuper, postSub) }
-    else if postSuperBody != null { both[1] = postSuper }
-    else if postSubBody != null { both[1] = postSub }
-    return both
-  }
-
   def prove(method: AST.MethodDeclaration, field: String, op: String, intFields: java.util.Set[String],
             invariants: java.util.List[AST.Expression], callees: java.util.Map[String, AST.MethodDeclaration],
             external: java.util.Map[String, java.util.Map[String, ContractClauses]]): ProofResult {
@@ -76,32 +50,5 @@ public:
     // negated obligation does not stay in the clauses of the history question.
     if answer.kind() != ProofKind::Proved { return answer }
     return new ProofRun(method, field, op, intFields, invariants, callees, external, false).run()
-  }
-
-  def proveEnsures(method: AST.MethodDeclaration, ensures: java.util.List[AST.Expression], assume: java.util.List[AST.Expression],
-                   intFields: java.util.Set[String], callees: java.util.Map[String, AST.MethodDeclaration],
-                   external: java.util.Map[String, java.util.Map[String, ContractClauses]],
-                   aliases: java.util.Map[String, String]): ProofResult {
-    if method.block() == null || ensures.isEmpty() { return ProofRun::unsupported() }
-    return new ProofRun(method, "", ">=", intFields, assume, callees, external, false).runEnsures(ensures, aliases)
-  }
-
-private:
-  /** `a && b && ...`, or null for no clause (that is, `true`). */
-  def conjunction(clauses: java.util.List[AST.Expression], at: Location): AST.Expression? {
-    var result: AST.Expression? = null
-    foreach clause in clauses {
-      result = if result == null { clause } else { new AST.LogicalAnd(at, result as AST.Expression, clause) }
-    }
-    return result
-  }
-
-  /** `old(pre) => post`, written `!old(pre) || post`; with no precondition it is just `post`. */
-  def implies(pre: AST.Expression?, post: AST.Expression, at: Location): AST.Expression {
-    if pre == null { return post }
-    val args = new ArrayList[AST.Expression]()
-    args.add(pre as AST.Expression)
-    val old = new AST.UnqualifiedMethodCall(at, "old", args, java.util.Collections::emptyList())
-    return new AST.LogicalOr(at, new AST.Not(at, old), post)
   }
 }

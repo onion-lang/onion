@@ -559,6 +559,19 @@ public:
   }
 
   /** Where control never comes: what follows the cases of a statement `match` that covers every value. */
+  /** What holds before each run of the loop it stands first in. Nothing runs for it. */
+  class LoopInvariant(origin: Location?, val _clause: Term) extends NOP(origin) {
+  public:
+    def clause(): Term = _clause
+  }
+
+  /** `old(e)` in a clause that the prover reads: the value of `e` when the method was entered. */
+  class OldValue(origin: Location?, val _term: Term) extends Term(origin) {
+  public:
+    def term(): Term = _term
+    def `type`(): Type = _term.`type`()
+  }
+
   class NeverReached(origin: Location?) extends NOP(origin)
 
   class Return(origin: Location?, val _term: Term?) extends ActionStatement(origin) {
@@ -728,6 +741,7 @@ public:
     var _historySources: List[AST.Expression] = TypedAST::emptyList()
     var _isTopLevelContainer: Boolean = false
     var _isAnonymous: Boolean = false
+    var _verified: Boolean = false
     var _extensionReceiverName: Optional[String] = Optional::empty()
     var _ownTypeVariables: TypeVariableType[] = new TypeVariableType[0]
     var _isResolutionComplete: Boolean = false
@@ -736,6 +750,9 @@ public:
     val _annotationDefaults: java.util.Map[String, Object] = new HashMap[String, Object]()
     var _applied: Annotations? = null
   public:
+    /** Written `@Verified`: its contracts must be complete and proved. */
+    def verified(): Boolean = _verified
+    def setVerified(x: Boolean): void { _verified = x }
     /** The annotations written on it; null when there are none. */
     def applied(): Annotations? = _applied
     def annotated(): Annotations {
@@ -869,6 +886,7 @@ public:
     def arguments(): Type[] = _arguments
     def block(): StatementBlock = _block
     def superInitializer(): Super = _superInitializer
+    def hasFrame(): Boolean = _frame != null
     def typeParameters(): TypeParameter[] = _typeParameters
     def vararg(): Boolean = _vararg
     def setVararg(x: Boolean): void { _vararg = x }
@@ -919,6 +937,12 @@ public:
 
   record LoopVariable(index: Int, valueType: Type)
 
+  /**
+   * A method as its source has it, before `--contracts runtime` adds guards: where its
+   * parameters and `result` are among the locals that its clauses and its body name.
+   */
+  record WrittenMethod(body: ActionStatement?, names: List[String], slots: List[Int], result: Int)
+
   /** A source method. A closure inside the body has its own frame and try regions.
    *  The tail-call pass records any extra loop variables separately from arguments. */
   class MethodDefinition(val _location: Location?, val _modifier: Int, val _classType: ClassType, val _name: String,
@@ -938,7 +962,13 @@ public:
     var _defaultsHeldBackVia: List[String] = TypedAST::emptyList()
     var _defaultsOmittableFrom: Int = 2147483647
     var _applied: Annotations? = null
+    var _written: WrittenMethod? = null
+    var _resultSlot: Int = -1
   public:
+    def written(): WrittenMethod? = _written
+    def setWritten(x: WrittenMethod): void { _written = x }
+    def resultSlot(): Int = _resultSlot
+    def setResultSlot(x: Int): void { _resultSlot = x }
     /** The annotations written on it; null when there are none. */
     def applied(): Annotations? = _applied
     def annotated(): Annotations {
@@ -1005,6 +1035,7 @@ public:
     }
     def getBlock(): StatementBlock = _block
     def getFrame(): LocalFrame = frame as LocalFrame
+    def hasFrame(): Boolean = frame != null
     def setFrame(value: LocalFrame): void { frame = value }
     def setClosure(value: Boolean): void { closure = value }
     def hasClosure(): Boolean = closure
@@ -1033,6 +1064,7 @@ public:
     def setBlock(x: StatementBlock): void { _block = x }
     def getBlock(): StatementBlock = _block
     def getFrame(): LocalFrame = frame as LocalFrame
+    def hasFrame(): Boolean = frame != null
     def setFrame(value: LocalFrame): void { frame = value }
     def affiliation(): ClassType = _containerClass
     def isStatic(): Boolean = true

@@ -183,6 +183,39 @@ User::doc().parse("{\"name\": \"ann\", \"tags\": [\"a\"]}") match {
 if Files::exists("data.csv") { println(file"data.csv".csvRows()) }
 ```
 
+### 契約: コンパイラに証明させる
+
+正しさが大事な処理は、条件を書いて `onionc --contracts verify file.on` でコンパイルします。
+節はすべて自分で書きます。足りない節や、節を破る値は、メッセージが示します。
+
+```onion
+@Verified                                   // each public method must settle its outcome
+class Account {
+  var held: Int = 0
+  invariant held >= 0
+public:
+  def balance(): Int ensures result == held = held
+  def add(n: Int): void
+    requires 0 < n && n <= 1000000 - balance()
+    ensures balance() == old(balance()) + n
+  { held += n }
+}
+def root(n: Int): Int
+  requires 0 <= n && n <= 1000000
+  ensures result * result <= n && n < (result + 1) * (result + 1)
+{
+  var r = 0
+  while (r + 1) * (r + 1) <= n
+    invariant 0 <= r && r <= 1000 && r * r <= n
+  { r++ }
+  return r
+}
+```
+
+- 呼ぶ側から見えることを、公開メソッドの言葉で書きます。本体を節に写しません。
+- `Int` の桁あふれも数に入ります。入力の範囲は `requires` に書き、必要以上に狭くしません。
+- エラーを消すためだけに、節を弱めたり、`@Loose` や `@Trusted` を付けたりしません。利用者に伝えます。
+
 ### よくある間違い
 
 | 誤り | Onion |

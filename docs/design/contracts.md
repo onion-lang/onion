@@ -1,8 +1,8 @@
 # Contracts — static verification for Onion
 
-Status: **proposed.** Nothing here is implemented. RFC: [#2557](https://github.com/onion-lang/onion/issues/2557).
-Onion is in `consolidation` mode and has one known user, so the removal of `law`/`example`
-needs no transition period. It still lands **after** its replacement works (§11).
+Status: **built, as a preview.** RFC: [#2557](https://github.com/onion-lang/onion/issues/2557).
+This is the design as it was decided; the [appendix](#appendix-what-is-built-and-what-is-not)
+says what exists and where it differs. For users: [Contracts](../guide/contracts.md).
 
 Code blocks show **proposed** syntax. `docs/design/` is outside the scope of
 `DocExamplesCompileSpec`, so nothing here is compile-checked.
@@ -848,9 +848,9 @@ more than `law`/`example` gave.
 
 ## Appendix: what is built, and what is not
 
-**Built.** The default mode is `check`: the clauses are typed and checked, and what is found is a
-warning or an error as listed. (Section 6 records the decision that a contract that is not proved
-becomes an error by default; that flip is not built yet, see below.)
+**Built.** The default mode is `check`: what the prover finds is a warning. `@Verified` on a class
+or a method, and `--contracts verify`, make it an error. Section 6 wanted that by default; a
+warning keeps old programs building.
 
 | Check | Code | How |
 |---|---|---|
@@ -866,11 +866,31 @@ becomes an error by default; that flip is not built yet, see below.)
 | A method that writes a field a history names, and no check settled it | W0024 | reported |
 | An override whose body can break the effective contract | W0025 | the solver, against `pre_eff` / `post_eff` |
 | A clause `--contracts runtime` cannot guard | W0026 | reported with the reason, never silent |
+| A method that can break its `ensures`, a callee's `requires`, or an `invariant` | W0028, E0136 | the solver, with values |
+| A clause that could not be proved | W0048, E0137 | the solver, with what is missing |
+| A `@Verified` method whose clauses leave its outcome open | E0137 | the solver: can two ends of one call differ? |
 | A contract relied on without being verified (`@Trusted`) | W0027 | each use is listed |
 
-- **The prover** models `Int` fields, parameters and locals, assignment, `if`, a trailing `return`, and a
-  call to a pure `Int` method that states its contract (its `requires` is an obligation, its `ensures`
-  constrains the result). `--verbose` lists each history it proved. Anything else is not modelled.
+- **The prover** (`contracts/SymbolicRun.on`) follows a method's typed tree forward, one state per
+  program point, and turns each clause into a question for the SAT solver. Every "cannot happen" is
+  checked again by `RupCheck`.
+  - **Words** are sums of products modulo 2^width, so `lo + (hi - lo)` is `hi` before the solver sees it.
+  - **Memory** is one map for each field and each kind of array. A call forgets only what its
+    footprint says it may write.
+  - **Loops** forget what the loop writes, then take its `invariant` as true. Counters that go up or
+    down by one keep their bound by themselves.
+  - **Calls** in code stand for the callee's contract. Calls in a clause stand for the callee's body,
+    followed two steps deep.
+  - **Doubts.** A value that is not understood is a fresh unknown with a note of why. A
+    counterexample that rests on one is not reported as one: the note becomes the advice of `W0048`.
+  - **A second run** then looks for a real mistake: loops are run three times, calls are followed, and
+    the object is taken to be of the class itself.
+  - **The work is bounded** per method (`Purse`), counted in steps, so the answer is the same on
+    every machine.
+- **What a proof assumes:** the method returns; no other thread changes the same objects meanwhile;
+  `equals`, `hashCode` and `toString` write no fields.
+- `ContractProofFuzz_test.on` compares the prover with the JVM on random methods. Run it with a new
+  `-Donion.fuzz.seed` after a change to the prover.
 - **Across modules.** A method's `requires` and `ensures` are written into its class file
   (`@onion.Contract`: the parameter names and the clauses as text), so a module built later can use
   them. A clause that would not read back as the same clause is not written.
@@ -882,24 +902,17 @@ becomes an error by default; that flip is not built yet, see below.)
 
 **Not built, by design:**
 
-- `--contracts verify` as a separate mode. It is reserved and refused; the decision in section 6 is that
-  verification is the default instead.
 - A guard dropped for a proved `invariant` or `requires`. A proved `history` and a proved `ensures` are
-  dropped; the other two need the proofs of the work that follows from section 6 below.
+  dropped; the other two are always guarded.
 - The `invariant` check after a constructor with a `return` of its own, and after a record's
   compiler-written constructor. The warning W0026 names each one.
 
-**Not built, the work that follows from section 6:**
+**Not built, the next steps for the prover:**
 
-- the default flip itself: an unproved contract, and a counterexample, as a compile error, with
-  `--contracts check` to lower them to warnings and `@Trusted` to skip a body;
-- a proof of `ensures` as a contract of every method (the prover can check one, for an override), of the
-  `invariant` (established by a constructor, kept by each method), and of a caller meeting a callee's
-  `requires`.
-
-**Not built, because the prover is narrow:** a call to a method that writes a field, a loop, and any type
-other than `Int`. A body with one of these reports nothing today, and is a compile error once the default
-flips unless it is `@Trusted`.
+- the contract of a method in a separately compiled module, which only the older checks read;
+- `history`, which the older `ProofRun` still proves, for `Int` alone;
+- clauses about every element of an array or a list;
+- `Float` and `Double`, what a `try` leaves behind, and the elements of a `List` or `Map`.
 
 **Not built, a separate piece of work:** the framing rule 2 (a write through another instance); a
 `ContractTable` read from a library jar (the built-in `Shape` entry is built); the effective contract of

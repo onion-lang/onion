@@ -1,0 +1,263 @@
+import {
+  onion.compiler.CompilerConfig
+  onion.compiler.ContractMode
+  onion.compiler.WarningLevel
+  onion.compiler.pipeline.CompilationResult
+  regression.ShellSuite
+}
+
+/**
+ * What the contract prover proves, what it refutes, and what it asks for when it can do neither.
+ * ContractProofFuzz compares it with the JVM on random methods.
+ */
+class ContractProofSpec extends ShellSuite {
+  def check(source: String, mode: ContractMode = ContractMode::Check): CapturedCheck {
+    val config = new CompilerConfig(["."], null, "UTF-8", "", 20).withVerbose(true).withWarningLevel(WarningLevel::On).withContracts(mode)
+    val run = captureOutput { compileWith(config, source, "Proof.on") }
+    val result = run.value() as CompilationResult
+    val found = result.diagnostics().warnings().filter { w -> ["W0028", "W0048"].contains(w.category().code()) }
+    return new CapturedCheck(run.text(), found.map { w -> w.category().code() + " " + w.location()?.line() + " " + w.message() },
+      result.allErrors().map { e -> (e.codeOrNull() ?: "?") + " " + e.message() })
+  }
+
+  def proves(what: String, source: String): void {
+    test("proves " + what) {
+      val found = check(source)
+      assert(found.errors().isEmpty && found.warnings().isEmpty, "#{found.errors()} #{found.warnings()}")
+      assert(found.text().contains("proved: "), found.text())
+    }
+  }
+
+  /** `texts` are parts of the one warning. */
+  def warns(what: String, source: String, code: String, texts: List[String]): void {
+    test(what) {
+      val found = check(source)
+      assert(found.errors().isEmpty, found.errors().toString())
+      assert(found.warnings().size == 1 && found.warnings()[0].startsWith(code), found.warnings().toString())
+      foreach t in texts { assert(found.warnings()[0].contains(t), "no #{t} in #{found.warnings()[0]}") }
+    }
+  }
+
+  def refuses(what: String, source: String, codes: List[String]): void {
+    test(what) {
+      val found = check(source)
+      assertEquals(found.errors().map { e -> e.split(" ")[0] }, codes)
+    }
+  }
+
+  val cell: String = "class Cell { public: var v: Int = 0; def this {} }\n"
+
+public:
+  def this {
+    proves("a middle that cannot overflow", """def mid(lo: Int, hi: Int): Int
+  requires 0 <= lo && lo <= hi
+  ensures lo <= result && result <= hi
+{ return lo + (hi - lo) / 2 }""")
+    warns("finds the overflow in (lo + hi) / 2", """def mid(lo: Int, hi: Int): Int
+  requires 0 <= lo && lo <= hi
+  ensures lo <= result && result <= hi
+{ return (lo + hi) / 2 }""", "W0028 1", ["lo = ", "hi = ", "result = -"])
+
+    proves("a loop by its invariants", """def sum(n: Int): Int
+  requires n >= 0 && n < 1000
+  ensures 2 * result == n * (n + 1)
+{
+  var s = 0
+  var i = 0
+  while i < n
+    invariant i <= n
+    invariant 2 * s == i * (i + 1)
+  { i++; s += i }
+  return s
+}""")
+    warns("asks for an invariant", """def sum(n: Int): Int
+  requires n >= 0 && n < 1000
+  ensures 2 * result == n * (n + 1)
+{
+  var s = 0
+  var i = 0
+  while i < n { i++; s += i }
+  return s
+}""", "W0048 1", ["7", "`invariant`"])
+    warns("finds the values that break a loop", """def sum(n: Int): Int
+  requires n >= 0 && n < 1000
+  ensures 2 * result == n * (n + 1)
+{
+  var s = 0
+  for var i: Int = 0; i < n; i++ { s += i }
+  return s
+}""", "W0028 1", ["n = ", "result = "])
+    warns("names an invariant that does not hold at the start", """def f(n: Int): Int ensures result == result {
+  var i = 0
+  while i < n invariant i > 0 { i++ }
+  return i
+}""", "W0028 3", ["i > 0"])
+
+    proves("a binary search", """def find(xs: Int[], k: Int): Int
+  ensures result >= -1 && result < xs.length
+  ensures result < 0 || xs[result] == k
+{
+  var lo = 0
+  var hi = xs.length - 1
+  while lo <= hi
+    invariant lo >= 0 && hi < xs.length && lo <= hi + 1
+  {
+    val m = lo + (hi - lo) / 2
+    if xs[m] == k { return m }
+    if xs[m] < k { lo = m + 1 } else { hi = m - 1 }
+  }
+  return -1
+}""")
+    proves("a swap in an array", """def swap(xs: Int[], i: Int, j: Int): void
+  requires 0 <= i && i < xs.length && 0 <= j && j < xs.length
+  ensures xs[i] == old(xs[j]) && xs[j] == old(xs[i])
+{ val t = xs[i]; xs[i] = xs[j]; xs[j] = t }""")
+    proves("a loop against a recursive definition", """def fib(n: Int): Int = if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
+def fast(n: Int): Int
+  requires n >= 0 && n < 1000
+  ensures result == fib(n)
+{
+  var a = 0
+  var b = 1
+  for var i: Int = 0; i < n; i++ invariant a == fib(i) && b == fib(i + 1) { val t = a + b; a = b; b = t }
+  return a
+}""")
+    proves("a foreach over a range", """def evens(n: Int): Int
+  requires n >= 0 && n <= 1000
+  ensures result == n * (n + 1)
+{
+  var s = 0
+  foreach i in 1..n invariant s == i * (i - 1) { s += 2 * i }
+  return s
+}""")
+    proves("Long arithmetic", "def avg(a: Int, b: Int): Int ensures (result as Long) == ((a as Long) + (b as Long)) / 2L = (((a as Long) + (b as Long)) / 2L) as Int")
+    proves("records", """record P(x: Int, y: Int) {
+public:
+  def swap(): P ensures result.x() == y() && result.y() == x() = new P(y(), x())
+  def at(n: Int): P ensures result == new P(n, y()) = copy(x = n)
+}""")
+    proves("texts and null", "def name(s: String?): String ensures result == (if s == null { \"none\" } else { s }) = s ?: \"none\"")
+    proves("a call by its contract", """def clamp(x: Int, lo: Int, hi: Int): Int
+  requires lo <= hi
+  ensures result >= lo && result <= hi
+= Math::max(lo, Math::min(x, hi))
+def percent(x: Int): Int ensures result >= 0 && result <= 100 = clamp(x, 0, 100)""")
+    warns("checks the requires of a call", """def half(n: Int): Int requires n >= 0 = n / 2
+def f(k: Int): Int = half(k - 1)""", "W0028 2", ["'f'", "'half'", "n >= 0", "k = "])
+
+    proves("new objects are not each other", cell + "def two(): Int ensures result == 3 { val a = new Cell(); val b = new Cell(); a.v = 1; b.v = 2; return a.v + b.v }")
+    warns("two parameters may be one object", cell + "def f(a: Cell, b: Cell): Int ensures result == 1 { a.v = 1; b.v = 2; return a.v }", "W0028 2", ["'f'"])
+    warns("a lambda may change what it can reach", cell + "def f(c: Cell, g: (Cell) -> void): Int ensures result == 1 { c.v = 1; g(c); return c.v }", "W0048 2", [])
+    warns("a caught exception leaves things half done", """def f(): Int ensures result == 1 {
+  var k = 1
+  try { k = 2; Integer::parseInt("x"); k = 3 } catch e: Exception { return k }
+  return 1
+}""", "W0048 1", [])
+    warns("an override may answer instead", """class Base {
+public:
+  def f(): Int = 1
+  def g(): Int ensures result == 1 { return f() }
+}""", "W0048 4", ["'f'"])
+
+    proves("a class by its invariant", """class Account {
+  invariant balance >= 0
+protected:
+  var balance: Int = 0
+public:
+  def deposit(n: Int): void
+    requires n > 0 && n <= 2147483647 - balance
+    ensures balance == old(balance) + n
+  { balance += n }
+  def withdraw(n: Int): Boolean
+    requires n > 0
+    ensures result == (old(balance) >= n)
+  {
+    if balance < n { return false }
+    balance -= n
+    return true
+  }
+}""")
+    warns("a method that breaks the invariant", """class Account {
+  invariant balance >= 0
+protected:
+  var balance: Int = 0
+public:
+  def take(n: Int): void { balance -= n }
+}""", "W0028 6", ["balance >= 0", "n = "])
+
+    // @Verified
+    test("accepts a class whose contracts say everything") {
+      val found = check("""@Verified
+class Counter {
+  invariant total >= 0
+protected:
+  var total: Int = 0
+public:
+  def count(): Int ensures result == total = total
+  def add(n: Int): void
+    requires n >= 0 && n <= 2147483647 - total
+    ensures total == old(total) + n
+  { total += n }
+}""")
+      assert(found.errors().isEmpty && found.warnings().isEmpty, "#{found.errors()} #{found.warnings()}")
+    }
+    refuses("@Verified: a public method without ensures is an error", "@Verified\nclass C {\npublic:\n  def twice(n: Int): Int = n + n\n}", ["E0137"])
+    refuses("@Verified: an ensures that allows several results is an error", "@Verified\nclass C {\npublic:\n  def twice(n: Int): Int ensures true = n + n\n}", ["E0137"])
+    refuses("@Verified: a changed field must be named", """@Verified
+class C {
+protected:
+  var last: Int = 0
+public:
+  def next(n: Int): Int ensures result == n { last = n; return n }
+}""", ["E0137"])
+    proves("a division put back together", """def whole(a: Long, b: Long): Long
+  requires b > 0L
+  ensures result == (a / b) * b + a % b
+  = a""")
+    warns("a mistake seen through the class's own methods has values", """class Purse {
+  var held: Int = 0
+public:
+  def left(): Int ensures result == held = held
+  def take(n: Int): Boolean
+    ensures result == (n <= old(left()))
+  { held -= n; return true }
+}""", "W0028 5", ["n = ", "held = "])
+    refuses("@Verified: what a public method answers must be settled", """@Verified
+class Box {
+  var held: Int = 0
+public:
+  def value(): Int ensures result == held = held
+  def put(n: Int): void ensures n == n { held = n }
+}""", ["E0137"])
+    refuses("@Verified: a contract may speak of public methods alone", """@Verified
+class Box {
+  var held: Int = 0
+public:
+  def value(): Int ensures result == held = held
+  def isEmpty(): Boolean ensures result == (value() == 0) = held == 0
+  def put(n: Int): void ensures value() == n { held = n }
+}""", [])
+    refuses("@Verified: a private field that nobody can see is left alone", """@Verified
+class Box {
+  var calls: Int = 0
+public:
+  def twice(n: Int): Int ensures result == n + n { calls++; return n + n }
+}""", [])
+    refuses("@Loose says that an open ensures is meant", "@Verified\nclass C {\npublic:\n  @Loose\n  def some(n: Int): Int ensures result >= 0 = 1\n}", [])
+    refuses("@Verified: a broken contract is an error", "@Verified\nclass C {\npublic:\n  def twice(n: Int): Int ensures result == 2 * n = n + 1\n}", ["E0136"])
+    refuses("@Verified: @Trusted is no way out", "@Verified\nclass C {\npublic:\n  @Trusted\n  def twice(n: Int): Int ensures result == 2 * n = n + 1\n}", ["E0137"])
+    refuses("@Verified: a requires that nothing meets is no way out", "@Verified\nclass C {\npublic:\n  def twice(n: Int): Int requires n > 0 && n < 0 ensures result == 2 * n = n + 1\n}", ["E0137"])
+    refuses("@Verified on a function", "@Verified\ndef twice(n: Int): Int ensures true = n + n", ["E0137"])
+
+    test("--contracts verify makes an open or a broken contract an error") {
+      val broken = check("def f(n: Int): Int ensures result > n = n + 1", ContractMode::Verify)
+      assert(broken.errors().size == 1 && broken.errors()[0].startsWith("E0136"), broken.errors().toString())
+      val open = check("def f(n: Int): Int ensures result >= 0 = Integer::bitCount(n)", ContractMode::Verify)
+      assert(open.errors().size == 1 && open.errors()[0].startsWith("E0137"), open.errors().toString())
+    }
+  }
+}
+
+record CapturedCheck(text: String, warnings: List[String], errors: List[String])
+
+new ContractProofSpec().run()

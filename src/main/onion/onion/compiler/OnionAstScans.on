@@ -56,6 +56,8 @@ public:
       case n: AST.Assignment =>
         visitor.visit(n.lhs())
         visitor.visit(n.rhs())
+      case n: AST.LoopInvariant =>
+        visitor.visit(n.clause())
       case n: AST.LocalVariableDeclaration =>
         if n.init() != null { visitor.visit(n.init()) }
       case n: AST.BinaryExpression =>

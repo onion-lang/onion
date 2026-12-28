@@ -2163,6 +2163,41 @@ class Distance {
 
 Fix: write the type, `val step: Int = Math::abs(-3)`.
 
+### `E0136` — A contract is broken
+
+Under `@Verified` or `--contracts verify`, a clause that some input breaks is an error. The
+message gives the values. Elsewhere it is the warning `W0028`.
+
+```onion
+def middle(lo: Int, hi: Int): Int
+  requires 0 <= lo && lo <= hi
+  ensures lo <= result && result <= hi
+  = (lo + hi) / 2   // E0136 with --contracts verify: lo = 536870914, hi = 1619001342 gives a negative result
+```
+
+Fix the body, or say in `requires` which inputs are allowed ([Contracts](../guide/contracts.md)).
+
+### `E0137` — A contract is not proved, or leaves something open
+
+Under `@Verified` or `--contracts verify`, the compiler must be able to prove each clause. The
+message says what is missing: often an `invariant` on a loop, or an `ensures` on a method that is
+called. Elsewhere it is the warning `W0048`.
+
+`@Verified` also asks that the clauses settle the outcome:
+
+```onion
+@Verified
+class Counter {
+  var n: Int = 0
+public:
+  def value(): Int ensures result == n = n
+  def add(): void ensures true { n = n + 1 }   // E0137: `value()` is left open
+}
+```
+
+Fix: say what the method does, `ensures value() == old(value()) + 1`. Write `@Loose` on the
+method when more than one outcome is meant.
+
 ### `E0060` — Regex capture group / binding count mismatch
 
 A `case re"..." (b1, b2, ...)` pattern (or a `record ... from re"..."`
@@ -2225,7 +2260,7 @@ pass reports it yet -- it can never actually appear in a build log.
 | `W0025` | an override can break the contract it inherits: the solver found a counterexample (a warning, since it may rest on an integer wrap-around the program never reaches) |
 | `W0026` | a contract clause is not enforced at run time by `--contracts runtime`, with the reason (a warning, so a clause that is not guarded is never silent) |
 | `W0027` | the contract of a method is trusted, not verified (`@Trusted`): its body is not checked and callers rely on it; each use is listed |
-| `W0028` | a method can break its `ensures`: the solver found values for which the body ends with the clause false |
+| `W0028` | a contract can be broken, and the solver found values for it: an `ensures`, a `requires` at a call, or an `invariant` of a class or a loop |
 | `W0030` | a method without `override` differs from an inherited concrete method only by `?` or boxing (`dec(k: Int?)` beside `Base.dec(k: Int)`, or the reverse), so it is a separate overload and a call through the base type runs the base method. An override takes the base's parameter types exactly: add `override` with them (`override def dec(k: Int)`), or rename the method to keep a separate one |
 | `W0031` | a wildcard import (`import { totally.nonexistent.pkg.* }`) names a package that holds no class in the JDK, on the classpath or in the sources. Check the spelling, or add the jar to the classpath. |
 | `W0032` | no longer reported. A class that reads a top-level `val` now finds it set, whichever file the program starts in. |
@@ -2244,6 +2279,7 @@ pass reports it yet -- it can never actually appear in a build log.
 | `W0045` | A script declares a `tool`, but a statement at its top level runs instead; move the statement into a tool, or write a `main` |
 | `W0046` | A program starts a server and ends at once, because nothing waits; call `await()` on the server last |
 | `W0047` | `names + name` with a text gives a text, not a longer list; write `names + [name]` |
+| `W0048` | a contract clause could not be proved. The message says what is missing, such as an `invariant` on a loop ([Contracts](../guide/contracts.md)) |
 
 ## Every diagnostic code
 
@@ -2382,6 +2418,8 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0133` | `xs...` fills a parameter declared `T...`, and there is none here |
 | `E0134` | an annotation that does not exist, may not stand there, or has a wrong value |
 | `E0135` | the field … needs its type |
+| `E0136` | … can break its contract (`@Verified`, `--contracts verify`) |
+| `E0137` | a contract is not proved, or leaves the outcome open (`@Verified`, `--contracts verify`) |
 
 ## See also
 

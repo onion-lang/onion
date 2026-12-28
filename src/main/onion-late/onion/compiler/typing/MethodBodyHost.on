@@ -501,6 +501,16 @@ public:
     (owner as TypedAST.ClassDefinition).add(impl)
     return impl
   }
+  /** The method as written, for the prover: `args` are the first locals, in order. */
+  def rememberWritten(method: TypedAST.MethodDefinition, args: AST.Argument[], body: TypedAST.ActionStatement?, context: LocalContext): void {
+    val names = new ArrayList[String]()
+    val slots = new ArrayList[Int]()
+    foreach a in args {
+      slots.add(names.size())
+      names.add(a.name())
+    }
+    method.setWritten(new TypedAST.WrittenMethod(body, names, slots, method.resultSlot()))
+  }
   def parameterReference(context: LocalContext, name: String): TypedAST.Term {
     val b = context.lookup(name)
     return new TypedAST.RefLocal(b.frameIndex(), b.index(), b.tp())

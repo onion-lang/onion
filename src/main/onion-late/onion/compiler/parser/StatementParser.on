@@ -598,10 +598,40 @@ protected:
     return new AST.SynchronizedExpression(p(t), slot(e), block())
   }
 
+  /** A loop's body, after its `invariant e` clauses. They stand first in the block, where they see the loop's names. */
+  def loopBody(): AST.BlockExpression {
+    val clauses = new ArrayList[AST.BlockElement]()
+    while loopClauseAhead() {
+      eols()
+      val keyword = next()
+      clauses.add(new AST.LoopInvariant(p(keyword), conditionPipeline()))
+    }
+    if clauses.isEmpty() { return block() }
+    if rawAt(rawIndexSkippingEol(0)).kind == K::LBRACE { eols() }
+    val body = block()
+    clauses.addAll(body.elementsList())
+    return new AST.BlockExpression(body.location(), clauses, body.assignedNamesSet())
+  }
+
+  def loopClauseAhead(): Boolean {
+    val t = rawAt(rawIndexSkippingEol(0))
+    return t.kind == K::ID && t.image == "invariant"
+  }
+
+  /** `pipeline()` read like the condition of an `if`: a `{` after it is not a trailing lambda. */
+  def conditionPipeline(): AST.Expression {
+    enterCondition()
+    try {
+      return pipeline()
+    } finally {
+      leaveCondition()
+    }
+  }
+
   def whileExpression(): AST.WhileExpression {
     val t = expect(K::K_WHILE)
     val e = conditionTerm()
-    return new AST.WhileExpression(p(t), e, block())
+    return new AST.WhileExpression(p(t), e, loopBody())
   }
 
   def doWhileExpression(): AST.DoWhileExpression {
@@ -628,7 +658,7 @@ protected:
       val names = partNames(inner)
       if la("in") { id() }
       val e = conditionTerm()
-      val b = afterParts(inner, block())
+      val b = afterParts(inner, loopBody())
       if names.size() > 2 { return AST::foreachNames(p(t), names, e, b) }
       return desugarMapForeach(p(t), names[0], names[1], e, b)
     }
@@ -637,13 +667,13 @@ protected:
       val k = id()
       id()
       val e = conditionTerm()
-      val b = block()
+      val b = loopBody()
       return new AST.ForeachExpression(p(t), new AST.Argument(p(k), c(k), null, null, false), e, b)
     }
     val a = argument()
     if la("in") { id() }
     val e = conditionTerm()
-    val b = block()
+    val b = loopBody()
     return new AST.ForeachExpression(p(t), a, e, b)
   }
 
@@ -682,6 +712,6 @@ protected:
     expect(K::SEMI)
     val e2: AST.Expression? = if !la("{") { term() } else { null }
     leaveCondition()
-    return new AST.ForExpression(p(t), init, slot(e1), slot(e2), block())
+    return new AST.ForExpression(p(t), init, slot(e1), slot(e2), loopBody())
   }
 }

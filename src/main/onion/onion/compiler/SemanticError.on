@@ -11,7 +11,7 @@ module onion.compiler
  * Semantic Error Codes for the Onion Compiler
  *
  * This enum defines all semantic error types that can be reported during
- * type checking. Each error has a unique code (E0000-E0135) for identification
+ * type checking. Each error has a unique code (E0000-E0137) for identification
  * and i18n message lookup.
  *
  * == Error Categories ==
@@ -96,8 +96,8 @@ module onion.compiler
  * '''Syntax definitions (E0123-E0127)'''
  *   - SYNTAX_MISMATCH, SYNTAX_NOT_IMPORTED, SYNTAX_IMPORT, SYNTAX_DEFINITION, SYNTAX_REJECTED
  *
- * '''Contract Errors (E0105-E0114), and E0115'''
- *   - CONTRACTS_NOT_ENABLED, CONTRACT_NOT_PURE, CONTRACT_MISPLACED, HISTORY_NOT_PREORDER, HISTORY_BROKEN_BY_WRITE, CONTRACT_FIELD_NOT_VALUE, CONTRACT_JAVA_SUPERCLASS, HISTORY_REPRODUCED, CLOSED_PREDICATE_FALSE, SHAPE_CONTRACT_BROKEN, SUPER_CALL_ABSTRACT_METHOD
+ * '''Contract Errors (E0105-E0115, E0136-E0137)'''
+ *   - CONTRACTS_NOT_ENABLED, CONTRACT_NOT_PURE, CONTRACT_MISPLACED, HISTORY_NOT_PREORDER, HISTORY_BROKEN_BY_WRITE, CONTRACT_FIELD_NOT_VALUE, CONTRACT_JAVA_SUPERCLASS, HISTORY_REPRODUCED, CLOSED_PREDICATE_FALSE, SHAPE_CONTRACT_BROKEN, SUPER_CALL_ABSTRACT_METHOD, CONTRACT_BROKEN, CONTRACT_NOT_PROVED
  *
  * '''Pattern Matching Errors, continued (E0100)'''
  *   - MULTIPLE_BINDING_PATTERNS_IN_CASE
@@ -481,7 +481,13 @@ enum SemanticError(code: Int) {
    * E0135: `val limit = Settings::MAX` as a field: the value is not a constant of the class it
    * is read from, so it does not name the field's type.
    */
-  FIELD_TYPE_REQUIRED(135)
+  FIELD_TYPE_REQUIRED(135),
+
+  /** E0136: a contract that must hold (`@Verified`, `--contracts verify`) can be broken. */
+  CONTRACT_BROKEN(136),
+
+  /** E0137: a contract that must hold could not be proved, or does not say enough. */
+  CONTRACT_NOT_PROVED(137)
 public:
   def errorCode(): String = String::format("E%04d", this.code())
 }

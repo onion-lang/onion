@@ -1,0 +1,155 @@
+# 契約
+
+契約は、メソッドが何を必要とし、何を返すかを書いたものです。コンパイラは、プログラムを
+動かす前に、**すべての**入力について契約を証明します。破れるときは、その値を示します。
+
+```onion
+def middle(lo: Int, hi: Int): Int
+  requires 0 <= lo && lo <= hi
+  ensures lo <= result && result <= hi
+  = (lo + hi) / 2
+```
+
+```text
+warning W0028: 'middle' can break its ensures: for example when lo = 536870914,
+hi = 1619001342, result = -1069547520.
+```
+
+`lo + hi` は `Int` の最大値を超えることがあります。`lo + (hi - lo) / 2` と書けば通ります。
+
+節はふつうの `Boolean` の式です。契約のための別の言語を覚える必要はありません。
+
+## 節の種類
+
+| 節 | 書く場所 | 意味 |
+|---|---|---|
+| `requires e` | シグネチャの後 | 呼び出すときに成り立つべきこと |
+| `ensures e` | シグネチャの後 | 戻るときに成り立つこと。`result` が戻り値 |
+| `old(e)` | `ensures` の中 | 呼び出されたときの `e` の値 |
+| `invariant e` | クラスの中 | どのオブジェクトでも、呼び出しの合間に成り立つこと |
+| `invariant e` | ループの条件の後 | 各周の前と後に成り立つこと |
+
+節からは、何も変更しないメソッドを呼べます。表示、ファイルの読み込み、フィールドへの書き込みはできません。
+
+## 呼び出す側も検査される
+
+メソッドを呼ぶ側は、その `requires` を満たす必要があります。
+
+```onion
+def half(n: Int): Int
+  requires n >= 0
+  ensures result * 2 <= n
+  = n / 2
+
+def careful(k: Int): Int {
+  if k < 1 { return 0 }
+  return half(k - 1)      // 問題なし: ここでは k は1以上
+}
+```
+
+`if` がないと、`half` が負の数で呼ばれうると報告され、例として `k = 0` が示されます。
+呼ぶ側が頼りにするのは、呼ばれる側の `ensures` です。本体ではありません。
+
+## ループ
+
+ループは何周するかわかりません。`invariant` は、どの周でも変わらず成り立つことを書きます。
+
+```onion
+def root(n: Int): Int
+  requires 0 <= n && n <= 1000000
+  ensures result * result <= n && n < (result + 1) * (result + 1)
+{
+  var r = 0
+  while (r + 1) * (r + 1) <= n
+    invariant 0 <= r && r <= 1000 && r * r <= n
+  {
+    r++
+  }
+  return r
+}
+```
+
+- `for` と `foreach` でも、同じ場所に `invariant` を書けます。1つのループに複数書けます。
+- 書かないと、メッセージがループの行を示して、書くように求めます（`W0048`）。
+- 1ずつ増減するカウンタの範囲には、`invariant` が要らないことがよくあります。
+
+## `@Verified`: 抜けのない仕様
+
+`ensures true` のような空の約束は、簡単に守れてしまいます。クラスに `@Verified` を付けると、
+これがエラーになります。
+
+```onion
+@Verified
+class Account {
+  var held: Int = 0
+  invariant held >= 0
+public:
+  def balance(): Int
+    ensures result == held
+    = held
+
+  def withdraw(amount: Int): Boolean
+    requires amount > 0
+    ensures result == (amount <= old(balance()))
+    ensures balance() == (if result { old(balance()) - amount } else { old(balance()) })
+  {
+    if amount > held { return false }
+    held -= amount
+    return true
+  }
+}
+```
+
+`@Verified` を付けると、次のどれもエラーになります。
+
+- 破れる節（`E0136`）と、証明できない節（`E0137`）
+- 何かを返すか変更するのに、`ensures` のない公開メソッド
+- 2通りの結果を許す `ensures`。結果とは、戻り値と、その後に引数なしの公開メソッドが返す答えです
+- どんな呼び出しでも満たせない `requires`
+- 証明を省く `@Trusted`。そのメソッド自身でも、頼っている先でもエラーです
+
+もし `withdraw` に `ensures balance() >= 0` としか書かないと、こうなります。
+
+```text
+E0137: the ensures of 'withdraw' leaves `balance()` open: more than one value is allowed.
+For example when balance() = 9 or 8.
+```
+
+わざと1つに決めないメソッドには `@Loose` を書きます。後から検索で見つけられます。
+
+`@Verified` は、メソッド1つやトップレベルの関数にも付けられます。
+
+**コンパイラにわからないこと:** その仕様が本当に欲しかったものか、`requires` が厳しすぎないか、
+節がコードを写しただけではないか。これらは自分で読んで確かめてください。
+
+## 警告かエラーか
+
+| 指定 | 破れる節や証明できない節は |
+|---|---|
+| 既定 | 警告 `W0028`、`W0048` |
+| `@Verified` | その場所ではエラー |
+| `--contracts verify` | どこでもエラー |
+| `--contracts runtime` | 警告。さらに実行中にも節を検査する（ループの `invariant` を除く） |
+
+## 証明できること、できないこと
+
+コンパイラは次のものを追います。
+
+- `Int`、`Long`、`Short`、`Byte`、`Char`、`Boolean`。桁あふれもJVMと同じに扱います
+- フィールド、配列、レコード、enum、`null`、`String` の長さ
+- `if`、`match`、ループ、途中の `return`、`break`、`throw`、呼び出し、再帰
+
+`Float` と `Double` の計算、`try` の後の状態、`List` や `Map` の要素、関数値の動作は追いません。
+これらに左右される節は「証明できない」と報告します。証明できたことにはしません。
+
+証明の意味は「メソッドが戻る**なら**、節が成り立つ」です。次のことは対象外です。
+
+- 終わらないループと、投げられる例外
+- 同じオブジェクトを同時に変更する別のスレッド
+- フィールドに書き込む `equals`、`hashCode`、`toString`
+
+「すべての要素について」と書く節は、まだありません。そのため、配列の全要素についての約束は書けません。
+
+この例の全体は
+[`run/VerifiedAccount.on`](https://github.com/onion-lang/onion/blob/main/run/VerifiedAccount.on)
+にあります。

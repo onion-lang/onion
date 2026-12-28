@@ -11,7 +11,7 @@ import {
 /**
  * `--contracts <off|check|runtime>` (RFC #2557, design section 6).
  *
- * Contract clauses are a preview feature. `off` is the default and a clause is then an
+ * Contract clauses are a preview feature. `check` is the default. Under `off` a clause is an
  * error, so a contract is never silently ignored.
  */
 class ContractsFlagSpec extends ShellSuite {
@@ -26,7 +26,7 @@ class ContractsFlagSpec extends ShellSuite {
 public:
   def this {
     // parseContractMode
-    test("defaults to off") {
+    test("defaults to check") {
       assertEquals(CompilerOptions::parseContractMode(null), ContractMode::Check)
     }
 
@@ -35,20 +35,12 @@ public:
       assertEquals(mode("check"), ContractMode::Check)
       assertEquals(mode("CHECK"), ContractMode::Check)
       assertEquals(mode("runtime"), ContractMode::Runtime)
+      assertEquals(mode("verify"), ContractMode::Verify)
     }
 
-    test("refuses verify until it checks something") {
-      assert(mode("verify") == null)
-    }
-
-    test("says which value to use instead, and does not list the reserved ones as accepted") {
-      val err = complaint("verify")
-      assert(err.contains("--contracts"), err)
-      assert(err.contains("check"), err)
-      assert(err.contains("verify"), err)
-      val bad = complaint("always")
-      assert(bad.contains("off") && bad.contains("check") && bad.contains("runtime"), bad)
-      assert(!bad.contains("verify"), bad)
+    test("says which values there are") {
+      val said = complaint("always")
+      foreach name in ["off", "check", "runtime", "verify"] { assert(said.contains(name), said) }
     }
 
     test("rejects an unknown value and a missing value") {

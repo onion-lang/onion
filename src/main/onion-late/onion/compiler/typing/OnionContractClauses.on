@@ -54,7 +54,7 @@ final class OnionContractClauses {
   def keywordOf(scope: ContractScope): String {
     if scope == host.scopePre() { return "requires" }
     if scope == host.scopePost() { return "ensures" }
-    if scope == host.scopeInvariant() { return "invariant" }
+    if scope == host.scopeInvariant() || scope == ContractScope::Loop { return "invariant" }
     return "history"
   }
 
@@ -219,7 +219,7 @@ public:
     }
     // `result` lives in a scope of its own, so it is gone again after the clauses.
     return host.inScope(context) { ->
-      host.addLocal(context, "result", method.returnType())
+      method.setResultSlot(host.addLocal(context, "result", method.returnType()))
       typeContractClauses(clauses, context, host.scopePost())
     } as TypedAST.Term[]
   }
@@ -234,6 +234,7 @@ public:
       host.setPostconditions(method, typePostconditions(method, ensures, context))
       host.setAssertsResult(method, ensures)
     }
+    host.rememberWritten(method, args, null, context)
   }
 
   def processTypeContracts(definition: TypedAST.ClassDefinition, invariants: AST.Expression[], histories: AST.Expression[]): void {

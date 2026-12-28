@@ -9,5 +9,6 @@ enum ContractScope {
   Pre,       // requires
   Post,      // ensures
   Invariant,
+  Loop,      // invariant of a loop
   History
 }

@@ -1,0 +1,56 @@
+// The compiler proves every `ensures` and `invariant` here, for all inputs, before anything runs.
+// Try it: write `(lo + hi) / 2` in `middle`, or drop the `if` in `withdraw`, and run
+//   onionc --contracts verify run/VerifiedAccount.on
+
+@Verified
+class Account {
+  var held: Int = 0
+  invariant held >= 0
+public:
+  def balance(): Int
+    ensures result == held
+    = held
+
+  def deposit(amount: Int): void
+    requires amount > 0 && amount <= 1000000 - balance()
+    ensures balance() == old(balance()) + amount
+  {
+    held += amount
+  }
+
+  def withdraw(amount: Int): Boolean
+    requires amount > 0
+    ensures result == (amount <= old(balance()))
+    ensures balance() == (if result { old(balance()) - amount } else { old(balance()) })
+  {
+    if amount > held { return false }
+    held -= amount
+    return true
+  }
+}
+
+def middle(lo: Int, hi: Int): Int
+  requires 0 <= lo && lo <= hi
+  ensures lo <= result && result <= hi
+  = lo + (hi - lo) / 2
+
+def root(n: Int): Int
+  requires 0 <= n && n <= 1000000
+  ensures result * result <= n && n < (result + 1) * (result + 1)
+{
+  var r = 0
+  while (r + 1) * (r + 1) <= n
+    invariant 0 <= r && r <= 1000 && r * r <= n
+  {
+    r++
+  }
+  return r
+}
+
+val account = new Account()
+account.deposit(100)
+println(account.withdraw(30))
+println(account.withdraw(80))
+println(account.balance())
+println(middle(2000000000, 2100000000))
+println(root(99))

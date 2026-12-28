@@ -997,6 +997,12 @@ public:
     def declaredName(): String? = name
   }
 
+  /** `while c invariant e { ... }`: the clause stands first in the loop's body. */
+  record LoopInvariant(location: Location, clause: Expression) conforms BlockElement {
+  public:
+    def components(): Object[] = AST::values(location(), clause())
+  }
+
   record DestructuringDeclaration(location: Location, modifiers: Int, namesList: List[String], init: Expression) conforms BlockElement {
   public:
     def components(): Object[] = AST::values(location(), modifiers(), namesList(), init())

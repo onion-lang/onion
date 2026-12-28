@@ -233,12 +233,13 @@ println(Check::positive(3))
       assertEquals(result.code(), 0)
       assert(result.output().contains("true"), result.output())
     }
-    test("--contracts verify is refused, since no proof mode exists yet") {
+    test("--contracts verify runs a script whose contracts are proved, and no other") {
       val path = writeScript(withContract)
       val result = execute(["--contracts", "verify", path])
-      assertNotEquals(result.code(), 0)
-      assert(result.output().contains("--contracts"), result.output())
-      assert(result.output().contains("verify"), result.output())
+      assertEquals(result.code(), 0)
+      val broken = execute(["--contracts", "verify", writeScript("def f(n: Int): Int ensures result > n = n + 1\nprintln(f(1))")])
+      assertNotEquals(broken.code(), 0)
+      assert(broken.output().contains("E0136"), broken.output())
     }
     val guarded = """class Check {
 public:

@@ -155,7 +155,8 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 | `W0024` | `history-not-checked` | A method writes a field that a history names, and no check settled whether the history still holds |
 | `W0025` | `override-breaks-contract` | An override can break the contract it inherits; the solver found a counterexample |
 | `W0026` | `contract-not-enforced` | A contract clause is not enforced at run time by `--contracts runtime` |
-| `W0028` | `ensures-not-proved` | A method can break its `ensures`; the solver found a counterexample |
+| `W0028` | `ensures-not-proved` | A contract can be broken: an `ensures`, a `requires` at a call, or an `invariant`; the solver found a counterexample |
+| `W0048` | `contract-not-proved` | A contract clause could not be proved; the message says what is missing |
 | `W0030` | `unmarked-nullable-overload` | A method without `override` differs from an inherited one only by `?` or boxing, so it is an overload, not an override |
 | `W0031` | `unknown-import-package` | A wildcard import names a package that holds no class |
 | `W0032` | `top-level-val-other-entry` | No longer reported: a class that reads a top-level `val` finds it set |
@@ -185,20 +186,20 @@ onionc --contract-samples 500 MyProgram.on
 onionc --contract-seed 7 MyProgram.on
 ```
 
-### `--contracts <off|check|runtime>`
+### `--contracts <off|check|runtime|verify>`
 
-Accept contract clauses (`requires` and `ensures` on a method, `invariant` and `history` in a
-class) and check them statically. This is a preview feature (RFC #2557). The default is `check`.
-With `--contracts off` a clause is an error that names this flag, so a contract is never silently ignored.
+What to do with [contracts](../guide/contracts.md): `requires` and `ensures` on a method,
+`invariant` and `history` in a class. This is a preview feature (RFC #2557).
 
-`check` types the clauses and runs the static checks. **Nothing is enforced when the program
-runs.** `runtime` does the same and also keeps a guard for each `requires` clause: when one is false,
-the method throws `onion.ContractViolation` (an `AssertionError`) before its body runs, with the
-clause and the method in the message. Guards for `ensures`, `invariant` and `history` are not built
-yet. `verify` (proofs) is a reserved name: the command line refuses it until it checks something.
+| Mode | A clause that is broken or not proved |
+|---|---|
+| `check` (default) | is a warning; nothing is checked while the program runs |
+| `verify` | is an error |
+| `runtime` | is a warning, and the clause is also checked while the program runs: a false one throws `onion.ContractViolation` (an `AssertionError`). A loop's `invariant` is only proved |
+| `off` | is not accepted: every clause is an error that names this flag, so none is silently ignored |
 
 ```bash
-onionc --contracts check MyProgram.on
+onionc --contracts verify MyProgram.on
 ```
 
 ### `--effects`

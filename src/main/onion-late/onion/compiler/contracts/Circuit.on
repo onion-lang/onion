@@ -1,10 +1,15 @@
 module onion.compiler.contracts
 
 import {
+  java.lang.Long as JLong
   java.util.ArrayList
   java.util.HashMap
+  onion.compiler.contracts.smt.RupCheck
   onion.compiler.contracts.smt.SatSolver
 }
+
+/** What the solver said (`SatSolver::SATISFIABLE`, ...), and the value of each variable if it can be. */
+record Answer(verdict: Int, model: Boolean[])
 
 /**
  * Bit-vector arithmetic as a circuit of gates, turned into clauses by the Tseitin encoding.
@@ -19,8 +24,14 @@ final class Circuit {
   val andGates: HashMap[String, Int] = new HashMap[String, Int]()
   val xorGates: HashMap[String, Int] = new HashMap[String, Int]()
   var carryOut: Int = 0
+  var work: Long = 0L
+  /** For the gate that gives variable `v`: its two inputs, and where its clauses start and end. */
+  val gates: ArrayList[Int[]?] = new ArrayList[Int[]?]()
 
 public:
+  /** What the questions so far have cost. */
+  def effort(): Long = work
+
   val tru: Int
   val fls: Int
 
@@ -44,9 +55,11 @@ public:
     val known = andGates.get(k)
     if known != null { return known as Int }
     val o = newVar()
+    val start = clauses.size()
     clause2(-o, a)
     clause2(-o, b)
     clause3(o, -a, -b)
+    remember(o, a, b, start)
     andGates.put(k, o)
     return o
   }
@@ -71,10 +84,12 @@ public:
       o = known as Int
     } else {
       o = newVar()
+      val start = clauses.size()
       clause3(-o, x, y)
       clause3(-o, -x, -y)
       clause3(o, -x, y)
       clause3(o, x, -y)
+      remember(o, x, y, start)
       xorGates.put(k, o)
     }
     return if flip { -o } else { o }
@@ -174,6 +189,72 @@ public:
 
   def solve(): SatSolver = new SatSolver(numVars(), allClauses(), SatSolver::DefaultMaxConflicts)
 
+  /** The variables the literals `roots` are worked out from, themselves included. */
+  def cone(roots: List[Int]): java.util.BitSet {
+    val seen = new java.util.BitSet(nextVar)
+    val left = new java.util.ArrayDeque[Int]()
+    foreach root in roots { left.push(Math::abs(root)) }
+    while !left.isEmpty() {
+      val v = left.pop()
+      if !seen.get(v) {
+        seen.set(v)
+        val gate = gates[v]
+        if gate != null {
+          left.push(Math::abs(gate[0]))
+          left.push(Math::abs(gate[1]))
+        }
+      }
+    }
+    return seen
+  }
+
+  /**
+   * Can all of `roots` hold at once? Only the gates below them are asked about. "No" has been
+   * checked by the independent `RupCheck`; the model of a "yes" gives each variable's value.
+   */
+  def ask(roots: List[Int], maxConflicts: Int, maxSteps: Long = JLong::MAX_VALUE): Answer {
+    val needed = cone(roots)
+    needed.set(tru)
+    val names = new Int[nextVar]
+    var count = 0
+    for var v: Int = needed.nextSetBit(0); v >= 0; v = needed.nextSetBit(v + 1) {
+      count += 1
+      names[v] = count
+    }
+    val asked = new ArrayList[Int[]]()
+    asked.add(renamed(only(tru), names))
+    foreach root in roots { asked.add(renamed(only(root), names)) }
+    for var v: Int = needed.nextSetBit(0); v >= 0; v = needed.nextSetBit(v + 1) {
+      val gate = gates[v]
+      if gate != null {
+        for var i: Int = gate[2]; i < gate[3]; i++ { asked.add(renamed(clauses[i], names)) }
+      }
+    }
+    val solver = new SatSolver(count, asked, maxConflicts, maxSteps)
+    val verdict = solver.run()
+    work += solver.work()
+    if verdict == SatSolver::SATISFIABLE {
+      val small = solver.model()
+      val model = new Boolean[nextVar]
+      for var v: Int = 1; v < nextVar; v++ {
+        if needed.get(v) { model[v] = small[names[v]] }
+        else {
+          // Not asked about: any value for an input, and what its clauses say for a gate.
+          val gate = gates[v]
+          if gate != null {
+            model[v] = true
+            for var i: Int = gate[2]; i < gate[3]; i++ { if !met(clauses[i], model) { model[v] = false } }
+          }
+        }
+      }
+      return new Answer(verdict, model)
+    }
+    if verdict == SatSolver::UNSATISFIABLE && !RupCheck::check(count, asked, solver.proof()) {
+      return new Answer(SatSolver::UNKNOWN, new Boolean[0])
+    }
+    return new Answer(verdict, new Boolean[0])
+  }
+
   /** The unsigned value of `w` in `model`. */
   def valueOf(model: Boolean[], w: Int[]): Long {
     var acc = 0L
@@ -189,7 +270,34 @@ private:
   def newVar(): Int {
     val v = nextVar
     nextVar = nextVar + 1
+    while gates.size() <= v { gates.add(null) }
     return v
+  }
+
+  def remember(o: Int, a: Int, b: Int, start: Int): void {
+    val gate = new Int[4]
+    gate[0] = a
+    gate[1] = b
+    gate[2] = start
+    gate[3] = clauses.size()
+    gates[o] = gate
+  }
+
+  static def met(clause: Int[], model: Boolean[]): Boolean {
+    foreach l in clause { if model[Math::abs(l)] == (l > 0) { return true } }
+    return false
+  }
+
+  static def only(lit: Int): Int[] {
+    val c = new Int[1]
+    c[0] = lit
+    return c
+  }
+
+  static def renamed(c: Int[], names: Int[]): Int[] {
+    val out = new Int[c.length]
+    for var i: Int = 0; i < c.length; i++ { out[i] = if c[i] > 0 { names[c[i]] } else { -names[-c[i]] } }
+    return out
   }
 
   def key(a: Int, b: Int): String = if a < b { a + "," + b } else { b + "," + a }

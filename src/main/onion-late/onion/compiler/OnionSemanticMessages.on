@@ -197,6 +197,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "SYNTAX_DEFINITION" => return "error.semantic.syntaxProblem|s0"
       case "MISSING_NUMERIC_INSTANCE" => return "error.semantic.missingNumericInstance|s0|s1"
       case "ILLEGAL_ANNOTATION_DECLARATION" => return "error.semantic.illegalAnnotation|s0|q1|s2"
+      case "CONTRACT_BROKEN" => return "error.semantic.contractBroken|s0"
+      case "CONTRACT_NOT_PROVED" => return "error.semantic.contractNotProved|s0"
       case "FIELD_TYPE_REQUIRED" => return "error.semantic.fieldTypeRequired|s0"
       case "ILLEGAL_ANNOTATION" => return "error.semantic.wrongAnnotation|s0|s1"
       case "SELF_RETIRED" => return "error.semantic.selfRetired"

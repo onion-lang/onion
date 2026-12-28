@@ -17,6 +17,7 @@ public:
       case n: AST.Id => return n.name()
       case n: AST.UnqualifiedFieldReference => return n.name()
       case n: AST.IntegerLiteral => return "" + n.value()
+      case n: AST.LongLiteral => return n.value() + "L"
       case n: AST.CurrentInstance => return "this"
       case n: AST.BooleanLiteral => return if n.value() { "true" } else { "false" }
       case n: AST.StringLiteral => return "\"" + n.value() + "\""
@@ -36,6 +37,8 @@ public:
         return (desc as AST.ReferenceType).name() + "::" + n.name() + arguments(n.argsList())
       case n: AST.MemberSelection =>
         return (if n.target() == null { "" } else { of(n.target()) + "." }) + n.name()
+      case n: AST.IfExpression =>
+        return "if " + of(n.condition()) + " { " + last(n.thenBlock()) + " } else { " + last(n.elseBlock()) + " }"
       case _ =>
         return "..."
     }
@@ -58,9 +61,13 @@ public:
   }
 
 private:
+  /** A block of one expression. */
+  static def last(b: AST.BlockExpression?): String =
+    if b != null && b.elementsList().size() == 1 && b.elementsList()[0] is AST.Expression { of(b.elementsList()[0] as AST.Expression) } else { "..." }
+
   /** Parenthesise an operand that is itself an operation, so the text keeps its meaning. */
   static def wrap(e: AST.Expression): String =
-    if e is AST.BinaryExpression { "(" + of(e) + ")" } else { of(e) }
+    if e is AST.BinaryExpression && !(e is AST.Indexing) { "(" + of(e) + ")" } else { of(e) }
 
   static def arguments(args: java.util.List[AST.Expression]): String {
     val out = new StringBuilder("(")

@@ -1,0 +1,527 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.Arrays
+  java.util.BitSet
+  java.util.HashMap
+  java.util.HashSet
+  java.util.IdentityHashMap
+  java.util.LinkedHashMap
+  onion.compiler.AST
+  onion.compiler.ContractMode
+  onion.compiler.Items
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.OnionTermScans
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.Types::*
+  onion.compiler.Typing
+  onion.compiler.WarningCategory
+  onion.compiler.contracts.Answer
+  onion.compiler.contracts.Asked
+  onion.compiler.contracts.Doubt
+  onion.compiler.contracts.ExpressionText
+  onion.compiler.contracts.ProgramFacts
+  onion.compiler.contracts.Question
+  onion.compiler.contracts.SymbolicRun
+  onion.compiler.contracts.Word
+  onion.compiler.contracts.Words
+  onion.compiler.contracts.smt.SatSolver
+  onion.compiler.toolbox.MessageBundle
+}
+
+enum Finding { Proved, Broken, Open }
+
+/** What came of one question: `example` are the values it fails for, `why` what kept it open. */
+record Answered(finding: Finding, example: String, why: Doubt?, always: Boolean = false)
+
+/** What is left of the work one method may cost, so that no method holds up a build. */
+final class Purse {
+  static val WHOLE: Long = 100000000L
+  var left: Long = WHOLE
+public:
+  /** One question gets at most a quarter of what is left. */
+  def share(): Long = left / 4L
+  def pay(work: Long): void { left -= work }
+}
+
+/** Puts the questions of one run to the solver. */
+final class Judge(val run: SymbolicRun, val names: Map[Int, String], val types: Map[Int, TypedAST.Type], val purse: Purse) {
+  static val CONFLICTS: Int = 20000
+  val words: Words = run.arithmetic()
+  val reach: HashMap[Int, BitSet] = new HashMap[Int, BitSet]()
+
+  def coneOf(lit: Int): BitSet {
+    val known = reach[lit]
+    if known != null { return known }
+    val cone = words.circuit().cone([lit])
+    cone.clear(Math::abs(words.circuit().tru))
+    reach[lit] = cone
+    return cone
+  }
+
+  /** The facts and laws that share something with `roots`: the others cannot matter. */
+  def withFacts(roots: List[Int], known: Int): List[Int] {
+    val all = new ArrayList[Int](roots)
+    val near = new BitSet()
+    foreach r in roots { near.`or`(coneOf(r)) }
+    val left = new ArrayList[Int]()
+    val facts = run.facts()
+    for var i: Int = 0; i < known; i++ { left.add(facts[i]) }
+    left.addAll(words.always())
+    var more = true
+    while more {
+      more = false
+      val others = new ArrayList[Int]()
+      foreach f in left {
+        if coneOf(f).intersects(near) || Math::abs(f) == Math::abs(words.circuit().tru) {
+          near.`or`(coneOf(f))
+          all.add(f)
+          more = true
+        } else { others.add(f) }
+      }
+      left.clear()
+      left.addAll(others)
+    }
+    return all
+  }
+
+  /** The guesses that `roots` rest on, the oldest first. */
+  def doubtsUnder(roots: List[Int]): List[Doubt] {
+    val out = new ArrayList[Doubt]()
+    val seen = new BitSet()
+    val left = new ArrayList[Int](roots)
+    while !left.isEmpty() {
+      val cone = words.circuit().cone([left.remove(left.size() - 1)])
+      cone.andNot(seen)
+      seen.`or`(cone)
+      for var v: Int = cone.nextSetBit(0); v >= 0; v = cone.nextSetBit(v + 1) {
+        val d = run.doubtAt(v)
+        if d != null && d.hint() != "free" && !out.contains(d) { out.add(d) }
+        val from = run.originOf(v)
+        if from != null { foreach w in from { foreach b in words.bits(w) { if !seen.get(Math::abs(b)) { left.add(b) } } } }
+      }
+    }
+    // The advice that helps most comes first.
+    foreach hint in ["loop", "weak", "contract", "call"] {
+      for var i: Int = 0; i < out.size(); i++ {
+        if out[i].hint() == hint {
+          out.add(0, out[i])
+          return out
+        }
+      }
+    }
+    return out
+  }
+
+  def settle(roots: List[Int], q: Question, conflicts: Int): Answer {
+    val gates = words.circuit()
+    val before = gates.effort()
+    val answer = gates.ask(withFacts(roots, q.known()), conflicts, purse.share())
+    purse.pay(gates.effort() - before)
+    return answer
+  }
+
+public:
+  def ask(q: Question): Answered {
+    val gates = words.circuit()
+    if q.goal() == gates.tru || q.path() == gates.fls { return new Answered(Finding::Proved, "", null) }
+    val roots: List[Int] = [q.path(), -q.goal()]
+    val answer = settle(roots, q, CONFLICTS)
+    if answer.verdict() == SatSolver::UNSATISFIABLE { return new Answered(Finding::Proved, "", null) }
+    if answer.verdict() != SatSolver::SATISFIABLE { return new Answered(Finding::Open, "", new Doubt(q.path(), "hard", "", q.at())) }
+    val doubts = doubtsUnder(roots)
+    if doubts.isEmpty() { return new Answered(Finding::Broken, example(q, simple(q, roots, answer.model()), roots), null, q.goal() == gates.fls) }
+    // A way that meets none of the guesses is a real one.
+    val sure = new ArrayList[Int](roots)
+    foreach d in doubts { sure.add(-d.path()) }
+    if !sure.contains(gates.fls) {
+      val again = settle(sure, q, CONFLICTS)
+      if again.verdict() == SatSolver::SATISFIABLE { return new Answered(Finding::Broken, example(q, simple(q, sure, again.model()), sure), null) }
+    }
+    return new Answered(Finding::Open, example(q, simple(q, roots, answer.model()), roots), doubts[0])
+  }
+
+  /** An example with small numbers, when there is one: it is easier to follow. */
+  def simple(q: Question, roots: List[Int], found: Boolean[]): Boolean[] {
+    val gates = words.circuit()
+    val shown = new ArrayList[Word]()
+    foreach slot in q.locals().keySet() {
+      val tp: TypedAST.Type? = types[slot]
+      if tp != null && (slot < 0 || names[slot] != null) { inputs(q.locals()[slot] as Word, tp, shown) }
+    }
+    foreach s in run.fieldsShown() { inputs(s.value(), s.valueType(), shown) }
+    foreach size in [10L, 1000L] {
+      val small = new ArrayList[Int](roots)
+      foreach w in shown {
+        small.add(words.less(w, words.constant(w.width, size)))
+        small.add(words.less(words.constant(w.width, -size), w))
+      }
+      if small.contains(gates.fls) { continue }
+      val answer = settle(small, q, CONFLICTS / 10)
+      if answer.verdict() == SatSolver::SATISFIABLE { return answer.model() }
+    }
+    return found
+  }
+
+  def inputs(w: Word, tp: TypedAST.Type, out: ArrayList[Word]): void {
+    if !SymbolicRun::isWhole(tp) {
+      val size = run.lengthIfAsked(w)
+      if size != null { inputs(size, TypedAST.BasicType::INT, out) }
+    } else if w.width >= 32 && !w.isConstant() { out.add(w) }
+  }
+
+  /** `x = 3, result = 4`: the values that matter, among the locals and the fields read. */
+  def example(q: Question, model: Boolean[], roots: List[Int]): String {
+    val near = new BitSet()
+    foreach r in roots { near.`or`(coneOf(r)) }
+    val out = new ArrayList[String]()
+    val seen = new HashSet[String]()
+    foreach slot in q.locals().keySet() {
+      val name: String? = if slot == -1 { "result" } else { names[slot] }
+      val tp: TypedAST.Type? = types[slot]
+      if name != null && tp != null && slot != -1 { show(name, q.locals()[slot] as Word, tp, model, near, seen, out) }
+    }
+    foreach s in run.fieldsShown() { show(s.name(), s.value(), s.valueType(), model, near, seen, out) }
+    if !out.isEmpty() && q.locals()[-2] == null && q.locals()[-1] != null && types[-1] != null {
+      show("result", q.locals()[-1] as Word, types[-1] as TypedAST.Type, model, near, seen, out)
+    }
+    val other = q.locals()[-2]
+    if other != null {
+      // Two ends of one call: `result = 4 / 5`.
+      val ends = new ArrayList[String]()
+      val tp: TypedAST.Type? = types[-1]
+      foreach slot in [-1, -2] {
+        val w = q.locals()[slot] as Word
+        if w.width > 1 || tp != null { ends.add(Judge::text(words.circuit().valueOf(model, words.bits(w)), Judge::ofWidth(w.width))) }
+      }
+      out.add((if q.callee().isEmpty() { "result" } else { q.callee() }) + " = " + MessageBundle::apply("contract.either", ends[0], ends[1]))
+    }
+    return String::join(", ", out)
+  }
+
+  static def ofWidth(width: Int): TypedAST.Type = width match {
+    case 1 => TypedAST.BasicType::BOOLEAN
+    case 8 => TypedAST.BasicType::BYTE
+    case 16 => TypedAST.BasicType::SHORT
+    case 64 => TypedAST.BasicType::LONG
+    case _ => TypedAST.BasicType::INT
+  }
+
+  def show(name: String, value: Word, tp: TypedAST.Type, model: Boolean[], near: BitSet, seen: HashSet[String], out: ArrayList[String]): void {
+    if !SymbolicRun::isWhole(tp) {
+      val size = run.lengthIfAsked(value)
+      if size != null { show(name + ".length", size, TypedAST.BasicType::INT, model, near, seen, out) }
+      return
+    }
+    if value.isConstant() && name != "result" { return }
+    val bits = words.bits(value)
+    var matters = value.isConstant()
+    foreach b in bits {
+      if Math::abs(b) >= model.length { return }
+      if near.get(Math::abs(b)) { matters = true }
+    }
+    if !matters || !seen.add(name) { return }
+    out.add(name + " = " + text(words.circuit().valueOf(model, bits), tp))
+  }
+
+  static def text(value: Long, tp: TypedAST.Type): String {
+    if tp === TypedAST.BasicType::BOOLEAN { return if value != 0L { "true" } else { "false" } }
+    if tp === TypedAST.BasicType::CHAR { return if value >= 32L && value < 127L { "'" + ((value as Int) as Char) + "'" } else { "" + value } }
+    val spare = 64 - SymbolicRun::widthOf(tp)
+    return "" + ((value << spare) >> spare)
+  }
+}
+
+/** One method or constructor, and what came of it. */
+final class Checked(val owner: TypedAST.ClassDefinition, val method: TypedAST.MethodDefinition?, val constructor: TypedAST.ConstructorDefinition?) {
+public:
+  var proved: Boolean = true
+  var keepsInvariant: Boolean = true
+  val purse: Purse = new Purse()
+  def name(): String = if method != null { method.name() } else { owner.name() }
+  def at(): Location = if method != null { method.location() } else { (constructor as TypedAST.ConstructorDefinition).location() }
+}
+
+/**
+ * Proves the contracts of a program, method by method, and reports each one that does not hold
+ * (W0028, W0025) or could not be proved (W0048). Under `@Verified`, or `--contracts verify`, both
+ * are errors: E0136 and E0137.
+ */
+final class OnionContractProofs(val typing: Typing, val classes: List[TypedAST.ClassDefinition]) {
+  /** How often a loop is run when an example is looked for. */
+  static val ROUNDS: Int = 3
+  val facts: ProgramFacts = new ProgramFacts(classes, typing.effectTable())
+  val scans: OnionTermScans = new OnionTermScans()
+  val units: ArrayList[Checked] = new ArrayList[Checked]()
+
+  static def verified(owner: TypedAST.ClassDefinition, m: TypedAST.MethodDefinition?): Boolean =
+    owner.verified() || m != null && m.annotations().contains("Verified")
+
+  static def isTrusted(m: TypedAST.MethodDefinition): Boolean = m.annotations().contains("Trusted")
+
+  def strict(owner: TypedAST.ClassDefinition, m: TypedAST.MethodDefinition?): Boolean =
+    typing.contractMode() == ContractMode::Verify || verified(owner, m)
+
+  def report(owner: TypedAST.ClassDefinition, m: TypedAST.MethodDefinition?, broken: Boolean, inherited: Boolean, at: Location?, text: String): void {
+    val place = if at != null { at } else if m != null { m.location() } else { owner.location() }
+    if strict(owner, m) {
+      typing.reportFrom(owner, if broken { SemanticError::CONTRACT_BROKEN } else { SemanticError::CONTRACT_NOT_PROVED }, place, Items::of(text))
+      return
+    }
+    typing.warningReporter_().setSourceFile(typing.sourceFileOf(owner))
+    val category = if !broken { WarningCategory::ContractNotProved } else if inherited { WarningCategory::OverrideBreaksContract } else { WarningCategory::EnsuresNotProved }
+    typing.warningReporter_().report(category, place, text)
+  }
+
+  static def text(key: String, items: Object[]): String = MessageBundle::apply(key, items)
+
+  def clause(c: TypedAST.Term): String {
+    val source = typing.contractClauseSources()[c]
+    return if source == null { "..." } else { ExpressionText::of(source) }
+  }
+
+  /** `static def p(...): Boolean ensures result`: a claim that the build tries out. */
+  def isPredicate(m: TypedAST.MethodDefinition): Boolean {
+    foreach c in m.postconditions() {
+      val source = typing.contractClauseSources()[c]
+      if source is AST.Id && (source as AST.Id).name() == "result" { return Modifier::isStatic(m.modifier()) }
+    }
+    return false
+  }
+
+  /** What to write so that the proof goes through. */
+  def advice(why: Doubt?, q: Question): String {
+    if why == null { return "" }
+    val line: Object = if why.at() == null { "?" } else { "" + (why.at() as Location).line() }
+    return " " + text("contract.open." + why.hint(), Items::of(line, why.about()))
+  }
+
+  def tell(unit: Checked, q: Question, a: Answered): void {
+    val name = unit.name()
+    val shown = clause(q.clause())
+    if a.finding() == Finding::Open {
+      val example = if a.example().isEmpty() { "" } else { " " + text("contract.open.example", Items::of(a.example())) }
+      report(unit.owner, unit.method, false, false, q.at(), text("warning.W0048", Items::of(name, shown)) + advice(a.why(), q) + example)
+      return
+    }
+    val values = a.example()
+    val message = q.asked() match {
+      case Asked::Ensures =>
+        if !q.callee().isEmpty() && !values.isEmpty() { text("warning.W0025", Items::of(name, values)) }
+        else if values.isEmpty() { text(if a.always() { "warning.W0028.everyCall" } else { "warning.W0028.someCall" }, Items::of(name)) }
+        else { text("warning.W0028", Items::of(name, values)) }
+      case Asked::Requires => text("warning.W0028.requires", Items::of(name, q.callee(), shown)) + such(values)
+      case Asked::Invariant => text("warning.W0028.invariant", Items::of(name, shown)) + such(values)
+      case Asked::LoopStart => text("warning.W0028.loopStart", Items::of(name, shown)) + such(values)
+      case Asked::LoopStep => text("warning.W0028.loopStep", Items::of(name, shown)) + such(values)
+    }
+    report(unit.owner, unit.method, true, q.asked() == Asked::Ensures && !q.callee().isEmpty(), q.at(), message)
+  }
+
+  static def such(values: String): String = if values.isEmpty() { "" } else { " " + text("contract.example", Items::of(values)) }
+
+  /** The names and types of a unit's locals, by slot. */
+  def judge(unit: Checked, run: SymbolicRun): Judge {
+    val names = new HashMap[Int, String]()
+    val types = new HashMap[Int, TypedAST.Type]()
+    val m = unit.method
+    if m != null {
+      if m.hasFrame() {
+        val entries = m.getFrame().entries()
+        val all = m.getFrame().namesArray()
+        for var i: Int = 0; i < all.length; i++ {
+          if ProgramFacts::isWritten(all[i]) {
+            names[i] = all[i]
+            types[i] = entries[i].tp()
+          }
+        }
+      }
+      val view = ProgramFacts::view(m)
+      for var i: Int = 0; i < view.slots().size() && i < m.arguments().length; i++ {
+        names[view.slots()[i]] = view.names()[i]
+        types[view.slots()[i]] = m.arguments()[i]
+      }
+      if m.returnType() !== TypedAST.BasicType::VOID { types[-1] = m.returnType() }
+    } else {
+      val c = unit.constructor as TypedAST.ConstructorDefinition
+      if c.hasFrame() {
+        val all = c.frame().namesArray()
+        for var i: Int = 0; i < c.getArgs().length && i < all.length; i++ {
+          names[i] = all[i]
+          types[i] = c.getArgs()[i]
+        }
+      }
+    }
+    return new Judge(run, names, types, unit.purse)
+  }
+
+  def followed(unit: Checked, rounds: Int, trusting: Boolean): SymbolicRun {
+    val run = new SymbolicRun(facts, rounds)
+    run.trust(trusting)
+    if unit.method != null { run.method(unit.method as TypedAST.MethodDefinition) }
+    else { run.constructor(unit.constructor as TypedAST.ConstructorDefinition) }
+    return run
+  }
+
+  def check(unit: Checked): void {
+    val run = followed(unit, 0, true)
+    val judge = judge(unit, run)
+    var deeper: SymbolicRun? = null
+    val told = new HashSet[String]()
+    foreach q in run.asked() {
+      var a = judge.ask(q)
+      if a.finding() != Finding::Proved {
+        unit.proved = false
+        if q.asked() == Asked::Invariant { unit.keepsInvariant = false }
+        if a.finding() == Finding::Open {
+          if deeper == null { deeper = followed(unit, ROUNDS, true) }
+          val found = example(unit, deeper as SymbolicRun, q)
+          if found != null { a = found }
+        }
+        // One clause may be asked about at each place the loop or the method is left.
+        if told.add(q.asked().toString() + System::identityHashCode(q.clause()) + a.finding()) { tell(unit, q, a) }
+      }
+    }
+    foreach other in run.contractsUsed() {
+      if verified(unit.owner, unit.method) && isTrusted(other) {
+        report(unit.owner, unit.method, false, false, unit.at(), text("contract.leansOnTrusted", Items::of(unit.name(), other.name())))
+      }
+    }
+  }
+
+  /** A mistake that really happens, found by running loops and calls a few times. */
+  def example(unit: Checked, run: SymbolicRun, q: Question): Answered? {
+    val judge = judge(unit, run)
+    foreach other in run.asked() {
+      if other.clause() === q.clause() && other.at() == q.at() && other.callee() == q.callee() {
+        val a = judge.ask(other)
+        if a.finding() == Finding::Broken { return a }
+      }
+    }
+    return null
+  }
+
+  /** `@Verified`: a public method says what it returns and what it changes, and says it exactly. */
+  def complete(unit: Checked): void {
+    val m = unit.method
+    if m == null || !verified(unit.owner, m) || !Modifier::isPublic(m.modifier()) || m.annotations().contains("Loose") { return }
+    val run = new SymbolicRun(facts, 0)
+    val fields = facts.ownWrites(m)
+    val judge = judge(unit, run)
+    val possible = run.canBeCalled(m)
+    if judge.ask(possible).finding() == Finding::Proved && !m.preconditions().isEmpty() {
+      report(unit.owner, m, false, false, m.location(), text("contract.neverCallable", Items::of(m.name())))
+      return
+    }
+    if m.returnType() === TypedAST.BasicType::VOID && fields.isEmpty() { return }
+    if ProgramFacts::promises(m).stream().noneMatch((p) -> !p.method().postconditions().isEmpty()) {
+      report(unit.owner, m, false, false, m.location(), text("contract.noEnsures", Items::of(m.name())))
+      return
+    }
+    val twice = new SymbolicRun(facts, 0)
+    val second = judge(unit, twice)
+    foreach q in twice.outcomes(m, fields) {
+      val a = second.ask(q)
+      if a.finding() != Finding::Proved {
+        val what = if q.callee().isEmpty() { "result" } else { q.callee() }
+        report(unit.owner, m, false, false, m.location(), text("contract.loose", Items::of(m.name(), what)) + such(a.example()))
+      }
+    }
+  }
+
+  def mentions(node: Object?): Boolean {
+    if node == null { return false }
+    return scans.exists(node as Object, true, true, (n: Object) -> n match {
+      case i: TypedAST.LoopInvariant => true
+      case c: TypedAST.Call => asks(c.method())
+      case c: TypedAST.CallStatic => asks(c.method())
+      case c: TypedAST.CallSuper => asks(c.method())
+      case _ => false
+    })
+  }
+
+  static def asks(m: TypedAST.Method): Boolean = m is TypedAST.MethodDefinition && !(m as TypedAST.MethodDefinition).preconditions().isEmpty()
+
+  def collect(): void {
+    foreach cd in classes {
+      val invariants = !ProgramFacts::invariants(cd).isEmpty()
+      foreach found in cd.methods() {
+        if found is TypedAST.MethodDefinition {
+          val m = found as TypedAST.MethodDefinition
+          val strict = verified(cd, m)
+          val guarded = invariants && Modifier::isPublic(m.modifier()) && !Modifier::isStatic(m.modifier())
+          if ProgramFacts::view(m).body() != null {
+            if isTrusted(m) {
+              if strict { report(cd, m, false, false, m.location(), text("contract.trusted", Items::of(m.name()))) }
+            } else if !strict(cd, m) && isPredicate(m) {
+              // The build runs it and reports a false one itself.
+            } else if strict || guarded || !ProgramFacts::promises(m).isEmpty() || mentions(ProgramFacts::view(m).body()) {
+              units.add(new Checked(cd, m, null))
+            }
+          }
+        }
+      }
+      if invariants {
+        foreach c in cd.constructors() {
+          if c is TypedAST.ConstructorDefinition { units.add(new Checked(cd, null, c as TypedAST.ConstructorDefinition)) }
+        }
+      }
+    }
+  }
+
+  /** Whether each constructor and method of the class, and of those above it, keeps the invariant. */
+  def settled(owner: TypedAST.ClassDefinition): Boolean {
+    val chain = ProgramFacts::chain(owner)
+    foreach unit in units { if chain.contains(unit.owner) && !unit.keepsInvariant { return false } }
+    return true
+  }
+
+  def provedAlone(unit: Checked): Boolean {
+    val run = followed(unit, 0, false)
+    val judge = judge(unit, run)
+    foreach q in run.asked() { if q.asked() == Asked::Ensures && judge.ask(q).finding() != Finding::Proved { return false } }
+    return true
+  }
+
+  /** A proved `ensures` needs no guard at run time. */
+  def settle(unit: Checked): void {
+    val m = unit.method
+    if m == null || m.postconditions().isEmpty() || !unit.proved && unit.keepsInvariant { return }
+    if !ProgramFacts::invariants(unit.owner).isEmpty() && !settled(unit.owner) && !provedAlone(unit) { return }
+    typing.dropProvedEnsuresGuard(unit.owner.name(), m.name(), m.location())
+    if typing.session().config.verbose() {
+      val shown = new ArrayList[String]()
+      foreach c in m.postconditions() { shown.add(clause(c)) }
+      System::err.println("[ensures] proved: " + unit.owner.name() + "." + m.name() + ": " + String::join(", ", shown))
+    }
+  }
+
+public:
+  static def isNeeded(classes: List[TypedAST.ClassDefinition]): Boolean {
+    val scans = new OnionTermScans()
+    foreach cd in classes {
+      if cd.verified() || !cd.invariants().isEmpty() { return true }
+      foreach m in cd.methods() {
+        if m is TypedAST.MethodDefinition {
+          val d = m as TypedAST.MethodDefinition
+          if ProgramFacts::states(d) || d.annotations().contains("Verified") { return true }
+          val body: Object? = d.getBlock()
+          if body != null && scans.exists(body, true, true, (n: Object) -> n is TypedAST.LoopInvariant) { return true }
+        }
+      }
+    }
+    return false
+  }
+
+  def run(): void {
+    collect()
+    foreach unit in units {
+      check(unit)
+      complete(unit)
+    }
+    foreach unit in units { settle(unit) }
+  }
+}

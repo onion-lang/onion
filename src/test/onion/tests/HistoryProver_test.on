@@ -75,17 +75,6 @@ public:
       assert(outcome.kind() != ProofKind::Proved)
     }
 
-    test("does not take one branch's return value for the method's result") {
-      val method = methods(declaration("""class C {
-public:
-  var n: Int
-  def f(k: Int): Int ensures result == 2 { if k > 0 { return 1 } else { return 2 } }
-}""")).get("f")
-      val result = new OnionContracts().proveEnsures(method, method.ensuresList(), [], Set::of("n"),
-        new HashMap[String, AST.MethodDeclaration](), external(), new HashMap[String, String]())
-      assert(result.kind() != ProofKind::Proved)
-    }
-
     test("proves n = n + k when k is known to be non-negative and the sum cannot overflow") {
       assert(prove("n = n + k", "n >= 0 && n < 1000", "requires k >= 0 && k < 1000").kind() == ProofKind::Proved)
     }

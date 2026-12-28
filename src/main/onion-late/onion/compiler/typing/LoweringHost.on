@@ -31,6 +31,12 @@ final class LoweringHost(val typing: Typing, bodyContext: BodyTypingContext, bod
   }
 
 public:
+  def loopInvariant(node: AST.LoopInvariant, context: LocalContext): TypedAST.ActionStatement {
+    val clause = new AST.Expression[1]
+    clause[0] = node.clause()
+    val typed = body.contractClauses().typeContractClauses(clause, context, onion.compiler.ContractScope::Loop)
+    return if typed.length == 0 { new TypedAST.NOP(node.location()) } else { new TypedAST.LoopInvariant(node.location(), typed[0]) }
+  }
   def typedQuietly(node: AST.Expression, context: LocalContext): TypedAST.Term =
     typing.withSuppressedReporting(() -> body.typed(node, context, Absent::noType())) as TypedAST.Term
   def mapFromDeclared(node: AST.TypeNode): TypedAST.Type =

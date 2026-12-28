@@ -1000,6 +1000,7 @@ public:
     if node is AST.DoWhileExpression {
       return host.inScope(context, () -> lowerDoWhile(node as AST.DoWhileExpression, context))
     }
+    if node is AST.LoopInvariant { return host.loopInvariant(node as AST.LoopInvariant, context) }
     val expression = node as AST.Expression
     val t: TypedAST.Term? = host.typed(expression, context, null)
     if t == null { return new TypedAST.NOP(node.location()) }

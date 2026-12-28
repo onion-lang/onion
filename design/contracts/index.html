@@ -654,7 +654,7 @@ already accepts.</p>
 <p>A guard is a plain <code>AssertionError</code> subclass, so a violation can be told from an ordinary
 exception; it has no code of its own. A guard on a recursive method is not a tail call, so only
 the guarded methods lose the tail-call optimization; the rest of the program is compiled as it was.</p>
-<p>Not modelled, so never <code>Proved</code>: <code>Double</code> and <code>Float</code>, strings beyond equality and length,
+<p>Not modelled, so never <code>Proved</code>: what <code>split</code>, <code>replace</code> and most other methods of a <code>String</code> give,
 reflection, and anything behind a Java call that is not in the effect table.</p>
 <hr>
 <h2 id="8-the-solver">8. The solver<a class="anchor" href="#8-the-solver" aria-hidden="true" tabindex="-1">#</a></h2>
@@ -940,8 +940,17 @@ compiler-written constructor. The warning W0026 names each one.</li>
 <ul>
 <li>the contract of a method in a separately compiled module, which only the older checks read;</li>
 <li><code>history</code>, which the older <code>ProofRun</code> still proves, for <code>Int</code> alone;</li>
-<li><code>Float</code> and <code>Double</code>, what a <code>try</code> leaves behind, the elements of a <code>Map</code>, and those of a <code>List</code> after a change.</li>
+<li>what a <code>try</code> leaves behind, the elements of a <code>Map</code>, and those of a <code>List</code> after a change.</li>
 </ul>
+<p><strong>Float and Double.</strong> Comparisons, signs, <code>NaN</code> and infinity are exact, on the bits. The result of an operation
+is an unknown with laws that rounding keeps: adding something positive never makes less. When an example of the
+solver's has a result that the JVM would not give, the real result is said for those numbers, and as a bound for
+greater and smaller ones. Then the solver is asked again (<code>Reals.on</code>). An example is reported only when each
+result in it is the real one.</p>
+<p><strong>Texts.</strong> A word stands for the characters of a text. <code>s + "!"</code> remembers its parts, and <code>s.substring(1)</code> where
+it was cut, so a length or a character is that of the parts (<code>Texts.on</code>). A comparison with a written text of up
+to 16 characters is one of lengths and characters. A call that throws makes no text: a law about it holds only
+where there is one, or it would rule out the run that throws.</p>
 <p><strong>Clauses about every element.</strong> <code>xs.all { x -&gt; p }</code> is a free yes or no, tied down by facts. When it is
 no, <code>p</code> fails at one unknown position in the range. When it is yes, <code>p</code> holds at a position each time an
 example of the solver's goes against it there. Only positions that the method speaks of are tried, so a

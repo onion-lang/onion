@@ -99,6 +99,7 @@
 <li><a href="#_3">呼び出す側も検査される</a></li>
 <li><a href="#_4">ループ</a></li>
 <li><a href="#_5">すべての要素</a></li>
+<li><a href="#double">文字列と Double</a></li>
 <li><a href="#verified">@Verified: 抜けのない仕様</a></li>
 <li><a href="#ai">別のAIに仕様の穴を探させる</a></li>
 <li><a href="#_6">警告かエラーか</a></li>
@@ -208,6 +209,33 @@ hi = 1619001342, result = -1069547520.
 <p><code>--contracts runtime</code> を付けても、波かっこの中に <code>old(...)</code> がある節は、実行中には検査されません（<code>W0026</code>）。</p>
 <p><a href="https://github.com/onion-lang/onion/blob/main/run/VerifiedSearch.on"><code>run/VerifiedSearch.on</code></a>
 に、整列と二分探索の例があります。どちらも、あらゆる長さの配列について証明されます。</p>
+<h2 id="double">文字列と <code>Double</code><a class="anchor" href="#double" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>文字列の長さ、文字、何で始まり、何で終わり、何を含むかを約束できます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">path</span>(dir: <span class="t">String</span>, name: <span class="t">String</span>): <span class="t">String</span>
+  <span class="k">ensures</span> result.<span class="f">startsWith</span>(dir) &amp;&amp; result.<span class="f">endsWith</span>(name) &amp;&amp; result.<span class="f">contains</span>(<span class="s">"/"</span>)
+  = <span class="k">if</span> dir.<span class="f">endsWith</span>(<span class="s">"/"</span>) { dir + name } <span class="k">else</span> { dir + <span class="s">"/"</span> + name }
+
+<span class="k">def</span> <span class="f">twoDigits</span>(n: <span class="t">Int</span>): <span class="t">String</span>
+  <span class="k">requires</span> <span class="n">0</span> &lt;= n &amp;&amp; n &lt; <span class="n">100</span>
+  <span class="k">ensures</span> result.<span class="f">length</span>() == <span class="n">2</span>
+  = <span class="k">if</span> n &lt; <span class="n">10</span> { <span class="s">"0</span><span class="i">#{</span>n<span class="i">}</span><span class="s">"</span> } <span class="k">else</span> { <span class="s">"</span><span class="i">#{</span>n<span class="i">}</span><span class="s">"</span> }
+</code></pre></div>
+<ul>
+<li><code>+</code>、<code>"#{n}"</code>、<code>s[1..3]</code>、<code>substring</code>、<code>charAt</code>、<code>indexOf</code>、<code>repeat</code>、<code>trim</code> を追います。</li>
+<li><code>trim</code> でわかるのは、文字列が長くならないことだけです。<code>split</code>、<code>replace</code>、<code>toUpperCase</code>、<code>format</code> の結果はわかりません。</li>
+</ul>
+<p><code>Double</code> と <code>Float</code> は、丸めや無限大、<code>NaN</code> も含めて実際のとおりに扱います。そのため、次のコードには間違いが見つかります。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">discounted</span>(price: <span class="t">Double</span>, rate: <span class="t">Double</span>): <span class="t">Double</span>
+  <span class="k">requires</span> price &gt;= <span class="n">0.0</span> &amp;&amp; <span class="n">0.0</span> &lt;= rate &amp;&amp; rate &lt;= <span class="n">1.0</span>
+  <span class="k">ensures</span> <span class="n">0.0</span> &lt;= result &amp;&amp; result &lt;= price
+  = price * (<span class="n">1.0</span> - rate)
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">warning W0028: 'discounted' can break its ensures: for example when price = Infinity, rate = 1.0, result = NaN.
+</code></pre></div>
+<ul>
+<li><code>requires</code> に <code>price &lt;= 1.0e9</code> のような上限を足すと、証明できます。</li>
+<li>符号、大小の比較、範囲は証明できます。<code>a + 0.1 - 0.1 == a</code> のようにぴったり等しいという約束は、成り立たないことがよくあります。そのときは、成り立たない数を示します。</li>
+</ul>
 <h2 id="verified"><code>@Verified</code>: 抜けのない仕様<a class="anchor" href="#verified" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>ensures true</code> のような空の約束は、簡単に守れてしまいます。クラスに <code>@Verified</code> を付けると、これがエラーになります。</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="a">@Verified</span>
@@ -304,10 +332,11 @@ Auditor: codex (OpenAI). Author: claude.
 <p>コンパイラは次のものを追います。</p>
 <ul>
 <li><code>Int</code>、<code>Long</code>、<code>Short</code>、<code>Byte</code>、<code>Char</code>、<code>Boolean</code>。桁あふれもJVMと同じに扱います</li>
-<li>フィールド、配列、レコード、enum、<code>null</code>、<code>String</code> の長さ</li>
+<li><code>String</code>、<code>Double</code>、<code>Float</code>。範囲は<a href="#double">上で説明したとおり</a>です</li>
+<li>フィールド、配列、レコード、enum、<code>null</code></li>
 <li><code>if</code>、<code>match</code>、ループ、途中の <code>return</code>、<code>break</code>、<code>throw</code>、呼び出し、再帰</li>
 </ul>
-<p><code>Float</code> と <code>Double</code> の計算、<code>try</code> の後の状態、<code>Map</code> の要素、<code>List</code> に追加した後の中身、関数値の動作は追いません。これらに左右される節は「証明できない」と報告します。証明できたことにはしません。</p>
+<p><code>try</code> の後の状態、<code>Map</code> の要素、<code>List</code> に追加した後の中身、関数値の動作は追いません。これらに左右される節は「証明できない」と報告します。証明できたことにはしません。</p>
 <p>証明の意味は「メソッドが戻る<strong>なら</strong>、節が成り立つ」です。次のことは対象外です。</p>
 <ul>
 <li>終わらないループと、投げられる例外</li>
@@ -331,6 +360,7 @@ Auditor: codex (OpenAI). Author: claude.
 <li><a href="#_3">呼び出す側も検査される</a></li>
 <li><a href="#_4">ループ</a></li>
 <li><a href="#_5">すべての要素</a></li>
+<li><a href="#double">文字列と Double</a></li>
 <li><a href="#verified">@Verified: 抜けのない仕様</a></li>
 <li><a href="#ai">別のAIに仕様の穴を探させる</a></li>
 <li><a href="#_6">警告かエラーか</a></li>

@@ -98,6 +98,7 @@
 <li><a href="#callers-are-checked-too">Callers are checked too</a></li>
 <li><a href="#loops">Loops</a></li>
 <li><a href="#every-element">Every element</a></li>
+<li><a href="#texts-and-double">Texts and Double</a></li>
 <li><a href="#verified-a-specification-with-no-gaps">@Verified: a specification with no gaps</a></li>
 <li><a href="#let-another-ai-look-for-holes">Let another AI look for holes</a></li>
 <li><a href="#warnings-or-errors">Warnings or errors</a></li>
@@ -212,6 +213,35 @@ number aside while it moves the others breaks the clause in between.</li>
 program runs (<code>W0026</code>).</p>
 <p><a href="https://github.com/onion-lang/onion/blob/main/run/VerifiedSearch.on"><code>run/VerifiedSearch.on</code></a>
 has a sort and a binary search, both proved for arrays of every length.</p>
+<h2 id="texts-and-double">Texts and <code>Double</code><a class="anchor" href="#texts-and-double" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A contract can speak of a text's length, its characters, and what it starts with, ends with or contains:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">path</span>(dir: <span class="t">String</span>, name: <span class="t">String</span>): <span class="t">String</span>
+  <span class="k">ensures</span> result.<span class="f">startsWith</span>(dir) &amp;&amp; result.<span class="f">endsWith</span>(name) &amp;&amp; result.<span class="f">contains</span>(<span class="s">"/"</span>)
+  = <span class="k">if</span> dir.<span class="f">endsWith</span>(<span class="s">"/"</span>) { dir + name } <span class="k">else</span> { dir + <span class="s">"/"</span> + name }
+
+<span class="k">def</span> <span class="f">twoDigits</span>(n: <span class="t">Int</span>): <span class="t">String</span>
+  <span class="k">requires</span> <span class="n">0</span> &lt;= n &amp;&amp; n &lt; <span class="n">100</span>
+  <span class="k">ensures</span> result.<span class="f">length</span>() == <span class="n">2</span>
+  = <span class="k">if</span> n &lt; <span class="n">10</span> { <span class="s">"0</span><span class="i">#{</span>n<span class="i">}</span><span class="s">"</span> } <span class="k">else</span> { <span class="s">"</span><span class="i">#{</span>n<span class="i">}</span><span class="s">"</span> }
+</code></pre></div>
+<ul>
+<li>It follows <code>+</code>, <code>"#{n}"</code>, <code>s[1..3]</code>, <code>substring</code>, <code>charAt</code>, <code>indexOf</code>, <code>repeat</code> and <code>trim</code>.</li>
+<li>Of <code>trim</code> it knows only that the text gets no longer. It does not know what <code>split</code>, <code>replace</code>,
+<code>toUpperCase</code> or <code>format</code> give.</li>
+</ul>
+<p><code>Double</code> and <code>Float</code> are treated as they really are, with rounding, infinity and <code>NaN</code>. So this has a mistake:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">discounted</span>(price: <span class="t">Double</span>, rate: <span class="t">Double</span>): <span class="t">Double</span>
+  <span class="k">requires</span> price &gt;= <span class="n">0.0</span> &amp;&amp; <span class="n">0.0</span> &lt;= rate &amp;&amp; rate &lt;= <span class="n">1.0</span>
+  <span class="k">ensures</span> <span class="n">0.0</span> &lt;= result &amp;&amp; result &lt;= price
+  = price * (<span class="n">1.0</span> - rate)
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">warning W0028: 'discounted' can break its ensures: for example when price = Infinity, rate = 1.0, result = NaN.
+</code></pre></div>
+<ul>
+<li>An upper bound such as <code>price &lt;= 1.0e9</code> in the <code>requires</code> makes it provable.</li>
+<li>Signs, comparisons and bounds can be proved. An exact equation such as <code>a + 0.1 - 0.1 == a</code> is often
+false, and the message then shows a number for which it is.</li>
+</ul>
 <h2 id="verified-a-specification-with-no-gaps"><code>@Verified</code>: a specification with no gaps<a class="anchor" href="#verified-a-specification-with-no-gaps" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>An empty promise such as <code>ensures true</code> is easy to keep. <code>@Verified</code> on a class refuses it:</p>
 <div class="code"><pre tabindex="0"><code class="language-onion"><span class="a">@Verified</span>
@@ -317,12 +347,13 @@ hand one in, but the compiler does not refuse it.</li>
 <p>The compiler follows:</p>
 <ul>
 <li><code>Int</code>, <code>Long</code>, <code>Short</code>, <code>Byte</code>, <code>Char</code> and <code>Boolean</code>, with overflow as on the JVM</li>
-<li>fields, arrays, records, enums, <code>null</code>, the length of a <code>String</code></li>
+<li><code>String</code>, <code>Double</code> and <code>Float</code>, as <a href="#texts-and-double">above</a></li>
+<li>fields, arrays, records, enums, <code>null</code></li>
 <li><code>if</code>, <code>match</code>, loops, early <code>return</code>, <code>break</code>, <code>throw</code>, calls and recursion</li>
 </ul>
-<p>It does not follow <code>Float</code> and <code>Double</code> arithmetic, what a <code>try</code> leaves behind, the elements
-of a <code>Map</code>, what adding to a <code>List</code> leaves in it, or what a function value does. A clause that depends on one of these is
-reported as not proved, never as proved.</p>
+<p>It does not follow what a <code>try</code> leaves behind, the elements of a <code>Map</code>, what adding to a <code>List</code> leaves
+in it, or what a function value does. A clause that depends on one of these is reported as not proved,
+never as proved.</p>
 <p>A proof says: <strong>if</strong> the method returns, the clause holds. So these are not covered:</p>
 <ul>
 <li>a loop that never ends, and an exception that is thrown</li>
@@ -345,6 +376,7 @@ reported as not proved, never as proved.</p>
 <li><a href="#callers-are-checked-too">Callers are checked too</a></li>
 <li><a href="#loops">Loops</a></li>
 <li><a href="#every-element">Every element</a></li>
+<li><a href="#texts-and-double">Texts and Double</a></li>
 <li><a href="#verified-a-specification-with-no-gaps">@Verified: a specification with no gaps</a></li>
 <li><a href="#let-another-ai-look-for-holes">Let another AI look for holes</a></li>
 <li><a href="#warnings-or-errors">Warnings or errors</a></li>

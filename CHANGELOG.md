@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.175.0] - 2026-12-28
+
+### Added
+
+- **Contracts about `String`, `Double` and `Float` are proved.**
+  - Before: `ensures result.startsWith(dir)`, `result.length() == 2` and `result >= 0.0` were often left unproved (`W0048`).
+  - Now: they are proved, or shown to be wrong with real values, such as `price = Infinity, rate = 1.0, result = NaN`.
+  - Under `@Verified` and `--contracts verify`, such a mistake is `E0136` instead of `E0137`.
+
+### Fixed
+
+- **The hint for a `flatMap` lambda that gives an array is whole in Japanese and drops the stray `xs`.**
+  - Before: `ヒント: `xs.toList` in the function: ...` (half English, and names `xs`, which the code never had).
+  - Now: `ヒント: この関数は、リストではなく配列を返します。結果の末尾に `.toList` を付けてください。` No example names code the program never wrote.
+- **A `name!(...)` use that fits no form no longer hides the file's other errors.**
+  - Before: only its E0123 was reported, and a type error two lines later appeared on the next compile.
+  - Now: both are reported in one run.
+- **`(s + "!") === (s + "!")` is no longer proved to be true.** The two are equal texts, but two objects.
+
 ## [0.174.0] - 2026-12-28
 
 ### Added

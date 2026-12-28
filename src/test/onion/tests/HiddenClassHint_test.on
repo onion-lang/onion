@@ -20,6 +20,19 @@ public:
       val text = said("import { java.nio.file.* }\nprintln(Files::frobnicate(1))")
       assert(!text.contains("java.nio.file.Files"), text)
     }
+
+    test("your module's class that lacks the method names onion's, which has it") {
+      val lib = "module geo\nclass Server { public: def this {} }"
+      val text = joinedMessages(errorsIn(["lib.on": lib, "App.on": "import { geo.* }\nval srv = Server::start(8080)"]), "\n")
+      assert(text.contains("geo.Server"), text)
+      assert(text.contains("import { onion.Server }"), text)
+          }
+
+    test("no onion hint where onion's class lacks it too") {
+      val lib = "module geo\nclass Server { public: def this {} }"
+      val text = joinedMessages(errorsIn(["lib.on": lib, "App.on": "import { geo.* }\nServer::frobnicate()"]), "\n")
+      assert(!text.contains("onion.Server"), text)
+    }
   }
 }
 

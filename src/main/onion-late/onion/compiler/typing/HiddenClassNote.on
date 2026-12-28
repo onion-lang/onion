@@ -11,6 +11,8 @@ import {
 /**
  * `Files::readString(path)` after `import { java.nio.file.* }`: `Files` is `onion.Files`, as a default
  * import comes first. Where only the other class has the method, the error names that class.
+ * The reverse since #3998: `Server::start(8080)` after `import { geo.* }`, where `geo.Server` comes
+ * before `onion.Server` and only the standard one has `start`.
  */
 final class HiddenClassNote {
   static def has(found: TypedAST.ClassType, name: String): Boolean = found.methods(name).length > 0
@@ -32,6 +34,10 @@ public:
         val found: TypedAST.ClassType? = table.loadOrNull(other)
         if found != null && has(found, method) { return MessageBundle::apply("suggestion.hiddenClass", [simple, full, other].toArray(new Object[0])) }
       }
+    }
+    if !full.startsWith("onion.") {
+      val standard: TypedAST.ClassType? = table.loadOrNull("onion." + simple)
+      if standard != null && has(standard, method) { return MessageBundle::apply("suggestion.ownClassFirst", [simple, full, "onion." + simple].toArray(new Object[0])) }
     }
     return null
   }

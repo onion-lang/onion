@@ -336,6 +336,21 @@ final class OnionExtensionCalls {
     return true
   }
 
+  /** Whether a lambda is only an `Object` in `a` and a function in `b`, whose other parameters ask for no less. */
+  static def lambdasSayMore(a: TypedAST.Type[], b: TypedAST.Type[], lambdas: Int[]): Boolean {
+    var more = false
+    for var i: Int = 0; i < a.length && i < b.length; i++ {
+      val anyA = MethodCallGlue::takesAnything(a[i])
+      if contains(lambdas, i) {
+        val anyB = MethodCallGlue::takesAnything(b[i])
+        if anyA && !anyB { more = true } else if anyB && !anyA { return false }
+      } else if a[i] !== b[i] && !anyA && !TypedAST.TypeRules::isSuperType(a[i], b[i]) {
+        return false
+      }
+    }
+    return more
+  }
+
   /** An overload a fitting `a` always beats is not tried (rules 3 and 4 on #2447). */
   def dominates(a: TypedAST.ExtensionMethodDefinition, b: TypedAST.ExtensionMethodDefinition, preliminaryParams: TypedAST.Term[], untyped: Int[]): Boolean =
     a.typeParameters().length == 0 && b.typeParameters().length == 0 && !narrows(preliminaryParams, a.arguments()) &&
@@ -755,7 +770,16 @@ public:
       // A fit that takes each argument as it is beats one that narrows a primitive.
       val fitsAsIs = new ArrayList[ExtensionFit]()
       foreach f in fits0 { if !narrows(preliminaryParams, f.expectedArgs()) { fitsAsIs.add(f) } }
-      val fits = if fitsAsIs.isEmpty() { fits0 } else { fitsAsIs }
+      val fitting = if fitsAsIs.isEmpty() { fits0 } else { fitsAsIs }
+      val fits = new ArrayList[ExtensionFit]()
+      foreach f in fitting {
+        var beaten = false
+        foreach g in fitting {
+          if f !== g && lambdasSayMore(f.ext().arguments(), g.ext().arguments(), untyped) &&
+              !candidates.isMoreSpecificReceiver(f.ext().receiverType(), g.ext().receiverType()) { beaten = true }
+        }
+        if !beaten { fits.add(f) }
+      }
       val direct = new ArrayList[ExtensionFit]()
       foreach f in fits { if takesEveryLambdaDirectly(f.ext(), untyped) { direct.add(f) } }
       var pool = direct

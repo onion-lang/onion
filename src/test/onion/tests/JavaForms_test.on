@@ -95,6 +95,8 @@ public:
       gives("4", max, "m.invoke(3, 4) as Long")
       gives("6", max, "m.invokeWithArguments(5L, 6L)")
       val hash = "val e = " + handles + ".findVirtual(Object::class, \"hashCode\", java.lang.invoke.MethodType::methodType(JInteger::TYPE))\n"
+      val boxed = "val b = " + handles + ".findStatic(H::class, \"id\", java.lang.invoke.MethodType::methodType(String::class, JLong::class))\n"
+      gives("box 9", "class H { public: static def id(o: JLong): String = \"box \" + o }\n" + boxed, "b.invokeExact(JLong::valueOf(9L)) as String")
       gives("97", hash, "e.invokeExact(\"a\" as Object) as Int")
     }
 

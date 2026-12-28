@@ -1,0 +1,351 @@
+module onion.compiler.contracts
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  onion.compiler.TypedAST
+}
+
+/** The characters `from` until `to` of the text `base`. */
+record Cut(base: Word, from: Word, to: Word)
+
+/** What the texts are made with: an unknown word of a type, made from others, that the proof knows little of. */
+interface TextUnknowns {
+  def unknownText(name: String, from: List[Word], tp: TypedAST.Type): Word
+  def plainLength(text: Word): Word
+  def plainLetter(text: Word, at: Word): Word
+  def literal(value: String): Word
+}
+
+/**
+ * Texts, by what they were put together from. A word stands for the characters of a text; `s + "!"` also
+ * remembers its parts, and `s.substring(1)` where it was cut, so lengths and characters are those of the parts.
+ */
+final class Texts(val words: Words, val host: TextUnknowns) {
+  /** A text of this length or less is compared character by character. */
+  static val SHORT: Int = 16
+  static val MOST_PARTS: Int = 12
+  static val MOST_COMPARED: Int = 64
+
+  val gates: Circuit = words.circuit()
+  val literals: HashMap[String, String] = new HashMap[String, String]()
+  val joints: HashMap[String, List[Word]] = new HashMap[String, List[Word]]()
+  val cuts: HashMap[String, Cut] = new HashMap[String, Cut]()
+  /** The one character in a text. */
+  val letters: HashMap[String, Word] = new HashMap[String, Word]()
+  /** The number written in a text. */
+  val digits: HashMap[String, Word] = new HashMap[String, Word]()
+  val sizes: HashMap[String, Word] = new HashMap[String, Word]()
+  var compared: Int = 0
+  val there: TypedAST.Type = new TypedAST.NullType("text")
+
+  def whole(n: Int): Word = words.constant(32, n as Long)
+  def atMost(a: Word, b: Word): Int = -words.less(b, a)
+  def law(condition: Int, then: Int): void { words.law(gates.disj(-condition, then)) }
+
+  /** Whether there is such a text: `s.substring(0, -1)` throws, and a law about it must not rule out the run that does so. */
+  def exists(size: Word): Int = atMost(whole(0), size)
+
+  /** A new kind of text, of the length `size`. */
+  def made(name: String, from: List[Word], size: Word): Word {
+    val w = host.unknownText(name, from, there)
+    if !isMade(w) {
+      sizes[w.id()] = size
+      words.law(-words.eq(w, whole(0)))
+      law(exists(size), words.eq(host.plainLength(w), size))
+    }
+    return w
+  }
+
+  def partsOf(w: Word): List[Word] {
+    val parts = joints[w.id()]
+    if parts != null { return parts }
+    val one = new ArrayList[Word]()
+    if literals[w.id()] != "" { one.add(w) }
+    return one
+  }
+
+  def isBuilt(w: Word): Boolean {
+    if sizes[w.id()] != null || literals[w.id()] != null { return true }
+    val c = words.choiceOf(w)
+    return c != null && (isBuilt(c.first()) || isBuilt(c.second()))
+  }
+
+  def ofParts(parts: List[Word]): Word {
+    if parts.isEmpty() { return host.literal("") }
+    if parts.size() == 1 { return parts[0] }
+    var size = whole(0)
+    foreach p in parts { size = words.add(size, length(p)) }
+    val w = made("joined", parts, size)
+    joints[w.id()] = parts
+    return w
+  }
+
+  /** The question `ask` about `w`, for each text that `w` may be. */
+  def forEach(w: Word, ask: (Word) -> Int): Int {
+    val c = words.choiceOf(w)
+    if c == null || c.leaves() > SHORT || !isBuilt(w) { return ask(w) }
+    val first = forEach(c.first(), ask)
+    return gates.ite(c.condition(), first, forEach(c.second(), ask))
+  }
+
+  /** Whether the characters of `w` from `at` on are those of `text`; `w` is long enough. */
+  def spells(w: Word, at: Word, text: String): Int {
+    var all = gates.tru
+    for var i: Int = 0; i < text.length(); i++ {
+      all = gates.conj(all, words.eq(letter(w, words.add(at, whole(i))), words.constant(16, text.charAt(i) as Long)))
+    }
+    return all
+  }
+
+  /** Both without the parts that they begin and end with together; null when they begin or end differently. */
+  def stripped(a: List[Word], b: List[Word]): List[List[Word]]? {
+    var x: List[Word] = new ArrayList[Word](a)
+    var y: List[Word] = new ArrayList[Word](b)
+    foreach end in [false, true] {
+      while !x.isEmpty() && !y.isEmpty() {
+        val i = if end { x.size() - 1 } else { 0 }
+        val j = if end { y.size() - 1 } else { 0 }
+        if x[i].id() == y[j].id() {
+          x.remove(i)
+          y.remove(j)
+          continue
+        }
+        val s = literals[x[i].id()]
+        val t = literals[y[j].id()]
+        if s == null || t == null { break }
+        val both = Math::min(s.length(), t.length())
+        val sameEnd = if end { s.endsWith(t.substring(t.length() - both)) } else { s.startsWith(t.substring(0, both)) }
+        if !sameEnd { return null }
+        val restS = if end { s.substring(0, s.length() - both) } else { s.substring(both) }
+        val restT = if end { t.substring(0, t.length() - both) } else { t.substring(both) }
+        if restS.isEmpty() { x.remove(i) } else { x[i] = host.literal(restS) }
+        if restT.isEmpty() { y.remove(j) } else { y[j] = host.literal(restT) }
+      }
+    }
+    return [x, y]
+  }
+
+public:
+  /** `w` stands for the text `value`. */
+  def isLiteral(w: Word, value: String): void { literals[w.id()] = value }
+
+  /** Whether `w` was put together here, and so is not null. */
+  def isMade(w: Word): Boolean = sizes[w.id()] != null
+
+  def isNull(w: Word): Int = forEach(w, (x: Word) -> if isMade(x) { gates.fls } else { words.eq(x, whole(0)) })
+
+  /** What is written in the program at `w`; null when it is not. */
+  def literalOf(w: Word): String? = literals[w.id()]
+
+  /** The texts one after the other. */
+  def join(texts: List[Word]): Word {
+    val parts = new ArrayList[Word]()
+    foreach t in texts {
+      foreach p in partsOf(t) {
+        val last = if parts.isEmpty() { null } else { literals[parts[parts.size() - 1].id()] }
+        val more = literals[p.id()]
+        if last != null && more != null { parts[parts.size() - 1] = host.literal(last + more) } else { parts.add(p) }
+      }
+    }
+    return ofParts(parts)
+  }
+
+  /** `base.substring(from, to)`, where these are positions in it. */
+  def cut(base: Word, from: Word, to: Word): Word {
+    val value = literals[base.id()]
+    if value != null && from.isConstant() && to.isConstant() {
+      val i = from.constant() as Int
+      val j = to.constant() as Int
+      return if 0 <= i && i <= j && j <= value.length() { host.literal(value.substring(i, j)) } else { host.literal("") }
+    }
+    if from.id() == whole(0).id() && to.id() == length(base).id() { return base }
+    val outer = cuts[base.id()]
+    if outer != null { return cut(outer.base(), words.add(outer.from(), from), words.add(outer.from(), to)) }
+    val parts = joints[base.id()]
+    if parts != null {
+      // From the beginning of a part to the end of one.
+      var at = whole(0)
+      var first = -1
+      for var i: Int = 0; i <= parts.size(); i++ {
+        if first < 0 && at.id() == from.id() { first = i }
+        if first >= 0 && at.id() == to.id() { return ofParts(parts.subList(first, i)) }
+        if i < parts.size() { at = words.add(at, length(parts[i])) }
+      }
+    }
+    val w = made("part", [base, from, to], words.sub(to, from))
+    cuts[w.id()] = new Cut(base, from, to)
+    return w
+  }
+
+  /** A text of one character. */
+  def ofLetter(c: Word): Word {
+    if c.isConstant() { return host.literal("" + ((c.constant() as Int) as Char)) }
+    val w = made("letter", [c], whole(1))
+    letters[w.id()] = c
+    return w
+  }
+
+  /** The digits of a whole number, 32 or 64 bits wide. */
+  def ofNumber(n: Word): Word {
+    if n.isConstant() { return host.literal(if n.width == 32 { "" + (n.constant() as Int) } else { "" + n.constant() }) }
+    val zero = words.constant(n.width, 0L)
+    val negative = words.less(n, zero)
+    val longest = if n.width == 32 { 10 } else { 19 }
+    val size = host.unknownText("digits", [n], TypedAST.BasicType::INT)
+    val w = made("number", [n], size)
+    if digits[w.id()] == null {
+      digits[w.id()] = n
+      words.law(gates.conj(atMost(whole(1), size), atMost(size, whole(longest + 1))))
+      law(-negative, atMost(size, whole(longest)))
+      law(negative, atMost(whole(2), size))
+      var power = 1L
+      for var k: Int = 1; k < longest; k++ {
+        power = power * 10L
+        // 99 has two digits, and -99 has three characters.
+        law(-negative, -gates.xor(words.less(n, words.constant(n.width, power)), atMost(size, whole(k))))
+        law(negative, -gates.xor(words.less(words.constant(n.width, -power), n), atMost(size, whole(k + 1))))
+      }
+    }
+    return w
+  }
+
+  /** A text of which only the length is known. */
+  def ofLength(name: String, from: List[Word], size: Word): Word = made(name, from, size)
+
+  def length(w: Word): Word {
+    val value = literals[w.id()]
+    if value != null { return whole(value.length()) }
+    val size = sizes[w.id()]
+    if size != null { return size }
+    val c = words.choiceOf(w)
+    if c != null && isBuilt(w) && c.leaves() <= SHORT { return words.choose(c.condition(), length(c.first()), length(c.second())) }
+    return host.plainLength(w)
+  }
+
+  /** The character at `at`, which is a position in `w`. */
+  def letter(w: Word, at: Word): Word {
+    val value = literals[w.id()]
+    if value != null && !value.isEmpty() {
+      if at.isConstant() {
+        val i = at.constant() as Int
+        return words.constant(16, (if 0 <= i && i < value.length() { value.charAt(i) } else { 'x' }) as Long)
+      }
+      if value.length() <= SHORT {
+        var out = words.constant(16, value.charAt(value.length() - 1) as Long)
+        for var i: Int = value.length() - 2; i >= 0; i-- { out = words.choose(words.eq(at, whole(i)), words.constant(16, value.charAt(i) as Long), out) }
+        return out
+      }
+    }
+    val one = letters[w.id()]
+    if one != null { return one }
+    val part = cuts[w.id()]
+    if part != null { return letter(part.base(), words.add(part.from(), at)) }
+    val parts = joints[w.id()]
+    if parts != null && parts.size() <= MOST_PARTS { return letterIn(parts, 0, at) }
+    val c = words.choiceOf(w)
+    if c != null && isBuilt(w) && c.leaves() <= SHORT { return words.choose(c.condition(), letter(c.first(), at), letter(c.second(), at)) }
+    if !isBuilt(w) { return host.plainLetter(w, at) }
+    val out = host.unknownText("letter of", [w, at], TypedAST.BasicType::CHAR)
+    val n = digits[w.id()]
+    if n != null {
+      val sign = gates.conj(words.less(n, words.constant(n.width, 0L)), words.eq(at, whole(0)))
+      law(sign, words.eq(out, words.constant(16, '-' as Long)))
+      law(-sign, gates.conj(atMost(words.constant(16, '0' as Long), out), atMost(out, words.constant(16, '9' as Long))))
+    }
+    return out
+  }
+
+  def letterIn(parts: List[Word], first: Int, at: Word): Word {
+    val p = parts[first]
+    if first == parts.size() - 1 { return letter(p, at) }
+    val size = length(p)
+    val here = words.less(at, size)
+    if here == gates.tru { return letter(p, at) }
+    val later = letterIn(parts, first + 1, words.sub(at, size))
+    return if here == gates.fls { later } else { words.choose(here, letter(p, at), later) }
+  }
+
+  /** `a == b` for two texts, or null. */
+  def equal(a: Word, b: Word): Int {
+    val same = words.eq(a, b)
+    if same == gates.tru || same == gates.fls { return same }
+    if a.id() == whole(0).id() || b.id() == whole(0).id() { return same }
+    foreach (x, y) in [a: b, b: a] {
+      if words.choiceOf(x) != null && isBuilt(x) { return forEach(x, (w: Word) -> if words.choiceOf(w) == null { equal(w, y) } else { words.eq(w, y) }) }
+    }
+    val left = literals[a.id()]
+    val value = left ?: literals[b.id()]
+    val other = if left != null { b } else { a }
+    if value != null && value.length() <= SHORT && (isBuilt(other) || compared < MOST_COMPARED) {
+      if !isBuilt(other) { compared += 1 }
+      val exact = gates.conj(gates.conj(-words.eq(other, whole(0)), words.eq(length(other), whole(value.length()))), spells(other, whole(0), value))
+      words.law(-gates.xor(same, exact))
+      return exact
+    }
+    if !isBuilt(a) && !isBuilt(b) { return same }
+    law(same, words.eq(length(a), length(b)))
+    val rest = stripped(partsOf(a), partsOf(b))
+    if rest == null {
+      words.law(-same)
+      return gates.fls
+    }
+    if rest[0].size() == partsOf(a).size() && rest[1].size() == partsOf(b).size() { return same }
+    // The parts are texts, but a plain one beside them may be null.
+    val exact = gates.conj(gates.conj(-words.eq(a, whole(0)), -words.eq(b, whole(0))), equal(ofParts(rest[0]), ofParts(rest[1])))
+    words.law(-gates.xor(same, exact))
+    return exact
+  }
+
+  /** `text.startsWith(part)`, or `endsWith`. */
+  def begins(text: Word, part: Word, atEnd: Boolean): Int = forEach(text, (w: Word) -> forEach(part, (p: Word) -> {
+    val value = literals[p.id()]
+    if value != null && value.length() <= SHORT {
+      val from = if atEnd { words.sub(length(w), whole(value.length())) } else { whole(0) }
+      return gates.conj(atMost(whole(value.length()), length(w)), spells(w, from, value))
+    }
+    val mine = partsOf(w)
+    val asked = partsOf(p)
+    if asked.size() <= mine.size() {
+      val near = if atEnd { mine.subList(mine.size() - asked.size(), mine.size()) } else { mine.subList(0, asked.size()) }
+      var found = true
+      for var i: Int = 0; i < asked.size(); i++ { if near[i].id() != asked[i].id() { found = false } }
+      if found { return gates.tru }
+    }
+    val whether = words.lit(host.unknownText(if atEnd { "endsWith" } else { "startsWith" }, [w, p], TypedAST.BasicType::BOOLEAN))
+    law(whether, atMost(length(p), length(w)))
+    law(gates.conj(exists(length(w)), words.eq(length(p), whole(0))), whether)
+    return whether
+  }))
+
+  /** `text.indexOf(part)`: -1, or a place where the part is. */
+  def indexOf(text: Word, part: Word): Word {
+    val either = words.choiceOf(text)
+    if either != null && isBuilt(text) && either.leaves() <= SHORT { return words.choose(either.condition(), indexOf(either.first(), part), indexOf(either.second(), part)) }
+    val at = host.unknownText("indexOf", [text, part], TypedAST.BasicType::INT)
+    val found = atMost(whole(0), at)
+    words.law(atMost(whole(-1), at))
+    law(found, atMost(at, words.sub(length(text), length(part))))
+    val fits = gates.conj(exists(length(part)), atMost(length(part), length(text)))
+    law(gates.conj(fits, words.eq(length(part), whole(0))), words.eq(at, whole(0)))
+    val value = literals[part.id()]
+    if value != null && value.length() <= SHORT { law(found, spells(text, at, value)) }
+    if value != null { foreach p in partsOf(text) { foreach atEnd in [false, true] { if literals[p.id()] == null { law(gates.conj(fits, begins(p, part, atEnd)), found) } } } }
+    foreach p in partsOf(text) {
+      if p.id() == part.id() || value != null && (literals[p.id()] ?: "").contains(value) { law(fits, found) }
+    }
+    return at
+  }
+
+  /** `text.indexOf(letter)`. */
+  def indexOfLetter(text: Word, c: Word): Word {
+    val either = words.choiceOf(text)
+    if either != null && isBuilt(text) && either.leaves() <= SHORT { return words.choose(either.condition(), indexOfLetter(either.first(), c), indexOfLetter(either.second(), c)) }
+    val at = host.unknownText("indexOf letter", [text, c], TypedAST.BasicType::INT)
+    val found = atMost(whole(0), at)
+    words.law(atMost(whole(-1), at))
+    law(found, words.less(at, length(text)))
+    law(found, words.eq(letter(text, at), c))
+    return at
+  }
+}

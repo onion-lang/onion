@@ -1,4 +1,5 @@
 import {
+  java.lang.Double as Doubles
   java.util.Random
   java.lang.Integer as JInteger
   onion.compiler.CompilerConfig
@@ -231,7 +232,141 @@ class ContractProofFuzzSpec extends ShellSuite {
     return if m.find() { Integer::parseInt(m.group(1)) } else { 0 }
   }
 
+  // ---- Double and String ------------------------------------------------------------------
+
+  val REALS: List[Double] = [0.0, -0.0, 1.0, -1.0, 0.1, 0.5, 3.0, -2.5, 1.0e-320, 1.0e308, -1.0e308, 9.007199254740993e15,
+    Doubles::POSITIVE_INFINITY, Doubles::NEGATIVE_INFINITY, Doubles::NaN]
+  val TEXTS: List[String] = ["", "a", "b", "/", "ab", "a/", "/b", "aa", "a/b", "ab/ab", "null", "10"]
+
+  def real(r: Random, depth: Int): String {
+    if depth == 0 || r.nextInt(5) == 0 { return ["a", "b", "a", "b", "0.0", "1.0", "0.1", "2.0", "(-1.0)", "(n as Double)"][r.nextInt(10)] }
+    val x = real(r, depth - 1)
+    val y = real(r, depth - 1)
+    return r.nextInt(14) match {
+      case 0 | 1 | 2 => "(#{x} + #{y})"
+      case 3 | 4 => "(#{x} - #{y})"
+      case 5 | 6 => "(#{x} * #{y})"
+      case 7 => "(#{x} / #{y})"
+      case 8 => "(#{x} % #{y})"
+      case 9 => "Math::#{["max", "min"][r.nextInt(2)]}(#{x}, #{y})"
+      case 10 => "Math::#{["abs", "sqrt", "floor", "ceil", "rint"][r.nextInt(5)]}(#{x})"
+      case 11 => "(((#{x}) as Int) as Double)"
+      case 12 => "((#{x}) as Float)"
+      case _ => "(if #{x} < #{y} { #{x} } else { #{y} })"
+    }
+  }
+
+  def realClaim(r: Random): String {
+    val y = real(r, 1)
+    return r.nextInt(8) match {
+      case 0 => "result >= #{y}"
+      case 1 => "result <= #{y} || a != a"
+      case 2 => "result == #{y}"
+      case 3 => "!(result < #{y})"
+      case 4 => "result == result"
+      case 5 => "(result as Int) >= n"
+      case 6 => "a < 0.0 || b < 0.0 || result >= 0.0"
+      case _ => "Math::abs(result) <= Math::abs(#{y})"
+    }
+  }
+
+  def words(r: Random, depth: Int): String {
+    if depth == 0 || r.nextInt(5) == 0 { return ["s", "t", "s", "t", "\"/\"", "\"ab\"", "\"\""][r.nextInt(7)] }
+    val x = words(r, depth - 1)
+    val y = words(r, depth - 1)
+    return r.nextInt(12) match {
+      case 0 | 1 | 2 => "(#{x} + #{y})"
+      case 3 => "(#{x} + n)"
+      case 4 => "\"#" + "{#{x}}/#" + "{n}\""
+      case 5 => "(#{x}).substring(#{place(r, x)})"
+      case 6 => "(#{x}).substring(0, #{place(r, x)})"
+      case 7 => "(#{x})[#{place(r, x)}..<(#{x}).length()]"
+      case 8 => "(#{x}).repeat(n)"
+      case 9 => "(#{x}).trim()"
+      case 10 => "(#{x} + (#{y}).charAt(#{place(r, y)}))"
+      case _ => "(if #{x} == #{y} { #{x} } else { #{y} })"
+    }
+  }
+
+  def place(r: Random, x: String): String = ["n", "1", "(#{x}).length() - 1", "(#{x}).indexOf(\"/\") + 1", "(#{x}).indexOf('b')"][r.nextInt(5)]
+
+  def textClaim(r: Random): String {
+    val y = words(r, 1)
+    return r.nextInt(9) match {
+      case 0 => "result.length() >= (#{y}).length()"
+      case 1 => "result.length() <= (#{y}).length() + n"
+      case 2 => "result == #{y}"
+      case 3 => "result != #{y}"
+      case 4 => "result.startsWith(#{y})"
+      case 5 => "result.endsWith(#{y})"
+      case 6 => "!result.contains(#{y})"
+      case 7 => "result.contains(#{y})"
+      case _ => "result.isEmpty() || result.charAt(0) != '#{["a", "/", "n"][r.nextInt(3)]}'"
+    }
+  }
+
+  /** What `name = ` says in a message, as a text without its quotes; null when it is not there or not all known. */
+  def shown(message: String, name: String): String? {
+    val m = java.util.regex.Pattern::compile("\\b" + name + " = (\"[^\"_]*\"|[-\\w.]+)").matcher(message)
+    return if m.find() { m.group(1).replace("\"", "") } else { null }
+  }
+
+  /** Methods on two values of `tp` and a small Int, run for each of `values`. */
+  def basics(seed: Long, count: Int, tp: String): void {
+    val r = new Random(seed)
+    val (a, b) = if tp == "Double" { ["a", "b"] } else { ["s", "t"] }
+    val values: List[Object] = if tp == "Double" { REALS.map { x -> x as Object } } else { TEXTS.map { x -> x as Object } }
+    val plain = new StringBuilder()
+    val stated = new StringBuilder()
+    val claims: List[String] = []
+    for var i: Int = 0; i < count; i++ {
+      val body = if tp == "Double" { real(r, 2) } else { words(r, 2) }
+      claims << if tp == "Double" { realClaim(r) } else { textClaim(r) }
+      val head = "(#{a}: #{tp}, #{b}: #{tp}, n: Int)"
+      plain.append("def w#{i}#{head}: #{tp} = #{body}\n")
+      plain.append("def c#{i}#{head}: Boolean { val result = w#{i}(#{a}, #{b}, n); return #{claims[i]} }\n")
+      stated.append("def w#{i}#{head}: #{tp} requires n >= 0 && n <= 2\n ensures #{claims[i]}\n = #{body}\n")
+    }
+    val loader = new OnionClassLoader(getClass().getClassLoader(), [], compiled(plain.toString(), false).classes())
+    val main = loader.loadClass("FuzzMain")
+    val run = captureOutput { compiled(stated.toString(), true) }
+    val warnings = (run.value() as CompilationResult).diagnostics().warnings()
+    foreach i in 0..<count {
+      val asks = main.getMethods().toList.find { m -> m.getName() == "c" + i } as java.lang.reflect.Method
+      val runs = main.getMethods().toList.find { m -> m.getName() == "w" + i } as java.lang.reflect.Method
+      // A method that throws promises nothing; a claim that throws does not hold.
+      val keeps = (x: Object, y: Object, n: Int) -> {
+        val args = new Object[3]
+        args[0] = x
+        args[1] = y
+        args[2] = n
+        val gives = try { runs.invoke(null, args); true } catch e: java.lang.reflect.InvocationTargetException { false }
+        try { !gives || asks.invoke(null, args) as Boolean } catch e: java.lang.reflect.InvocationTargetException { false }
+      }
+      val holds = values.all { x -> values.all { y -> (0..2).all { n -> keeps(x, y, n) } } }
+      val isProved = run.text().contains("proved: FuzzMain.w#{i}:")
+      if holds { kept += 1 }
+      if isProved { keptProved += 1 }
+      assert(holds || !isProved, "seed #{seed}: a false claim of w#{i} was proved\n#{stated}")
+      foreach w in warnings {
+        if w.category().code() != "W0028" || !w.message().startsWith("'w#{i}' can break its ensures") { continue }
+        broken += 1
+        val x = shown(w.message(), a)
+        val y = shown(w.message(), b)
+        if w.message().contains("_") || w.message().contains("length()") || w.message().contains("\\u") { continue }
+        // What the message leaves out may be anything.
+        val value = (text: String?) -> if text == null { values } else { [if tp == "Double" { Doubles::parseDouble(text) as Object } else { text as Object }] }
+        val n = given(w.message(), "n")
+        val isKept = value(x).all { v -> value(y).all { u -> keeps(v, u, n) } }
+        assert(!isKept, "seed #{seed}: this breaks nothing: #{w.message()}\n#{stated}")
+      }
+    }
+  }
+
 public:
+  var kept: Int = 0
+  var keptProved: Int = 0
+  var broken: Int = 0
   var stated: Int = 0
   var proved: Int = 0
   var framed: Int = 0
@@ -292,6 +427,16 @@ public:
       for var i: Int = 0; i < rounds; i++ { arrays(from + i, 12) }
       println("proved #{framesProved} of #{framed} true claims about arrays")
       assert(framed == 0 || framesProved > 0, "proved none of #{framed} true claims about arrays")
+    }
+    foreach tp in ["Double", "String"] {
+      test("the same for #{tp}") {
+        val rounds = Integer::parseInt(System::getProperty("onion.fuzz.rounds", "3"))
+        val from = Long::parseLong(System::getProperty("onion.fuzz.seed", "1"))
+        val (keptBefore, provedBefore, brokenBefore) = [kept, keptProved, broken]
+        for var i: Int = 0; i < rounds; i++ { basics(from + i, 25, tp) }
+        println("#{tp}: proved #{keptProved - provedBefore} of about #{kept - keptBefore} true claims, broke #{broken - brokenBefore}")
+        assert(keptProved > provedBefore && broken > brokenBefore)
+      }
     }
     test("what is proved is true, and what breaks a claim breaks it") {
       val rounds = Integer::parseInt(System::getProperty("onion.fuzz.rounds", "3"))

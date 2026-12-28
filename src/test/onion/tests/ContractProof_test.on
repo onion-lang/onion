@@ -457,6 +457,42 @@ def copy(xs: Int[]): Int[]
     refuses("@Verified: writing into an array takes an ensures", "@Verified\ndef clear(xs: Int[]): void { for var i: Int = 0; i < xs.length; i++ { xs[i] = 0 } }", ["E0137"])
     refuses("@Verified on a function", "@Verified\ndef twice(n: Int): Int ensures true = n + n", ["E0137"])
 
+    proves("a text by its parts", """def path(dir: String, name: String): String
+  ensures result.startsWith(dir) && result.endsWith(name) && result.contains("/")
+  = if dir.endsWith("/") { dir + name } else { dir + "/" + name }
+def two(n: Int): String requires n >= 0 && n < 100 ensures result.length() == 2 = if n < 10 { "0" + n } else { "" + n }
+def back(s: String): String ensures result == s = (s + "!").substring(0, s.length())
+def key(line: String): String ensures result.length() <= line.length() {
+  val at = line.indexOf(":")
+  return if at < 0 { line } else { line.substring(0, at) }
+}
+def pad(s: String, n: Int): String requires n < 100 ensures result.length() >= n {
+  var out = s
+  while out.length() < n invariant out.length() >= s.length() { out = out + " " }
+  return out
+}
+def tail(s: String): String requires s.length() > 0 ensures result.length() < s.length() = s[1..]""")
+    proves("an interpolated text", "def hello(name: String): String ensures result.startsWith(\"Hello, \") && result.endsWith(name) = \"Hello, #" + "{name}\"")
+    warns("finds the text that breaks a clause", """def f(s: String): Int ensures result == 0 || s == "/" = if s.startsWith("/") { 1 } else { 0 }""", "W0028 1", ["s = \"/_\""])
+    warns("a written number may have more digits", """def two(n: Int): String requires n >= 0 ensures result.length() == 2 = if n < 10 { "0" + n } else { "" + n }""", "W0028 1", ["n = 100"])
+    warns("equal texts may be two objects", """def f(s: String): Int ensures result == 1 = if (s + "!") === (s + "!") { 1 } else { 0 }""", "W0048 1", [])
+    warns("a clause that always throws is not proved", """def f(s: String): String ensures result.startsWith("/".substring(0, "/".indexOf('b'))) = s""", "W0048 1", [])
+
+    proves("Double by signs and bounds", """def off(price: Double, rate: Double): Double
+  requires price >= 0.0 && price <= 1.0e9 && rate >= 0.0 && rate <= 1.0
+  ensures result >= 0.0 && result <= price
+  = price * (1.0 - rate)
+def mean(a: Double, b: Double): Double requires a >= 0.0 && b >= a && b <= 1.0e6 ensures result >= 0.0 && result <= b = (a + b) / 2.0
+def clamp(x: Float): Float requires x == x ensures result >= 0.0f && result <= 1.0f = if x < 0.0f { 0.0f } else if x > 1.0f { 1.0f } else { x }
+def root(x: Double): Double requires x >= 1.0 ensures result >= 1.0 && result <= x = Math::sqrt(x)
+def cents(n: Int): Double requires n >= 0 ensures result >= 0.0 = n / 100.0""")
+    warns("finds infinity times zero", """def off(price: Double, rate: Double): Double
+  requires price >= 0.0 && rate >= 0.0 && rate <= 1.0
+  ensures result >= 0.0
+  = price * (1.0 - rate)""", "W0028 1", ["price = Infinity", "rate = 1.0", "result = NaN"])
+    warns("finds NaN", "def f(x: Double): Double ensures result >= 0.0 = if x < 0.0 { -x } else { x }", "W0028 1", ["x = NaN"])
+    warns("finds what rounding breaks", "def f(a: Double): Double requires a >= 0.0 && a <= 100.0 ensures result == a = a + 0.1 - 0.1", "W0028 1", ["a = "])
+
     test("--contracts verify makes an open or a broken contract an error") {
       val broken = check("def f(n: Int): Int ensures result > n = n + 1", ContractMode::Verify)
       assert(broken.errors().size == 1 && broken.errors()[0].startsWith("E0136"), broken.errors().toString())

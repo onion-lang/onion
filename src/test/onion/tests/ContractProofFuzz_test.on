@@ -222,10 +222,13 @@ class ContractProofFuzzSpec extends ShellSuite {
       }
       assert(holds || !isProved, "seed #{seed}: a false claim of w#{i} was proved\n#{stated}")
       foreach w in warnings {
-        assert(!holds || w.category().code() != "W0028" || !w.message().startsWith("'w#{i}' can break its ensures"), "seed #{seed}: w#{i} keeps its promise, but: #{w.message()}\n#{stated}")
+        assert(!holds || w.category().code() != "W0028" || !breaks(w.message(), "w#{i}"), "seed #{seed}: w#{i} keeps its promise, but: #{w.message()}\n#{stated}")
       }
     }
   }
+
+  /** Whether a W0028, in either language, is about the ensures of `name`. */
+  def breaks(message: String, name: String): Boolean = message.contains("'#{name}'") && message.contains("ensures")
 
   def given(message: String, name: String): Int {
     val m = java.util.regex.Pattern::compile("\\b" + name + " = (-?\\d+)").matcher(message)
@@ -349,7 +352,7 @@ class ContractProofFuzzSpec extends ShellSuite {
       if isProved { keptProved += 1 }
       assert(holds || !isProved, "seed #{seed}: a false claim of w#{i} was proved\n#{stated}")
       foreach w in warnings {
-        if w.category().code() != "W0028" || !w.message().startsWith("'w#{i}' can break its ensures") { continue }
+        if w.category().code() != "W0028" || !breaks(w.message(), "w#{i}") { continue }
         broken += 1
         val x = shown(w.message(), a)
         val y = shown(w.message(), b)
@@ -410,7 +413,7 @@ public:
       }
       assert(truth[name] as Boolean || !isProved, "seed #{seed}: a false claim of #{name} was proved\n#{source}")
       foreach w in warnings {
-        if w.category().code() == "W0028" && w.message().startsWith("'#{name}' can break its ensures") {
+        if w.category().code() == "W0028" && breaks(w.message(), name) {
           assert(!(truth[name] as Boolean), "seed #{seed}: #{name} keeps its promise, but: #{w.message()}\n#{source}")
           val at = "#{given(w.message(), "a")} #{given(w.message(), "b")}"
           val v = known["f" + name.substring(1) + " " + at]

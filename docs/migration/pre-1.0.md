@@ -30,6 +30,12 @@ After 1.0, Onion keeps a promise: a program that compiles on 1.x keeps compiling
 - `yield` is a reserved word now. Call Java's method as ``Thread::`yield`()``.
 - By hand: `--law-seed` and `--law-samples` are `--contract-seed` and `--contract-samples`, and `--no-check-laws` is `--contracts off`.
 
+It has no rule for these changes, because the fix is a choice only you can make:
+
+- **A `var` keeps the type it was given** (E0000 at a later assignment). Give it a wider declared type, such as `var r: Result[Object, String]`. Which type is right depends on what you assign later.
+- **A `match` on `null` throws** (`NullPointerException`, with no compile error). Add `case null => ...`. What a missing value should give is up to you. The compiler cannot see the `null`, as it comes only when the program runs.
+- **Narrowing and `is` count where they are used** (E0000 where a narrowed value goes into a wider list or variable). Declare the wider type, as the table in [Types that are found more exactly](#types-that-are-found-more-exactly) shows.
+
 ## Numbers
 
 | Before | Now | Write |

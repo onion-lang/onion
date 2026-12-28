@@ -203,6 +203,7 @@ public:
 }
 def root(n: Int): Int
   requires 0 <= n && n <= 1000000
+  ensures 0 <= result && result <= 1000
   ensures result * result <= n && n < (result + 1) * (result + 1)
 {
   var r = 0
@@ -220,6 +221,7 @@ def fill(xs: Int[], v: Int): void
 }
 ```
 
+- 配列を並べ替えるメソッドには、何もなくさない約束も書きます: `ensures xs.toList.sorted() == old(xs.toList.sorted())`
 - 呼ぶ側から見えることを、公開メソッドの言葉で書きます。本体を節に写しません。
 - `Int` の桁あふれも数に入ります。入力の範囲は `requires` に書き、必要以上に狭くしません。
 - エラーを消すためだけに、節を弱めたり、`@Loose` や `@Trusted` を付けたりしません。利用者に伝えます。

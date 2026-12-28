@@ -186,6 +186,11 @@ eachLine!(l in 5) { println(l) }
       assertEquals(codes("import syntax { timing.* }\nretry!(3 times 4) { 1 }\n"), ["E0123"])
       assert(problems("import syntax { timing.* }\nretry!(3 time) { 1 }\n").contains("\"times\""))
     }
+    test("a use that fits no form does not hide the file's other errors (#4225)") {
+      assertEquals(codes("import syntax { timing.* }\nretry!(3 time) { 1 }\nval z: String = 1\n"), ["E0123", "E0000"])
+      // The use itself is not reported again as a type error.
+      assertEquals(codes("import syntax { timing.* }\nval n: Int = retry!(3 time) { 1 }\n"), ["E0123"])
+    }
     test("a defined syntactic type takes that form only") {
       assertEquals(codes("import syntax { timing.* }\nval t = 1s\nprintln(pause!(t))\n"), ["E0123"])
       assertEquals(codes("import syntax { timing.* }\nprintln(pause!(1s))\n"), [])

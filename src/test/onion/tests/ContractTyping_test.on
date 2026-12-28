@@ -106,7 +106,7 @@ public:
 }"""
       assert(codes(src).contains("E0107"), codes(src).toString())
     }
-    test("rejects old() inside a lambda of a history or an ensures (#2732)") {
+    test("rejects old() inside a lambda of a history, and takes it in an ensures (#2732)") {
       val history = """class A {
   history n >= 0 && ((x: Int) -> x >= old(n)).call(n)
 protected:
@@ -120,15 +120,14 @@ public:
 public:
   def f(): void ensures ((x: Int) -> x >= old(n)).call(n) { n = n + 1 }
 }"""
-      assert(codes(ensures).contains("E0107"), codes(ensures).toString())
-      val shown = shownMessages(ensures, "")
+      assert(codes(ensures).isEmpty(), codes(ensures).toString())
+      val shown = shownMessages(history, "")
       assert(shown.contains(".call(old(n))"), shown)
     }
     test("builds the E0107 lambda hint from the argument and its type (#3240)") {
       val src = """class A {
   var total: Long
-public:
-  def f(): void ensures ((x: Long) -> x >= old(total)).call(total) { total = total + 1L }
+  history true && ((x: Long) -> x >= old(total)).call(total)
 }"""
       val shown = shownMessages(src, "old(")
       assert(codes(src).contains("E0107"), codes(src).toString())
@@ -139,8 +138,7 @@ public:
     test("shows an indexed argument as written in the E0107 lambda hint (#3240)") {
       val src = """class A {
   var xs: Int[]
-public:
-  def f(): void ensures ((x: Int) -> x >= old(xs[0])).call(xs[0]) { xs[0] = xs[0] + 1 }
+  history true && ((x: Int) -> x >= old(xs[0])).call(xs[0])
 }"""
       val shown = shownMessages(src, "old(")
       assert(codes(src).contains("E0107"), codes(src).toString())
@@ -149,8 +147,7 @@ public:
     test("marks the E0107 lambda hint as an example when the argument cannot be shown (#3240)") {
       val src = """class A {
   var s: String
-public:
-  def f(): void ensures ((x: Int) -> x >= old(s.length() as Int)).call(s.length()) { s = s + "!" }
+  history true && ((x: Int) -> x >= old(s.length() as Int)).call(s.length())
 }"""
       val shown = shownMessages(src, "old(")
       assert(codes(src).contains("E0107"), codes(src).toString())
@@ -161,8 +158,7 @@ public:
       val src = """class A {
   var n: Int
   var s: String
-public:
-  def f(): void ensures ((x: Int) -> x >= old(n + (s.length() as Int))).call(n) { n = n + 1 }
+  history true && ((x: Int) -> x >= old(n + (s.length() as Int))).call(n)
 }"""
       val shown = shownMessages(src, "old(")
       assert(codes(src).contains("E0107"), codes(src).toString())
@@ -173,8 +169,7 @@ public:
     test("shows a method call as written in the E0107 lambda hint (#3613)") {
       val src = """class A {
   var s: String
-public:
-  def f(): void ensures ((x: Int) -> x >= old(s.length())).call(s.length()) { s = s + "!" }
+  history true && ((x: Int) -> x >= old(s.length())).call(s.length())
 }"""
       val shown = shownMessages(src, "old(")
       assert(codes(src).contains("E0107"), codes(src).toString())
@@ -183,9 +178,7 @@ public:
     test("shows `this` as written in the E0107 lambda hint (#3264)") {
       val src = """class A {
   var n: Int
-public:
-  def this { n = 1 }
-  def h(): void ensures ((x: Int) -> x >= old(this.n)).call(n) { n = n + 1 }
+  history true && ((x: Int) -> x >= old(this.n)).call(n)
 }"""
       val shown = shownMessages(src, "old(")
       assert(codes(src).contains("E0107"), codes(src).toString())

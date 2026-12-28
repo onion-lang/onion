@@ -142,12 +142,12 @@ private:
       case w: TypedAST.SetField => out.kinds.add(ProgramFacts::field(w.field()))
       case w: TypedAST.SetStaticField => out.kinds.add(ProgramFacts::field(w.field()))
       case w: TypedAST.SetArray => out.kinds.add(ARRAYS)
-      case c: TypedAST.Call => called(c.method(), c.target(), joined(c.target(), c.parameters()), out, left, seen)
+      case c: TypedAST.Call => if ProgramFacts::textParts(c) == null { called(c.method(), c.target(), joined(c.target(), c.parameters()), out, left, seen) }
       case c: TypedAST.SafeCall => called(c.method(), c.target(), joined(c.target(), c.parameters()), out, left, seen)
       case c: TypedAST.CallSuper => called(c.method(), c.target(), joined(c.target(), c.params()), out, left, seen)
       case c: TypedAST.CallStatic => if !ProgramFacts::onlyLooks(c) { called(c.method(), null, Arrays::asList(c.parameters()), out, left, seen) }
       case c: TypedAST.SafeStaticExtensionCall => out.everything = true
-      case c: TypedAST.NewObject => if !ProgramFacts::isRange(c) { constructed(c.constructor(), Arrays::asList(c.parameters()), out, left, seen) }
+      case c: TypedAST.NewObject => if !ProgramFacts::isRange(c) && !(nameOf(c.`type`()) == "java.lang.StringBuilder" && c.parameters().length == 0) { constructed(c.constructor(), Arrays::asList(c.parameters()), out, left, seen) }
       case t: TypedAST.Try => if t.resources() != null && t.resources().length > 0 { out.everything = true }
       case _ => return
     }
@@ -212,6 +212,37 @@ public:
     return inner
   }
 
+  /**
+   * What `"#{a}: #{b}"` puts in one text: it is `new StringBuilder().append(a)...toString()` here. Null for any
+   * other term, and when a part is an object whose own `toString` would run.
+   */
+  static def textParts(n: TypedAST.Term): List[TypedAST.Term]? {
+    val out = new java.util.LinkedList[TypedAST.Term]()
+    var at = uncast(n)
+    while at is TypedAST.Call {
+      val c = at as TypedAST.Call
+      if nameOf(c.method().affiliation()) != "java.lang.StringBuilder" && c.method().name() != "toString" { return null }
+      if c.method().name() == "append" && c.parameters().length == 1 {
+        val part = uncast(c.parameters()[0])
+        if !isPlainlyWritten(part) { return null }
+        out.addFirst(part)
+      } else if c.method().name() != "toString" || c.parameters().length != 0 { return null }
+      at = uncast(c.target())
+    }
+    if !(at is TypedAST.NewObject) || n === at { return null }
+    val made = at as TypedAST.NewObject
+    return if nameOf(made.`type`()) == "java.lang.StringBuilder" && made.parameters().length == 0 { out } else { null }
+  }
+
+  /** A text, a number, a character or a Boolean, also in a box. */
+  static def isPlainlyWritten(t: TypedAST.Term): Boolean {
+    val tp = t.`type`()
+    return tp is TypedAST.BasicType && tp !== TypedAST.BasicType::VOID || tp.isNullType() ||
+      ["String", "Integer", "Long", "Short", "Byte", "Character", "Boolean", "Double", "Float"].contains(nameOf(bare(tp)).replace("java.lang.", ""))
+  }
+
+  static def isText(t: TypedAST.Type): Boolean = nameOf(bare(t)) == "java.lang.String"
+
   static def isList(t: TypedAST.Type): Boolean = nameOf(bare(t)).startsWith("java.util.") && nameOf(bare(t)).endsWith("List")
 
   /** `xs.all { x -> ... }`, `any` or `none` over a range, an array or a list, with the lambda written there. */
@@ -224,7 +255,16 @@ public:
   }
 
   /** A library call that does nothing but run the lambda written there; what that does is looked at by itself. */
-  static def onlyLooks(c: TypedAST.CallStatic): Boolean = isArrayAsList(c) || asksEvery(c)
+  static def onlyLooks(c: TypedAST.CallStatic): Boolean = isArrayAsList(c) || asksEvery(c) || isSortedArray(c)
+
+  /** `xs.toList.sorted()` for an array of whole numbers or characters: a new list. */
+  static def isSortedArray(c: TypedAST.CallStatic): Boolean {
+    val owner = nameOf(c.method().affiliation())
+    if c.parameters().length != 1 || owner != "onion.Colls" && !owner.startsWith("onion.prelude.Extension$") { return false }
+    if !["sorted", "sort"].contains(c.method().name()) { return false }
+    val source = uncast(c.parameters()[0])
+    return isArrayAsList(source) && SymbolicRun::isWhole(SymbolicRun::elementOf((source as TypedAST.CallStatic).parameters()[0].`type`()))
+  }
 
   /** The same for a call of `m`: a local stands for the parameter with its number. */
   def arraysWrittenBy(m: TypedAST.MethodDefinition, depth: Int = 0): List[TypedAST.Term]? {

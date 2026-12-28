@@ -1,6 +1,8 @@
 module onion.compiler.typing
 
 import {
+  java.lang.Double as JDouble
+  java.lang.Float as JFloat
   java.util.ArrayList
   java.util.Arrays
   java.util.BitSet
@@ -39,7 +41,7 @@ record Answered(finding: Finding, example: String, why: Doubt?, always: Boolean 
 
 /** What is left of the work one method may cost, so that no method holds up a build. */
 final class Purse {
-  static val WHOLE: Long = 100000000L
+  static val WHOLE: Long = 150000000L
   var left: Long = WHOLE
 public:
   /** One question gets at most half of what is left. */
@@ -70,16 +72,18 @@ final class Judge(val run: SymbolicRun, val names: Map[Int, String], val types: 
   }
 
   /** The facts and laws that share something with `roots`: the others cannot matter. */
-  def withFacts(roots: List[Int], known: Int): List[Int] {
+  def withFacts(roots: List[Int], known: Int, arithmetic: Boolean = true, elements: Boolean = true): List[Int] {
     val all = new ArrayList[Int](roots)
     val near = new BitSet()
     foreach r in roots { near.`or`(coneOf(r)) }
     val left = new ArrayList[Int]()
     val facts = run.facts()
     for var i: Int = 0; i < known; i++ { left.add(facts[i]) }
-    left.addAll(words.always())
+    if arithmetic { left.addAll(words.always()) }
+    if elements { left.addAll(run.everyLaws()) }
+    if run.asksToCount(near) { left.addAll(run.countingLaws()) }
     val together = new ArrayList[BitSet]()
-    foreach f in words.families() {
+    foreach f in words.families(run.asksToCount(near)) {
       val cone = new BitSet()
       foreach call in f {
         foreach w in call.args() { cone.`or`(coneOf(w)) }
@@ -145,20 +149,57 @@ final class Judge(val run: SymbolicRun, val names: Map[Int, String], val types: 
     return out
   }
 
+  /** An example with these very arguments, and what is really calculated from them; null when there is none. */
+  def pinned(roots: List[Int], pins: List[Int], q: Question, conflicts: Int, counted: Boolean): Answer? {
+    val gates = words.circuit()
+    val fixed = new ArrayList[Int](roots)
+    var more = pins
+    for var turn: Int = 0; turn < 12; turn++ {
+      fixed.addAll(more)
+      if fixed.contains(gates.fls) { return null }
+      val before = gates.effort()
+      val answer = gates.ask(withFacts(fixed, q.known(), true, !counted), conflicts, purse.share())
+      purse.pay(gates.effort() - before)
+      if answer.verdict() != SatSolver::SATISFIABLE { return null }
+      more = run.refineReals(answer.model())
+      if more.isEmpty() && !run.refine(answer.model(), counted, true) { return answer }
+    }
+    return null
+  }
+
   /** Asks, and asks again with more written out, as long as the example found goes against something. */
-  def settle(roots: List[Int], q: Question, conflicts: Int): Answer {
+  def settle(roots: List[Int], q: Question, conflicts: Int, looks: Int = 1000): Answer {
+    var looked = 0
     val most = purse.share()
     var spent = 0L
+    val asked = new BitSet()
+    foreach r in roots { asked.`or`(coneOf(r)) }
+    val counted = run.asksToCount(asked)
+    // How often an array holds a number does not depend on what is known of its elements, and seldom on arithmetic.
+    var arithmetic = !counted
     while spent < most {
       val gates = words.circuit()
       val before = gates.effort()
-      val facts = withFacts(roots, q.known())
+      val facts = withFacts(roots, q.known(), arithmetic, !counted)
       val answer = gates.ask(facts, conflicts, most - spent)
       // Gathering the facts is work too: a look at 64 variables costs a twentieth of a step.
       val cost = gates.effort() - before + (facts.size() as Long) * gates.numVars() / 1280L
       spent += cost
       purse.pay(cost)
-      if answer.verdict() != SatSolver::SATISFIABLE || !run.refine(answer.model()) { return answer }
+      if answer.verdict() != SatSolver::SATISFIABLE { return answer }
+      val pins = run.refineReals(answer.model())
+      if !pins.isEmpty() {
+        looked += 1
+        if run.isOutOfReals() || looked > looks { return new Answer(SatSolver::UNKNOWN, new Boolean[0]) }
+        val real = if looked < 8 || looked % 4 == 0 { pinned(roots, pins, q, conflicts, counted) } else { null }
+        if real != null { return real }
+        run.refine(answer.model(), counted, arithmetic)
+        continue
+      }
+      if !run.refine(answer.model(), counted, arithmetic) {
+        if arithmetic { return answer }
+        arithmetic = true
+      }
     }
     return new Answer(SatSolver::UNKNOWN, new Boolean[0])
   }
@@ -170,10 +211,15 @@ public:
     val roots: List[Int] = [q.path(), -q.goal()]
     val answer = settle(roots, q, CONFLICTS)
     if answer.verdict() == SatSolver::UNSATISFIABLE { return new Answered(Finding::Proved, "", null) }
-    if answer.verdict() != SatSolver::SATISFIABLE { return new Answered(Finding::Open, "", new Doubt(q.path(), "hard", "", q.at())) }
+    if answer.verdict() != SatSolver::SATISFIABLE {
+      foreach d in doubtsUnder(roots) { if d.hint() == "real" { return new Answered(Finding::Open, "", d) } }
+      return new Answered(Finding::Open, "", new Doubt(q.path(), "hard", "", q.at()))
+    }
     val doubts = new ArrayList[Doubt](doubtsUnder(roots))
     // A `requires` that is not understood may rule this example out.
     foreach d in doubtsUnder(onEntry(roots)) { if !doubts.contains(d) { doubts.add(d) } }
+    // The example has the real result of each calculation.
+    doubts.removeIf((d: Doubt) -> d.hint() == "real")
     if run.speaksOfEvery() {
       // Not every position was tried, so what the solver found may break a clause about all of them.
       foreach d in doubtsUnder(withFacts(roots, q.known())) {
@@ -198,30 +244,43 @@ public:
     val gates = words.circuit()
     val values = new ArrayList[Word]()
     val lengths = new ArrayList[Word]()
+    val reals = new ArrayList[Word]()
+    val letters = new ArrayList[Word]()
     foreach slot in q.locals().keySet() {
       val tp: TypedAST.Type? = types[slot]
-      if tp != null && (slot < 0 || names[slot] != null) { inputs(q.locals()[slot] as Word, tp, values, lengths) }
+      if tp != null && (slot < 0 || names[slot] != null) { inputs(q.locals()[slot] as Word, tp, values, reals, lengths, letters) }
     }
-    foreach s in run.fieldsShown() { inputs(s.value(), s.valueType(), values, lengths) }
-    foreach e in run.elementsShown() { inputs(e.value(), e.valueType(), values, lengths) }
+    foreach s in run.fieldsShown() { inputs(s.value(), s.valueType(), values, reals, lengths, letters) }
+    foreach e in run.elementsShown() { inputs(e.value(), e.valueType(), values, reals, lengths, letters) }
     foreach (size, longest) in [4L: 4L, 10L: 10L, 1000L: 4L, 1001L: 1001L] {
       val small = new ArrayList[Int](roots)
       foreach w in values {
         small.add(words.less(w, words.constant(w.width, size)))
         small.add(words.less(words.constant(w.width, -size), w))
       }
+      foreach w in reals { small.addAll(run.isShort(w, size)) }
+      if size < 1000L {
+        foreach w in letters {
+          // From a space to a tilde.
+          small.add(-words.less(w, words.constant(w.width, 32L)))
+          small.add(words.less(w, words.constant(w.width, 127L)))
+        }
+      }
       foreach w in lengths { small.add(words.less(w, words.constant(w.width, longest))) }
       if small.contains(gates.fls) { continue }
-      val answer = settle(small, q, CONFLICTS / 10)
+      val answer = settle(small, q, CONFLICTS / 10, 4)
       if answer.verdict() == SatSolver::SATISFIABLE { return answer.model() }
     }
     return found
   }
 
-  def inputs(w: Word, tp: TypedAST.Type, values: ArrayList[Word], lengths: ArrayList[Word]): void {
-    if !SymbolicRun::isWhole(tp) {
+  def inputs(w: Word, tp: TypedAST.Type, values: ArrayList[Word], reals: ArrayList[Word], lengths: ArrayList[Word], letters: ArrayList[Word]): void {
+    if SymbolicRun::isReal(tp) {
+      if !w.isConstant() { reals.add(w) }
+    } else if !SymbolicRun::isWhole(tp) {
       val size = run.lengthIfAsked(w)
       if size != null && !size.isConstant() { lengths.add(size) }
+      if ProgramFacts::isText(tp) { foreach e in run.lettersShown(w) { if !e[1].isConstant() { letters.add(e[1]) } } }
     } else if w.width >= 32 && !w.isConstant() { values.add(w) }
   }
 
@@ -229,6 +288,15 @@ public:
   def example(q: Question, model: Boolean[], roots: List[Int]): String {
     val near = new BitSet()
     foreach r in roots { near.`or`(coneOf(r)) }
+    // What a result was calculated from matters as much as the result.
+    for var v: Int = near.nextSetBit(0); v >= 0; v = near.nextSetBit(v + 1) {
+      val d = run.doubtAt(v)
+      val from = if d != null && d.hint() == "real" { run.originOf(v) } else { null }
+      if from == null { continue }
+      val before = near.cardinality()
+      foreach w in from { near.`or`(coneOf(w)) }
+      if near.cardinality() > before { v = 0 }
+    }
     val out = new ArrayList[String]()
     val seen = new HashSet[String]()
     foreach slot in q.locals().keySet() {
@@ -263,8 +331,12 @@ public:
   }
 
   def show(name: String, value: Word, tp: TypedAST.Type, model: Boolean[], near: BitSet, seen: HashSet[String], out: ArrayList[String]): void {
-    if !SymbolicRun::isWhole(tp) {
+    if !SymbolicRun::isWhole(tp) && !SymbolicRun::isReal(tp) {
       val size = run.lengthIfAsked(value)
+      if ProgramFacts::isText(tp) {
+        if size != null { shownText(name, value, size, model, near, seen, out) }
+        return
+      }
       if size != null && !elements(name, value, size, model, near, seen, out) { show(name + ".length", size, TypedAST.BasicType::INT, model, near, seen, out) }
       return
     }
@@ -277,6 +349,24 @@ public:
     }
     if !matters || !seen.add(name) { return }
     out.add(name + " = " + text(words.circuit().valueOf(model, bits), tp))
+  }
+
+  /** `s = "a_c"`, where `_` may be any character, or `s.length = 40`. */
+  def shownText(name: String, w: Word, size: Word, model: Boolean[], near: BitSet, seen: HashSet[String], out: ArrayList[String]): void {
+    val length = numberOf(size, model)
+    if length == null { return }
+    val found = new HashMap[Long, String]()
+    foreach e in run.lettersShown(w) {
+      val at = numberOf(e[0], model)
+      val c = numberOf(e[1], model)
+      if at != null && c != null { found[at as Long] = if (c as Long) >= 32L && (c as Long) < 127L { "" + (((c as Long) as Int) as Char) } else { "\\u" + String::format("%04x", c) } }
+    }
+    if (length as Long) == 0L || (length as Long) < 10L && !found.isEmpty() {
+      if !seen.add(name) { return }
+      val all = new StringBuilder()
+      for var i: Long = 0L; i < (length as Long); i++ { all.append(found[i] ?: "_") }
+      out.add(name + " = \"" + all + "\"")
+    } else { show(name + ".length()", size, TypedAST.BasicType::INT, model, near, seen, out) }
   }
 
   /** `xs = [3, 0, 7]`, when what is in the array matters and it is short; false when it is not shown so. */
@@ -308,6 +398,8 @@ public:
   static def text(value: Long, tp: TypedAST.Type): String {
     if tp === TypedAST.BasicType::BOOLEAN { return if value != 0L { "true" } else { "false" } }
     if tp === TypedAST.BasicType::CHAR { return if value >= 32L && value < 127L { "'" + ((value as Int) as Char) + "'" } else { "" + value } }
+    if tp === TypedAST.BasicType::DOUBLE { return "" + JDouble::longBitsToDouble(value) }
+    if tp === TypedAST.BasicType::FLOAT { return JFloat::intBitsToFloat(value as Int) + "f" }
     val spare = 64 - SymbolicRun::widthOf(tp)
     return "" + ((value << spare) >> spare)
   }
@@ -319,7 +411,9 @@ public:
   var proved: Boolean = true
   var keepsInvariant: Boolean = true
   val purse: Purse = new Purse()
-  def name(): String = if method != null { method.name() } else { owner.name() }
+  def name(): String = if isTopLevelCode() { MessageBundle::apply("contract.topLevel") } else if method != null { method.name() } else { owner.name() }
+  /** The statements of a script, which the compiler puts in methods of its own. */
+  def isTopLevelCode(): Boolean = method != null && OnionContractProofs::TOP_LEVEL.contains(method.name()) && owner.name().endsWith("Main") && method.postconditions().isEmpty()
   def at(): Location = if method != null { method.location() } else { (constructor as TypedAST.ConstructorDefinition).location() }
 }
 
@@ -331,6 +425,7 @@ public:
 final class OnionContractProofs(val typing: Typing, val classes: List[TypedAST.ClassDefinition]) {
   /** How often a loop is run when an example is looked for. */
   static val ROUNDS: Int = 3
+  internal static val TOP_LEVEL: List[String] = ["start", "onion$fieldinit"]
   val facts: ProgramFacts = new ProgramFacts(classes, typing.effectTable())
   val scans: OnionTermScans = new OnionTermScans()
   val units: ArrayList[Checked] = new ArrayList[Checked]()

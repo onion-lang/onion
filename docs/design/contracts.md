@@ -598,7 +598,7 @@ A guard is a plain `AssertionError` subclass, so a violation can be told from an
 exception; it has no code of its own. A guard on a recursive method is not a tail call, so only
 the guarded methods lose the tail-call optimization; the rest of the program is compiled as it was.
 
-Not modelled, so never `Proved`: `Double` and `Float`, strings beyond equality and length,
+Not modelled, so never `Proved`: what `split`, `replace` and most other methods of a `String` give,
 reflection, and anything behind a Java call that is not in the effect table.
 
 ---
@@ -911,14 +911,29 @@ warning keeps old programs building.
 
 - the contract of a method in a separately compiled module, which only the older checks read;
 - `history`, which the older `ProofRun` still proves, for `Int` alone;
-- `old(xs[i])` in a clause about every element, for what stays as it was;
-- `Float` and `Double`, what a `try` leaves behind, the elements of a `Map`, and those of a `List` after a change.
+- what a `try` leaves behind, the elements of a `Map`, and those of a `List` after a change.
+
+**Float and Double.** Comparisons, signs, `NaN` and infinity are exact, on the bits. The result of an operation
+is an unknown with laws that rounding keeps: adding something positive never makes less. When an example of the
+solver's has a result that the JVM would not give, the real result is said for those numbers, and as a bound for
+greater and smaller ones. Then the solver is asked again (`Reals.on`). An example is reported only when each
+result in it is the real one.
+
+**Texts.** A word stands for the characters of a text. `s + "!"` remembers its parts, and `s.substring(1)` where
+it was cut, so a length or a character is that of the parts (`Texts.on`). A comparison with a written text of up
+to 16 characters is one of lengths and characters. A call that throws makes no text: a law about it holds only
+where there is one, or it would rule out the run that throws.
 
 **Clauses about every element.** `xs.all { x -> p }` is a free yes or no, tied down by facts. When it is
 no, `p` fails at one unknown position in the range. When it is yes, `p` holds at a position each time an
 example of the solver's goes against it there. Only positions that the method speaks of are tried, so a
 proof is a proof, and an example that rests on such a clause is not reported as a mistake. The second run
 looks at the first few elements one by one, and what it finds is real (`Claims.on`).
+
+**The same numbers in another order.** `xs.toList.sorted() == ys.toList.sorted()` means that both arrays hold each
+number equally often. When it is yes or no, that is said of one unknown number for each such clause. A write takes one
+number away and puts one in its place, so no element needs to be looked at. Counting is dear: only a
+question about such a clause is asked with it.
 
 **Not built, a separate piece of work:** the framing rule 2 (a write through another instance); a
 `ContractTable` read from a library jar (the built-in `Shape` entry is built); the effective contract of

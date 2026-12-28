@@ -49,6 +49,9 @@ enum Asked { Ensures, Requires, LoopStart, LoopStep, Invariant }
  */
 record Question(asked: Asked, path: Int, goal: Int, known: Int, clause: TypedAST.Term, at: Location?, callee: String, locals: LinkedHashMap[Int, Word])
 
+/** What an array holds at one point of a run. */
+record Numbers(memory: Memory, array: Word, tp: TypedAST.Type)
+
 /**
  * Hoare logic, forward: a method's body is followed once, over all inputs at the same time.
  *
@@ -76,6 +79,8 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
   val words: Words = new Words()
   val gates: Circuit = words.circuit()
   val claims: Claims = new Claims(words)
+  val reals: Reals = new Reals(words)
+  val written: Texts = new Texts(words, new TextsOf(this))
   /** What the lambda being followed can see around it, the outermost first. */
   var around: List[Around] = Collections::emptyList()
   val scans: OnionTermScans = new OnionTermScans()
@@ -86,6 +91,8 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
   val entryState: BitSet = new BitSet()
   /** What was put in the boxes made here. */
   val boxes: HashMap[String, Word] = new HashMap[String, Word]()
+  /** The lists that hold the sorted elements of an array. */
+  val sortedArrays: HashMap[String, Numbers] = new HashMap[String, Numbers]()
   val texts: HashMap[String, Word] = new HashMap[String, Word]()
   val names: HashMap[String, String] = new HashMap[String, String]()
   val unfolded: HashSet[String] = new HashSet[String]()
@@ -155,7 +162,6 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
 
   static def inner(tp: TypedAST.Type): Object? = ProgramFacts::bare(tp)
 
-  static def isReal(tp: TypedAST.Type): Boolean = tp === TypedAST.BasicType::FLOAT || tp === TypedAST.BasicType::DOUBLE
 
   static def signed(tp: TypedAST.Type): Boolean = tp !== TypedAST.BasicType::CHAR && tp !== TypedAST.BasicType::BOOLEAN
 
@@ -177,9 +183,9 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
     return words.unknown(width, () -> bits)
   }
 
-  def doubt(hint: String, about: String, at: Location?): Doubt = new Doubt(now.path(), hint, about, if at == null { near } else { at })
+  internal def doubt(hint: String, about: String, at: Location?): Doubt = new Doubt(now.path(), hint, about, if at == null { near } else { at })
 
-  def notNull(w: Word): void { assume(-words.eq(w, zero(32))) }
+  def notNull(w: Word): void { assume(-written.isNull(w)) }
 
   // ---- memory -----------------------------------------------------------------------------
 
@@ -316,11 +322,12 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
     return result
   }
 
-  def text(value: String): Word {
+  internal def text(value: String): Word {
     val found = texts[value]
     if found != null { return found }
     val w = words.constant(32, MADE + madeOne())
     texts[value] = w
+    written.isLiteral(w, value)
     known.add(words.eq(length(w), whole(value.length())))
     return w
   }
@@ -331,12 +338,102 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
   }
 
   /** How long an array or a text is: never less than nothing. */
-  def sized(kind: String, of: Word, why: Doubt?): Word = words.apply(kind, [of], 32, () -> {
+  internal def sized(kind: String, of: Word, why: Doubt?): Word = words.apply(kind, [of], 32, () -> {
     val w = unknown(TypedAST.BasicType::INT, why)
     known.add(-words.less(w, zero(32)))
     traced(w, [of])
   })
-  def length(w: Word): Word = sized("length", w, null)
+  def length(w: Word): Word = written.length(w)
+
+  /** What `"" + t` writes for the value `v` of `t`; null when it runs a `toString` that is not known. */
+  def textFor(t: TypedAST.Term, v: Word): Word? {
+    val from = ProgramFacts::uncast(t)
+    val tp = from.`type`()
+    if tp is TypedAST.BasicType { return textOfBasic(tp, v) }
+    val name = nameOf(ProgramFacts::bare(tp))
+    if name == "java.lang.String" || tp.isNullType() {
+      val none = words.eq(v, zero(32))
+      return if written.isMade(v) || known.contains(-none) || written.literalOf(v) != null { v } else { words.choose(none, text("null"), v) }
+    }
+    val of = SymbolicRun::inBox(name)
+    if of == null { return null }
+    val none = words.eq(v, zero(32))
+    val inside = textOfBasic(of, unboxed(name, v, of, null))
+    return if known.contains(-none) { inside } else { words.choose(none, text("null"), inside) }
+  }
+
+  static def inBox(name: String): TypedAST.Type? = name match {
+    case "java.lang.Integer" => TypedAST.BasicType::INT
+    case "java.lang.Long" => TypedAST.BasicType::LONG
+    case "java.lang.Short" => TypedAST.BasicType::SHORT
+    case "java.lang.Byte" => TypedAST.BasicType::BYTE
+    case "java.lang.Character" => TypedAST.BasicType::CHAR
+    case "java.lang.Boolean" => TypedAST.BasicType::BOOLEAN
+    case "java.lang.Double" => TypedAST.BasicType::DOUBLE
+    case "java.lang.Float" => TypedAST.BasicType::FLOAT
+    case _ => null
+  }
+
+  def textOfBasic(tp: TypedAST.Type, v: Word): Word {
+    if tp === TypedAST.BasicType::CHAR { return written.ofLetter(v) }
+    if tp === TypedAST.BasicType::BOOLEAN { return words.choose(words.lit(v), text("true"), text("false")) }
+    if isWhole(tp) { return written.ofNumber(if v.width >= 32 { v } else { words.resize(v, 32, true) }) }
+    val size = function("text length " + nameOf(tp), [v], TypedAST.BasicType::INT, doubt("text", "", null))
+    words.law(gates.conj(words.less(whole(2), size), words.less(size, whole(27))))
+    return written.ofLength("real " + nameOf(tp), [v], size)
+  }
+
+  /** Texts one after the other; a text longer than the largest Int is never made. */
+  def joinedText(parts: List[Word]): Word {
+    var size = zero(32)
+    foreach p in parts {
+      size = words.add(size, length(p))
+      assume(-words.less(size, zero(32)))
+    }
+    return written.join(parts)
+  }
+
+  def cutText(s: Word, from: Word, to: Word): Word {
+    assume(-words.less(from, zero(32)))
+    assume(-words.less(to, from))
+    assume(-words.less(length(s), to))
+    return if dead() { zero(32) } else { written.cut(s, from, to) }
+  }
+
+  /** What the methods of a text give; null for one that is not known. */
+  def textValue(name: String, s: Word, args: List[Word], m: TypedAST.Method): Word? {
+    val byText = args.size() == 1 && ["java.lang.String", "java.lang.CharSequence"].contains(nameOf(m.arguments()[0]))
+    if byText { notNull(args[0]) }
+    return name match {
+      case "length" => length(s)
+      case "isEmpty" => words.flag(words.eq(length(s), zero(32)))
+      case "toString" => s
+      case "charAt" =>
+        assume(-words.less(args[0], zero(32)))
+        assume(words.less(args[0], length(s)))
+        written.letter(s, args[0])
+      case "concat" => joinedText([s, args[0]])
+      case "substring" => cutText(s, args[0], if args.size() == 2 { args[1] } else { length(s) })
+      case "startsWith" if byText => words.flag(written.begins(s, args[0], false))
+      case "endsWith" => words.flag(written.begins(s, args[0], true))
+      case "contains" => words.flag(-words.less(written.indexOf(s, args[0]), zero(32)))
+      case "indexOf" if args.size() == 1 =>
+        if byText { return written.indexOf(s, args[0]) }
+        // A character beyond 16 bits is two in a text.
+        if words.less(args[0], whole(65536)) != gates.tru || words.less(args[0], zero(32)) != gates.fls { return null }
+        written.indexOfLetter(s, words.resize(args[0], 16, false))
+      case "repeat" =>
+        assume(-words.less(args[0], zero(32)))
+        val wide = words.mul(words.resize(length(s), 64, true), words.resize(args[0], 64, true))
+        assume(words.less(wide, words.constant(64, 2147483648L)))
+        written.ofLength("repeat", [s, args[0]], words.mul(length(s), args[0]))
+      case "trim" | "strip" | "stripLeading" | "stripTrailing" =>
+        val size = function("text length " + name, [s], TypedAST.BasicType::INT, doubt("text", "", null))
+        words.law(gates.disj(words.less(length(s), zero(32)), gates.conj(-words.less(size, zero(32)), -words.less(length(s), size))))
+        written.ofLength(name, [s], size)
+      case _ => null
+    }
+  }
 
   /** The size of a collection. Once something may have changed collections it is only a guess, unless what it did is `known`. */
   def sizeOf(collection: Word, known: Boolean = false): Word {
@@ -352,17 +449,12 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
     case m: Either => guessed(m.first()) ?: guessed(m.second())
   }
 
-  def function(name: String, args: List[Word], tp: TypedAST.Type, why: Doubt?): Word =
+  internal def function(name: String, args: List[Word], tp: TypedAST.Type, why: Doubt?): Word =
     words.apply(name, args, widthOf(tp), () -> traced(unknown(tp, why), args))
 
   def traced(result: Word, args: List[Word]): Word {
     foreach b in words.bits(result) { origins[Math::abs(b)] = args }
     return result
-  }
-
-  static def elementOf(array: TypedAST.Type): TypedAST.Type {
-    val a = inner(array) as TypedAST.ArrayType
-    return if a.dimensions == 1 { a.element } else { a.base() }
   }
 
   /** The place `a[i]`; a run that leaves the array goes no further. */
@@ -450,8 +542,10 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
     case n: TypedAST.SynchronizedTerm =>
       value(n.lock())
       value(n.body())
-    case n: TypedAST.CallStatic => everyElement(n) ?: called(n, n.method(), null, n.parameters(), true)
+    case n: TypedAST.CallStatic => everyElement(n) ?: sortedArray(n) ?: textCall(n) ?: called(n, n.method(), null, n.parameters(), true)
     case n: TypedAST.Call =>
+      val made = textCall(n)
+      if made != null { return made }
       val target = value(n.target())
       notNull(target)
       called(n, n.method(), new Receiver(n.target(), target), n.parameters(), false)
@@ -488,8 +582,16 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
 
   def onEntry(n: TypedAST.OldValue): Word {
     val here = now
-    now = new Point(here.path(), entry.locals(), entry.heap())
+    val seen = around
+    if seen.isEmpty() { now = new Point(here.path(), entry.locals(), entry.heap()) } else {
+      // In a lambda: the element is the same, and what the method's own names stood for is as on entry.
+      val before = new ArrayList[Around](seen)
+      before[0] = new Around(entry.locals(), seen[0].shared())
+      around = before
+      now = new Point(here.path(), here.locals(), entry.heap())
+    }
     val v = value(n.term())
+    around = seen
     now = new Point(now.path(), here.locals(), here.heap())
     return v
   }
@@ -555,11 +657,14 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
     val lt = n.lhs().`type`()
     val rt = n.rhs().`type`()
     if !isWhole(lt) || !isWhole(rt) {
-      if isReal(lt) || isReal(rt) { return function("real " + kind + nameOf(lt) + nameOf(rt), [left, right], n.`type`(), doubt("real", "", n.location())) }
+      if isReal(lt) || isReal(rt) { return realBinary(kind, left, right, lt, rt, n) }
       // Two references. Equal numbers are the same object, except that two equal texts may be two objects.
       if kind == "EQUAL" || kind == "NOT_EQUAL" {
-        val same = words.eq(left, right)
-        val sure = same == gates.tru || right.isConstant() && right.constant() == 0L || left.isConstant() && left.constant() == 0L ||
+        val made = written.isMade(left) || written.isMade(right)
+        val none = left.id() == zero(32).id() || right.id() == zero(32).id()
+        val same = if none { written.isNull(if left.id() == zero(32).id() { right } else { left }) } else { words.eq(left, right) }
+        // `s + "!"` twice is one text, in two objects.
+        val sure = same == gates.fls || none || same == gates.tru && !(ProgramFacts::isText(lt) && (made || originOf(words.bits(left)[0]) != null)) ||
           isObjectOnly(lt) || isObjectOnly(rt)
         val answer = if sure { same } else { gates.conj(same, words.lit(unknown(TypedAST.BasicType::BOOLEAN, doubt("unknown", "", n.location())))) }
         return words.flag(if kind == "EQUAL" { answer } else { -answer })
@@ -599,11 +704,71 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
     }
   }
 
+  // ---- Float and Double ---------------------------------------------------------------------
+
+  static def kindOf(tp: TypedAST.Type): RealKind = if isReal(tp) { Reals::of(widthOf(tp)) } else { Reals::whole(widthOf(tp)) }
+
+  def rounded(op: RealOp, args: List[Word], tp: TypedAST.Type, at: Location?): Word =
+    reals.call(op, args, () -> traced(unknown(tp, doubt("real", "", at)), args))
+
+  /** A number as another type of number has it. */
+  def cast(v: Word, from: TypedAST.Type, to: TypedAST.Type, at: Location?): Word {
+    if from === to { return v }
+    if !isReal(from) && !isReal(to) { return words.resize(v, widthOf(to), signed(from)) }
+    // The JVM goes through Int for the smaller types.
+    val start = if isReal(from) || from === TypedAST.BasicType::LONG { from } else { TypedAST.BasicType::INT }
+    val end = if isReal(to) || to === TypedAST.BasicType::LONG { to } else { TypedAST.BasicType::INT }
+    val given = if start === from { v } else { words.resize(v, 32, signed(from)) }
+    val made = rounded(Reals::cast(kindOf(start), kindOf(end)), [given], end, at)
+    return if end === to { made } else { words.resize(made, widthOf(to), true) }
+  }
+
+  def realBinary(kind: String, left: Word, right: Word, lt: TypedAST.Type, rt: TypedAST.Type, n: TypedAST.BinaryTerm): Word {
+    val both = if lt === TypedAST.BasicType::DOUBLE || rt === TypedAST.BasicType::DOUBLE { TypedAST.BasicType::DOUBLE } else { TypedAST.BasicType::FLOAT }
+    val a = cast(left, lt, both, n.location())
+    val b = cast(right, rt, both, n.location())
+    val width = widthOf(both)
+    return kind match {
+      case "ADD" => rounded(Reals::plus(width), [a, b], both, n.location())
+      case "SUBTRACT" => rounded(Reals::plus(width), [a, reals.negated(b)], both, n.location())
+      case "MULTIPLY" => rounded(Reals::times(width), [a, b], both, n.location())
+      case "DIVIDE" => rounded(Reals::over(width), [a, b], both, n.location())
+      case "MOD" => rounded(Reals::rest(width), [a, b], both, n.location())
+      case "LESS_THAN" => words.flag(reals.isLess(a, b))
+      case "GREATER_THAN" => words.flag(reals.isLess(b, a))
+      case "LESS_OR_EQUAL" => words.flag(reals.isAtMost(a, b))
+      case "GREATER_OR_EQUAL" => words.flag(reals.isAtMost(b, a))
+      case "EQUAL" => words.flag(reals.isEqual(a, b))
+      case "NOT_EQUAL" => words.flag(-reals.isEqual(a, b))
+      case _ => unknown(n.`type`(), doubt("unknown", "", n.location()))
+    }
+  }
+
+  /** What `java.lang.Math`, `Double` and `Float` say of a Float or a Double; null for what is not known. */
+  def realValue(owner: String, name: String, args: List[Word], tp: TypedAST.Type, of: TypedAST.Type, at: Location?): Word? {
+    val x = args[0]
+    if owner == "java.lang.Math" {
+      return name match {
+        case "abs" => reals.size(x)
+        case "max" | "min" => reals.extreme(x, args[1], name == "max")
+        case "sqrt" | "floor" | "ceil" | "rint" | "round" => rounded(Reals::rounded(name, widthOf(of)), [x], tp, at)
+        case _ => null
+      }
+    }
+    return name match {
+      case "isNaN" => words.flag(reals.isNaN(x))
+      case "isInfinite" => words.flag(reals.isInfinite(x))
+      case "isFinite" => words.flag(gates.conj(-reals.isNaN(x), -reals.isInfinite(x)))
+      case _ => null
+    }
+  }
+
   def unary(n: TypedAST.UnaryTerm): Word {
     val tp = n.operand().`type`()
     val v = value(n.operand())
     val kind = n.kind().toString()
-    if !isWhole(tp) { return function("real " + kind, [v], n.`type`(), doubt("real", "", n.location())) }
+    if isReal(tp) { return if kind == "MINUS" { reals.negated(v) } else { v } }
+    if !isWhole(tp) { return unknown(n.`type`(), doubt("unknown", "", n.location())) }
     if kind == "NOT" { return words.flag(-words.lit(v)) }
     val wide = resized(v, tp, n.`type`())
     if kind == "MINUS" { return words.neg(wide) }
@@ -636,7 +801,7 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
     if isWhole(from) && isWhole(to) { return words.resize(v, widthOf(to), signed(from)) }
     if from is TypedAST.BasicType && to is TypedAST.BasicType {
       if from === to { return v }
-      return function("as " + nameOf(from) + nameOf(to), [v], to, doubt("real", "", n.location()))
+      return cast(v, from, to, n.location())
     }
     if to is TypedAST.BasicType {
       notNull(v)
@@ -689,6 +854,71 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
       given(x, source.`type`(), takes)
     })
   }
+
+  // ---- the same numbers in another order ---------------------------------------------------
+
+  /** `xs.toList.sorted()` for an array: a list that `sameNumbers` can tell from another; null for any other call. */
+  def sortedArray(n: TypedAST.CallStatic): Word? {
+    if !ProgramFacts::isSortedArray(n) { return null }
+    val array = (ProgramFacts::uncast(n.parameters()[0]) as TypedAST.CallStatic).parameters()[0]
+    val a = value(array)
+    notNull(a)
+    val memory = now.heap().memory(ProgramFacts::elements(array.`type`()))
+    val list = function("sorted " + memory.id(), [a], n.`type`(), doubt("library", "sorted", n.location()))
+    fact(-words.eq(list, zero(32)))
+    sortedArrays[list.id()] = new Numbers(memory, a, elementOf(array.`type`()))
+    return list
+  }
+
+  /** Two sorted lists are equal when the arrays they come from hold every number equally often. */
+  def sameNumbers(a: Numbers, b: Numbers, at: Location?): Int {
+    val long = words.eq(length(a.array()), length(b.array()))
+    if rounds > 0 {
+      // Short arrays: each number in the one is counted in both.
+      var all = long
+      for var k: Int = 0; k < rounds; k++ {
+        val v = read(a.memory(), [a.array(), whole(k)], a.tp(), false)
+        val there = words.less(whole(k), length(a.array()))
+        all = gates.conj(all, gates.disj(-there, words.eq(countedOneByOne(a, v), countedOneByOne(b, v))))
+      }
+      foreach x in [a, b] { known.add(-gates.conj(now.path(), words.less(whole(rounds), length(x.array())))) }
+      return all
+    }
+    val holds = words.lit(unknown(TypedAST.BasicType::BOOLEAN, doubt("every", "", at)))
+    fact(gates.disj(-holds, long))
+    claims.addSame(holds, words.fresh(widthOf(a.tp())), (v) -> words.eq(counted(a.memory(), a.array(), v, a.tp()), counted(b.memory(), b.array(), v, b.tp())))
+    return holds
+  }
+
+  def countedOneByOne(x: Numbers, v: Word): Word {
+    var n = zero(32)
+    for var k: Int = 0; k < rounds; k++ {
+      val i = whole(k)
+      val there = gates.conj(words.less(i, length(x.array())), words.eq(read(x.memory(), [x.array(), i], x.tp(), false), v))
+      n = words.add(n, words.choose(there, whole(1), zero(32)))
+    }
+    return n
+  }
+
+  /** How often the array `a` holds the number `v`. A write takes one number away and puts one in its place. */
+  def counted(memory: Memory, a: Word, v: Word, tp: TypedAST.Type): Word =
+    words.apply(Words::COUNTED + memory.id(), [a, v], 32, () -> memory match {
+      case m: Untouched => traced(unknown(TypedAST.BasicType::INT, m.doubt()), [a])
+      case m: Changed =>
+        val below = counted(m.below(), a, v, tp)
+        val here = words.eq(a, m.at()[0])
+        if here == gates.fls { below } else {
+          val gone = words.choose(words.eq(read(m.below(), m.at(), tp, false), v), whole(1), zero(32))
+          val come = words.choose(words.eq(m.value(), v), whole(1), zero(32))
+          words.choose(here, words.add(words.sub(below, gone), come), below)
+        }
+      case m: Zeroed => words.choose(words.eq(a, m.owner()), words.choose(words.eq(v, zero(v.width)), length(a), zero(32)), counted(m.below(), a, v, tp))
+      case m: Within =>
+        var inside = gates.fls
+        foreach o in m.owners() { inside = gates.disj(inside, words.eq(a, o)) }
+        words.choose(inside, counted(m.above(), a, v, tp), counted(m.below(), a, v, tp))
+      case m: Either => words.choose(m.condition(), counted(m.first(), a, v, tp), counted(m.second(), a, v, tp))
+    })
 
   /** The element of a list. */
   def item(list: Word, i: Word): Word {
@@ -750,6 +980,7 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
     val savedExits = exits
     val savedJumps = jumps
     val savedGuarded = guarded
+    val savedNear = near
     val facts = known.size()
     now = new Point(path, new LinkedHashMap[Int, Word](), heap)
     around = seen
@@ -785,10 +1016,36 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
     exits = savedExits
     jumps = savedJumps
     guarded = savedGuarded
+    near = savedNear
     return new Tried(gates.disj(returned, -path), holds)
   }
 
   // ---- calls -----------------------------------------------------------------------------
+
+  /** `"#{a}: #{b}"`, and `s[1..3]`; null for any other call. */
+  def textCall(n: TypedAST.Term): Word? {
+    val parts = ProgramFacts::textParts(n)
+    if parts != null {
+      val made = new ArrayList[Word]()
+      foreach p in parts { made.add(textFor(p, value(p)) as Word) }
+      return joinedText(made)
+    }
+    if !(n is TypedAST.CallStatic) { return null }
+    val c = n as TypedAST.CallStatic
+    if c.method().name() != "slice" || nameOf(c.method().affiliation()) != "onion.Strings" { return null }
+    val range = ProgramFacts::uncast(c.parameters()[1])
+    if !(range is TypedAST.NewObject) || nameOf(range.`type`()) != "onion.Range" { return null }
+    val s = value(c.parameters()[0])
+    notNull(s)
+    val ends = (range as TypedAST.NewObject).parameters()
+    val from = value(ends[0])
+    if ends.length == 1 { return cutText(s, from, length(s)) }
+    val last = value(ends[1])
+    val exclusive = ends.length == 3 && ends[2] is TypedAST.BoolValue && !(ends[2] as TypedAST.BoolValue).value()
+    if ends.length != 3 || !(ends[2] is TypedAST.BoolValue) { return null }
+    val empty = if exclusive { -words.less(from, last) } else { words.less(last, from) }
+    return words.choose(empty, text(""), onlyIf(-empty, () -> cutText(s, from, if exclusive { last } else { words.add(last, whole(1)) })))
+  }
 
   def called(n: TypedAST.Term, m: TypedAST.Method, receiver: Receiver?, args: TypedAST.Term[], fixed: Boolean): Word {
     val operands = new ArrayList[TypedAST.Term]()
@@ -861,20 +1118,31 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
         case _ => return null
       }
     }
-    if name == "valueOf" && args.size() == 1 && m.arguments()[0] is TypedAST.BasicType && owner == boxOf(m.arguments()[0]) && !isReal(m.arguments()[0]) {
+    if name == "valueOf" && args.size() == 1 && m.arguments()[0] is TypedAST.BasicType && owner == boxOf(m.arguments()[0]) {
       return boxed(owner, args[0], m.arguments()[0])
     }
-    if object != null && args.isEmpty() && tp is TypedAST.BasicType && !isReal(tp) && name == nameOf(tp) + "Value" && owner == boxOf(tp) {
+    if object != null && args.isEmpty() && tp is TypedAST.BasicType && name == nameOf(tp) + "Value" && owner == boxOf(tp) {
       return unboxed(owner, object, tp, null)
     }
-    if owner == "java.lang.String" && object != null {
-      if name == "length" { return length(object) }
-      if name == "isEmpty" { return words.flag(words.eq(length(object), zero(32))) }
-      if name == "charAt" {
-        assume(-words.less(args[0], zero(32)))
-        assume(words.less(args[0], length(object)))
-        return function("charAt", [object, args[0]], tp, null)
+    if ["java.lang.Math", "java.lang.Double", "java.lang.Float"].contains(owner) {
+      if !args.isEmpty() && isReal(m.arguments()[0]) {
+        val real = realValue(owner, name, args, tp, m.arguments()[0], n.location())
+        if real != null { return real }
       }
+      if object != null && args.isEmpty() && owner != "java.lang.Math" {
+        val of = if owner == "java.lang.Double" { TypedAST.BasicType::DOUBLE } else { TypedAST.BasicType::FLOAT }
+        val real = realValue(owner, name, [unboxed(owner, object, of, null)], tp, of, n.location())
+        if real != null { return real }
+      }
+    }
+    if owner == "java.lang.String" && object != null {
+      val made = textValue(name, object, args, m)
+      if made != null { return made }
+    }
+    if name == "toString" && object == null && args.size() == 1 && ["java.lang.Integer", "java.lang.Long"].contains(owner) { return textOfBasic(m.arguments()[0], args[0]) }
+    if name == "valueOf" && owner == "java.lang.String" && args.size() == 1 && !(m.arguments()[0] is TypedAST.ArrayType) {
+      val made = if m.arguments()[0] is TypedAST.BasicType { textOfBasic(m.arguments()[0], args[0]) } else { textFor(operands[0], args[0]) }
+      if made != null { return made }
     }
     if name == "equals" && (owner == "java.util.Objects" || object != null) {
       val a = if object != null { object } else { args[0] }
@@ -897,7 +1165,7 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
 
   /** `==` between objects. */
   def equalValues(a: Word, b: Word, left: TypedAST.Term, right: TypedAST.Term, n: TypedAST.Term): Int {
-    if left.`type`().isNullType() || right.`type`().isNullType() { return words.eq(a, b) }
+    if left.`type`().isNullType() || right.`type`().isNullType() { return written.isNull(if left.`type`().isNullType() { b } else { a }) }
     val lt = inner(ProgramFacts::uncast(left).`type`())
     val rt = inner(ProgramFacts::uncast(right).`type`())
     return equalAs(a, b, if nameOf(lt) == nameOf(rt) || nameOf(lt) == "java.lang.String" || isEnum(lt) { lt } else if nameOf(rt) == "java.lang.String" || isEnum(rt) { rt } else { null }, n.location(), 0)
@@ -908,7 +1176,11 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
   /** Equality of two values of type `t`; null when their types differ. A text is equal to another when they are one word here. */
   def equalAs(a: Word, b: Word, t: Object?, at: Location?, depth: Int): Int {
     val same = words.eq(a, b)
-    if same == gates.tru || t is TypedAST.BasicType && isWhole(t as TypedAST.BasicType) || t != null && nameOf(t) == "java.lang.String" || isEnum(t) { return same }
+    if same == gates.tru || t is TypedAST.BasicType && isWhole(t as TypedAST.BasicType) || isEnum(t) { return same }
+    if t != null && nameOf(t) == "java.lang.String" { return written.equal(a, b) }
+    val one = sortedArrays[a.id()]
+    val other = sortedArrays[b.id()]
+    if one != null && other != null && one.tp() === other.tp() { return sameNumbers(one, other, at) }
     val oneNull = gates.disj(words.eq(a, zero(32)), words.eq(b, zero(32)))
     foreach tp in [TypedAST.BasicType::INT, TypedAST.BasicType::LONG, TypedAST.BasicType::BOOLEAN, TypedAST.BasicType::CHAR, TypedAST.BasicType::SHORT, TypedAST.BasicType::BYTE] {
       if t != null && boxOf(tp) == nameOf(t) {
@@ -1038,7 +1310,7 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
           }
         }
         quiet -= 1
-        ask(Asked::Requires, holds, clause, n.location(), m.name(), here.locals())
+        ask(Asked::Requires, holds, clause, if n.location() == null { near } else { n.location() }, m.name(), here.locals())
         quiet += 1
       })
       now = here
@@ -1505,7 +1777,7 @@ final class SymbolicRun(val facts: ProgramFacts, val rounds: Int) {
     now = here
     if i == null || limit.width != i.width || limit.id() == i.id() { return }
     var answer: Answer? = null
-    while answer == null || answer.verdict() == SatSolver::SATISFIABLE && words.refine(answer.model()) {
+    while answer == null || answer.verdict() == SatSolver::SATISFIABLE && words.refine(answer.model(), false) {
       val asked = new ArrayList[Int](words.always())
       asked.addAll(known)
       asked.add(here.path())
@@ -1592,15 +1864,38 @@ public:
     }
   }
 
+  static def elementOf(array: TypedAST.Type): TypedAST.Type {
+    val a = inner(array) as TypedAST.ArrayType
+    return if a.dimensions == 1 { a.element } else { a.base() }
+  }
+
+  static def isReal(tp: TypedAST.Type): Boolean = tp === TypedAST.BasicType::FLOAT || tp === TypedAST.BasicType::DOUBLE
   static def isWhole(tp: TypedAST.Type): Boolean =
     tp is TypedAST.BasicType && tp !== TypedAST.BasicType::FLOAT && tp !== TypedAST.BasicType::DOUBLE && tp !== TypedAST.BasicType::VOID
 
   def asked(): List[Question] = questions
   /** Thinks of more positions, after the example `model`; false when there are none. */
-  def refine(model: Boolean[]): Boolean {
-    val calls = words.refine(model)
-    return claims.refine(model) || calls
+  def refine(model: Boolean[], counted: Boolean, arithmetic: Boolean): Boolean {
+    val calls = arithmetic && words.refine(model, counted)
+    return claims.refine(model, counted) || calls
   }
+  /** Looks up results of Float and Double arithmetic: what the arguments were where `model` had one wrong. */
+  def refineReals(model: Boolean[]): List[Int] = reals.refine(model)
+  /** That a Float or a Double has few digits: 0.5, 3.0, 40.0. */
+  def isShort(w: Word, size: Long): List[Int] {
+    val out = new ArrayList[Int]()
+    val bits = words.bits(w)
+    val kept = if size <= 10L { 4 } else { 12 }
+    val low = if w.width == 64 { 52 } else { 23 }
+    if size <= 1000L { for var i: Int = 0; i < low - kept; i++ { out.add(-bits[i]) } }
+    out.add(-words.less(reals.size(reals.constant(size as Double, w.width)), reals.size(w)))
+    if size <= 1000L { out.add(gates.disj(reals.isZero(w), -words.less(reals.size(w), reals.size(reals.constant(1.0 / 1024.0, w.width))))) }
+    return out
+  }
+  def isOutOfReals(): Boolean = reals.isExhausted()
+  def asksToCount(asked: BitSet): Boolean = claims.asksToCount(asked)
+  def everyLaws(): List[Int] = claims.everyLaws()
+  def countingLaws(): List[Int] = claims.countingLaws()
   def speaksOfEvery(): Boolean = !claims.isEmpty()
   def elementsShown(): List[Element] = elements
   def facts(): List[Int] = known
@@ -1613,6 +1908,14 @@ public:
   def trust(invariants: Boolean): void { trusting = invariants }
   /** The length of a text or an array, when something asked for it. */
   def lengthIfAsked(w: Word): Word? = words.madeFor("length", [w])
+
+  /** The characters of a text that were asked for, by where they are. */
+  def lettersShown(w: Word): List[List[Word]] {
+    val out = new ArrayList[List[Word]]()
+    foreach made in words.callsOf("charAt/2") { if made.args()[0].id() == w.id() { out.add([made.args()[1], made.results()[0]]) } }
+    return out
+  }
+  def writtenAs(w: Word): String? = written.literalOf(w)
   def isEntryState(variable: Int): Boolean = entryState.get(variable)
 
   /** Whether some call of `m` meets its `requires`: the question fails when one does. */
@@ -1793,3 +2096,12 @@ record Shown(name: String, value: Word, valueType: TypedAST.Type)
 record Element(array: Word, index: Word, value: Word, valueType: TypedAST.Type)
 
 record Receiver(term: TypedAST.Term, value: Word)
+
+/** What a run of the program gives its texts to be made with. */
+final class TextsOf(val run: SymbolicRun) conforms TextUnknowns {
+public:
+  def unknownText(name: String, from: List[Word], tp: TypedAST.Type): Word = run.function("text " + name, from, tp, run.doubt("text", "", null))
+  def plainLength(text: Word): Word = run.sized("length", text, null)
+  def plainLetter(text: Word, at: Word): Word = run.function("charAt", [text, at], TypedAST.BasicType::CHAR, null)
+  def literal(value: String): Word = run.text(value)
+}

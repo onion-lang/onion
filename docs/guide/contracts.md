@@ -57,6 +57,7 @@ A loop may run any number of times. An `invariant` says what stays true in every
 ```onion
 def root(n: Int): Int
   requires 0 <= n && n <= 1000000
+  ensures 0 <= result && result <= 1000
   ensures result * result <= n && n < (result + 1) * (result + 1)
 {
   var r = 0
@@ -69,6 +70,7 @@ def root(n: Int): Int
 }
 ```
 
+- `result <= 1000` matters. Without it, 524288 would do for `n = 0`: its square overflows to 0.
 - `for` and `foreach` take `invariant` in the same place. A loop may have several.
 - Without it, the message names the loop's line and asks for one (`W0048`).
 - A counter that goes up or down by one often needs no `invariant` for its bounds.
@@ -101,11 +103,75 @@ A mistake comes with an array that shows it. A `max` that returns `xs[0]`:
 warning W0028: 'max' can break its ensures: for example when xs = [2, 3, 0].
 ```
 
-`old(...)` cannot stand inside the braces (`E0107`), so "the other elements stay as they were"
-cannot be written yet.
+`old(xs[i])` is what the element was when the method was called. So you can say that the others stay as
+they were:
+
+```onion
+def swap(xs: Int[], a: Int, b: Int): void
+  requires 0 <= a && a < xs.length && 0 <= b && b < xs.length
+  ensures xs[a] == old(xs[b]) && xs[b] == old(xs[a])
+  ensures (0..<xs.length).all { i -> i == a || i == b || xs[i] == old(xs[i]) }
+{
+  val t = xs[a]
+  xs[a] = xs[b]
+  xs[b] = t
+}
+```
+
+A sort may move the numbers, but not lose one. Compare the sorted lists before and after:
+
+```onion
+def sort(xs: Int[]): void
+  ensures (0..<xs.length).all { i -> (i..<xs.length).all { j -> xs[i] <= xs[j] } }
+  ensures xs.toList.sorted() == old(xs.toList.sorted())
+{ ... }
+```
+
+- Each loop that moves elements needs the second clause as an `invariant` too.
+- It is proved for arrays of whole numbers and of `Char`, when the code swaps elements. Code that holds one
+  number aside while it moves the others breaks the clause in between.
+
+With `--contracts runtime`, a clause that has `old(...)` inside the braces is not checked while the
+program runs (`W0026`).
 
 [`run/VerifiedSearch.on`](https://github.com/onion-lang/onion/blob/main/run/VerifiedSearch.on)
 has a sort and a binary search, both proved for arrays of every length.
+
+## Texts and `Double`
+
+A contract can speak of a text's length, its characters, and what it starts with, ends with or contains:
+
+```onion
+def path(dir: String, name: String): String
+  ensures result.startsWith(dir) && result.endsWith(name) && result.contains("/")
+  = if dir.endsWith("/") { dir + name } else { dir + "/" + name }
+
+def twoDigits(n: Int): String
+  requires 0 <= n && n < 100
+  ensures result.length() == 2
+  = if n < 10 { "0#{n}" } else { "#{n}" }
+```
+
+- It follows `+`, `"#{n}"`, `s[1..3]`, `substring`, `charAt`, `indexOf`, `repeat` and `trim`.
+- Of `trim` it knows only that the text gets no longer. It does not know what `split`, `replace`,
+  `toUpperCase` or `format` give.
+
+`Double` and `Float` are treated as they really are, with rounding, infinity and `NaN`. So this has a mistake:
+
+```onion
+def discounted(price: Double, rate: Double): Double
+  requires price >= 0.0 && 0.0 <= rate && rate <= 1.0
+  ensures 0.0 <= result && result <= price
+  = price * (1.0 - rate)
+```
+
+```text
+warning W0028: 'discounted' can break its ensures: for example when price = Infinity, rate = 1.0, result = NaN.
+```
+
+- An upper bound such as `price <= 1.0e9` in the `requires` makes it provable.
+- Signs, comparisons and bounds can be proved. An exact equation such as `a + 0.1 - 0.1 == a` is often
+  false, and the message then shows a number for which it is.
 
 ## `@Verified`: a specification with no gaps
 
@@ -187,7 +253,8 @@ If this is not acceptable, add an `ensures` that rules it out, and audit again.
 Auditor: codex (OpenAI). Author: claude.
 ```
 
-You decide one thing: is this implementation acceptable?
+You decide one thing: is this implementation acceptable? Here it is not, and
+`ensures xs.toList.sorted() == old(xs.toList.sorted())` rules it out.
 
 | Option | Meaning |
 |---|---|
@@ -202,9 +269,14 @@ You decide one thing: is this implementation acceptable?
   its own kind, so the result warns when both come from one maker.
 - **Nothing is sent without `--with`.** The command then only prints the task. With it, the file goes to
   that agent's service, without the bodies of the methods that have an `ensures`.
+- **The auditor should see only the specification.** `codex` and `claude` start without
+  your configuration, MCP servers, plugins and shell. Codex then uses its own default model; choose another with `--model`.
+- **`agy` and a command of your own keep their tools.** They may read your files and use the services connected
+  to them. The command warns about it.
 - **"No hole found" is not a proof.** It says that this model found none.
 - **An implementation that never returns, or always throws,** is proved too. The auditor is told not to
   hand one in, but the compiler does not refuse it.
+- **A body that prints, or reads or writes a file, where yours does not,** is no hole. A contract speaks of values.
 - The exit code is 0 for no hole, 1 for a hole, and 2 when nothing was audited.
 
 ## Warnings or errors
@@ -221,12 +293,13 @@ You decide one thing: is this implementation acceptable?
 The compiler follows:
 
 - `Int`, `Long`, `Short`, `Byte`, `Char` and `Boolean`, with overflow as on the JVM
-- fields, arrays, records, enums, `null`, the length of a `String`
+- `String`, `Double` and `Float`, as [above](#texts-and-double)
+- fields, arrays, records, enums, `null`
 - `if`, `match`, loops, early `return`, `break`, `throw`, calls and recursion
 
-It does not follow `Float` and `Double` arithmetic, what a `try` leaves behind, the elements
-of a `Map`, what adding to a `List` leaves in it, or what a function value does. A clause that depends on one of these is
-reported as not proved, never as proved.
+It does not follow what a `try` leaves behind, the elements of a `Map`, what adding to a `List` leaves
+in it, or what a function value does. A clause that depends on one of these is reported as not proved,
+never as proved.
 
 A proof says: **if** the method returns, the clause holds. So these are not covered:
 

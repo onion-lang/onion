@@ -4,10 +4,12 @@
 
 def sort(xs: Int[]): void
   ensures (0..<xs.length).all { i -> (i..<xs.length).all { j -> xs[i] <= xs[j] } }
+  ensures xs.toList.sorted() == old(xs.toList.sorted())
 {
   for var i: Int = 0; i < xs.length; i++
     invariant i >= 0 && i <= xs.length
     invariant (0..<i).all { a -> (a..<xs.length).all { b -> xs[a] <= xs[b] } }
+    invariant xs.toList.sorted() == old(xs.toList.sorted())
   {
     var least = i
     for var j: Int = i + 1; j < xs.length; j++

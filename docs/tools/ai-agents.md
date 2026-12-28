@@ -202,6 +202,7 @@ public:
 }
 def root(n: Int): Int
   requires 0 <= n && n <= 1000000
+  ensures 0 <= result && result <= 1000
   ensures result * result <= n && n < (result + 1) * (result + 1)
 {
   var r = 0
@@ -219,6 +220,7 @@ def fill(xs: Int[], v: Int): void
 }
 ```
 
+- A method that reorders an array promises to lose nothing: `ensures xs.toList.sorted() == old(xs.toList.sorted())`.
 - State what a caller sees, through public methods. Do not copy the body into the clause.
 - `Int` overflow counts: bound the inputs in `requires`, and no more tightly than needed.
 - Never weaken a clause, or add `@Loose` or `@Trusted`, only to make an error go away. Tell the user.

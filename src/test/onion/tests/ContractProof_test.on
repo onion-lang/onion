@@ -227,6 +227,64 @@ def keep(xs: Int[], ys: Int[]): Int
   for var i: Int = 0; i < xs.length; i++ { xs[i] = 0 }
   return ys[0]
 }""")
+    proves("that the other elements stay as they were", """def swap(xs: Int[], a: Int, b: Int): void
+  requires 0 <= a && a < xs.length && 0 <= b && b < xs.length
+  ensures xs[a] == old(xs[b]) && xs[b] == old(xs[a])
+  ensures (0..<xs.length).all { i -> i == a || i == b || xs[i] == old(xs[i]) }
+{ val t = xs[a]; xs[a] = xs[b]; xs[b] = t }
+def user(xs: Int[]): Int
+  requires xs.length == 5 && xs[3] == 7
+  ensures result == 7
+{ swap(xs, 1, 2); return xs[3] }""")
+    proves("a loop that changes each element once", """def raise(xs: Int[], n: Int): void
+  ensures (0..<xs.length).all { i -> xs[i] == old(xs[i]) + n }
+{
+  for var i: Int = 0; i < xs.length; i++
+    invariant i >= 0 && i <= xs.length
+    invariant (0..<i).all { j -> xs[j] == old(xs[j]) + n }
+    invariant (i..<xs.length).all { j -> xs[j] == old(xs[j]) }
+  { xs[i] += n }
+}""")
+    proves("a field as it was, inside a lambda", """class Bar {
+  var top: Int = 0
+public:
+  def raise(xs: Int[]): void
+    ensures (0..<xs.length).all { i -> xs[i] == old(top) }
+  { for var i: Int = 0; i < xs.length; i++ invariant (0..<i).all { j -> xs[j] == top } invariant top == old(top) { xs[i] = top }; top = 9 }
+}""")
+    proves("that sorting by swaps keeps the numbers, also through a call", """def swap(xs: Long[], a: Int, b: Int): void
+  requires 0 <= a && a < xs.length && 0 <= b && b < xs.length
+  ensures xs.toList.sorted() == old(xs.toList.sorted())
+{ val t = xs[a]; xs[a] = xs[b]; xs[b] = t }
+def bubble(xs: Long[]): void
+  ensures xs.toList.sorted() == old(xs.toList.sorted())
+{
+  for var i: Int = 0; i < xs.length; i++ invariant xs.toList.sorted() == old(xs.toList.sorted()) {
+    for var j: Int = 0; j + 1 < xs.length; j++
+      invariant j >= 0
+      invariant xs.toList.sorted() == old(xs.toList.sorted())
+    { if xs[j] > xs[j + 1] { swap(xs, j, j + 1) } }
+  }
+}""")
+    proves("that arrays with the same numbers are equally long", """def f(xs: Int[], ys: Int[]): Int
+  requires xs.toList.sorted() == ys.toList.sorted()
+  ensures result == 0 = xs.length - ys.length""")
+    warns("a number lost", """def lose(xs: Int[]): void
+  requires xs.length >= 2
+  ensures xs.toList.sorted() == old(xs.toList.sorted())
+{ xs[0] = xs[1] }""", "W0028 1", ["xs = ["])
+    warns("a swap does not change the numbers", """def f(xs: Char[]): void
+  requires xs.length > 1
+  ensures xs.toList.sorted() != old(xs.toList.sorted())
+{ val t = xs[0]; xs[0] = xs[1]; xs[1] = t }""", "W0028 1", ["xs = ["])
+    warns("another array may be the same one", """def f(xs: Int[], ys: Int[]): void
+  requires xs.length > 0 && ys.length > 0
+  ensures xs.toList.sorted() == old(xs.toList.sorted())
+{ ys[0] = 5 }""", "W0028 1", [])
+    warns("a write to an element that should stay", """def put(xs: Int[], at: Int, v: Int): void
+  requires 0 <= at && at < xs.length
+  ensures (0..<xs.length).all { i -> i == at || xs[i] == old(xs[i]) }
+{ xs[at] = v; if at > 0 { xs[0] = v } }""", "W0028 1", ["xs = [", "at = "])
     proves("every element of a list", """def second(xs: List[Int], k: Int): Int
   requires xs.all { x -> x > k } && xs.size > 1 && k > 0
   ensures result > 0 = xs[1]
@@ -398,6 +456,42 @@ def copy(xs: Int[]): Int[]
 }""", [])
     refuses("@Verified: writing into an array takes an ensures", "@Verified\ndef clear(xs: Int[]): void { for var i: Int = 0; i < xs.length; i++ { xs[i] = 0 } }", ["E0137"])
     refuses("@Verified on a function", "@Verified\ndef twice(n: Int): Int ensures true = n + n", ["E0137"])
+
+    proves("a text by its parts", """def path(dir: String, name: String): String
+  ensures result.startsWith(dir) && result.endsWith(name) && result.contains("/")
+  = if dir.endsWith("/") { dir + name } else { dir + "/" + name }
+def two(n: Int): String requires n >= 0 && n < 100 ensures result.length() == 2 = if n < 10 { "0" + n } else { "" + n }
+def back(s: String): String ensures result == s = (s + "!").substring(0, s.length())
+def key(line: String): String ensures result.length() <= line.length() {
+  val at = line.indexOf(":")
+  return if at < 0 { line } else { line.substring(0, at) }
+}
+def pad(s: String, n: Int): String requires n < 100 ensures result.length() >= n {
+  var out = s
+  while out.length() < n invariant out.length() >= s.length() { out = out + " " }
+  return out
+}
+def tail(s: String): String requires s.length() > 0 ensures result.length() < s.length() = s[1..]""")
+    proves("an interpolated text", "def hello(name: String): String ensures result.startsWith(\"Hello, \") && result.endsWith(name) = \"Hello, #" + "{name}\"")
+    warns("finds the text that breaks a clause", """def f(s: String): Int ensures result == 0 || s == "/" = if s.startsWith("/") { 1 } else { 0 }""", "W0028 1", ["s = \"/_\""])
+    warns("a written number may have more digits", """def two(n: Int): String requires n >= 0 ensures result.length() == 2 = if n < 10 { "0" + n } else { "" + n }""", "W0028 1", ["n = 100"])
+    warns("equal texts may be two objects", """def f(s: String): Int ensures result == 1 = if (s + "!") === (s + "!") { 1 } else { 0 }""", "W0048 1", [])
+    warns("a clause that always throws is not proved", """def f(s: String): String ensures result.startsWith("/".substring(0, "/".indexOf('b'))) = s""", "W0048 1", [])
+
+    proves("Double by signs and bounds", """def off(price: Double, rate: Double): Double
+  requires price >= 0.0 && price <= 1.0e9 && rate >= 0.0 && rate <= 1.0
+  ensures result >= 0.0 && result <= price
+  = price * (1.0 - rate)
+def mean(a: Double, b: Double): Double requires a >= 0.0 && b >= a && b <= 1.0e6 ensures result >= 0.0 && result <= b = (a + b) / 2.0
+def clamp(x: Float): Float requires x == x ensures result >= 0.0f && result <= 1.0f = if x < 0.0f { 0.0f } else if x > 1.0f { 1.0f } else { x }
+def root(x: Double): Double requires x >= 1.0 ensures result >= 1.0 && result <= x = Math::sqrt(x)
+def cents(n: Int): Double requires n >= 0 ensures result >= 0.0 = n / 100.0""")
+    warns("finds infinity times zero", """def off(price: Double, rate: Double): Double
+  requires price >= 0.0 && rate >= 0.0 && rate <= 1.0
+  ensures result >= 0.0
+  = price * (1.0 - rate)""", "W0028 1", ["price = Infinity", "rate = 1.0", "result = NaN"])
+    warns("finds NaN", "def f(x: Double): Double ensures result >= 0.0 = if x < 0.0 { -x } else { x }", "W0028 1", ["x = NaN"])
+    warns("finds what rounding breaks", "def f(a: Double): Double requires a >= 0.0 && a <= 100.0 ensures result == a = a + 0.1 - 0.1", "W0028 1", ["a = "])
 
     test("--contracts verify makes an open or a broken contract an error") {
       val broken = check("def f(n: Int): Int ensures result > n = n + 1", ContractMode::Verify)

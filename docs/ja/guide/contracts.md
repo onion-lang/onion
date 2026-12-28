@@ -57,6 +57,7 @@ def careful(k: Int): Int {
 ```onion
 def root(n: Int): Int
   requires 0 <= n && n <= 1000000
+  ensures 0 <= result && result <= 1000
   ensures result * result <= n && n < (result + 1) * (result + 1)
 {
   var r = 0
@@ -69,6 +70,7 @@ def root(n: Int): Int
 }
 ```
 
+- `result <= 1000` は必要です。これがないと、`n = 0` のとき524288も答えとして通ります。2乗が桁あふれで0になるためです。
 - `for` と `foreach` でも、同じ場所に `invariant` を書けます。1つのループに複数書けます。
 - 書かないと、メッセージがループの行を示して、書くように求めます（`W0048`）。
 - 1ずつ増減するカウンタの範囲には、`invariant` が要らないことがよくあります。
@@ -101,10 +103,74 @@ def fill(xs: Int[], v: Int): void
 warning W0028: 'max' can break its ensures: for example when xs = [2, 3, 0].
 ```
 
-波かっこの中に `old(...)` は書けません（`E0107`）。そのため「ほかの要素は元のまま」という約束は、まだ書けません。
+`old(xs[i])` は、メソッドが呼ばれた時点での要素の値です。これで「ほかの要素は元のまま」と書けます。
+
+```onion
+def swap(xs: Int[], a: Int, b: Int): void
+  requires 0 <= a && a < xs.length && 0 <= b && b < xs.length
+  ensures xs[a] == old(xs[b]) && xs[b] == old(xs[a])
+  ensures (0..<xs.length).all { i -> i == a || i == b || xs[i] == old(xs[i]) }
+{
+  val t = xs[a]
+  xs[a] = xs[b]
+  xs[b] = t
+}
+```
+
+整列は、数を並べ替えてもよいですが、なくしてはいけません。前と後の、整列したリストを比べます。
+
+```onion
+def sort(xs: Int[]): void
+  ensures (0..<xs.length).all { i -> (i..<xs.length).all { j -> xs[i] <= xs[j] } }
+  ensures xs.toList.sorted() == old(xs.toList.sorted())
+{ ... }
+```
+
+- 要素を動かすループには、2つ目の節を `invariant` としても書きます。
+- 証明できるのは、整数と `Char` の配列で、要素を入れ替えるコードです。1つの数を別に取っておいて
+  ほかをずらすコードでは、途中でこの節が成り立ちません。
+
+`--contracts runtime` を付けても、波かっこの中に `old(...)` がある節は、実行中には検査されません（`W0026`）。
 
 [`run/VerifiedSearch.on`](https://github.com/onion-lang/onion/blob/main/run/VerifiedSearch.on)
 に、整列と二分探索の例があります。どちらも、あらゆる長さの配列について証明されます。
+
+## 文字列と `Double`
+
+文字列の長さ、文字、何で始まり、何で終わり、何を含むかを約束できます。
+
+```onion
+def path(dir: String, name: String): String
+  ensures result.startsWith(dir) && result.endsWith(name) && result.contains("/")
+  = if dir.endsWith("/") { dir + name } else { dir + "/" + name }
+
+def twoDigits(n: Int): String
+  requires 0 <= n && n < 100
+  ensures result.length() == 2
+  = if n < 10 { "0#{n}" } else { "#{n}" }
+```
+
+- `+`、`"#{n}"`、`s[1..3]`、`substring`、`charAt`、`indexOf`、`repeat`、`trim` を追います。
+- `trim` でわかるのは、文字列が長くならないことだけです。`split`、`replace`、`toUpperCase`、`format` の
+  結果はわかりません。
+
+`Double` と `Float` は、丸めや無限大、`NaN` も含めて実際のとおりに扱います。そのため、次のコードには
+間違いが見つかります。
+
+```onion
+def discounted(price: Double, rate: Double): Double
+  requires price >= 0.0 && 0.0 <= rate && rate <= 1.0
+  ensures 0.0 <= result && result <= price
+  = price * (1.0 - rate)
+```
+
+```text
+warning W0028: 'discounted' can break its ensures: for example when price = Infinity, rate = 1.0, result = NaN.
+```
+
+- `requires` に `price <= 1.0e9` のような上限を足すと、証明できます。
+- 符号、大小の比較、範囲は証明できます。`a + 0.1 - 0.1 == a` のようにぴったり等しいという約束は、
+  成り立たないことがよくあります。そのときは、成り立たない数を示します。
 
 ## `@Verified`: 抜けのない仕様
 
@@ -185,7 +251,8 @@ If this is not acceptable, add an `ensures` that rules it out, and audit again.
 Auditor: codex (OpenAI). Author: claude.
 ```
 
-あなたが決めることは1つです。この実装で困りますか？
+あなたが決めることは1つです。この実装で困りますか？ この例では困るので、
+`ensures xs.toList.sorted() == old(xs.toList.sorted())` を足して防ぎます。
 
 | オプション | 意味 |
 |---|---|
@@ -200,9 +267,14 @@ Auditor: codex (OpenAI). Author: claude.
   両方が同じ会社のものなら、結果に警告が出ます。
 - **`--with` を付けなければ、何も送信しません。** 課題を表示するだけです。付けると、`ensures` のある
   メソッドの本体を除いたファイルが、そのエージェントのサービスに送られます。
+- **監査役に見せるのは仕様だけです。** `codex` と `claude` は、あなたの設定・MCPサーバー・
+  プラグイン・シェルなしで起動します。そのためCodexは既定のモデルを使います。変えるには `--model` を付けます。
+- **`agy` と自分で指定したコマンドでは、ツールを止められません。** 手元のファイルを読んだり、接続済みの
+  サービスを使ったりする可能性があります。実行時にも警告が出ます。
 - **「穴が見つからない」は証明ではありません。** そのモデルには見つけられなかった、という意味です。
 - **戻らない実装や、必ず例外を投げる実装も、** 証明は通ります。監査役には出さないよう伝えますが、
   コンパイラは拒否しません。
+- **元の本体にない画面出力やファイルの読み書きを足した実装は、** 穴に数えません。契約は値について述べるものです。
 - 終了コードは、穴がなければ0、穴があれば1、監査できなければ2です。
 
 ## 警告かエラーか
@@ -219,10 +291,11 @@ Auditor: codex (OpenAI). Author: claude.
 コンパイラは次のものを追います。
 
 - `Int`、`Long`、`Short`、`Byte`、`Char`、`Boolean`。桁あふれもJVMと同じに扱います
-- フィールド、配列、レコード、enum、`null`、`String` の長さ
+- `String`、`Double`、`Float`。範囲は[上で説明したとおり](#double)です
+- フィールド、配列、レコード、enum、`null`
 - `if`、`match`、ループ、途中の `return`、`break`、`throw`、呼び出し、再帰
 
-`Float` と `Double` の計算、`try` の後の状態、`Map` の要素、`List` に追加した後の中身、関数値の動作は追いません。
+`try` の後の状態、`Map` の要素、`List` に追加した後の中身、関数値の動作は追いません。
 これらに左右される節は「証明できない」と報告します。証明できたことにはしません。
 
 証明の意味は「メソッドが戻る**なら**、節が成り立つ」です。次のことは対象外です。

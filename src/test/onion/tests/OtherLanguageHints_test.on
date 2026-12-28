@@ -321,7 +321,8 @@ public:
     }
 
     test("a handler that gives a text") {
-      assert(text("val w = [\"a b\"].flatMap { s -> s.split(\" \") }\n").contains("`xs.toList`"))
+      assert(text("val w = [\"a b\"].flatMap { s -> s.split(\" \") }\n").contains("`.toList`"))
+      assert(!text("val w = [\"a b\"].flatMap { s -> s.split(\" \") }\n").contains("xs"))
       assert(text("val m: Map[String, (Int, String)] = [:]\n").contains("`Pair[Int, String]`"))
       assert(text("val s = Server::start(0)\ns.get(\"/a\") { req -> \"x\" }\n").contains("`Server::text(s)`"))
     }

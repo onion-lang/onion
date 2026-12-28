@@ -301,6 +301,14 @@ final class OnionMatchExpressions {
     return if sel.typesQuietly(id, context) { value } else { p }
   }
 
+  /** W0049: `case [a, b] =>` beside a local `a` binds a new `a`; before #4203 it compared with the local. */
+  def warnIfHides(p: AST.Pattern, context: LocalContext): void {
+    if !(p is AST.BindingPattern) { return }
+    val name = (p as AST.BindingPattern).name()
+    if Character::isUpperCase(name.charAt(0)) || context.lookup(name) == null { return }
+    host.patternHidesLocal(p.location(), name)
+  }
+
   def ownCase(p: AST.Pattern, matched: TypedAST.Type, context: LocalContext): AST.Pattern {
     if p is AST.BindingPattern { return namedValue(p as AST.BindingPattern, matched, context) }
     if p is AST.GuardedPattern {
@@ -329,6 +337,7 @@ final class OnionMatchExpressions {
       val items: List[AST.Pattern] = new ArrayList[AST.Pattern]()
       for var i: Int = 0; i < lp.elementsList().size(); i++ {
         val item = lp.elementsList()[i]
+        if i != lp.rest() { warnIfHides(item, context) }
         items.add(if i == lp.rest() { item } else { ownCase(item, element, context) })
       }
       return new AST.ListPattern(lp.location(), items, lp.rest())
@@ -349,7 +358,10 @@ final class OnionMatchExpressions {
     val fields = componentsOf(cls)
     if fields.size() != parts.size() { return new AST.DestructuringPattern(dp.location(), name, parts) }
     val inner: List[AST.Pattern] = new ArrayList[AST.Pattern]()
-    for var i: Int = 0; i < parts.size(); i++ { inner.add(ownCase(parts[i], TypeSubst::withClassOnly(fields[i].`type`(), applied), context)) }
+    for var i: Int = 0; i < parts.size(); i++ {
+      warnIfHides(parts[i], context)
+      inner.add(ownCase(parts[i], TypeSubst::withClassOnly(fields[i].`type`(), applied), context))
+    }
     return new AST.DestructuringPattern(dp.location(), name, inner)
   }
 

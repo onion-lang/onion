@@ -1,0 +1,21 @@
+import { regression.WarningSuite }
+
+/** W0049: a small name inside a list or record pattern binds, even beside a local of that name (#4203, #4301). */
+class PatternHidesLocalSpec extends WarningSuite {
+  def count(program: String): Int = warningMessages("record P(x: Int, y: Int)\n" + program + "\n", "W0049").size
+
+public:
+  def this {
+    test("a name in a list or record pattern beside a local of that name") {
+      assertEquals(2, count("def f(xs: List[Int]): String {\n  val a = 1\n  val b = 2\n  return xs match { case [a, b] => \"bound\" + a; case _ => \"no\" }\n}\nprintln(f([3, 4]))"))
+      assertEquals(1, count("def f(p: P): Int {\n  val x = 1\n  return p match { case P(x, n) => x + n }\n}\nprintln(f(new P(3, 4)))"))
+    }
+    test("a quoted name, a fresh name and a top-level binder are not reported") {
+      assertEquals(0, count("def f(xs: List[Int]): String {\n  val a = 1\n  return xs match { case [`a`, b] => \"one\" + b; case _ => \"no\" }\n}\nprintln(f([1, 4]))"))
+      assertEquals(0, count("def f(p: P): Int = p match { case P(x, y) => x + y }\nprintln(f(new P(3, 4)))"))
+      assertEquals(0, count("def f(n: Int): Int {\n  val a = 1\n  return n match { case a => a }\n}\nprintln(f(3))"))
+    }
+  }
+}
+
+new PatternHidesLocalSpec().run()

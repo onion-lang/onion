@@ -190,6 +190,11 @@ public:
     report(WarningCategory::UnwaitedServer, location, MessageBundle::apply("warning.W0046"), null)
   }
 
+  /** `case [a, b] =>` beside a local `a`: the pattern binds a new `a`. */
+  def patternHidesLocal(location: Location?, name: String): void {
+    report(WarningCategory::PatternHidesLocal, location, MessageBundle::apply("warning.W0049", name), null)
+  }
+
   /** `names + name`, where `names + [name]` was meant. */
   def listBecomesText(location: Location?): void {
     report(WarningCategory::ListBecomesText, location, MessageBundle::apply("warning.W0047"), null)

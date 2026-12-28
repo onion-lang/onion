@@ -58,7 +58,8 @@ enum WarningCategory(code: String, description: String, alias: String) {
   UnreachedTool("W0045", "A script declares a `tool`, and its statements keep the command line from reaching it", "unreached-tool"),
   UnwaitedServer("W0046", "A program starts a server and ends at once, because nothing waits", "unwaited-server"),
   ListBecomesText("W0047", "A text is added to a list of texts, which gives a text and not a longer list", "list-becomes-text"),
-  ContractNotProved("W0048", "A contract could not be proved, and no example breaks it", "contract-not-proved")
+  ContractNotProved("W0048", "A contract could not be proved, and no example breaks it", "contract-not-proved"),
+  PatternHidesLocal("W0049", "A name in a list or record pattern binds a new value and hides a local of that name", "pattern-hides-local")
 public:
   static def fromStringOrNull(value: String): WarningCategory? {
     val key = value.trim().toLowerCase()

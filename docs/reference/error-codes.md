@@ -2284,6 +2284,7 @@ pass reports it yet -- it can never actually appear in a build log.
 | `W0046` | A program starts a server and ends at once, because nothing waits; call `await()` on the server last |
 | `W0047` | `names + name` with a text gives a text, not a longer list; write `names + [name]` |
 | `W0048` | a contract clause could not be proved. The message says what is missing, such as an `invariant` on a loop ([Contracts](../guide/contracts.md)) |
+| `W0049` | A small name in a list or record pattern binds a new value and hides a local of that name; write `` `a` `` to compare |
 
 ## Every diagnostic code
 

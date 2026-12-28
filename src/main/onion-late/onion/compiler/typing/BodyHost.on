@@ -41,6 +41,12 @@ final class BodyHost(bodyContext: BodyTypingContext, body: TypingBodyPass) exten
     if ["min", "max", "removeFirst", "removeLast"].contains(name) { name } else { null }
 
 public:
+  /** W0049 at a pattern name that hides a local of the same name. */
+  def patternHidesLocal(location: Location, name: String): void {
+    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
+    bodyContext.warningReporter().patternHidesLocal(location, name)
+  }
+
   /** W0047 at `names + name`, which gives a text and not a longer list. */
   def listBecomesText(location: Location): void {
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())

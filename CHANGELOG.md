@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.174.0] - 2026-12-28
+
+### Added
+
+- **`onion audit` lets another AI model look for holes in your contracts.**
+  - `onion audit --with codex cart.on` shows it the specification without the bodies. It must return an implementation that is plainly wrong and still proved; the compiler judges.
+  - The result names the model, and warns when author and auditor come from one maker. Nothing is sent without `--with`.
+  - A body that prints or reads a file where yours does not is refused.
+  - Codex and Claude Code run without your configuration, MCP servers and shell. Other agents keep their tools, and the command warns about it.
+- **Contracts can speak of every element, and the compiler proves it.**
+  - `ensures (0..<xs.length).all { i -> xs[i] == v }`. `any` and `none` work too, over ranges, arrays and lists.
+  - Before: such a clause was always reported as not proved (`W0048`). Now a binary search or a sort is proved for arrays of every length: `run/VerifiedSearch.on`.
+- **An example that breaks a contract shows what is in a short array:** `xs = [2, 3, 0]`.
+- **An `invariant` may name the length of an array that a `val` holds:** `invariant n <= items.length`. Before: `E0110`.
+- **A contract can say that the other elements stay as they were.**
+  - `ensures (0..<xs.length).all { i -> i == at || xs[i] == old(xs[i]) }` is proved like any other clause.
+  - Before: `old(...)` inside a lambda was always `E0107`. It still is in a `history`. `--contracts runtime` does not check such a clause (`W0026`).
+- **A sort can promise to keep the numbers, and the compiler proves it.**
+  - `ensures xs.toList.sorted() == old(xs.toList.sorted())`: a `sort` that fills the array with zeros no longer passes.
+  - It works for arrays of whole numbers and `Char` whose elements are swapped.
+
+### Changed
+
+- **`@Verified` also asks what a returned array holds, and wants an `ensures` on a method that writes into one** (`E0137`).
+- **A contract that top-level code may break is reported at the call.** Before: at line 1, as `'start'`.
+
 ## [0.173.0] - 2026-12-28
 
 ### Breaking

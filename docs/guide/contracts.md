@@ -165,6 +165,7 @@ A proof is only as good as the clause. This one is kept by a `sort` that fills t
 /** Puts the numbers in order, smallest first. */
 def sort(xs: Int[]): void
   ensures (0..<xs.length).all { i -> (i..<xs.length).all { j -> xs[i] <= xs[j] } }
+{ ... }
 ```
 
 `onion audit` shows the specification, without the bodies, to an AI model. The model must write an

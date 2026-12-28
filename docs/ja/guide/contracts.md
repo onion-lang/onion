@@ -163,6 +163,7 @@ For example when balance() = 9 or 8.
 /** Puts the numbers in order, smallest first. */
 def sort(xs: Int[]): void
   ensures (0..<xs.length).all { i -> (i..<xs.length).all { j -> xs[i] <= xs[j] } }
+{ ... }
 ```
 
 `onion audit` は、本体を抜いた仕様だけをAIモデルに見せます。モデルは「明らかにおかしいのに、証明は通る実装」を

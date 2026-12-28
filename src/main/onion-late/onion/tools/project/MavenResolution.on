@@ -180,7 +180,11 @@ public:
         foreach node in report.getUnresolvedDependencies() {
           val id = node.getId()
           val answers = RepositoryAnswers::to(roots(repositories), id.getOrganisation(), id.getName(), id.getRevision())
-          if !answers.isEmpty() { problems.addAll(answers); break }
+          if !answers.isEmpty() {
+            answers.add(0, id.getOrganisation() + ":" + id.getName() + ":" + id.getRevision() + " was not served:")
+            problems.addAll(0, answers)
+            break
+          }
         }
         throw new IOException(String::join("\n", problems))
       }

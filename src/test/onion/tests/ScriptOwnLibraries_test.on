@@ -61,6 +61,9 @@ public:
         val said = errors(() -> ScriptRunner::runMain([script.toString()].toArray(new String[0])))
         assert(said.contains("Could not resolve dependencies"), said)
         assert(said.contains("127.0.0.1 answered HTTP 429"), said)
+        val notFound = said.indexOf("not found")
+        assert(notFound < 0 || said.indexOf("answered HTTP 429") < notFound, "the 429 comes first: " + said)
+        assert(said.contains("https://maven-central.storage-download.googleapis.com/maven2/"), said)
       } finally {
         server.stop(0)
       }

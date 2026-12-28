@@ -13,9 +13,10 @@ import {
  */
 final class RepositoryAnswers {
   static val WAIT: Int = 5000
+  static val MIRROR: String = "https://maven-central.storage-download.googleapis.com/maven2/"
 
   static def meaning(status: Int): String =
-    if status == 429 { "too many requests; try again later, or add a mirror as a repository" }
+    if status == 429 { "too many requests; try again later, or add the mirror below" }
     else if status == 401 || status == 403 { "access refused" }
     else if status >= 500 { "the server failed; try again later" }
     else { "no library" }
@@ -49,6 +50,10 @@ public:
     foreach root in roots {
       val said = answer(root, path)
       if said != null { lines.add("  " + said) }
+    }
+    if lines.stream().anyMatch { line -> line.contains("HTTP 429") } {
+      lines.add("  A mirror of Maven Central: " + MIRROR)
+      lines.add("  (onion.toml: [[repositories]] url = \"" + MIRROR + "\"; a script: //> using repository \"" + MIRROR + "\")")
     }
     return lines
   }

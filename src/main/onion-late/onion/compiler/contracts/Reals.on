@@ -1,0 +1,401 @@
+module onion.compiler.contracts
+
+import {
+  java.lang.Double as JDouble
+  java.lang.Float as JFloat
+  java.lang.Long as JLong
+  java.util.ArrayList
+  java.util.HashSet
+}
+
+/** One calculation: `op` names it, `args` are what it takes and `result` what it gives. */
+record RealCall(op: RealOp, args: List[Word], result: Word)
+
+/** What a word holds: a Float, a Double, or a whole number of `width` bits. */
+record RealKind(real: Boolean, width: Int)
+
+/** `grows[i]` is 1 when more of argument i gives more, and -1 when it gives less. With `sizes`, all of that is said without signs. */
+record RealOp(name: String, takes: RealKind, gives: RealKind, grows: List[Int], sizes: Boolean, strict: Boolean)
+
+/**
+ * Float and Double as the JVM has them, by their bits. Comparing, `-x` and `abs` are exact. A result that is rounded
+ * is an unknown that is tied down by what holds of every such calculation: its sign, when it is NaN, and that rounding never
+ * turns an order around. Where an example of the solver's goes against the real result, that result is
+ * looked up and said too, for all greater and all smaller arguments. So a proof is a proof, and an
+ * example that `refine` has nothing to say against is one that really happens.
+ */
+final class Reals(val words: Words) {
+  /** Results looked up in one method. */
+  static val MOST: Int = 100
+  val gates: Circuit = words.circuit()
+  val met: ArrayList[RealCall] = new ArrayList[RealCall]()
+  val known: HashSet[String] = new HashSet[String]()
+  val done: HashSet[String] = new HashSet[String]()
+  var looked: Int = 0
+
+public:
+  static def of(width: Int): RealKind = new RealKind(true, width)
+  static def whole(width: Int): RealKind = new RealKind(false, width)
+
+  def constant(value: Double, width: Int): Word =
+    if width == 64 { words.constant(64, JDouble::doubleToRawLongBits(value)) } else { words.constant(32, JFloat::floatToRawIntBits(value as Float) as Long) }
+
+  // ---- exact -----------------------------------------------------------------------------
+
+  /** `x` without its sign, as a whole number: a greater one is a greater number. */
+  def size(x: Word): Word {
+    if x.isConstant() { return words.constant(x.width, x.constant() & Reals::greatest(x.width)) }
+    return both(x, (w) -> size(w)) ?: words.named(x.width, "size " + x.id(), () -> {
+      val out = java.util.Arrays::copyOf(words.bits(x), x.width)
+      out[x.width - 1] = gates.fls
+      out
+    })
+  }
+
+  def isNegative(x: Word): Int = words.bits(x)[x.width - 1]
+  def isNaN(x: Word): Int = words.less(infinite(x.width), size(x))
+  def isInfinite(x: Word): Int = words.eq(infinite(x.width), size(x))
+  def isZero(x: Word): Int = words.eq(size(x), words.constant(x.width, 0L))
+
+  /** A whole number that is in the same order as `x`; -0.0 and 0.0 give the same. */
+  def order(x: Word): Word {
+    if x.isConstant() {
+      val all = Reals::greatest(x.width)
+      val size = x.constant() & all
+      return words.constant(x.width, if (x.constant() & ~all) != 0L { -size } else { size })
+    }
+    return both(x, (w) -> order(w)) ?: words.named(x.width, "order " + x.id(), () -> gates.mux(isNegative(x), gates.neg(words.bits(size(x))), words.bits(size(x))))
+  }
+
+  def isLess(a: Word, b: Word): Int = gates.conj(numbers(a, b), words.less(order(a), order(b)))
+  def isAtMost(a: Word, b: Word): Int = gates.conj(numbers(a, b), -words.less(order(b), order(a)))
+  def isEqual(a: Word, b: Word): Int = gates.conj(numbers(a, b), words.eq(order(a), order(b)))
+
+  def negated(x: Word): Word {
+    val top = ~Reals::greatest(x.width)
+    if x.isConstant() { return words.constant(x.width, x.constant() ^ top) }
+    return both(x, (w) -> negated(w)) ?: words.named(x.width, "minus " + x.id(), () -> {
+      val out = java.util.Arrays::copyOf(words.bits(x), x.width)
+      out[x.width - 1] = -out[x.width - 1]
+      out
+    })
+  }
+
+  /** `Math.max` or `Math.min`: NaN when either is, and 0.0 is greater than -0.0. */
+  def extreme(a: Word, b: Word, greatest: Boolean): Word {
+    val less = gates.disj(isLess(a, b), gates.conj(gates.conj(isZero(a), isZero(b)), isNegative(a)))
+    val chosen = words.choose(if greatest { less } else { -less }, b, a)
+    return words.choose(isNaN(a), a, words.choose(isNaN(b), b, chosen))
+  }
+
+  // ---- rounded ---------------------------------------------------------------------------
+
+  static def plus(width: Int): RealOp = new RealOp("+", of(width), of(width), [1, 1], false, false)
+  static def times(width: Int): RealOp = new RealOp("*", of(width), of(width), [1, 1], true, false)
+  static def over(width: Int): RealOp = new RealOp("/", of(width), of(width), [1, -1], true, false)
+  static def rest(width: Int): RealOp = new RealOp("%", of(width), of(width), [], false, false)
+  /** From one kind of number to another. A Double holds every Int and every Float as it is. */
+  static def cast(from: RealKind, to: RealKind): RealOp =
+    new RealOp("as", from, to, [1], false, from.width() < to.width() && to.real())
+  /** `sqrt`, `floor`, `ceil`, `rint`; `round` gives a whole number. */
+  static def rounded(name: String, width: Int): RealOp =
+    new RealOp(name, of(width), if name == "round" { whole(width) } else { of(width) }, [1], false, false)
+
+  /** The result of `op`; `make` gives the unknown that stands for it. */
+  def call(op: RealOp, given: List[Word], make: () -> Word): Word {
+    var constant = true
+    foreach a in given { if !a.isConstant() { constant = false } }
+    if constant { return words.constant(op.gives().width(), Reals::compute(op, given[0].constant(), given[given.size() - 1].constant())) }
+    if op.name() == "*" {
+      // `a * 2.0` is `a + a`, to the last bit.
+      foreach (a, b) in [given[0]: given[1], given[1]: given[0]] {
+        if b.id() == constant(2.0, b.width).id() { return call(plus(b.width), [a, a], make) }
+      }
+    }
+    // `a + b` and `b + a` are one number.
+    val args = if (op.name() == "+" || op.name() == "*") && given[0].id().compareTo(given[1].id()) > 0 { java.util.Arrays::asList(given[1], given[0]) } else { given }
+    val name = "real " + op.name() + op.takes() + op.gives()
+    val r = words.apply(name, args, op.gives().width(), make)
+    if known.add(name + " " + r.id()) {
+      met.add(new RealCall(op, args, r))
+      describe(op, args[0], args[args.size() - 1], r)
+    }
+    return r
+  }
+
+  /** Whether the example `model` has some result of this kind in it. */
+  def isAsked(c: RealCall): Boolean {
+    foreach b in words.bits(c.result()) { if gates.wasAsked(b) { return true } }
+    return false
+  }
+
+  /**
+   * Says more about each result that is not the real one in the example `model`. Gives what the arguments were
+   * there, as conditions; an empty list when every result is right.
+   */
+  def refine(model: Boolean[]): List[Int] {
+    var all = gates.upToDate(model)
+    val pins = new ArrayList[Int]()
+    foreach c in new ArrayList[RealCall](met) {
+      if !isAsked(c) { continue }
+      val values = new ArrayList[Word]()
+      foreach a in c.args() {
+        val bits = words.bits(a)
+        all = gates.upToDate(all)
+        values.add(words.constant(a.width, gates.valueOf(all, bits)))
+      }
+      val got = words.constant(c.result().width, gates.valueOf(all, words.bits(c.result())))
+      val right = words.constant(got.width, Reals::compute(c.op(), values[0].constant(), values[values.size() - 1].constant()))
+      if got.id() == right.id() || c.op().gives().real() && isNaN(got) == gates.tru && isNaN(right) == gates.tru { continue }
+      for var i: Int = 0; i < values.size(); i++ { pins.add(same(c.args()[i], values[i])) }
+      if looked < MOST {
+        looked += 1
+        look(c, values, right)
+        all = gates.upToDate(all)
+      }
+    }
+    return pins
+  }
+
+  /** Whether `refine` may still say something new. */
+  def isExhausted(): Boolean = looked >= MOST
+
+  /** What the JVM gives, as bits. */
+  static def compute(op: RealOp, a: Long, b: Long): Long {
+    val from = op.takes()
+    val to = op.gives()
+    if from.real() && to.real() && from.width() == 32 && to.width() == 32 {
+      val x = JFloat::intBitsToFloat(a as Int)
+      val y = JFloat::intBitsToFloat(b as Int)
+      val r: Float = op.name() match {
+        case "+" => x + y
+        case "*" => x * y
+        case "/" => x / y
+        case "%" => x % y
+        case _ => Reals::roundedTo(op.name(), x as Double) as Float
+      }
+      return JFloat::floatToRawIntBits(r) as Long
+    }
+    if op.name() == "round" {
+      return if from.width() == 32 { Math::round(JFloat::intBitsToFloat(a as Int)) as Long } else { Math::round(JDouble::longBitsToDouble(a)) }
+    }
+    if op.name() == "as" {
+      if !from.real() {
+        val whole = if from.width() == 32 { (a as Int) as Long } else { a }
+        return if to.width() == 32 { JFloat::floatToRawIntBits(whole as Float) as Long } else { JDouble::doubleToRawLongBits(whole as Double) }
+      }
+      val x: Double = if from.width() == 32 { JFloat::intBitsToFloat(a as Int) as Double } else { JDouble::longBitsToDouble(a) }
+      if !to.real() { return if to.width() == 32 { (x as Int) as Long } else { x as Long } }
+      return if to.width() == 32 { JFloat::floatToRawIntBits(x as Float) as Long } else { JDouble::doubleToRawLongBits(x) }
+    }
+    val x = JDouble::longBitsToDouble(a)
+    val y = JDouble::longBitsToDouble(b)
+    return JDouble::doubleToRawLongBits(op.name() match {
+      case "+" => x + y
+      case "*" => x * y
+      case "/" => x / y
+      case "%" => x % y
+      case _ => Reals::roundedTo(op.name(), x)
+    })
+  }
+
+private:
+  static def greatest(width: Int): Long = if width == 64 { JLong::MAX_VALUE } else { (1L << (width - 1)) - 1L }
+  static def roundedTo(name: String, x: Double): Double = name match {
+    case "sqrt" => Math::sqrt(x)
+    case "floor" => Math::floor(x)
+    case "ceil" => Math::ceil(x)
+    case _ => Math::rint(x)
+  }
+
+  def infinite(width: Int): Word = constant(JDouble::POSITIVE_INFINITY, width)
+  def numbers(a: Word, b: Word): Int = gates.conj(-isNaN(a), -isNaN(b))
+  /** For `if c { x } else { y }`, the same of what is made from x and from y. */
+  def both(x: Word, make: (Word) -> Word): Word? {
+    val c = words.choiceOf(x)
+    return if c == null { null } else { words.choose(c.condition(), make(c.first()), make(c.second())) }
+  }
+  def same(a: Word, b: Word): Int = gates.eq(words.bits(a), words.bits(b))
+  def law(condition: Int, then: Int): void { words.law(gates.disj(-condition, then)) }
+  def atMost(a: Word, b: Word): Int = -words.less(b, a)
+
+  /** What holds of every calculation of this kind. */
+  def describe(op: RealOp, a: Word, b: Word, r: Word): void {
+    val from = op.takes().width()
+    val to = op.gives().width()
+    val none = words.constant(to, 0L)
+    val one = size(constant(1.0, to))
+    if !op.takes().real() {
+      // From a whole number: never NaN, and at least one away from zero.
+      val zero = words.constant(from, 0L)
+      law(gates.tru, -isNaN(r))
+      law(words.eq(a, zero), same(r, none))
+      law(words.less(zero, a), atMost(one, order(r)))
+      law(words.less(a, zero), atMost(order(r), words.neg(one)))
+      law(gates.tru, atMost(size(r), size(constant(if from == 32 { 2147483648.0 } else { 9223372036854775808.0 }, to))))
+      return
+    }
+    val nan = isNaN(a)
+    if !op.gives().real() {
+      law(nan, same(r, none))
+      law(gates.conj(-nan, atMost(words.constant(from, 0L), order(a))), atMost(none, r))
+      law(gates.conj(-nan, atMost(order(a), words.constant(from, 0L))), atMost(r, none))
+      if op.name() == "as" { law(gates.conj(-nan, words.less(size(a), size(constant(1.0, from)))), same(r, none)) }
+      return
+    }
+    val zero = words.constant(from, 0L)
+    val number = -isNaN(r)
+    op.name() match {
+      case "+" =>
+        val x = order(a)
+        val y = order(b)
+        val clash = gates.conj(gates.conj(isInfinite(a), isInfinite(b)), gates.xor(isNegative(a), isNegative(b)))
+        iff(isNaN(r), gates.disj(gates.disj(nan, isNaN(b)), clash))
+        foreach (p, q) in [x: y, y: x] {
+          law(gates.conj(number, atMost(zero, q)), atMost(p, order(r)))
+          law(gates.conj(number, atMost(q, zero)), atMost(order(r), p))
+        }
+        // The sign is that of the exact sum, which is never rounded to zero.
+        val minus = words.neg(y)
+        law(gates.conj(number, words.less(minus, x)), words.less(zero, order(r)))
+        law(gates.conj(number, words.less(x, minus)), words.less(order(r), zero))
+        law(gates.conj(number, words.eq(x, minus)), words.eq(order(r), zero))
+        // No sum is greater than twice the greater number, and doubling only moves the exponent.
+        val greater = words.choose(words.less(size(a), size(b)), size(b), size(a))
+        law(gates.conj(finite(a), finite(b)), atMost(size(r), words.add(greater, step(from, 1L))))
+        // The smallest numbers are whole numbers of one tiny unit.
+        val tiny = words.constant(32, 0L)
+        law(gates.conj(words.eq(exponent(a), tiny), words.eq(exponent(b), tiny)), words.eq(order(r), words.add(x, y)))
+      case "*" =>
+        iff(isNaN(r), gates.disj(gates.disj(nan, isNaN(b)), gates.disj(gates.conj(isInfinite(a), isZero(b)), gates.conj(isZero(a), isInfinite(b)))))
+        iffWhen(number, isNegative(r), gates.xor(isNegative(a), isNegative(b)))
+        law(gates.conj(number, gates.disj(isZero(a), isZero(b))), isZero(r))
+        foreach (p, q) in [a: b, b: a] {
+          law(gates.conj(number, atMost(size(q), one)), atMost(size(r), size(p)))
+          law(gates.conj(number, atMost(one, size(q))), atMost(size(p), size(r)))
+        }
+        halved(a, b, r, -1L)
+        halved(b, a, r, -1L)
+        val sum = words.add(exponent(a), exponent(b))
+        val most = words.sub(sum, words.constant(32, if from == 64 { 1021L } else { 125L }))
+        law(gates.conj(finite(a), finite(b)), gates.disj(atMost(exponent(r), most), atMost(exponent(r), words.constant(32, 1L))))
+      case "/" =>
+        iff(isNaN(r), gates.disj(gates.disj(nan, isNaN(b)), gates.disj(gates.conj(isInfinite(a), isInfinite(b)), gates.conj(isZero(a), isZero(b)))))
+        iffWhen(number, isNegative(r), gates.xor(isNegative(a), isNegative(b)))
+        halved(b, a, r, 1L)
+        law(gates.conj(number, gates.disj(isZero(a), isInfinite(b))), isZero(r))
+        law(gates.conj(number, gates.disj(isZero(b), isInfinite(a))), isInfinite(r))
+        law(gates.conj(number, atMost(one, size(b))), atMost(size(r), size(a)))
+        law(gates.conj(number, atMost(size(b), one)), atMost(size(a), size(r)))
+        law(gates.conj(number, atMost(size(a), size(b))), atMost(size(r), one))
+        law(gates.conj(number, atMost(size(b), size(a))), atMost(one, size(r)))
+      case "%" =>
+        iff(isNaN(r), gates.disj(gates.disj(nan, isNaN(b)), gates.disj(isInfinite(a), isZero(b))))
+        iffWhen(number, isNegative(r), isNegative(a))
+        law(number, gates.conj(words.less(size(r), size(b)), atMost(size(r), size(a))))
+        law(gates.conj(number, words.less(size(a), size(b))), words.eq(size(r), size(a)))
+      case "sqrt" =>
+        iff(isNaN(r), gates.disj(nan, words.less(order(a), zero)))
+        law(number, atMost(none, order(r)))
+        law(gates.conj(number, atMost(size(a), one)), gates.conj(atMost(size(a), size(r)), atMost(size(r), one)))
+        law(gates.conj(number, atMost(one, size(a))), gates.conj(atMost(size(r), size(a)), atMost(one, size(r))))
+      case _ =>
+        iff(isNaN(r), nan)
+        iffWhen(number, isNegative(r), isNegative(a))
+        if op.name() == "floor" { law(number, atMost(order(r), order(a))) }
+        if op.name() == "ceil" { law(number, atMost(order(a), order(r))) }
+    }
+  }
+
+  /** `n` powers of two, in the bits of a number that is not too small. */
+  def step(width: Int, n: Long): Word = words.constant(width, n << (if width == 64 { 52 } else { 23 }))
+
+  /** `r` is `x / 2.0`, `x / 4.0`, ... or `x * 0.5`, ...: exact, but for the smallest numbers. */
+  def halved(by: Word, x: Word, r: Word, sign: Long): void {
+    if !by.isConstant() || by.constant() < 0L || by.width == 32 && by.constant() > 0x7fffffffL { return }
+    val low = if by.width == 64 { 52 } else { 23 }
+    if (by.constant() & ((1L << low) - 1L)) != 0L { return }
+    val times = ((by.constant() >> low) - (if by.width == 64 { 1023L } else { 127L })) * sign
+    if times <= 0L || times > 60L { return }
+    law(gates.conj(finite(x), words.less(words.constant(32, times), exponent(x))), words.eq(size(r), words.sub(size(x), step(x.width, times))))
+    if times == 1L {
+      val twice = words.add(size(r), size(r))
+      val one = words.constant(x.width, 1L)
+      law(atMost(exponent(x), words.constant(32, 1L)), gates.conj(atMost(twice, words.add(size(x), one)), atMost(size(x), words.add(twice, one))))
+    }
+  }
+
+  def iff(a: Int, b: Int): void { words.law(-gates.xor(a, b)) }
+  def iffWhen(condition: Int, a: Int, b: Int): void { law(condition, -gates.xor(a, b)) }
+  def finite(x: Word): Int = words.less(size(x), infinite(x.width))
+
+  /** The power of two in `x`, as it is stored. */
+  def exponent(x: Word): Word {
+    val low = if x.width == 64 { 52 } else { 23 }
+    val out = words.named(32, "exponent " + x.id(), () -> {
+      val bits = gates.constant(32, 0L)
+      for var i: Int = low; i < x.width - 1; i++ { bits[i - low] = words.bits(x)[i] }
+      bits
+    })
+    return out
+  }
+
+  /** The number that `op` goes up and down with. */
+  def rank(op: RealOp, x: Word, real: Boolean): Word = if !real { x } else if op.sizes() { size(x) } else { order(x) }
+
+  /** `right` is what `c` gives for `values`: said for them, and for all that are greater, and for all that are smaller. */
+  def look(c: RealCall, values: List[Word], right: Word): void {
+    val op = c.op()
+    val real = op.gives().real()
+    var exactly = gates.tru
+    for var i: Int = 0; i < values.size(); i++ { exactly = gates.conj(exactly, same(c.args()[i], values[i])) }
+    val isNumber = !real || isNaN(right) == gates.fls
+    law(exactly, if isNumber { same(c.result(), right) } else { isNaN(c.result()) })
+    if !isNumber || op.grows().isEmpty() { return }
+    var above = if real { -isNaN(c.result()) } else { gates.tru }
+    var below = above
+    for var i: Int = 0; i < values.size(); i++ {
+      val x = rank(op, c.args()[i], op.takes().real())
+      val v = rank(op, values[i], op.takes().real())
+      if op.takes().real() {
+        above = gates.conj(above, -isNaN(c.args()[i]))
+        below = gates.conj(below, -isNaN(c.args()[i]))
+      }
+      val up = op.grows()[i] > 0
+      above = gates.conj(above, if up { atMost(v, x) } else { atMost(x, v) })
+      below = gates.conj(below, if up { atMost(x, v) } else { atMost(v, x) })
+    }
+    law(above, atMost(rank(op, right, real), rank(op, c.result(), real)))
+    law(below, atMost(rank(op, c.result(), real), rank(op, right, real)))
+    foreach other in new ArrayList[RealCall](met) { if other !== c && isAsked(other) { together(c, other) } }
+  }
+
+  /** Two calculations of one kind: greater arguments give a result that is not smaller. */
+  def together(a: RealCall, b: RealCall): void {
+    val op = a.op()
+    if op.name() + op.takes() + op.gives() != b.op().name() + b.op().takes() + b.op().gives() { return }
+    val real = op.gives().real()
+    // `a + b` against `c + d`, and against `d + c`.
+    val orders = if a.args().size() == 2 && op.grows()[0] == op.grows()[1] { 2 } else { 1 }
+    for var turn: Int = 0; turn < orders; turn++ {
+      foreach (p, q) in [a: b, b: a] {
+        if !done.add(p.result().id() + " " + q.result().id() + " " + turn) { continue }
+        var greater = if real { gates.conj(-isNaN(p.result()), -isNaN(q.result())) } else { gates.tru }
+        var same = gates.tru
+        for var i: Int = 0; i < p.args().size(); i++ {
+          val x = p.args()[i]
+          val y = q.args()[if turn == 0 { i } else { 1 - i }]
+          if op.takes().real() { greater = gates.conj(greater, numbers(x, y)) }
+          val low = rank(op, if op.grows()[i] > 0 { x } else { y }, op.takes().real())
+          val high = rank(op, if op.grows()[i] > 0 { y } else { x }, op.takes().real())
+          greater = gates.conj(greater, atMost(low, high))
+          same = gates.conj(same, words.eq(low, high))
+        }
+        val r = rank(op, p.result(), real)
+        val s = rank(op, q.result(), real)
+        law(greater, atMost(r, s))
+        if op.strict() { law(gates.conj(greater, -same), words.less(r, s)) }
+      }
+    }
+  }
+}

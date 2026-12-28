@@ -135,6 +135,43 @@ def sort(xs: Int[]): void
 [`run/VerifiedSearch.on`](https://github.com/onion-lang/onion/blob/main/run/VerifiedSearch.on)
 に、整列と二分探索の例があります。どちらも、あらゆる長さの配列について証明されます。
 
+## 文字列と `Double`
+
+文字列の長さ、文字、何で始まり、何で終わり、何を含むかを約束できます。
+
+```onion
+def path(dir: String, name: String): String
+  ensures result.startsWith(dir) && result.endsWith(name) && result.contains("/")
+  = if dir.endsWith("/") { dir + name } else { dir + "/" + name }
+
+def twoDigits(n: Int): String
+  requires 0 <= n && n < 100
+  ensures result.length() == 2
+  = if n < 10 { "0#{n}" } else { "#{n}" }
+```
+
+- `+`、`"#{n}"`、`s[1..3]`、`substring`、`charAt`、`indexOf`、`repeat`、`trim` を追います。
+- `trim` でわかるのは、文字列が長くならないことだけです。`split`、`replace`、`toUpperCase`、`format` の
+  結果はわかりません。
+
+`Double` と `Float` は、丸めや無限大、`NaN` も含めて実際のとおりに扱います。そのため、次のコードには
+間違いが見つかります。
+
+```onion
+def discounted(price: Double, rate: Double): Double
+  requires price >= 0.0 && 0.0 <= rate && rate <= 1.0
+  ensures 0.0 <= result && result <= price
+  = price * (1.0 - rate)
+```
+
+```text
+warning W0028: 'discounted' can break its ensures: for example when price = Infinity, rate = 1.0, result = NaN.
+```
+
+- `requires` に `price <= 1.0e9` のような上限を足すと、証明できます。
+- 符号、大小の比較、範囲は証明できます。`a + 0.1 - 0.1 == a` のようにぴったり等しいという約束は、
+  成り立たないことがよくあります。そのときは、成り立たない数を示します。
+
 ## `@Verified`: 抜けのない仕様
 
 `ensures true` のような空の約束は、簡単に守れてしまいます。クラスに `@Verified` を付けると、
@@ -254,10 +291,11 @@ Auditor: codex (OpenAI). Author: claude.
 コンパイラは次のものを追います。
 
 - `Int`、`Long`、`Short`、`Byte`、`Char`、`Boolean`。桁あふれもJVMと同じに扱います
-- フィールド、配列、レコード、enum、`null`、`String` の長さ
+- `String`、`Double`、`Float`。範囲は[上で説明したとおり](#double)です
+- フィールド、配列、レコード、enum、`null`
 - `if`、`match`、ループ、途中の `return`、`break`、`throw`、呼び出し、再帰
 
-`Float` と `Double` の計算、`try` の後の状態、`Map` の要素、`List` に追加した後の中身、関数値の動作は追いません。
+`try` の後の状態、`Map` の要素、`List` に追加した後の中身、関数値の動作は追いません。
 これらに左右される節は「証明できない」と報告します。証明できたことにはしません。
 
 証明の意味は「メソッドが戻る**なら**、節が成り立つ」です。次のことは対象外です。

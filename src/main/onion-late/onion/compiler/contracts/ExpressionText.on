@@ -37,6 +37,9 @@ public:
         val desc: Object = n.typeRef().desc()
         if !(desc is AST.ReferenceType) { return "..." }
         return (desc as AST.ReferenceType).name() + "::" + n.name() + arguments(n.argsList())
+      case n: AST.DoubleLiteral => return "" + n.value()
+      case n: AST.FloatLiteral => return n.value() + "f"
+      case n: AST.CharacterLiteral if n.value() >= ' ' && n.value() <= '~' && n.value() != '\'' && n.value() != '\\' => return "'" + n.value() + "'"
       case n: AST.MemberSelection =>
         return (if n.target() == null { "" } else { of(n.target()) + "." }) + n.name()
       case n: AST.IfExpression =>

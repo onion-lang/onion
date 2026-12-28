@@ -142,12 +142,12 @@ private:
       case w: TypedAST.SetField => out.kinds.add(ProgramFacts::field(w.field()))
       case w: TypedAST.SetStaticField => out.kinds.add(ProgramFacts::field(w.field()))
       case w: TypedAST.SetArray => out.kinds.add(ARRAYS)
-      case c: TypedAST.Call => called(c.method(), c.target(), joined(c.target(), c.parameters()), out, left, seen)
+      case c: TypedAST.Call => if ProgramFacts::textParts(c) == null { called(c.method(), c.target(), joined(c.target(), c.parameters()), out, left, seen) }
       case c: TypedAST.SafeCall => called(c.method(), c.target(), joined(c.target(), c.parameters()), out, left, seen)
       case c: TypedAST.CallSuper => called(c.method(), c.target(), joined(c.target(), c.params()), out, left, seen)
       case c: TypedAST.CallStatic => if !ProgramFacts::onlyLooks(c) { called(c.method(), null, Arrays::asList(c.parameters()), out, left, seen) }
       case c: TypedAST.SafeStaticExtensionCall => out.everything = true
-      case c: TypedAST.NewObject => if !ProgramFacts::isRange(c) { constructed(c.constructor(), Arrays::asList(c.parameters()), out, left, seen) }
+      case c: TypedAST.NewObject => if !ProgramFacts::isRange(c) && !(nameOf(c.`type`()) == "java.lang.StringBuilder" && c.parameters().length == 0) { constructed(c.constructor(), Arrays::asList(c.parameters()), out, left, seen) }
       case t: TypedAST.Try => if t.resources() != null && t.resources().length > 0 { out.everything = true }
       case _ => return
     }
@@ -211,6 +211,37 @@ public:
     while inner is TypedAST.AsInstanceOf && !((inner as TypedAST.AsInstanceOf).target().`type`() is TypedAST.BasicType) { inner = (inner as TypedAST.AsInstanceOf).target() }
     return inner
   }
+
+  /**
+   * What `"#{a}: #{b}"` puts in one text: it is `new StringBuilder().append(a)...toString()` here. Null for any
+   * other term, and when a part is an object whose own `toString` would run.
+   */
+  static def textParts(n: TypedAST.Term): List[TypedAST.Term]? {
+    val out = new java.util.LinkedList[TypedAST.Term]()
+    var at = uncast(n)
+    while at is TypedAST.Call {
+      val c = at as TypedAST.Call
+      if nameOf(c.method().affiliation()) != "java.lang.StringBuilder" && c.method().name() != "toString" { return null }
+      if c.method().name() == "append" && c.parameters().length == 1 {
+        val part = uncast(c.parameters()[0])
+        if !isPlainlyWritten(part) { return null }
+        out.addFirst(part)
+      } else if c.method().name() != "toString" || c.parameters().length != 0 { return null }
+      at = uncast(c.target())
+    }
+    if !(at is TypedAST.NewObject) || n === at { return null }
+    val made = at as TypedAST.NewObject
+    return if nameOf(made.`type`()) == "java.lang.StringBuilder" && made.parameters().length == 0 { out } else { null }
+  }
+
+  /** A text, a number, a character or a Boolean, also in a box. */
+  static def isPlainlyWritten(t: TypedAST.Term): Boolean {
+    val tp = t.`type`()
+    return tp is TypedAST.BasicType && tp !== TypedAST.BasicType::VOID || tp.isNullType() ||
+      ["String", "Integer", "Long", "Short", "Byte", "Character", "Boolean", "Double", "Float"].contains(nameOf(bare(tp)).replace("java.lang.", ""))
+  }
+
+  static def isText(t: TypedAST.Type): Boolean = nameOf(bare(t)) == "java.lang.String"
 
   static def isList(t: TypedAST.Type): Boolean = nameOf(bare(t)).startsWith("java.util.") && nameOf(bare(t)).endsWith("List")
 

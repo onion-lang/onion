@@ -26,6 +26,17 @@
    ./scripts/changelog/changelog.on cut 0.2.0
    ```
 
+   リリースページの本文は、リポジトリから作られます。手で貼る必要はありません。リリースの前に、
+   特に伝えたいことを `docs/releases/0.2.0.md` に書き、通常の PR で入れます。ページには、この
+   ファイル、変更履歴の項目、PR の一覧が順に載ります。ファイルがなければ、変更履歴の項目から
+   始まります。本文は `./scripts/changelog/changelog.on notes 0.2.0` で確かめられます。
+
+   公開済みのページを直すときは、`main` のファイルを変えてから、ページを書き直します。
+
+   ```bash
+   gh workflow run release-notes.yml -f version=v0.2.0 --ref main
+   ```
+
    GitHub は、長い Markdown をただの文字として表示します。`CHANGELOG.md` が 200 KB を
    超えたとコマンドが知らせたら、古い版を `changelog/` のファイルに移します。
 
@@ -72,7 +83,7 @@
    - タグがチェックアウトしたコミットを指していることの確認
    - fat jarの動作確認
    - SHA-256チェックサムの生成
-   - 成果物と自動生成ノート付きGitHubリリースの作成
+   - 成果物付きGitHubリリースの作成と、ノートの書き込み（手順 3）
    - その後、別のジョブで `org.onion-lang:onion` と `org.onion-lang:onion-llm` を
      Maven Central に公開（[Maven Central への公開](#publishing-to-maven-central)を参照。
      シークレットが揃うまでは notice を残すだけ）

@@ -27,6 +27,17 @@ The release version comes from the Git tag pointing at HEAD in a clean checkout.
    ./scripts/changelog/changelog.on cut 0.2.0
    ```
 
+   The release page takes its text from the repository, so nobody pastes it. Before the release,
+   write what matters most in `docs/releases/0.2.0.md`, in a normal PR. The page shows that file,
+   then the changelog entries, then the pull requests. Without the file it starts at the entries.
+   See the text with `./scripts/changelog/changelog.on notes 0.2.0`.
+
+   To correct a published page, change the file on `main` and write the page again:
+
+   ```bash
+   gh workflow run release-notes.yml -f version=v0.2.0 --ref main
+   ```
+
    GitHub shows a long Markdown file as plain text. When the command says that
    `CHANGELOG.md` is over 200 KB, move the oldest releases into a file in `changelog/`.
 
@@ -72,7 +83,7 @@ The release version comes from the Git tag pointing at HEAD in a clean checkout.
    - verify the release tag points at the checked-out commit,
    - smoke-test the fat jar,
    - generate SHA-256 checksums,
-   - create a GitHub Release with the artifacts and auto-generated notes.
+   - create a GitHub Release with the artifacts, and write its notes (step 3).
    - then, in a separate job, publish `org.onion-lang:onion` and `org.onion-lang:onion-llm`
      to Maven Central (see [Publishing to Maven Central](#publishing-to-maven-central);
      until its secrets exist this job only leaves a notice).

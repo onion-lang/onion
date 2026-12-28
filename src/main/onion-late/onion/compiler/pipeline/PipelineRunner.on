@@ -149,7 +149,8 @@ public:
     ctx.setRewrittenUnits(rewritten)
 
     val typed = runPhase(phases.typing(), rewritten, ctx)
-    if typed == null { return failed(ctx, request) }
+    // Rewriting may have recorded errors and gone on, so that typing reports the rest (#4225).
+    if typed == null || ctx.diagnostics().hasErrors() { return failed(ctx, request) }
     ctx.setTypedClasses(typed.classes())
     ctx.setTypedBindings(typed.typedBindings())
     ctx.addWarnings(typed.warnings())

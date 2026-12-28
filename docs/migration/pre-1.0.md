@@ -35,6 +35,8 @@ It has no rule for these changes, because the fix is a choice only you can make:
 - **A `var` keeps the type it was given** (E0000 at a later assignment). Give it a wider declared type, such as `var r: Result[Object, String]`. Which type is right depends on what you assign later.
 - **A `match` on `null` throws** (`NullPointerException`, with no compile error). Add `case null => ...`. What a missing value should give is up to you. The compiler cannot see the `null`, as it comes only when the program runs.
 - **Narrowing and `is` count where they are used** (E0000 where a narrowed value goes into a wider list or variable). Declare the wider type, as the table in [Types that are found more exactly](#types-that-are-found-more-exactly) shows.
+- **A top-level `internal def` stays in its module** (E0005 or E0013 when another module calls it). Remove `internal`, or keep it and stop calling the function from outside. Only you know whether the function was meant to be shared.
+- **Your module's class comes before onion's** (`Server` after `import { geo.* }` is `geo.Server`, often with no error). Add `import { onion.Server }`, or rename your class. Only you know which `Server` each file means.
 
 ## Numbers
 

@@ -71,6 +71,7 @@ onion build [--verbose]
 onion run [--verbose] [-- <引数...>]
 onion test [--verbose] [--coverage] [--update-snapshots] [--report-xml <パス>] [<名前>...]
 onion check [--format text|json|github] [--deny-warnings] [<パス>...]
+onion audit [--with <エージェント>] [--model <名前>] [--author <エージェント>] [--rounds <n>] [--answer <ファイル>] <source.on>
 onion debug [--at <場所>] [--trace <関数>] [...] <source.on> | run | test
 onion explain <コード>
 onion mcp [--read-only]
@@ -254,6 +255,11 @@ Checked 12 file(s): 1 error(s), 0 warning(s)
 | `text` | 人が読む形式。既定です |
 | `json` | プログラム向け。`diagnostics` に、ファイル・位置・重大度・コード・メッセージが入ります |
 | `github` | GitHub Actions 向け。プルリクエストの該当行にメッセージが出ます |
+
+### `onion audit`
+
+ファイルの契約を別のAIモデルに見せ、契約が許してしまう誤った実装を探させます。
+[別のAIに仕様の穴を探させる](../guide/contracts.md#別のaiに仕様の穴を探させる)を参照してください。
 
 ### `onion debug`
 

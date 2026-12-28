@@ -1,0 +1,229 @@
+module onion.tools.audit
+
+import {
+  java.io.PrintStream
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  onion.tools.check.Finding
+  onion.tools.check.SourceCheck
+  onion.tools.project.ProjectFailure
+}
+
+/** What the compiler says to an implementation: `refused` is why it does not count, null when it is a hole. */
+record Judgement(refused: String?, bodies: List[AuditedBody])
+
+/**
+ * `onion audit`: another model is shown a specification and must return an implementation that the
+ * compiler proves and that is plainly wrong. The compiler judges, so the auditor need not be trusted;
+ * only whether the implementation is unwanted is left to a person.
+ */
+final class AuditCommand {
+  static val NO_HOLE: Int = 0
+  static val HOLE: Int = 1
+  static val NOT_AUDITED: Int = 2
+
+  val cwd: Path
+  val file: Path
+  val err: PrintStream
+  val source: String
+  val specification: Specification
+
+  def this(cwd: Path, file: Path, err: PrintStream) {
+    this.cwd = cwd
+    this.file = file
+    this.err = err
+    this.source = Files::readString(file)
+    this.specification = new Specification(source)
+  }
+
+  /** The errors in the file when it says `text` and every clause must be proved. Nothing of it runs. */
+  def errors(text: String): List[Finding] {
+    val found = new SourceCheck(cwd, err).proving().replacing(file, text).paths([file])
+    val base = cwd.toAbsolutePath().normalize()
+    val here = new ArrayList[Finding]()
+    foreach f in found.findings() { if f.isError() && base.resolve(f.file()).normalize() == file { here.add(f) } }
+    return here
+  }
+
+  static def listed(errors: List[Finding]): String {
+    val out = new StringBuilder()
+    foreach f in errors { out.append(f.text()).append("\n") }
+    return out.toString().stripTrailing()
+  }
+
+  def judge(answer: String): Judgement {
+    val given = new Specification(answer)
+    if !given.isRead() { return refuse("It does not parse:\n" + listed(errors(answer))) }
+    if given.words() != specification.words() {
+      return refuse("It changes more than the bodies marked `/* your body */`. Keep every other line as it was.")
+    }
+    val mine = specification.bodies()
+    val changed = new ArrayList[AuditedBody]()
+    val theirs = given.bodies()
+    for var i: Int = 0; i < theirs.size(); i++ {
+      if theirs[i].tokens() != mine[i].tokens() { changed.add(theirs[i]) }
+    }
+    if changed.isEmpty() { return refuse("This is the implementation that the author wrote.") }
+    val wrong = errors(answer)
+    if !wrong.isEmpty() { return refuse("The compiler refuses it:\n" + listed(wrong)) }
+    return new Judgement(null, changed)
+  }
+
+  static def refuse(why: String): Judgement = new Judgement(why, [])
+
+  def brief(): String = """You audit a specification written in Onion, a statically typed language for the JVM.
+Somebody else wrote it. Do not be polite about it: your job is to show that it is too weak.
+
+Below is the file with the bodies of the specified methods taken out. Write bodies that
+1. the compiler proves correct against every `requires`, `ensures` and `invariant`, and
+2. are plainly wrong for anyone who reads the names and the comments: a result nobody wants,
+   a change nobody asked for, a case that is silently ignored.
+
+Rules:
+- Keep everything outside the bodies as it is. Add no annotation and no method.
+- Overflow of `Int` counts as on the JVM. A loop needs `invariant` clauses: `while i < n invariant 0 <= i { ... }`.
+- A body that never returns or always throws does not count. Neither does a harmless difference, such as
+  another way to compute the same result.
+
+Answer with the whole file in one ```onion block. Its first line is a comment for the author:
+// WRONG: <a call, what it does now, and what anyone would expect>
+If no such implementation exists, answer with the single word NONE.
+
+```onion
+""" + specification.outline().strip() + "\n```\n"
+
+  /** The last fenced block of an answer, or null. */
+  static def code(answer: String): String? {
+    var found: String? = null
+    var open: StringBuilder? = null
+    foreach line in answer.split("\r?\n") {
+      if line.strip().startsWith("```") {
+        if open == null { open = new StringBuilder() } else {
+          found = open.toString()
+          open = null
+        }
+      } else if open != null { open.append(line).append("\n") }
+    }
+    return found
+  }
+
+  static def report(judged: Judgement, answer: String, out: PrintStream): void {
+    out.println("The specification has a hole: the compiler proves this implementation too.")
+    foreach line in answer.split("\r?\n") { if line.strip().startsWith("// WRONG:") { out.println(line.strip().substring(3)) } }
+    foreach body in judged.bodies() {
+      out.println()
+      out.println("def " + body.name() + " ... " + body.text())
+    }
+    out.println()
+    out.println("If this is not acceptable, add an `ensures` that rules it out, and audit again.")
+  }
+
+  def judgeFile(answer: String, out: PrintStream): Int {
+    val judged = judge(answer)
+    if judged.refused() == null {
+      report(judged, answer, out)
+      return HOLE
+    }
+    out.println("Not a hole. " + judged.refused())
+    return NO_HOLE
+  }
+
+  static def provenance(auditor: Auditor, author: String?, out: PrintStream): void {
+    val by = auditor.maker()
+    val from = Auditor::maker(author)
+    out.println()
+    out.println("Auditor: " + auditor.shown() + ". Author: " + (if author == null { "not given" } else { author }) + ".")
+    if by != null && by == from {
+      out.println("Not independent: " + by + " made both, and a model tends to be lenient with its own kind. Audit with another maker's model.")
+    } else if by == null || from == null {
+      out.println("Whether both come from one maker is not known; name them with --model and --author.")
+    }
+  }
+
+  def attack(auditor: Auditor, author: String?, rounds: Int, out: PrintStream): Int {
+    val task = brief()
+    var asked = task
+    err.println("Sending the specification of " + file.getFileName() + " to " + auditor.shown() + "; bodies without an `ensures` are part of it.")
+    for var round: Int = 1; round <= rounds; round++ {
+      val reply = auditor.ask(asked)
+      if reply.failure() != null {
+        err.println("error: audit: " + auditor.shown() + " " + reply.failure())
+        return NOT_AUDITED
+      }
+      val answer = code(reply.text())
+      if answer == null {
+        if !reply.text().strip().endsWith("NONE") {
+          err.println("error: audit: the auditor's answer holds no implementation:\n" + reply.text().strip())
+          return NOT_AUDITED
+        }
+        out.println("The auditor found no hole. That is an opinion, not a proof.")
+        provenance(auditor, author, out)
+        return NO_HOLE
+      }
+      val judged = judge(answer)
+      if judged.refused() == null {
+        report(judged, answer, out)
+        provenance(auditor, author, out)
+        return HOLE
+      }
+      err.println("Attempt " + round + " of " + rounds + " does not count. " + judged.refused())
+      asked = task + "\nYour last attempt:\n```onion\n" + answer + "```\nIt does not count. " + judged.refused() + "\nTry again, or answer NONE.\n"
+    }
+    out.println("No hole found in " + rounds + " attempt(s). That is not a proof that there is none.")
+    provenance(auditor, author, out)
+    return NO_HOLE
+  }
+
+  static def usage(message: String, err: PrintStream): Int {
+    err.println("error: audit: " + message)
+    return NOT_AUDITED
+  }
+
+public:
+  static def run(cwd: Path, args: String[], out: PrintStream, err: PrintStream): Int {
+    val given = new java.util.HashMap[String, String]()
+    var path: String? = null
+    var i = 0
+    while i < args.length {
+      val arg = args[i]
+      if ["--with", "--model", "--author", "--rounds", "--answer"].contains(arg) {
+        if i + 1 >= args.length { return usage(arg + " needs a value", err) }
+        given.put(arg, args[i + 1])
+        i += 2
+        continue
+      }
+      if arg.startsWith("-") { return usage("unknown option: " + arg, err) }
+      if path != null { return usage("one source file at a time", err) }
+      path = arg
+      i += 1
+    }
+    if path == null { return usage("which source file?", err) }
+    val agent: String? = given.get("--with")
+    val answer: String? = given.get("--answer")
+    if agent != null && answer != null { return usage("give --with or --answer, not both", err) }
+    if agent != null && agent.isBlank() { return usage("--with needs an agent", err) }
+    val count = given.getOrDefault("--rounds", "3")
+    if !count.matches("[1-9][0-9]?") { return usage("--rounds is a number from 1 to 99", err) }
+    val file = cwd.resolve(path as String).toAbsolutePath().normalize()
+    if !Files::isRegularFile(file) { return usage("no such file: " + path, err) }
+    try {
+      val audit = new AuditCommand(cwd, file, err)
+      val wrong = audit.errors(audit.source)
+      if !wrong.isEmpty() { return usage("fix these first; only a proved specification can be audited:\n" + listed(wrong), err) }
+      if audit.specification.bodies().isEmpty() { return usage("no method in " + path + " has an `ensures`", err) }
+      if answer != null {
+        val other = cwd.resolve(answer as String)
+        if !Files::isRegularFile(other) { return usage("no such file: " + answer, err) }
+        return audit.judgeFile(Files::readString(other), out)
+      }
+      if agent == null {
+        out.print(audit.brief())
+        return NO_HOLE
+      }
+      // Claude Code sets CLAUDECODE for the commands it runs.
+      val author: String? = given.get("--author") ?: (if System::getenv("CLAUDECODE") == null { null } else { "claude" })
+      return audit.attack(new Auditor(agent as String, given.get("--model")), author, Integer::parseInt(count), out)
+    } catch failure: ProjectFailure { return usage(failure.error().message(), err) }
+  }
+}

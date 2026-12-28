@@ -71,6 +71,7 @@ onion build [--verbose]
 onion run [--verbose] [-- <arguments...>]
 onion test [--verbose] [--coverage] [--update-snapshots] [--report-xml <path>] [<name>...]
 onion check [--format text|json|github] [--deny-warnings] [<path>...]
+onion audit [--with <agent>] [--model <name>] [--author <agent>] [--rounds <n>] [--answer <file>] <source.on>
 onion debug [--at <place>] [--trace <function>] [...] <source.on> | run | test
 onion explain <code>
 onion mcp [--read-only]
@@ -252,6 +253,11 @@ Checked 12 file(s): 1 error(s), 0 warning(s)
 | `text` | People. The default |
 | `json` | Programs: `diagnostics` holds the file, position, severity, code and message of each |
 | `github` | GitHub Actions, which shows each message on its line of the pull request |
+
+### `onion audit`
+
+Shows the contracts of a file to another AI model, which looks for a wrong implementation that they allow.
+See [Let another AI look for holes](../guide/contracts.md#let-another-ai-look-for-holes).
 
 ### `onion debug`
 

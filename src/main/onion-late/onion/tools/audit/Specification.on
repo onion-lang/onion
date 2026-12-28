@@ -1,0 +1,102 @@
+module onion.tools.audit
+
+import {
+  java.util.ArrayList
+  onion.compiler.parser.LayoutMarks
+  onion.compiler.parser.MarkedBody
+  onion.compiler.parser.OnionFastParser
+  onion.compiler.parser.OnionLexer
+  onion.compiler.parser.Token
+  onion.compiler.parser.TokenKinds
+}
+
+/** The body of a method that promises something: what it is called and what is written there. */
+record AuditedBody(name: String, text: String, tokens: List[String])
+
+/**
+ * A source file seen as a specification: everything but the bodies of the methods and functions that
+ * have an `ensures`. The other bodies belong to it, as a clause may call them. So do those under
+ * `@Trusted` and `@Loose`, which nothing holds to a clause.
+ */
+final class Specification {
+  static val KEPT: List[String] = ["Trusted", "Loose"]
+
+  val source: String
+  val starts: List[Int] = new ArrayList[Int]()
+  // The audited bodies in source order. None is inside another: only members and top-level functions have an `ensures`.
+  val open: List[MarkedBody] = new ArrayList[MarkedBody]()
+  val parsed: Boolean
+
+  static def before(a: Token, line: Int, column: Int): Boolean = a.beginLine < line || (a.beginLine == line && a.beginColumn < column)
+
+  static def within(t: Token, body: MarkedBody): Boolean {
+    val first = body.first()
+    val last = body.last()
+    return !before(t, first.beginLine, first.beginColumn) && before(t, last.endLine, last.endColumn + 1)
+  }
+
+  def offset(line: Int, column: Int): Int = Math::min(source.length(), starts[line - 1] + column - 1)
+
+  def text(body: MarkedBody): String =
+    source.substring(offset(body.first().beginLine, body.first().beginColumn), offset(body.last().endLine, body.last().endColumn) + 1)
+
+  def tokens(): List[Token] {
+    val out = new ArrayList[Token]()
+    val lexer = new OnionLexer(source)
+    var token: Token = lexer.getNextToken()
+    while token.kind != TokenKinds::EOF {
+      if token.kind != TokenKinds::EOL { out.add(token) }
+      token = lexer.getNextToken()
+    }
+    return out
+  }
+
+public:
+  def this(text: String) {
+    this.source = text
+    starts.add(0)
+    for var i: Int = 0; i < text.length(); i++ { if text.charAt(i) == '\n' { starts.add(i + 1) } }
+    val marks = OnionFastParser::layoutOf(text)
+    this.parsed = marks != null
+    if marks == null { return }
+    foreach body in (marks as LayoutMarks).bodies() {
+      if body.ensures() > 0 && java.util.Collections::disjoint(body.annotations(), KEPT) { open.add(body) }
+    }
+  }
+
+  /** False when the text has a syntax error. */
+  def isRead(): Boolean = parsed
+
+  def bodies(): List[AuditedBody] {
+    val all = tokens()
+    val out = new ArrayList[AuditedBody]()
+    foreach body in open {
+      val words = new ArrayList[String]()
+      foreach t in all { if within(t, body) { words.add(t.image) } }
+      out.add(new AuditedBody(body.name(), text(body), words))
+    }
+    return out
+  }
+
+  /** The source with the audited bodies taken out: what the auditor gets to see. */
+  def outline(): String {
+    val out = new StringBuilder()
+    var at = 0
+    foreach body in open {
+      out.append(source.substring(at, offset(body.first().beginLine, body.first().beginColumn))).append("{ /* your body */ }")
+      at = offset(body.last().endLine, body.last().endColumn) + 1
+    }
+    return out.append(source.substring(at)).toString()
+  }
+
+  /** The specification as tokens. Two files with equal ones differ only in audited bodies, comments and layout. */
+  def words(): List[String] {
+    val out = new ArrayList[String]()
+    foreach t in tokens() {
+      var inside: MarkedBody? = null
+      foreach body in open { if within(t, body) { inside = body } }
+      if inside == null { out.add(t.image) } else if t.beginLine == inside.first().beginLine && t.beginColumn == inside.first().beginColumn { out.add("{ }") }
+    }
+    return out
+  }
+}

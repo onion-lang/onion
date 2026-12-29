@@ -27,6 +27,13 @@ public:
       assert(limit.tryTake("a"))
     }
 
+    test("a window too long to count in milliseconds still limits") {
+      foreach seconds in [Long::MAX_VALUE, 10000000000000000L] {
+        val limit = new RateLimit(1, seconds)
+        assertEquals([limit.tryTake("z"), limit.tryTake("z"), limit.tryTake("z")], [true, false, false])
+      }
+    }
+
     test("allows more once the time is up") {
       val limit = new RateLimit(1, 1L)
       assert(limit.tryTake("a") && !limit.tryTake("a"))

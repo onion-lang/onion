@@ -72,6 +72,13 @@ n = 4
       Assert::isTrue(failure("a = " + "[".repeat(100000)).contains("Nested"))
     }
 
+    test("a time finer than nanoseconds is cut to nine digits, not refused") {
+      val m = Toml::parse("t = 07:32:00.1234567891\nd = 1979-05-27T00:32:00.9999999999-07:00\nl = 1979-05-27 07:32:00.12345678912\n")
+      Assert::equals(LocalTime::parse("07:32:00.123456789"), m["t"])
+      Assert::equals(OffsetDateTime::parse("1979-05-27T00:32:00.999999999-07:00"), m["d"])
+      Assert::equals(LocalDateTime::parse("1979-05-27T07:32:00.123456789"), m["l"])
+    }
+
     test("stringify writes tables that read back") {
       val value: Map[String, Object] = ["name": "a \"b\"\n", "n": 1.5, "server": ["port": 80L, "x y": ["z": true]],
         "jobs": [["id": 1L, "of": ["k": "v"]], ["id": 2L]], "mixed": [1L, ["a": 1L]], "none": [], "empty": [:]]

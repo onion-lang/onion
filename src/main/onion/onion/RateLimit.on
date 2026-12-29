@@ -34,7 +34,9 @@ public:
       throw new IllegalArgumentException("RateLimit: times and seconds must be at least 1, got " + times + " and " + seconds)
     }
     this.limit = times
-    this.millis = seconds * 1000L
+    // Capped, as Cache caps its time to live: `seconds * 1000L` past about 9.2e15 seconds
+    // wraps to a negative window that has always ended, and then nothing is limited.
+    this.millis = Math::min(seconds, Long::MAX_VALUE / 4000L) * 1000L
   }
 
   /** Counts one try, and tells whether it is within the limit. */

@@ -385,7 +385,9 @@ final class OnionConstraints {
   def unifyArguments(formals: TypedAST.Type[], actuals: TypedAST.Type[], position: AST.Node, returnContext: Boolean, viewOfPlain: Boolean): void {
     nesting++
     for var i: Int = 0; i < formals.length; i++ {
-      unify(formals[i], actuals[i], position, returnContext, viewOfPlain && isTypeVariable(formals[i]))
+      // `take([null])` for a `List[V]`: the elements are only null, so `V` is `Object?` (#4306).
+      val actual = if !inFunction && actuals[i].isNullType() && isOwnParam(formals[i]) { TypedAST.NullableType::of(asType(rootClass)) } else { actuals[i] }
+      unify(formals[i], actual, position, returnContext, viewOfPlain && isTypeVariable(formals[i]))
     }
     nesting--
   }

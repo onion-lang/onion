@@ -9,6 +9,7 @@ class LambdaBeforeObjectSpec extends ShellSuite {
 
   def inClass(methods: String, call: String): String = called("class H { public: " + methods + " }", call)
 
+  static val SAMS: String = "import { java.util.function.Supplier; java.util.concurrent.Callable }\n"
   static val OBJECT: String = "static def t(x: Object): String = \"object\"; "
   static val SUPPLIER: String = "static def t(x: Supplier[String]): String = \"supplier \" + x.get(); "
 
@@ -58,6 +59,18 @@ public:
       assertSuccess("object", runScript(of("\"a\".put(\"x\")"), "None"))
       assertSuccess("object", runScript(of("\"a\".put(() -> 5)"), "None"))
       assertSuccess("object", runScript(of("\"a\".two(() -> 1, 2)"), "None"))
+    }
+
+    test("two interfaces that fit equally stay ambiguous beside an Object (#4310)") {
+      val three = "class K { public: def w(x: Object): String = \"obj\"; def w(x: Callable[String]): String = \"call\"; def w(x: Supplier[String]): String = \"sup\"; " +
+        "static def s(x: Object): String = \"obj\"; static def s(x: Callable[String]): String = \"call\"; static def s(x: Supplier[String]): String = \"sup\" }\n"
+      assertEquals(["E0006"], allCodes(SAMS + three + "println(K::s(() -> \"x\"))", "test.on", 10))
+      assertEquals(["E0006"], allCodes(SAMS + three + "println(new K().w(() -> \"x\"))", "test.on", 10))
+      assertEquals(["E0006"], allCodes(SAMS + three + "class D extends K { public: def up(): String = super.w(() -> \"x\") }", "test.on", 10))
+      assertEquals(["E0006"], allCodes(SAMS + three + "class E extends K { public: def own(): String = w(() -> \"x\") }", "test.on", 10))
+      val file = "def f(x: Object): String = \"obj\"\ndef f(x: Callable[String]): String = \"call\"\ndef f(x: Supplier[String]): String = \"sup\"\n"
+      assertEquals(["E0006"], allCodes(SAMS + file + "println(f(() -> \"x\"))", "test.on", 10))
+      assertEquals("obj", captureScript(SAMS + three + "print(K::s(\"x\"))", "None", []).output())
     }
 
     test("a cast picks the object") {

@@ -106,6 +106,7 @@ public:
         val muted = host.mutedMark()
         val asFunction: TypedAST.Term? = superCallWithClosures(node, contextClass, context, expected, host.closureIndices(args, false))
         if asFunction != null { return asFunction as TypedAST.Term }
+        if host.ambiguousSince(start) { return Absent::noTerm() }
         host.dropProblemsSince(start, muted)
       }
       // The method may be declared further up, so substitute along the whole chain (#2308).

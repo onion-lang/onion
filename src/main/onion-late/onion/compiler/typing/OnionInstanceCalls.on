@@ -164,6 +164,7 @@ public:
       val muted = host.mutedMark()
       val asFunction: TypedAST.Term? = host.bidirectional(node, target, targetType, context, expected, host.closureIndices(args, false))
       if asFunction != null { return asFunction as TypedAST.Term }
+      if host.ambiguousSince(start) { return Absent::noTerm() }
       // The lambda gives something else than the interface asks for: an object, then.
       host.dropProblemsSince(start, muted)
     }

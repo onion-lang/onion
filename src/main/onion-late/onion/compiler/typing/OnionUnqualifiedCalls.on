@@ -251,15 +251,17 @@ final class OnionUnqualifiedCalls {
     val start = host.problemCount()
     val muted = host.mutedMark()
     val call: TypedAST.Term? = host.staticCallWithClosures(node, owner, context, expected, host.closureIndices(node), null)
-    if call == null { host.dropProblemsSince(start, muted) }
+    if call == null && !host.ambiguousSince(start) { host.dropProblemsSince(start, muted) }
     return call
   }
 
   def topLevelCall(node: AST.UnqualifiedMethodCall, top: TypedAST.ClassType, method: TypedAST.Method,
                    params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): TypedAST.Term? {
     if host.passedOverInterface(node, top, method) {
+      val start = host.problemCount()
       val asFunction = asFunctionCall(node, top, context, expected)
       if asFunction != null { return asFunction }
+      if host.ambiguousSince(start) { return Absent::noTerm() }
     }
     return host.buildCall(node, method, params, host.noSubstitution(), expected, context, false,
       (finalParams: TypedAST.Term[]) -> new TypedAST.CallStatic(top, method, finalParams))
@@ -482,8 +484,10 @@ final class OnionUnqualifiedCalls {
         val found = term as TypedAST.Term
         val picked: TypedAST.Method? = staticImportCallee(found)
         if picked != null && host.passedOverInterface(node, (picked as TypedAST.Method).affiliation(), picked as TypedAST.Method) {
+          val start = host.problemCount()
           val asFunction = asFunctionCall(node, (picked as TypedAST.Method).affiliation(), context, expected)
           if asFunction != null { return asFunction as TypedAST.Term }
+          if host.ambiguousSince(start) { return Absent::noTerm() }
         }
         checkSchemeLiteral(node, found)
         if eagerMutedErrors {
@@ -524,6 +528,7 @@ final class OnionUnqualifiedCalls {
       val muted = host.mutedMark()
       val asFunction: TypedAST.Term? = typeWithClosures(node, context, expected, host.closureIndices(node))
       if asFunction != null { return asFunction as TypedAST.Term }
+      if host.ambiguousSince(start) { return Absent::noTerm() }
       host.dropProblemsSince(start, muted)
     }
     // An inherited private method cannot be called from here (#3012), unless a top-level

@@ -15,7 +15,8 @@ import {
  *   candidates  the extensions of `m` on the receiver's type and its supertypes; a block for
  *               `List[Int]` is no candidate for a `List[String]` (#2457); a primitive array
  *               matches only its own array type (#2458); a primitive receiver widens like
- *               an argument when nothing else declares `m` (#2724)
+ *               an argument when nothing else declares `m` (#2724), and so does
+ *               a number read as its box, `xs[0]` of a `List[Int]` (#4314)
  *   choice      exact arity before defaults (#2401); a user block shadows a builtin one; the
  *               most specific receiver, then the parameters as class overloads rank
  */
@@ -429,10 +430,16 @@ public:
   }
 
   /** The receiver is a primitive the call boxed (`5.bytes()`), not a box already (`xs[0]`). */
+  /** A number boxed for the call, or one read as a non-null box (`xs[0]` of a `List[Int]`, #4314). */
   def isBoxedPrimitive(target: TypedAST.Term?): Boolean {
-    if target == null || !(target is TypedAST.CallStatic) { return false }
-    val cs = target as TypedAST.CallStatic
-    return cs.method().name() == "valueOf" && cs.parameters().length == 1 && cs.parameters()[0].`type`().isBasicType()
+    if target == null { return false }
+    if target is TypedAST.CallStatic {
+      val cs = target as TypedAST.CallStatic
+      if cs.method().name() == "valueOf" && cs.parameters().length == 1 && cs.parameters()[0].`type`().isBasicType() { return true }
+    }
+    val t = target.`type`()
+    if !isClassType(t) || isTypeVariable(t) || isNullable(t) { return false }
+    return onion.compiler.toolbox.OnionBoxingRules::primitiveOfBoxName(nameOf(t)) != null
   }
 
   def dictionaryCount(m: TypedAST.Method): Int {

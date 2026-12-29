@@ -19,6 +19,12 @@ public:
         "new A(1).w + \" \" + new A(1, 3).w")
     }
 
+    test("a constructor by a named argument (#4311)") {
+      val ctors = "class A { public: val w: String\ndef this(a: Int) { w = \"one\" }\ndef this(a: Int, b: Int = 2) { w = \"two\" } }"
+      gives("one two two", ctors, "new A(a = 1).w + \" \" + new A(a = 1, b = 3).w + \" \" + new A(1, b = 3).w")
+      gives("one", "class G[T] { public: val w: String\ndef this(a: T) { w = \"one\" }\ndef this(a: T, b: Int = 2) { w = \"two\" } }", "new G[String](a = \"x\").w")
+    }
+
     test("the order in the source does not matter") {
       gives("one two", "class A { public:\ndef m(" + MORE + "def m(" + PAIR + "}", "new A().m(1) + \" \" + new A().m(1, 3)")
     }

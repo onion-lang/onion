@@ -40,6 +40,13 @@ public:
       shows("long", "class A { public: def f(n: Double): String = \"double\"; def f(n: Long): String = \"long\" }\nprintln(new A().f(xs[0]))")
     }
 
+    test("the receiver of an extension on a wider number") {
+      shows("4", "extension Long { def twice(): Long = this * 2L }\nprintln(xs[1].twice())")
+      shows("[2, 4]", "extension Long { def twice(): Long = this * 2L }\nprintln(xs.map { x -> x.twice() })")
+      shows("1.5", "extension Double { def half(): Double = this / 2.0 }\nval m = [\"a\": 3]\nprintln(m[\"a\"]!!.half())")
+      shows("int", "extension Int { def which(): String = \"int\" }\nextension Long { def which(): String = \"long\" }\nprintln(xs[0].which())")
+    }
+
     test("a narrower slot still needs a conversion") {
       assertFailure(-1, runScript("val ls = [1L]\nval n: Int = ls[0]\nprintln(n)\n", "None"))
       assertFailure(-1, runScript("def f(n: Int): Int = n\nval ds = [1.5]\nprintln(f(ds[0]))\n", "None"))

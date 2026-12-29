@@ -388,11 +388,13 @@ private:
   }
 
   def dateOrTime(word: String, start: Int): Object? {
+    // TOML 1.0: digits finer than java.time keeps (nanoseconds) are cut off, not rounded.
+    val cut = word.replaceFirst("(:\\d{2}\\.\\d{9})\\d+", "$1")
     try {
       if word.matches(DATE) { return LocalDate::parse(word) }
-      if word.matches(TIME) { return LocalTime::parse(word) }
-      if word.matches(DATE + "[Tt ]" + TIME) { return LocalDateTime::parse(joined(word)) }
-      if word.matches(DATE + "[Tt ]" + TIME + "([Zz]|[+-]\\d{2}:\\d{2})") { return OffsetDateTime::parse(joined(word)) }
+      if word.matches(TIME) { return LocalTime::parse(cut) }
+      if word.matches(DATE + "[Tt ]" + TIME) { return LocalDateTime::parse(joined(cut)) }
+      if word.matches(DATE + "[Tt ]" + TIME + "([Zz]|[+-]\\d{2}:\\d{2})") { return OffsetDateTime::parse(joined(cut)) }
       return null
     } catch e: DateTimeException {
       throw failure("`" + word + "` is no date or time that exists", start)

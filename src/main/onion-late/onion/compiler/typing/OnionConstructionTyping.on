@@ -1440,14 +1440,69 @@ public:
       return failed
     }
     if candidates.size() > 1 {
-      reportAmbiguous(node, candidates[0], candidates[1])
-      return failed
+      val exact: TypedAST.ConstructorRef? = fillingNoDefault(typeRef, candidates, args, context, positionalCount, names)
+      if exact == null {
+        reportAmbiguous(node, candidates[0], candidates[1])
+        return failed
+      }
+      candidates = java.util.List::of(exact as TypedAST.ConstructorRef)
     }
     val ctor = candidates[0]
     val sources = new AST.Node[host.argumentsWithDefaults(ctor).length]
     val params: TypedAST.Term[]? = processNamedArgs(node, args, typeRef, ctor, context, sources)
     if params == null { return failed }
     return Items::of(ctor, params, sources)
+  }
+
+  /**
+   * As for a method (#4273), `new C(a = 1)` calls `C(a)` over `C(a, b = 2)`: the one constructor that
+   * fills in no default, unless another's parameters for the same arguments are more specific.
+   */
+  def fillingNoDefault(typeRef: TypedAST.ClassType, pool: java.util.List[TypedAST.ConstructorRef], args: AST.Expression[],
+                       context: LocalContext, positionalCount: Int, names: java.util.Set[String]): TypedAST.ConstructorRef? {
+    val total = positionalCount + names.size()
+    var exact: TypedAST.ConstructorRef? = null
+    foreach c in pool {
+      val cp: TypedAST.MethodArgument[]? = host.argumentsWithDefaults(c)
+      if cp == null { return null }
+      if (cp as TypedAST.MethodArgument[]).length == total {
+        if exact != null { return null }
+        exact = c
+      }
+    }
+    if exact == null { return null }
+    val e = exact as TypedAST.ConstructorRef
+    val ep = host.argumentsWithDefaults(e) as TypedAST.MethodArgument[]
+    foreach d in pool {
+      if !(d === e) {
+        val dp = host.argumentsWithDefaults(d) as TypedAST.MethodArgument[]
+        for var i: Int = 0; i < ep.length; i++ {
+          val j = if i < positionalCount { i } else { indexOfName(dp, ep[i].name()) }
+          if j < 0 { return null }
+          val et = host.substitutedType(typeRef, ep[i].argType())
+          val dt = host.substitutedType(typeRef, dp[j].argType())
+          if !TypedAST.TypeRules::isAssignable(dt, et) { return null }
+        }
+      }
+    }
+    // The arguments must fit it: `new C(a = 1L)` beside `C(a: Int)` is not this one's call.
+    val values = new AST.Expression[ep.length]
+    var next = 0
+    foreach a in args {
+      var i = next
+      if a is AST.NamedArgument { i = indexOfName(ep, (a as AST.NamedArgument).name()) } else { next = next + 1 }
+      val v = if a is AST.NamedArgument { (a as AST.NamedArgument).value() } else { a }
+      if i < 0 || closureOf(v) != null { return null }
+      values[i] = v
+    }
+    val typed: TypedAST.Term[]? = host.typedTermsQuietly(values, context)
+    if typed == null { return null }
+    val terms = typed as TypedAST.Term[]
+    for var i: Int = 0; i < ep.length; i++ {
+      val t: TypedAST.Term? = terms[i]
+      if t == null || !formalAccepts(host.substitutedType(typeRef, ep[i].argType()), t as TypedAST.Term) { return null }
+    }
+    return e
   }
 
   /** `new L(args) { ... }`: as `new L(args)`, where `L` may be abstract and its constructor protected. */

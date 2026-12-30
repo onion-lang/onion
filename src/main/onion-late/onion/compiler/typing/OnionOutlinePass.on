@@ -262,9 +262,11 @@ final class OnionOutlinePass {
 
   /** A field's type: written, or that of the member it takes its value from. E0135 when that settles none. */
   static def fieldTypeOf(run: OutlineRun, node: AST.FieldDeclaration): TypedAST.Type? {
-    val written: Object = run.host.mapFrom(node.typeRef())
+    // The owner of `List::of("a")` is a class, not a type the user wrote: no raw-type error.
+    val fromMember = AST::takesTypeFromMember(node)
+    val written: Object = if fromMember { run.host.typing.mapFrom(node.typeRef()) } else { run.host.mapFrom(node.typeRef()) }
     if written == null { return Absent::noType() }
-    if !AST::takesTypeFromMember(node) { return written as TypedAST.Type }
+    if !fromMember { return written as TypedAST.Type }
     val found = typeOfMember(written as TypedAST.Type, node.init())
     if found == null { run.host.report(SemanticError::FIELD_TYPE_REQUIRED, node, Items::of(node.name())) }
     return found

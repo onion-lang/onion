@@ -994,14 +994,14 @@ The runtime type behind the range literals `a..b` (inclusive) and `a..<b` (exclu
 [`Iterable` methods](#iterable-methods), but it also exposes its own small set of members:
 
 ```onion
-val r = 2..5                 // Range(2..<6), inclusive endpoint folded in
+val r = 2..5                 // prints 2..5
 r.start()                    // 2, the first value
 r.endExclusive()             // 6, one past the last value (works the same for a..<b)
 r.isEmpty()                  // false
 r.size()                     // 4
 r.contains(3)                // true
 r.contains(9)                // false
-r.toString()                 // "Range(2..<6)"; empty ranges print "Range(empty)"
+r.toString()                 // "2..5", as written ("1..<5" for a..<b)
 
 foreach i: Int in r { IO::println(i) }   // 2 3 4 5
 

@@ -2401,14 +2401,14 @@ System::exit(1)  // エラー
 そのまま使えるが、それに加えて独自のメンバーも持つ:
 
 ```onion
-val r = 2..5                 // Range(2..<6)、両端を含む終端は内部で畳み込まれる
+val r = 2..5                 // 2..5 と表示される
 r.start()                    // 2、最初の値
 r.endExclusive()             // 6、最後の値の次（a..<b でも同じ）
 r.isEmpty()                  // false
 r.size()                     // 4
 r.contains(3)                // true
 r.contains(9)                // false
-r.toString()                 // "Range(2..<6)"; 空の範囲は "Range(empty)"
+r.toString()                 // "2..5"。書いたとおり（a..<b なら "1..<5"）
 
 foreach i: Int in r { IO::println(i) }   // 2 3 4 5
 

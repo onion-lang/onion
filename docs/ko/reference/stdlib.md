@@ -1029,14 +1029,14 @@ writer.close()
 범위 리터럴 `a..b`(끝 포함)와 `a..<b`(끝 제외) 뒤에 있는 런타임 타입인 `onion.Range`입니다. `Iterable[Int]`이므로 `foreach`에서 바로 쓸 수 있고 [`Iterable` 메서드](#iterable-methods)도 쓸 수 있습니다. 자체 멤버도 몇 개 있습니다.
 
 ```onion
-val r = 2..5                 // Range(2..<6), inclusive endpoint folded in
+val r = 2..5                 // prints 2..5
 r.start()                    // 2, the first value
 r.endExclusive()             // 6, one past the last value (works the same for a..<b)
 r.isEmpty()                  // false
 r.size()                     // 4
 r.contains(3)                // true
 r.contains(9)                // false
-r.toString()                 // "Range(2..<6)"; empty ranges print "Range(empty)"
+r.toString()                 // "2..5", as written ("1..<5" for a..<b)
 
 foreach i: Int in r { IO::println(i) }   // 2 3 4 5
 

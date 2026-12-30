@@ -1029,14 +1029,14 @@ writer.close()
 區間字面值 `a..b`（含末尾）和 `a..<b`（不含末尾）背後的執行階段的型別，即 `onion.Range`。它是 `Iterable[Int]`，所以可以直接用在 `foreach` 中，也能使用 [`Iterable` 的方法](#iterable-methods)。它自己還有幾個成員：
 
 ```onion
-val r = 2..5                 // Range(2..<6), inclusive endpoint folded in
+val r = 2..5                 // prints 2..5
 r.start()                    // 2, the first value
 r.endExclusive()             // 6, one past the last value (works the same for a..<b)
 r.isEmpty()                  // false
 r.size()                     // 4
 r.contains(3)                // true
 r.contains(9)                // false
-r.toString()                 // "Range(2..<6)"; empty ranges print "Range(empty)"
+r.toString()                 // "2..5", as written ("1..<5" for a..<b)
 
 foreach i: Int in r { IO::println(i) }   // 2 3 4 5
 

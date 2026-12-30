@@ -58,6 +58,8 @@ println(new C().go())""") == "logtrue2026-01-03nullfalse4")
       assertEquals(codes("class C {\n  val a = java.util.Collections::unmodifiableList([1])\n}"), ["E0135"])
       assertEquals(codes("class C {\n  val a = Math::abs(-3)\n}"), ["E0135"])
       assertEquals(codes("class C {\n  val a = System::gc()\n}"), ["E0135"])
+      // #4326: the owner of a generic call is a class, not a raw type the user wrote (was E0066)
+      assertEquals(codes("import { java.util.List }\nclass C {\n  val l = List::of(\"a\")\n}"), ["E0135"])
     }
 
     test("a member that does not exist is reported as such") {

@@ -609,8 +609,9 @@ public:
 
   /** What a caller passed for each `?`, as the values a JDBC driver can bind. */
   internal final class SqlParameters {
+    /** An unclosed `in (` that holds a list of values, not a subquery (#4320). */
     static val IN_LIST: java.util.regex.Pattern =
-      java.util.regex.Pattern::compile("(?i)\\b(not\\s+)?in\\s*\\([^()]*$")
+      java.util.regex.Pattern::compile("(?i)\\b(not\\s+)?in\\s*\\((?!\\s*(select|with|values)\\b)[^()]*$")
 
   public:
     /**

@@ -123,6 +123,17 @@ public:
       }
     }
 
+    test("a lifetime too long for the clock keeps the session instead of ending it at once") {
+      foreach seconds in [Long::MAX_VALUE, Long::MAX_VALUE / 1000L] {
+        val store = new SsStore()
+        serve(new Sessions[String](store).lifetimeSeconds(seconds)) { base ->
+          val cookie = pair(login(base))
+          assert(store.end(store.keys()[0]) > System::currentTimeMillis(), "" + seconds)
+          assertEquals(ask("GET", base + "/me", cookie).status(), 200)
+        }
+      }
+    }
+
     test("sessions in a database outlive the server") {
       val db = Db::pool("jdbc:h2:mem:sessions;DB_CLOSE_DELAY=-1")
       var cookie = ""

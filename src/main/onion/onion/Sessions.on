@@ -90,7 +90,9 @@ public:
   /** How long an unused session lasts, in seconds; two weeks unless set. */
   def lifetimeSeconds(seconds: Long): Sessions[T] {
     if seconds <= 0L { throw new IllegalArgumentException("Sessions.lifetimeSeconds: must be positive, got " + seconds) }
-    this.lifetime = seconds
+    // Longer than the clock can count in milliseconds, the end time would wrap to the past and
+    // every session would end at once (#4330); so would RateLimit's window (#4318).
+    this.lifetime = Math::min(seconds, Long::MAX_VALUE / 4000L)
     return this
   }
 

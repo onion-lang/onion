@@ -98,6 +98,9 @@ private:
   /** What stands at the cursor, for a message. */
   def here(): String {
     if pos >= text.length() { return "the end of the text" }
+    if text.charAt(pos) == '\r' && !text.startsWith("\r\n", pos) {
+      return "a carriage return (\\r) without a line feed after it; TOML lines end in LF or CRLF"
+    }
     var end = pos
     while end < text.length() && end < pos + 20 && text.charAt(end) != '\n' && text.charAt(end) != '\r' { end += 1 }
     return if end == pos { "the end of the line" } else { "`" + text.substring(pos, end) + "`" }

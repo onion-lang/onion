@@ -87,6 +87,14 @@ n = 4
       Assert::equals("a = 1\n\n[t]\nb = 2\n\n[[l]]\nc = 3\n", Toml::stringify(table))
     }
 
+    test("a lone carriage return is named, not called the end of the line") {
+      val said = failure("a = 1\rb = 2\n")
+      Assert::isTrue(said.startsWith("1: "))
+      Assert::isTrue(said.contains("carriage return"))
+      Assert::isTrue(!said.contains("found the end of the line"))
+      Assert::equals("read {a=1, b=2}", failure("a = 1\r\nb = 2\n"))
+    }
+
     test("null has no place in TOML: an entry is left out, an item is refused") {
       Assert::equals("b = 1\n", Toml::stringify(["a": null, "b": 1]))
       var refused = false

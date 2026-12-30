@@ -94,6 +94,8 @@ public:
     test("an enum constant without its enum, and `val ... else`") {
       assert(text("enum Level { LOW, OK }\nval l: Level = LOW\nprintln(l)\n").contains("Level::LOW"))
       assert(!text("enum A { LOW }\nenum B { LOW }\nprintln(LOW)\n").contains("A::LOW"))
+      assert(text("class K { public: enum Inner { DEEP } }\nprintln(DEEP)\n").contains("K.Inner::DEEP"))
+      assert(!text("class K { public: enum Inner { DEEP } }\nprintln(DEEP)\n").contains("$"))
       assert(hinted("val x = [1].first else { return }\n", "error.parsing.hint.declaration_else"))
       assert(text("val n = readLine(\"name? \")\nprintln(n)\n").contains("IO::input(prompt)"))
       assert(text("println([1].average ?: 0.0)\n").contains("`Double`"))

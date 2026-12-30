@@ -65,7 +65,7 @@ public:
         foreach constant in declared.constantsList() {
           if constant.name() == name {
             if found != null { return null }
-            found = declared.name() + "::" + name
+            found = declared.name().replace("$", ".") + "::" + name
           }
         }
       }

@@ -1029,14 +1029,14 @@ writer.close()
 Le type derrière les littéraux d'intervalle `a..b` (fin comprise) et `a..<b` (fin exclue), `onion.Range`. C'est un `Iterable[Int]` : il s'utilise donc directement dans `foreach` et avec les [méthodes d'`Iterable`](#iterable-methods). Il a aussi quelques membres propres :
 
 ```onion
-val r = 2..5                 // Range(2..<6), inclusive endpoint folded in
+val r = 2..5                 // prints 2..5
 r.start()                    // 2, the first value
 r.endExclusive()             // 6, one past the last value (works the same for a..<b)
 r.isEmpty()                  // false
 r.size()                     // 4
 r.contains(3)                // true
 r.contains(9)                // false
-r.toString()                 // "Range(2..<6)"; empty ranges print "Range(empty)"
+r.toString()                 // "2..5", as written ("1..<5" for a..<b)
 
 foreach i: Int in r { IO::println(i) }   // 2 3 4 5
 

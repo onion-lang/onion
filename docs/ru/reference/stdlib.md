@@ -1029,14 +1029,14 @@ writer.close()
 Тип, стоящий за литералами диапазонов `a..b` (с концом) и `a..<b` (без конца), — `onion.Range`. Это `Iterable[Int]`, поэтому он работает прямо в `foreach` и с [методами `Iterable`](#iterable-methods), а кроме того, у него есть несколько собственных членов:
 
 ```onion
-val r = 2..5                 // Range(2..<6), inclusive endpoint folded in
+val r = 2..5                 // prints 2..5
 r.start()                    // 2, the first value
 r.endExclusive()             // 6, one past the last value (works the same for a..<b)
 r.isEmpty()                  // false
 r.size()                     // 4
 r.contains(3)                // true
 r.contains(9)                // false
-r.toString()                 // "Range(2..<6)"; empty ranges print "Range(empty)"
+r.toString()                 // "2..5", as written ("1..<5" for a..<b)
 
 foreach i: Int in r { IO::println(i) }   // 2 3 4 5
 

@@ -1029,14 +1029,14 @@ writer.close()
 Kiểu lúc chạy đứng sau các literal dải `a..b` (gồm cả điểm cuối) và `a..<b` (không gồm điểm cuối), `onion.Range`. Nó là `Iterable[Int]`, nên dùng được trực tiếp trong `foreach` và với [phương thức của `Iterable`](#iterable-methods), ngoài ra còn có vài thành viên riêng:
 
 ```onion
-val r = 2..5                 // Range(2..<6), inclusive endpoint folded in
+val r = 2..5                 // prints 2..5
 r.start()                    // 2, the first value
 r.endExclusive()             // 6, one past the last value (works the same for a..<b)
 r.isEmpty()                  // false
 r.size()                     // 4
 r.contains(3)                // true
 r.contains(9)                // false
-r.toString()                 // "Range(2..<6)"; empty ranges print "Range(empty)"
+r.toString()                 // "2..5", as written ("1..<5" for a..<b)
 
 foreach i: Int in r { IO::println(i) }   // 2 3 4 5
 

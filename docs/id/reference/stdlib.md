@@ -1029,14 +1029,14 @@ writer.close()
 Tipe runtime di balik literal rentang `a..b` (termasuk ujungnya) dan `a..<b` (tanpa ujungnya), `onion.Range`. Tipe ini adalah `Iterable[Int]`, jadi langsung bisa dipakai di `foreach` dan dengan [metode `Iterable`](#iterable-methods), dan juga punya beberapa anggota sendiri:
 
 ```onion
-val r = 2..5                 // Range(2..<6), inclusive endpoint folded in
+val r = 2..5                 // prints 2..5
 r.start()                    // 2, the first value
 r.endExclusive()             // 6, one past the last value (works the same for a..<b)
 r.isEmpty()                  // false
 r.size()                     // 4
 r.contains(3)                // true
 r.contains(9)                // false
-r.toString()                 // "Range(2..<6)"; empty ranges print "Range(empty)"
+r.toString()                 // "2..5", as written ("1..<5" for a..<b)
 
 foreach i: Int in r { IO::println(i) }   // 2 3 4 5
 

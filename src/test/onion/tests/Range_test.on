@@ -7,6 +7,19 @@ import { regression.ShellSuite }
 class RangeSpec extends ShellSuite {
 public:
   def this {
+    // A range prints as it was written (#4331)
+    test("prints as written: 1..5, 1..<5, an empty one and an open one") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    return "" + (1..5) + " " + (1..<5) + " " + (5..1) + " " + (2..<2) + " " + new onion.Range(3) + " " + (-2..2147483647)
+  }
+}
+""", "RangeToString.on")
+      assertSuccess("1..5 1..<5 5..1 2..<2 3.. -2..2147483647", result)
+    }
+
     // Range equality (#3068)
     test("compares ranges by the values they produce") {
       val result = runScript("""

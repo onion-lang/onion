@@ -17,6 +17,8 @@ final class Range conforms Iterable[JInteger] {
   val first: Int
   // Kept as a long so an inclusive end of Integer.MAX_VALUE is still produced
   val limit: Long
+  // Whether it was written `a..b`, so toString shows what the user wrote
+  val closed: Boolean
 
   internal final class Steps conforms Iterator[JInteger] {
     var next: Long
@@ -39,12 +41,14 @@ public:
   def this(start: Int, end: Int, inclusive: Boolean) {
     this.first = start
     this.limit = if inclusive { (end as Long) + 1L } else { end as Long }
+    this.closed = inclusive
   }
 
   /** From `start` to the end of what is indexed: `xs[start..]`. Only an index knows that end. */
   def this(start: Int) {
     this.first = start
     this.limit = JLong::MAX_VALUE
+    this.closed = false
   }
 
   /** Whether the end was left out, as in `xs[2..]`. */
@@ -82,7 +86,8 @@ public:
   }
 
   override def toString(): String {
-    if isEmpty() { return "Range(empty)" }
-    return "Range(" + first + "..<" + limit + ")"
+    if isOpen() { return first + ".." }
+    if closed { return first + ".." + (limit - 1L) }
+    return first + "..<" + limit
   }
 }

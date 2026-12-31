@@ -97,6 +97,14 @@ return bad + "|" + len""", "invalid Base64 character '!' at index 10|invalid Bas
 """ + "return m", "invalid Base64 character U+1F600 at index 4")
     }
 
+    test("base64UrlDecode skips whitespace and names a bad character, as base64Decode does (#4334)") {
+      runStr("import { onion.Codec }", """var plus: String = "none"
+var len: String = "none"
+try { Codec::base64UrlDecode("a+/=") } catch e: IllegalArgumentException { plus = e.getMessage() }
+try { Codec::base64UrlDecode("a") } catch e: IllegalArgumentException { len = e.getMessage() }
+return Codec::base64UrlDecode("aGk\n") + "|" + Codec::base64UrlDecode("\uFEFFaGk=\r\n") + "|" + plus + "|" + len""", "hi|hi|invalid URL-safe Base64 character '+' at index 1 ('+' and '/' are standard Base64: use base64Decode, or write '-' and '_')|invalid URL-safe Base64 length or padding: 1 character(s) after removing whitespace")
+    }
+
     test("urlDecode names the bad % escape and its index") {
       runStr("import { onion.Codec }", """var a: String = "none"
 var b: String = "none"

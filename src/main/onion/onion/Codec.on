@@ -34,32 +34,12 @@ public:
   static def base64EncodeBytes(bytes: Byte[]): String = Base64::getEncoder().encodeToString(bytes)
 
   /** Decodes a standard Base64 string to its bytes, under the rules of `base64Decode`. */
-  static def base64DecodeBytes(encoded: String): Byte[] {
-    val sb = new StringBuilder(encoded.length())
-    for var i = 0; i < encoded.length(); i++ {
-      val c = encoded.charAt(i)
-      if c == ' ' || c == '\t' || c == '\r' || c == '\n' { continue }
-      if c == '\uFEFF' && i == 0 { continue }
-      val ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
-        c == '+' || c == '/' || c == '='
-      if !ok {
-        throw new IllegalArgumentException(
-          "invalid Base64 character " + describeChar(encoded.codePointAt(i)) + " at index " + i)
-      }
-      sb.append(c)
-    }
-    try {
-      return Base64::getDecoder().decode(sb.toString())
-    } catch e: IllegalArgumentException {
-      throw new IllegalArgumentException(
-        "invalid Base64 length or padding: " + sb.length() + " character(s) after removing whitespace", e)
-    }
-  }
+  static def base64DecodeBytes(encoded: String): Byte[] = decodeBase64(encoded, false)
 
   /** Encodes the UTF-8 bytes of `text` as URL-safe Base64 without padding, as in a JWT. */
   static def base64UrlEncode(text: String): String = base64UrlEncodeBytes(text.getBytes(StandardCharsets::UTF_8))
 
-  /** Decodes URL-safe Base64, padded or not, back to text (UTF-8). */
+  /** Decodes URL-safe Base64, padded or not, back to text (UTF-8), skipping whitespace as `base64Decode` does. */
   static def base64UrlDecode(encoded: String): String =
     new String(base64UrlDecodeBytes(encoded), StandardCharsets::UTF_8)
 
@@ -68,11 +48,12 @@ public:
     Base64::getUrlEncoder().withoutPadding().encodeToString(bytes)
 
   /**
-   * Decodes URL-safe Base64, padded or not, to its bytes.
+   * Decodes URL-safe Base64, padded or not, to its bytes. Whitespace and a leading byte order
+   * mark are skipped, as in `base64Decode`.
    *
    * @throws IllegalArgumentException on another character, `+` and `/` included, or a bad length
    */
-  static def base64UrlDecodeBytes(encoded: String): Byte[] = Base64::getUrlDecoder().decode(encoded)
+  static def base64UrlDecodeBytes(encoded: String): Byte[] = decodeBase64(encoded, true)
 
   /** Encodes the UTF-8 bytes of `text` as a lowercase hex string. */
   static def hexEncode(text: String?): String {
@@ -149,6 +130,33 @@ public:
   }
 
 private:
+  /** Strips whitespace and a leading BOM, names a bad character, then decodes. */
+  static def decodeBase64(encoded: String, url: Boolean): Byte[] {
+    val name = if url { "URL-safe Base64" } else { "Base64" }
+    val sb = new StringBuilder(encoded.length())
+    for var i = 0; i < encoded.length(); i++ {
+      val c = encoded.charAt(i)
+      if c == ' ' || c == '\t' || c == '\r' || c == '\n' { continue }
+      if c == '\uFEFF' && i == 0 { continue }
+      val ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '=' ||
+        (if url { c == '-' || c == '_' } else { c == '+' || c == '/' })
+      if !ok {
+        val hint = if url && (c == '+' || c == '/') {
+          " ('+' and '/' are standard Base64: use base64Decode, or write '-' and '_')"
+        } else { "" }
+        throw new IllegalArgumentException(
+          "invalid " + name + " character " + describeChar(encoded.codePointAt(i)) + " at index " + i + hint)
+      }
+      sb.append(c)
+    }
+    try {
+      return (if url { Base64::getUrlDecoder() } else { Base64::getDecoder() }).decode(sb.toString())
+    } catch e: IllegalArgumentException {
+      throw new IllegalArgumentException(
+        "invalid " + name + " length or padding: " + sb.length() + " character(s) after removing whitespace", e)
+    }
+  }
+
   def this { }
 
   // A character as an error message shows it: '!' when it is printable ASCII, else U+00A0,
